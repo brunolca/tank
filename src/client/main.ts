@@ -213,7 +213,7 @@ setInterval(() => send({ t: 'ping', c: performance.now() }), 2000);
 
 // ------------------------------------------------------------------ online game state
 
-interface Snap { R?: number[]; k: number; a: number; T: Map<number, NetTank>; B: Map<number, NetBullet>; M: NetMine[]; P: NetBonus[]; F: NetFlag[]; L: number[][]; C?: number[]; O?: number[]; D: Map<number, number[]>; at: number } // D: « L’Illusionniste » (iteration 58), its mirages by id: [owner, x, y, body, turret]
+interface Snap { U?: number[]; V?: number[]; R?: number[]; k: number; a: number; T: Map<number, NetTank>; B: Map<number, NetBullet>; M: NetMine[]; P: NetBonus[]; F: NetFlag[]; L: number[][]; C?: number[]; O?: number[]; D: Map<number, number[]>; at: number } // D: « L’Illusionniste » (iteration 58), its mirages by id: [owner, x, y, body, turret]
 
 let online = false;
 let tiles: number[] = [];
@@ -502,6 +502,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (enemies.some((e) => e.kind === 'miller')) setTimeout(() => toast('Le Meunier : dès qu’un de ses amis est à découvert, il lui lance un sac de farine. Dans le nuage blanc, on ne voit plus personne de loin… sauf au moment où il tire ! Le souffle d’une mine chasse la farine, et rien ne t’empêche de t’y cacher toi aussi.', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'conjurer')) setTimeout(() => toast('L’Illusionniste : « Abracadabra ! » Pouf, il se dédouble en trois tanks identiques. Deux sont des mirages : leurs obus ne font que des étoiles… mais lequel est le vrai ? Un obus suffit à dissiper un mirage, et ton tank passe à travers.', 6200), 2200);
   else if (enemies.some((e) => e.kind === 'spectre')) setTimeout(() => toast('Le Spectre : ses obus passent à travers le premier mur qu’ils touchent. Aucun abri ne te protège ! Écoute le « wouuh » d’un obus qui entre dans le mur… et bouge. Il recharge lentement : fonce-lui dessus.', 5600), 2200);
   else if (enemies.some((e) => e.kind === 'watcher')) setTimeout(() => toast(msg.night ? 'Le Veilleur balaie la nuit de son faisceau. S’il t’éclaire, l’alarme sonne, tous les ennemis savent où tu es… et sa fusée suit la lumière : sors du faisceau !' : 'Le Veilleur balaie la table de son faisceau. S’il t’éclaire, l’alarme sonne et sa fusée suit la lumière : sors du faisceau ! Hors de sa lumière, il ne voit rien.', 5400), 2200);
@@ -717,7 +718,7 @@ function netDecoys(d: unknown): Map<number, number[]> {
   return out;
 }
 function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
-  const s: Snap = { k: msg.k, a: msg.a, T: new Map(msg.T.map((t) => [t[0], t])), B: new Map(msg.B.map((b) => [b[0], b])), M: msg.M, P: msg.P ?? [], F: Array.isArray(msg.F) ? msg.F : [], L: Array.isArray(msg.L) ? msg.L.filter((l) => Array.isArray(l) && l.length >= 7) : [], C: Array.isArray(msg.C) && msg.C.length >= 5 ? msg.C : undefined, O: Array.isArray(msg.O) && msg.O.length >= 4 && msg.O.every(Number.isFinite) ? msg.O : undefined, D: netDecoys(msg.D), R: Array.isArray(msg.R) && msg.R.every(Number.isFinite) ? msg.R : undefined, at: performance.now() };
+  const s: Snap = { k: msg.k, a: msg.a, T: new Map(msg.T.map((t) => [t[0], t])), B: new Map(msg.B.map((b) => [b[0], b])), M: msg.M, P: msg.P ?? [], F: Array.isArray(msg.F) ? msg.F : [], L: Array.isArray(msg.L) ? msg.L.filter((l) => Array.isArray(l) && l.length >= 7) : [], C: Array.isArray(msg.C) && msg.C.length >= 5 ? msg.C : undefined, O: Array.isArray(msg.O) && msg.O.length >= 4 && msg.O.every(Number.isFinite) ? msg.O : undefined, D: netDecoys(msg.D), R: Array.isArray(msg.R) && msg.R.every(Number.isFinite) ? msg.R : undefined, U: Array.isArray(msg.U) && msg.U.every(Number.isFinite) ? msg.U : undefined, V: Array.isArray(msg.V) && msg.V.every(Number.isFinite) ? msg.V : undefined, at: performance.now() };
   snaps.push(s);
   if (snaps.length > 40) snaps.shift();
   latestK = msg.k;
@@ -1124,7 +1125,11 @@ function onlineFrame(dt: number) {
   // the Mortier's cannonballs (iteration 34): their time in the air runs on between two snapshots, like everything else
   const lobs: RLob[] = a.L.map((l) => ({ id: l[0], x0: l[1], y0: l[2], x1: l[3], y1: l[4], t: l[5] + u * DT * (b.k - a.k), dur: l[6] }));
   renderer.syncLobs(lobs);
-  film.frame(dt, tanks, bullets, mines, bonuses, flags, lobs);
+  // « Le Meunier » (iteration 64): its clouds of flour, and its sacks in the air (their time runs on like the cannonballs')
+  const sacks = a.V ? a.V.map((v, i) => (i % 7 === 5 ? v + u * DT * (b.k - a.k) : v)) : [];
+  const flour: [number[], number[]] = [a.U ?? [], sacks];
+  renderer.syncFlour(flour[0], flour[1], dt);
+  film.frame(dt, tanks, bullets, mines, bonuses, flags, lobs, flour);
   updateNameTags(tanks);
   updateTeamOnline(a);
   updateReticleOnline(latest);
@@ -1247,6 +1252,15 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.knockSnowman(e[1], e[2], e[3], e[4]);
       floater(e[1] + 0.5, e[2] + 0.5, 'Pouf !', 0xbfe3ff);
       if (audible) sfx.snowHit();
+      break;
+    case 'sack': // « Le Meunier » (iteration 64): it throws a sack of flour
+      if (audible) sfx.sack();
+      break;
+    case 'flour': // the sack bursts into a cloud (1: a blast blows a cloud away)
+      renderer.flourBurst(e[1], e[2], e[3] === 1);
+      if (e[3] !== 1) floater(e[1], e[2], 'Pouf !', 0xfff6de);
+      else if (Math.random() < 0.6) floater(e[1], e[2], 'Envolée !', 0xfff6de);
+      if (audible) sfx.flour(e[3] === 1);
       break;
     case 'lob': // « Le Mortier » (iteration 34): the barrel thumps, the cannonball is on its way (its ring shows where)
       renderer.lobShot(e[6], e[1], e[2], e[3], e[4]);
@@ -3093,7 +3107,9 @@ function attractFrame(dt: number) {
   if (g.mills.length) renderer.syncMills(g.mills.map((m, i) => lerpAng(attractMillPrev[i] ?? m.a, m.a, u)), dt); // « Les moulins » (iteration 63)
   const lobs: RLob[] = g.lobs.map((l) => ({ id: l.id, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, t: l.t + u * DT, dur: l.dur }));
   renderer.syncLobs(lobs);
-  film.frame(dt, tanks, bullets, mines, bonuses, flags, lobs);
+  const flour: [number[], number[]] = [g.clouds.flatMap((c) => [c.x, c.y, c.r]), g.sacks.flatMap((k) => [k.id, k.x0, k.y0, k.x1, k.y1, k.t + u * DT, k.dur])]; // « Le Meunier » (iteration 64)
+  renderer.syncFlour(flour[0], flour[1], dt);
+  film.frame(dt, tanks, bullets, mines, bonuses, flags, lobs, flour);
   if (demoHud) updateDemoHud(g, tanks, dt);
   const ended = !!attractEnd;
   if (attractOpts.drapeau && attractCtf) {
@@ -3246,6 +3262,7 @@ function reelFrame(dt: number): number {
   renderer.syncBullets(f.bullets, f.dt);
   renderer.syncMines(f.mines);
   renderer.syncLobs(f.lobs);
+  renderer.syncFlour(f.flour?.[0] ?? [], f.flour?.[1] ?? [], f.dt);
   renderer.syncBonuses(f.bonuses);
   if (f.flags) renderer.syncFlags(f.flags);
   updateNameTags(f.tanks);
@@ -3483,6 +3500,7 @@ const BESTIARY: [TankKind, string][] = [
   ['mechanic', 'répare les épaves de ses amis, qui repartent rafistolés : abats-le en premier, ou pendant qu’il travaille'],
   ['spectre', 'ses obus traversent le premier mur qu’ils touchent : aucun abri ne tient, alors bouge, et fonce pendant qu’il recharge'],
   ['conjurer', 'd’un coup de baguette, il devient trois : deux mirages aux obus d’étoiles et un seul vrai tank ; ton tank traverse les mirages'],
+  ['miller', 'lance des sacs de farine sur ses amis à découvert : dans le nuage, plus personne ne se voit de loin ; une mine chasse la farine'],
   ['boss', 'boss : salves d’obus tout autour de lui'],
   ['drill', 'boss : creuse sous la table et jaillit sous toi'],
   ['thunder', 'boss : appelle la foudre sur ta tête'],
@@ -3560,6 +3578,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'mechanic' ? '<path d="M14 24 H34" stroke="#dfe5ea" stroke-width="4" stroke-linecap="round"/><path d="M36 19.5 a5 5 0 1 0 0 9" fill="none" stroke="#dfe5ea" stroke-width="3.4"/><rect x="5" y="19" width="7" height="10" rx="1.5" fill="#d8392f" stroke="#2a1d12" stroke-width="1"/>'
     : kind === 'spectre' ? '<path d="M15 31 V20 a9 9 0 0 1 18 0 V31 l-3 -2.5 l-3 2.5 l-3 -2.5 l-3 2.5 l-3 -2.5 Z" fill="#f4fffb" stroke="#2a1d12" stroke-width="1.1" opacity=".92"/><ellipse cx="21" cy="21" rx="1.6" ry="2.4" fill="#1d2b28"/><ellipse cx="27" cy="21" rx="1.6" ry="2.4" fill="#1d2b28"/><circle cx="24" cy="26.5" r="1.4" fill="#1d2b28"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
+    : kind === 'miller' ? '<ellipse cx="12" cy="24" rx="6" ry="7" fill="#cfae74" stroke="#2a1d12" stroke-width="1"/><path d="M10 16.5 h4" stroke="#8a6436" stroke-width="2"/><path d="M18 21 a7 6 0 0 1 14 0 Z" fill="#fffdf6" stroke="#2a1d12" stroke-width="1"/><circle cx="40" cy="12" r="4" fill="#fffdf6" opacity=".9"/><circle cx="44" cy="16" r="3.2" fill="#fffdf6" opacity=".9"/><circle cx="37" cy="16.5" r="3" fill="#fffdf6" opacity=".9"/>'
     : kind === 'conjurer' ? '<rect x="18" y="15" width="12" height="11" rx="1.5" fill="#1e1a26"/><rect x="15" y="25" width="18" height="3" rx="1.5" fill="#1e1a26"/><rect x="18" y="22" width="12" height="2.4" fill="#c9a7f2"/><path d="M33 12 L41 6" stroke="#1e1a26" stroke-width="2"/><path d="M42 2.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'watcher' ? '<path d="M24 24 L46 15 L46 33 Z" fill="#ffd648" opacity=".55"/><circle cx="24" cy="24" r="4" fill="#ffe680" stroke="#2a1d12" stroke-width="1.2"/>'
     : kind === 'steel' ? '<rect x="12" y="13" width="24" height="22" rx="4" fill="none" stroke="#dfe6ee" stroke-width="1.6" stroke-dasharray="3 2"/>'
@@ -3588,6 +3607,7 @@ function enemySheet(kind: string) {
   if (kind === 'mechanic') tags.push('Répare les épaves', 'Une fois par tank');
   if (kind === 'spectre') tags.push('Obus fantômes', 'Traverse les murs');
   if (kind === 'conjurer') tags.push('Deux mirages', 'Obus d’étoiles');
+  if (kind === 'miller') tags.push('Sacs de farine', 'Cache ses amis');
   if (kind === 'magus') tags.push('Trois mirages', 'Escamotage');
   if (kind === 'train') tags.push('Roule sur des rails', 'Chasse-pierres');
   if (kind === 'wagon') tags.push('Suit la locomotive');
@@ -4987,6 +5007,21 @@ if (params.has('demo')) {
       if (best.h.ai) best.h.ai.aim = best.ang;
       best.h.fireCd = 0;
       return g.tryFire(best.h) ? 1 : 0;
+    },
+    /** « Le Meunier » (iteration 64): every Meunier throws a sack of flour now, onto its most exposed friend (or at its own feet). */
+    flourShot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const s of g.tanks) {
+        if (!s.alive || !s.flour) continue;
+        const a = g.flourFriend(s) ?? s;
+        g.throwSack(s, a.x, a.y);
+        s.flour.warn = 0;
+        s.flour.t = 4;
+        n++;
+      }
+      return n;
     },
     /** « Le Spectre » (iteration 56): every Spectre fires now, straight through a wall, at the nearest hero hidden behind it. */
     spook() {

@@ -93,6 +93,7 @@ export type TankKind =
   | 'mechanic'
   | 'spectre'
   | 'conjurer'
+  | 'miller'
   | 'magus'
   | 'train'
   | 'wagon';
@@ -164,6 +165,10 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // vanishes in a puff of stars and reappears as three identical tanks (see mirage.ts). Two are mirages: they drive as
   // its mirror images and fire shells that burst into stars on whatever they hit. One shot dispels a mirage.
   conjurer: { speed: 1.7, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 2.4, mines: 0, skill: 2, reaction: 0.5, aimError: 0.06, label: 'Illusionniste' },
+  // iteration 64: « Le Meunier », a toy miller's tank dusted with flour, a sack on its back: when a friend of its (or
+  // itself) stands in plain view of a foe, it throws a sack of flour onto it, and the white cloud hides whoever is inside
+  // from afar, like a bank of mist (see farine.ts). A plain gun besides, slow to reload.
+  miller: { speed: 1.8, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.1, turretSpeed: 2.2, mines: 0, skill: 1, reaction: 0.6, aimError: 0.08, label: 'Meunier' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
   // drive it, never the AI (speed 0 here: nothing pushes it about either).
@@ -215,6 +220,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   mechanic: 0xb8683a,
   spectre: 0x7fd1ae,
   conjurer: 0xc9a7f2,
+  miller: 0xf0e2c0,
   magus: 0x6b46c1,
   train: 0x2f7a4d,
   wagon: 0xd9a63a,

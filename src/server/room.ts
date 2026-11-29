@@ -586,6 +586,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 56) tanks = tanks.map((t) => (t.kind === 'spectre' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 58 draw the Illusionniste as a pink tank (its mirages do not show, their shells look real)
     if (!att?.v || att.v < 58) tanks = tanks.map((t) => (t.kind === 'conjurer' ? { ...t, kind: 'pink' } : t));
+    // tabs older than iteration 64 draw the Meunier as a plain grey tank (they never see its flour)
+    if (!att?.v || att.v < 64) tanks = tanks.map((t) => (t.kind === 'miller' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 60 draw the Grand Illusionniste as a Colosse (its mirages, copies of it, too)
     if (!att?.v || att.v < 60) tanks = tanks.map((t) => (t.kind === 'magus' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 49 draw the Tortillard as a Colosse and its wagons as grey tanks (gliding round the table)
@@ -830,10 +832,10 @@ export class Room extends DurableObject<Env> {
     }
     game.step(inputs);
 
-    const T = game.netTanks(), B = game.netBullets(), M = game.netMines(), P = game.netBonuses(), F = game.netFlags(), I = game.netFrost(), L = game.netLobs(), H = game.netHunt(), N = game.netSnow(), C = game.netCrown(), O = game.netBall(), Q = game.netPetard(), R = game.netMills(), D = game.netDecoys(), E = game.events;
+    const T = game.netTanks(), B = game.netBullets(), M = game.netMines(), P = game.netBonuses(), F = game.netFlags(), I = game.netFrost(), L = game.netLobs(), H = game.netHunt(), N = game.netSnow(), C = game.netCrown(), O = game.netBall(), Q = game.netPetard(), R = game.netMills(), U = game.netClouds(), V = game.netSacks(), D = game.netDecoys(), E = game.events;
     game.events = [];
     for (const p of this.players.values()) {
-      if (p.ws) this.send(p.ws, { t: 'snap', k: game.tick, a: p.ack, T, B, M, E, P, F, I, L, H, N, C, O, D, Q, R });
+      if (p.ws) this.send(p.ws, { t: 'snap', k: game.tick, a: p.ack, T, B, M, E, P, F, I, L, H, N, C, O, D, Q, R, U, V });
     }
 
     this.phaseTimer -= DT;

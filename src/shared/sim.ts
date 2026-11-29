@@ -5,7 +5,8 @@ import {
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, millSpeed, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
-import { fogBanks, fogHides, type FogBank } from './fog';
+import { fogBanks, fogDensity, fogHides, type FogBank } from './fog';
+import { FLOUR_BLOWN, FLOUR_CAP, FLOUR_DRIFT, FLOUR_EVERY, FLOUR_FIRST, FLOUR_LIFE, FLOUR_R, FLOUR_REACH, FLOUR_WARN, cloudRadius, sackFlight, type FlourCloud, type FlourSack } from './farine';
 import { BLIZZARD_PUSH, BLIZZARD_REFILL, blizzardHides, whiteoutAt } from './blizzard';
 import { CTF_CAPTURE, CTF_GRAB, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, CTF_SAFE, type CtfFlag, type NetFlag } from './drapeau';
 import { HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, type HuntState } from './caisses';
@@ -67,7 +68,11 @@ export interface Tank {
   rail?: RailState; // « Le Tortillard » (iteration 49): the locomotive
   car?: CarState; // and each of its wagons
   conj?: ConjureState; // « L’Illusionniste » (iteration 58)
+  flour?: FlourState; // « Le Meunier » (iteration 64)
 }
+
+/** « Le Meunier » (iteration 64): seconds until its next sack, the moment it holds the sack up, where it throws it and for whom. */
+export interface FlourState { t: number; warn: number; x: number; y: number; ally: number }
 
 /**
  * The Tortillard's locomotive (iteration 49): where it is along the rails (`s`, arc length), the way it is heading
@@ -290,7 +295,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, conjurer: 5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -384,6 +389,9 @@ export class Game {
   bolts: Bolt[] = [];
   /** « Le Mortier » (iteration 34): cannonballs in the air. */
   lobs: Lob[] = [];
+  /** « Le Meunier » (iteration 64): sacks of flour in the air, and the clouds of flour hanging over the table (see farine.ts). */
+  sacks: FlourSack[] = [];
+  clouds: FlourCloud[] = [];
   /** Seconds left of the last lightning flash: the whole table is lit (the AI sees everyone, even at night). */
   flash = 0;
   /** Conveyor belts (iteration 16): one code per cell (0 none, 1 right, 2 left, 3 up, 4 down), empty when the map has none. */
@@ -512,6 +520,7 @@ export class Game {
     if (kind === 'hopper') t.hop = { t: HOP_FIRST + Math.random() * 1.5, warn: 0, air: -1, dur: 1, x0: x, y0: y, x1: x, y1: y, foe: 0 };
     if (kind === 'watcher') t.watch = { dir: Math.random() < 0.5 ? 1 : -1, flipT: WATCH_FLIP[0] + Math.random() * (WATCH_FLIP[1] - WATCH_FLIP[0]), foe: 0, lock: 0, lost: 0 };
     if (kind === 'mechanic') t.fix = { wreck: 0, t: 0, look: 0.5 };
+    if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
     if (kind === 'conjurer') t.conj = { t: CONJ_FIRST + Math.random(), warn: 0, lx: x, ly: y };
     if (kind === 'magus') t.conj = { t: MAGUS_FIRST + Math.random(), warn: 0, lx: x, ly: y }; // « Le Grand Illusionniste » (iteration 60)
     if (kind === 'train') this.putOnRail(t);
@@ -617,6 +626,7 @@ export class Game {
       if (t.build) this.updateMason(t);
       if (t.mag) this.updateMagnet(t);
       if (t.mortar) this.updateMortar(t);
+      if (t.flour) this.updateMiller(t);
       if (t.hop && this.updateHop(t)) continue; // crouching on its springs, or just leapt (iteration 41)
       t.slid = false;
       if (t.watch) { // « Le Veilleur » (iteration 47): its beam does all its thinking, it never drives
@@ -656,6 +666,7 @@ export class Game {
     if (this.lampOut.size) this.stepLamps(DT);
     this.stepMines(DT);
     if (this.lobs.length) this.stepLobs(DT);
+    if (this.sacks.length || this.clouds.length) this.stepFlour(DT);
     if (this.storm || this.bolts.length || this.flash > 0) this.stepStorm(DT);
     if (this.bonusOn) this.stepBonuses(DT);
     if (this.flags) this.stepFlags(DT);
@@ -1536,6 +1547,7 @@ export class Game {
   strike(bo: Bolt) {
     this.events.push(['bolt', bo.x, bo.y]);
     this.flash = BOLT_FLASH;
+    if (this.clouds.length) this.blowFlour(bo.x, bo.y, BOLT_R); // the flour of the Meunier is blown away (iteration 64)
     for (const t of this.tanks) {
       // a tank hiding in a tunnel is under a roof (iteration 13); the Grondeur's lightning rod takes the hit for it (iteration 18)
       if (t.alive && !this.inTunnel(t) && t.kind !== 'thunder' && Math.hypot(t.x - bo.x, t.y - bo.y) < BOLT_R + t.r * 0.4) this.killTank(t, undefined, KO_BOLT);
@@ -2336,6 +2348,7 @@ export class Game {
     if (d > WATCH_RANGE + r) return false;
     if (d > 0.3 && Math.abs(angDiff(t.turret, Math.atan2(dy, dx))) > WATCH_HALF + Math.asin(Math.min(1, r / d))) return false;
     if (this.fogNow.length && fogHides(this.fogNow, x, y, t.x, t.y, r)) return false;
+    if (this.clouds.length && fogHides(this.clouds, x, y, t.x, t.y, r)) return false; // nor through the flour (iteration 64)
     if (this.whiteout > 0 && blizzardHides(this.whiteout, x, y, t.x, t.y, r)) return false; // nor through a squall (iteration 54)
     return this.lineClear(t.x, t.y, x, y);
   }
@@ -2465,6 +2478,7 @@ export class Game {
     }
     if (this.frost.size) this.meltFrost(x, y, R);
     if (this.snowy) this.clearSnow(x, y, R);
+    if (this.clouds.length) this.blowFlour(x, y, R);
     for (let cy = Math.floor(y - 2); cy <= Math.floor(y + 2); cy++) {
       for (let cx = Math.floor(x - 2); cx <= Math.floor(x + 2); cx++) {
         if (!isFragile(tileAt(this.tiles, cx, cy))) continue; // cork, and snowmen (iteration 53)
@@ -2526,6 +2540,121 @@ export class Game {
   netLobs(): number[][] | undefined {
     if (!this.lobs.length) return undefined;
     return this.lobs.map((lb) => [lb.id, lb.x0, lb.y0, lb.x1, lb.y1, r2(lb.t), lb.dur]);
+  }
+
+  // -------------------------------------------------------------- « Le Meunier » (iteration 64)
+
+  /**
+   * Every few seconds the Meunier looks for a friend of its (or itself) within FLOUR_REACH that a foe has in plain view,
+   * the most threatened first, holds its sack up for FLOUR_WARN (still tracking that friend), then throws it there.
+   */
+  updateMiller(t: Tank) {
+    const st = t.flour!;
+    if (st.warn > 0) {
+      st.warn -= DT;
+      const a = this.tankById(st.ally);
+      if (a && a.alive && Math.hypot(a.x - t.x, a.y - t.y) <= FLOUR_REACH) { st.x = a.x; st.y = a.y; }
+      if (Math.hypot(st.x - t.x, st.y - t.y) > 0.3) t.turret = rotateToward(t.turret, Math.atan2(st.y - t.y, st.x - t.x), 6 * DT);
+      if (st.warn <= 0) this.throwSack(t, st.x, st.y);
+      return;
+    }
+    st.t -= DT;
+    if (st.t > 0) return;
+    st.t = 0.5; // nobody to cover right now: look again shortly
+    const a = this.flourFriend(t);
+    if (!a) return;
+    st.ally = a.id; st.x = a.x; st.y = a.y;
+    st.warn = FLOUR_WARN;
+    const [lo, hi] = FLOUR_EVERY;
+    st.t = lo + Math.random() * (hi - lo);
+    if (t.ai) { t.ai.path = []; t.ai.dodgeT = 0; }
+  }
+
+  /** The friend the Meunier would cover next: in reach, not hidden yet, seen by a foe in a clear line (the nearest foe counts most). */
+  flourFriend(t: Tank): Tank | undefined {
+    let best: Tank | undefined, bs = Infinity;
+    for (const a of this.tanks) {
+      if (!a.alive || a.team !== t.team || under(a)) continue;
+      const d = Math.hypot(a.x - t.x, a.y - t.y);
+      if (d > FLOUR_REACH) continue;
+      if (this.clouds.length && fogDensity(this.clouds, a.x, a.y) >= 0.6) continue; // hidden already
+      if (this.sacks.some((s) => Math.hypot(s.x1 - a.x, s.y1 - a.y) < 1.5)) continue; // a sack is on its way
+      let fd = Infinity;
+      for (const o of this.tanks) {
+        if (!o.alive || o.team === t.team || under(o)) continue;
+        const od = Math.hypot(o.x - a.x, o.y - a.y);
+        if (od > 13 || od >= fd) continue;
+        if (!this.canSee(o, a) || !this.lineClear(o.x, o.y, a.x, a.y)) continue;
+        fd = od;
+      }
+      if (fd === Infinity) continue;
+      const score = fd + d * 0.3;
+      if (score < bs) { bs = score; best = a; }
+    }
+    return best;
+  }
+
+  /** Throw a sack of flour from the Meunier to (x, y). */
+  throwSack(t: Tank, x: number, y: number): FlourSack {
+    x = r2(Math.max(0.6, Math.min(W - 0.6, x)));
+    y = r2(Math.max(0.6, Math.min(H - 0.6, y)));
+    const dur = sackFlight(Math.hypot(x - t.x, y - t.y));
+    const s: FlourSack = { id: this.nextId++, owner: t.id, x0: r2(t.x), y0: r2(t.y), x1: x, y1: y, t: 0, dur };
+    this.sacks.push(s);
+    this.events.push(['sack', s.x0, s.y0, x, y, dur, t.id]);
+    return s;
+  }
+
+  /** Sacks fly and burst, clouds drift with the wind and thin out. */
+  stepFlour(dt: number) {
+    for (const s of this.sacks) {
+      s.t += dt;
+      if (s.t >= s.dur) this.burstSack(s.x1, s.y1);
+    }
+    if (this.sacks.length) this.sacks = this.sacks.filter((s) => s.t < s.dur);
+    const wx = this.wind !== undefined ? this.gust[0] * FLOUR_DRIFT * dt : 0, wy = this.wind !== undefined ? this.gust[1] * FLOUR_DRIFT * dt : 0;
+    for (const c of this.clouds) {
+      c.life -= dt;
+      c.x = Math.max(0.4, Math.min(W - 0.4, c.x + wx));
+      c.y = Math.max(0.4, Math.min(H - 0.4, c.y + wy));
+      c.r = cloudRadius(c.life);
+    }
+    if (this.clouds.some((c) => c.life <= 0)) this.clouds = this.clouds.filter((c) => c.life > 0);
+  }
+
+  /** A sack bursts into a cloud of flour (the oldest cloud goes when there are too many). */
+  burstSack(x: number, y: number): FlourCloud {
+    const c: FlourCloud = { x, y, r: FLOUR_R, life: FLOUR_LIFE };
+    this.clouds.push(c);
+    if (this.clouds.length > FLOUR_CAP) this.clouds.shift();
+    this.events.push(['flour', x, y, 0]);
+    return c;
+  }
+
+  /** A blast (mine, cannonball, lightning) blows away the clouds it reaches: they vanish in a puff. */
+  blowFlour(x: number, y: number, R: number) {
+    for (const c of this.clouds) {
+      if (c.life <= FLOUR_BLOWN || Math.hypot(c.x - x, c.y - y) > R + c.r * 0.6) continue;
+      c.life = FLOUR_BLOWN;
+      c.r = cloudRadius(c.life);
+      this.events.push(['flour', r2(c.x), r2(c.y), 1]);
+    }
+  }
+
+  /** The clouds for the snapshot, flat [x, y, radius…] (undefined without any: older tabs never see the field). */
+  netClouds(): number[] | undefined {
+    if (!this.clouds.length) return undefined;
+    const out: number[] = [];
+    for (const c of this.clouds) out.push(r2(c.x), r2(c.y), r2(c.r));
+    return out;
+  }
+
+  /** The sacks in the air for the snapshot, flat [id, x0, y0, x1, y1, seconds in the air, flight time…]. */
+  netSacks(): number[] | undefined {
+    if (!this.sacks.length) return undefined;
+    const out: number[] = [];
+    for (const s of this.sacks) out.push(s.id, s.x0, s.y0, s.x1, s.y1, r2(s.t), s.dur);
+    return out;
   }
 
   // -------------------------------------------------------------- the Aimant (iteration 27)
@@ -3233,6 +3362,7 @@ export class Game {
     for (const d of this.decoys) if (d.life > 0 && Math.hypot(d.x - m.x, d.y - m.y) < R + TANK_R * 0.4) this.poofDecoy(d);
     if (this.ball) this.blastBall(m.x, m.y, R, m.by ?? m.owner);
     if (this.frost.size) this.meltFrost(m.x, m.y, R); // the blast melts the Givré's frost (iteration 31)
+    if (this.clouds.length) this.blowFlour(m.x, m.y, R); // and blows the flour away (iteration 64)
     if (this.snowy) this.clearSnow(m.x, m.y, R); // and blows the snow away (iteration 42)
     for (const o of this.mines) {
       if (!o.dead && o !== m && Math.hypot(o.x - m.x, o.y - m.y) < R + 0.3) {
@@ -3473,7 +3603,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
   /**
@@ -3570,6 +3700,8 @@ export class Game {
     if (this.inTunnel(o) && (o.x - t.x) ** 2 + (o.y - t.y) ** 2 > TUNNEL_SIGHT * TUNNEL_SIGHT) return false;
     // lost in a bank of mist (iteration 26), unless close by, or its muzzle flash (or a lightning flash) just gave it away
     if (this.fogNow.length && o.reveal <= 0 && this.flash <= 0 && fogHides(this.fogNow, o.x, o.y, t.x, t.y, o.r)) return false;
+    // lost in a cloud of the Meunier's flour (iteration 64): just like the mist
+    if (this.clouds.length && o.reveal <= 0 && this.flash <= 0 && fogHides(this.clouds, o.x, o.y, t.x, t.y, o.r)) return false;
     // lost in a squall of snow (iteration 54): nobody sees far, unless a muzzle flash (or lightning) gives it away
     if (this.whiteout > 0 && o.reveal <= 0 && this.flash <= 0 && blizzardHides(this.whiteout, o.x, o.y, t.x, t.y, o.r)) return false;
     if (!this.night || o.reveal > 0 || this.flash > 0) return true;
@@ -3608,6 +3740,7 @@ export class Game {
     // the boss holds still (and holds its fire) while its volley charges
     if (t.boss && t.boss.warn > 0) { if (t.kind !== 'bombard') t.turret += DT * 2.5; return; }
     if (t.mortar && t.mortar.warn > 0) return; // the Mortier holds still while it aims (updateMortar turns its barrel)
+    if (t.flour && t.flour.warn > 0) return; // and the Meunier while it raises its sack (iteration 64)
 
     // « Détonateur » (iteration 52): a foe on one of its remote mines, nobody friendly near: boom
     if (this.remoteWorth(t) && t.mineCd <= 0) this.detonate(t);

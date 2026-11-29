@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 49, arms: ['canon', 'ricochet'], hud: true, seconds: 22, millShots: [2.5, 6, 9.5, 13, 16.5], caption: 'Itération 63 : les moulins', sub: 'Leurs ailes tournent au-dessus de la table et renvoient les obus qu’elles touchent' },
-  { mission: 78, arms: ['fusee', 'canon'], hud: true, seconds: 20, millShots: [2.5, 6.5, 10.5, 14.5], caption: 'Les moulins à vent', sub: 'Dans les rafales, les ailes s’emballent ; un « Clac ! » les fait tourner à l’envers' },
-  { manual: [8, ['terrain']], seconds: 8, caption: 'Nouveau sur la table', sub: 'Au manuel, et en pinceau dans l’atelier' },
-  { atelier: 8, atelierMission: 78, seconds: 8, caption: 'Dans l’atelier', sub: 'Plante tes propres moulins, avec ou sans vent' },
+  { mission: 79, arms: ['canon', 'ricochet'], hud: true, seconds: 24, flourShots: [2.5, 8, 13.5, 19], newcomers: [[1.2, ['miller']]], caption: 'Itération 64 : le Meunier', sub: 'Il lance des sacs de farine sur ses amis à découvert : dans le nuage blanc, plus personne ne se voit de loin' },
+  { mission: 83, arms: ['fusee', 'canon'], hud: true, seconds: 20, flourShots: [2, 6.5, 11, 15.5], caption: 'Le fournil', sub: 'Trois Meuniers, des fours en liège… et le vent emporte la farine' },
+  { manual: [8, ['bestiaire'], 'miller'], seconds: 8, caption: 'Une nouvelle fiche au bestiaire', sub: 'Le souffle d’une mine chasse la farine' },
+  { atelier: 8, atelierMission: 83, seconds: 8, caption: 'Dans l’atelier', sub: 'Un pinceau « Meunier » pour tes propres missions' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -121,6 +121,7 @@ try {
       for (const s of shot.ghostShots ?? []) setTimeout(() => d.ghostShot?.(), s * 1000); // « Passe-muraille » (iteration 52): a shell through a wall
       for (const s of shot.remoteTraps ?? []) setTimeout(() => d.remoteTrap?.(), s * 1000); // « Détonateur » (iteration 52): a remote mine on an enemy's way
       for (const s of shot.squalls ?? []) setTimeout(() => d.squall?.(), s * 1000); // « Le blizzard » (iteration 54): the next squall rises within two seconds
+      for (const s of shot.flourShots ?? []) setTimeout(() => d.flourShot?.(), s * 1000); // « Le Meunier » (iteration 64): every Meunier throws a sack of flour
       for (const s of shot.millShots ?? []) setTimeout(() => d.millShot?.(), s * 1000); // « Les moulins » (iteration 63): a hero fires into the sails
       for (const s of shot.lampShots ?? []) setTimeout(() => d.lampShot?.(), s * 1000); // « Les réverbères » (iteration 62): a hero shoots a lamp's globe out
       for (const s of shot.snowShots ?? []) setTimeout(() => d.snowShot?.(), s * 1000); // « Les bonshommes de neige » (iteration 53): a shell into a snowman

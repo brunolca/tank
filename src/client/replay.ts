@@ -6,7 +6,7 @@ import type { GameEvent } from '../shared/protocol';
 import { KO_BOLT, KO_DRILL, KO_FALL, KO_GHOST, KO_LOB, KO_MILL, KO_MINE, KO_MIRROR, KO_PETARD, KO_QUICK, KO_SAND, KO_SNOW, KO_TRAIN } from '../shared/constants';
 import type { RBonus, RBullet, RFlag, RLob, RMine, RTank } from './render';
 
-export interface FilmFrame { dt: number; tanks: RTank[]; bullets: RBullet[]; mines: RMine[]; bonuses: RBonus[]; flags?: RFlag[]; lobs?: RLob[]; events: GameEvent[] } // lobs: the Mortier's cannonballs (iteration 34)
+export interface FilmFrame { dt: number; tanks: RTank[]; bullets: RBullet[]; mines: RMine[]; bonuses: RBonus[]; flags?: RFlag[]; lobs?: RLob[]; flour?: [number[], number[]]; events: GameEvent[] } // flour: « Le Meunier » (iteration 64), its clouds and sacks // lobs: the Mortier's cannonballs (iteration 34)
 
 /** Seconds of play kept on film. */
 const KEEP = 5;
@@ -15,7 +15,7 @@ const BEFORE = 1.5;
 const AFTER = 0.75;
 
 /** Events played again in the replay: only what is drawn (no map change, no crate drop, no bubble, no toast). */
-export const REPLAYED = new Set(['shot', 'bounce', 'pop', 'boom', 'mboom', 'shield', 'hurt', 'deflect', 'catch', 'unload', 'volley', 'warp', 'bolt', 'erupt', 'bridge', 'land', 'hop', 'hopLand', 'mineSet', 'bonus', 'freeze', 'flag', 'conjure', 'poof']);
+export const REPLAYED = new Set(['shot', 'bounce', 'pop', 'boom', 'mboom', 'shield', 'hurt', 'deflect', 'catch', 'unload', 'volley', 'warp', 'bolt', 'erupt', 'bridge', 'land', 'hop', 'hopLand', 'mineSet', 'bonus', 'freeze', 'flag', 'conjure', 'poof', 'flour']);
 
 export class Film {
   private frames: FilmFrame[] = [];
@@ -24,9 +24,9 @@ export class Film {
 
   event(e: GameEvent) { this.pending.push(e); }
 
-  frame(dt: number, tanks: RTank[], bullets: RBullet[], mines: RMine[], bonuses: RBonus[], flags?: RFlag[], lobs?: RLob[]) {
+  frame(dt: number, tanks: RTank[], bullets: RBullet[], mines: RMine[], bonuses: RBonus[], flags?: RFlag[], lobs?: RLob[], flour?: [number[], number[]]) {
     if (!(dt > 0)) dt = 1 / 60;
-    this.frames.push({ dt, tanks, bullets, mines, bonuses, flags, lobs: lobs?.length ? lobs : undefined, events: this.pending });
+    this.frames.push({ dt, tanks, bullets, mines, bonuses, flags, lobs: lobs?.length ? lobs : undefined, flour: flour && (flour[0].length || flour[1].length) ? flour : undefined, events: this.pending });
     this.pending = [];
     this.span += dt;
     while (this.frames.length > 2 && this.span - this.frames[0].dt > KEEP) this.span -= this.frames.shift()!.dt;
@@ -95,7 +95,7 @@ export class Reel {
   get done() { return this.t >= this.end; }
 
   /** Moves the film on by `realDt` real seconds: the events of the frames passed, and the picture to draw now. */
-  step(realDt: number): { events: GameEvent[]; tanks: RTank[]; bullets: RBullet[]; mines: RMine[]; bonuses: RBonus[]; flags?: RFlag[]; lobs: RLob[]; dt: number } {
+  step(realDt: number): { events: GameEvent[]; tanks: RTank[]; bullets: RBullet[]; mines: RMine[]; bonuses: RBonus[]; flags?: RFlag[]; lobs: RLob[]; flour?: [number[], number[]]; dt: number } {
     const sp = this.speed();
     this.t = Math.min(this.end, this.t + realDt * sp);
     const events: GameEvent[] = [];
@@ -116,7 +116,7 @@ export class Reel {
     });
     // a cannonball in the air (iteration 34): its flight time runs on between two frames
     const lobs = (a.lobs ?? []).map((la) => ({ ...la, t: la.t + u * a.dt }));
-    return { events, tanks, bullets, mines: a.mines, bonuses: a.bonuses, flags: a.flags, lobs, dt: realDt * sp };
+    return { events, tanks, bullets, mines: a.mines, bonuses: a.bonuses, flags: a.flags, lobs, flour: a.flour, dt: realDt * sp };
   }
 }
 

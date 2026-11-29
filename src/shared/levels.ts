@@ -20,9 +20,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         Y « Les moulins » (iteration 63): a windmill; its tower stops tanks and shells, its sails turn above the table and
 //           stop the shells they meet (see moulin.ts)
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller',
 };
 
 export interface LevelDef {
@@ -561,6 +561,55 @@ export const EXTRA_LEVELS: Record<number, LevelDef> = {
       '....#.........#....M..',
       '....#.........#....v..',
       '....#..............s..',
+      '......................',
+    ],
+  },
+  // iteration 64: « Le Meunier ». A flour mill in the wind: two windmills, sheds of cork and two Meuniers who throw their
+  // sacks onto any friend left in view. The wind carries the clouds off toward the right: wait for them to drift away
+  79: {
+    name: 'La minoterie',
+    wind: 0,
+    map: [
+      '......................',
+      '..1.......#.....a.....',
+      '..........#...........',
+      '..2.......#.....F...g.',
+      '......................',
+      '....oo..........##....',
+      '....oo....Y.....##....',
+      '......................',
+      '..................F...',
+      '......................',
+      '....##..........oo..p.',
+      '....##....Y.....oo....',
+      '......................',
+      '..........#...........',
+      '.....y....#...........',
+      '..........#.....M.....',
+      '......................',
+    ],
+  },
+  // iteration 64: the bakehouse. Four ovens of cork, a tall kneading table, three Meuniers, a Rempart and a Mécano: the
+  // clouds pile up, so blow them away with a mine… or slip into them yourself
+  83: {
+    name: 'Le fournil',
+    map: [
+      '......................',
+      '..1....ooo....ooo.....',
+      '.......o.o....o.o..F..',
+      '..2....ooo....ooo.....',
+      '......................',
+      '...........HH.....r...',
+      '...##......HH.........',
+      '...##.................',
+      '......F......##.......',
+      '.............##...R...',
+      '......................',
+      '.......ooo....ooo.....',
+      '.......o.o....o.o..k..',
+      '.......ooo....ooo.....',
+      '....................F.',
+      '......................',
       '......................',
     ],
   },
@@ -2062,6 +2111,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 77 && enemies.length >= 2) {
       const ri = rng(mission * 6151 + 109);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'violet' || e.kind === 'green') && ri() < 0.15) { e.kind = 'conjurer'; break; }
+    }
+    // the Meunier (iteration 64) covers its friends from the 84th: one more stream, at most one of them, in place of a plain tank
+    if (opt.seed === undefined && mission > 83 && enemies.length >= 3) {
+      const rf = rng(mission * 7369 + 113);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'green') && rf() < 0.15) { e.kind = 'miller'; break; }
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {

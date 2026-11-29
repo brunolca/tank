@@ -182,6 +182,20 @@ export const sfx = {
     tone(t + 0.04, 0.3, f * 2.01, f * 2.01, 0.025, 'sine');
     noise(t, 0.04, 7000, 2, 0.06, 'highpass');
   },
+  /** « Le Meunier » (iteration 64): a sack of flour swishes through the air. */
+  sack() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.28, 500, 1.5, 0.07, 'bandpass', 1500);
+    tone(t, 0.12, 190, 120, 0.04, 'triangle');
+  },
+  /** The sack bursts into a cloud, a soft « pouf » of flour (blown: a blast scatters a cloud, a breathier gust). */
+  flour(blown = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, blown ? 0.35 : 0.5, blown ? 1400 : 700, 0.8, blown ? 0.1 : 0.16, 'lowpass', blown ? 300 : 200);
+    if (!blown) tone(t, 0.1, 140, 70, 0.08, 'sine');
+  },
   /** « Les moulins » (iteration 63): a sail bats a shell away, a hollow wooden « tac » and the flap of the cloth. */
   sail() {
     if (!ctx) return;

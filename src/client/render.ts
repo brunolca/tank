@@ -7,6 +7,7 @@ import { MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
 import { LAMP_R, isLamp, GATE_COLORS, gateColor, gateUp, isDrawbridge, isGate, isMirror, isSnowman, mirrorOf, reverseBelts } from '../shared/constants';
 import { gustAt, windAngle } from '../shared/wind';
 import { FOG_BANKS, FOG_HIDE, FOG_SIGHT, fogBanks, fogDensity, type FogBank } from '../shared/fog';
+import { FLOUR_R } from '../shared/farine';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
 import { CTF_RETURN, TEAM_COLORS } from '../shared/drapeau';
@@ -223,6 +224,7 @@ interface TankView {
   hat?: THREE.Group; // « L’Illusionniste » (iteration 58): its top hat (it jumps off the turret for a trick), and its wand
   wand?: THREE.Group;
   decoy?: boolean; // one of its mirages: drawn exactly like it (removed as soon as the snapshots drop it)
+  flourSack?: THREE.Group; // « Le Meunier » (iteration 64): the sack on its back deck (it rises when it is about to throw one)
   spanner?: THREE.Group; // « Le Mécano » (iteration 51): the big spanner on its turret (it turns while it works)
   patch?: THREE.Group; // a tank put back together by a Mécano: two crossed strips of plaster on its hull
   fixing?: boolean; // its wreck is being repaired right now (drawn half sunk and tilted, rising as the work goes on)
@@ -822,6 +824,24 @@ const magusGeo = {
   star: starGeo(0.045, 0.02),
   tall: new THREE.CylinderGeometry(0.13, 0.145, 0.34, 18),
 };
+// « Le Meunier » (iteration 64): a burlap sack of flour tied on its back deck, a floppy white miller's cap on the
+// turret; the sacks it throws; and its clouds of flour, a heap of white puffs that hide what is inside
+const millerGeo = {
+  sack: new THREE.SphereGeometry(0.15, 12, 10).scale(1, 1.15, 1.25),
+  knot: new THREE.CylinderGeometry(0.035, 0.06, 0.07, 8),
+  cap: new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.15, 0.75, 1.15),
+  band: new THREE.CylinderGeometry(0.155, 0.16, 0.04, 16),
+  flying: new THREE.SphereGeometry(0.13, 10, 8).scale(1, 1.1, 1.3),
+  puff: new THREE.IcosahedronGeometry(1, 1),
+};
+const burlapMat = new THREE.MeshStandardMaterial({ color: 0xcfae74, roughness: 0.95 });
+const twineMat = new THREE.MeshStandardMaterial({ color: 0x8a6436, roughness: 0.9 });
+const millerCapMat = new THREE.MeshStandardMaterial({ color: 0xfffdf6, roughness: 0.8 });
+/** The heap of puffs of one cloud of flour, for a cloud of radius FLOUR_R: [x, y, z, radius] around its centre. */
+const FLOUR_PUFFS: [number, number, number, number][] = [
+  [0, 0.75, 0, 1.0], [0.95, 0.6, 0.25, 0.78], [-0.85, 0.62, 0.45, 0.8], [0.3, 0.6, -0.95, 0.76], [-0.45, 0.58, -0.8, 0.72],
+  [0.7, 0.55, 0.95, 0.62], [-1.25, 0.5, -0.2, 0.6], [1.3, 0.5, -0.55, 0.58], [0.05, 1.15, 0.2, 0.62], [-0.2, 0.5, 1.25, 0.58],
+];
 const capeMat = new THREE.MeshStandardMaterial({ color: 0x2c1d4a, roughness: 0.7, side: THREE.DoubleSide });
 const doveGeo = {
   body: new THREE.SphereGeometry(0.07, 10, 8).scale(1.6, 0.85, 0.85),
@@ -1487,6 +1507,27 @@ function buildTank(info: TankInfo): TankView {
     turret.add(wand);
     view.hat = hat;
     view.wand = wand;
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'miller') {
+    // the sack of flour on the back deck, tied with twine, and a floppy white cap on the turret
+    const sack = new THREE.Group();
+    const bag = new THREE.Mesh(millerGeo.sack, burlapMat);
+    const knot = new THREE.Mesh(millerGeo.knot, twineMat);
+    knot.position.y = 0.17;
+    sack.add(bag, knot);
+    sack.position.set(-0.3, 0.47, 0);
+    sack.rotation.z = 0.25;
+    hull.add(sack);
+    view.flourSack = sack;
+    const capG = new THREE.Group();
+    const top = new THREE.Mesh(millerGeo.cap, millerCapMat);
+    top.position.set(-0.02, 0.0, 0);
+    const band = new THREE.Mesh(millerGeo.band, millerCapMat);
+    capG.add(top, band);
+    capG.position.set(-0.04, 0.15, 0);
+    capG.rotation.z = 0.18;
+    turret.add(capG);
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'mechanic') {
@@ -2330,6 +2371,7 @@ export class Renderer {
     for (const m of this.mines.values()) { this.scene.remove(m); if (m.userData.ring) this.scene.remove(m.userData.ring); }
     this.mines.clear();
     this.syncLobs([]);
+    this.syncFlour([], [], 1);
     for (const c of this.crates.values()) this.removeCrate(c);
     this.crates.clear();
     for (const p of this.portals) {
@@ -2723,6 +2765,11 @@ export class Renderer {
     if (this.blizzOn && this.whiteNow >= BLIZZARD_HIDE) {
       const rb = BLIZZARD_SIGHT + v.scale * TANK_R;
       if (!this.fogSeers.some((s) => (s.x - t.x) ** 2 + (s.y - t.y) ** 2 < rb * rb)) return true;
+    }
+    // in a cloud of the Meunier's flour (iteration 64): just like in a bank of mist
+    if (this.flourNow.length && fogDensity(this.flourNow, t.x, t.y) >= FOG_HIDE) {
+      const rf = FOG_SIGHT + v.scale * TANK_R;
+      if (!this.fogSeers.some((s) => (s.x - t.x) ** 2 + (s.y - t.y) ** 2 < rf * rf)) return true;
     }
     if (this.fogSeed === undefined) return false;
     const r = FOG_SIGHT + v.scale * TANK_R;
@@ -4201,7 +4248,7 @@ export class Renderer {
 
   syncTanks(list: RTank[], myId: number, dt: number) {
     this.fogSeers.length = 0;
-    if (this.fogSeed !== undefined || this.blizzOn) {
+    if (this.fogSeed !== undefined || this.blizzOn || this.flourNow.length) {
       if (this.fogSeed !== undefined) fogBanks(this.fogSeed, this.fogTick, this.fogNow);
       this.whiteNow = this.blizzOn ? whiteoutAt(this.windTick) : 0;
       for (const t of list) if (t.alive && (t.id === myId || this.fogAlly?.(t.id)) && this.fogSeers.length < 4) this.fogSeers.push({ x: t.x, y: t.y });
@@ -4240,6 +4287,7 @@ export class Renderer {
       if (!v.patch && (t.fx ?? 0) & FLAG_PATCHED) this.addPatch(v);
       if (v.spanner) this.tankMechanic(v, t, dt, visible);
       if (v.sheet) this.tankSpectre(v, t, dt, visible);
+      if (v.flourSack) this.tankMiller(v, t, dt, visible);
       if (v.wand) this.tankConjurer(v, t, dt, visible);
       v.root.position.set(t.x, 0, t.y);
       if (this.quickCells.size) this.tankSink(v, t, dt, visible);
@@ -5420,6 +5468,137 @@ export class Renderer {
       (v.ring.material as THREE.Material).dispose();
       (v.core.material as THREE.Material).dispose();
       this.lobs.delete(id);
+    }
+  }
+
+  // ---------------------------------------------------------------- « Le Meunier » (iteration 64)
+
+  /** The clouds of flour this frame (as banks of mist: who is inside is hidden from afar), for lostInFog. */
+  private flourNow: FogBank[] = [];
+  private flourViews: { x: number; y: number; r: number; grow: number; gone: number; root: THREE.Group; mat: THREE.MeshLambertMaterial; spin: number }[] = [];
+  private sackViews = new Map<number, { bag: THREE.Mesh; shadow: THREE.Mesh; dustT: number }>();
+
+  /** The Meunier: the sack on its back sways as it drives, and lifts, trembling, while it is about to throw one. */
+  private tankMiller(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const s = v.flourSack!, charging = !!((t.fx ?? 0) & FLAG_CHARGING);
+    const lift = (s.userData.lift = (s.userData.lift ?? 0) + ((charging ? 1 : 0) - (s.userData.lift ?? 0)) * Math.min(1, dt * 10));
+    s.position.y = 0.47 + lift * 0.28;
+    s.position.x = -0.3 + lift * 0.12;
+    s.rotation.z = 0.25 - lift * 0.6 + Math.sin(this.time * (charging ? 30 : 5)) * (charging ? 0.08 : 0.04);
+    // a little flour dust puffs off it now and then
+    if (visible && Math.random() < (charging ? 18 : 2.5) * dt) {
+      this.smoke.emit({ x: t.x - Math.cos(t.body) * 0.3, y: 0.6 + lift * 0.3, z: t.y - Math.sin(t.body) * 0.3, vx: (Math.random() - 0.5) * 0.4, vy: 0.25, vz: (Math.random() - 0.5) * 0.4, life: 0.8, s0: 0.05, s1: 0.16, c0: 0xffffff, c1: 0xf4ecd8, drag: 2 });
+    }
+  }
+
+  /**
+   * The clouds of flour (flat [x, y, radius…], from the snapshot) and the sacks in the air (flat [id, x0, y0, x1, y1,
+   * seconds in the air, flight time…]). A cloud is a heap of white puffs that swell and churn; it grows out of its sack,
+   * drifts with the wind, thins out and vanishes. It turns see-through over your own tank (and your teammates').
+   */
+  syncFlour(clouds: number[], sacks: number[], dt: number) {
+    const fresh: FogBank[] = [];
+    for (let i = 0; i + 2 < clouds.length; i += 3) fresh.push({ x: clouds[i], y: clouds[i + 1], r: clouds[i + 2] });
+    this.flourNow = fresh;
+    const taken = new Set<number>();
+    for (const c of fresh) {
+      let best = -1, bd = 1.4;
+      this.flourViews.forEach((fv, k) => {
+        if (taken.has(k) || fv.gone > 0) return;
+        const d = Math.hypot(fv.x - c.x, fv.y - c.y);
+        if (d < bd) { bd = d; best = k; }
+      });
+      if (best < 0) {
+        const root = new THREE.Group();
+        const mat = new THREE.MeshLambertMaterial({ color: 0xfbf8ef, transparent: true, opacity: 0.9, depthWrite: false });
+        for (const [x, y, z, r] of FLOUR_PUFFS) {
+          const m = new THREE.Mesh(millerGeo.puff, mat);
+          m.position.set(x, y, z);
+          m.scale.setScalar(r);
+          m.userData.base = [x, y, z, r, Math.random() * 6.28];
+          root.add(m);
+        }
+        root.renderOrder = 5;
+        root.position.set(c.x, 0, c.y);
+        this.scene.add(root);
+        this.flourViews.push({ x: c.x, y: c.y, r: c.r, grow: 0, gone: 0, root, mat, spin: (Math.random() - 0.5) * 0.3 });
+        best = this.flourViews.length - 1;
+      }
+      taken.add(best);
+      const fv = this.flourViews[best];
+      fv.x = c.x; fv.y = c.y; fv.r = c.r;
+    }
+    const keep: typeof this.flourViews = [];
+    this.flourViews.forEach((fv, k) => {
+      if (!taken.has(k)) fv.gone += dt;
+      if (fv.gone > 0.45) { this.scene.remove(fv.root); fv.mat.dispose(); return; }
+      keep.push(fv);
+      fv.grow = Math.min(1, fv.grow + dt * 4);
+      const k0 = fv.r / FLOUR_R;
+      const g = (0.35 + 0.65 * (1 - (1 - fv.grow) ** 3)) * k0 * (1 - fv.gone / 0.45) * (FLOUR_R / 2.1);
+      fv.root.position.x += (fv.x - fv.root.position.x) * Math.min(1, dt * 8);
+      fv.root.position.z += (fv.y - fv.root.position.z) * Math.min(1, dt * 8);
+      fv.root.scale.set(Math.max(0.001, g), Math.max(0.001, g * 0.62), Math.max(0.001, g));
+      fv.root.rotation.y += fv.spin * dt;
+      for (const m of fv.root.children) {
+        const [x, y, z, r, ph] = m.userData.base as number[];
+        const w = Math.sin(this.time * 1.3 + ph);
+        m.position.set(x + Math.cos(this.time * 0.7 + ph) * 0.06, y + w * 0.05, z + Math.sin(this.time * 0.8 + ph) * 0.06);
+        m.scale.setScalar(r * (1 + w * 0.05));
+      }
+      // see-through over our own tanks: we always see where we are
+      const inside = this.fogSeers.some((s) => Math.hypot(s.x - fv.x, s.y - fv.y) < fv.r * 0.9);
+      const target = (inside ? 0.42 : 0.9) * (1 - fv.gone / 0.45);
+      fv.mat.opacity += (target - fv.mat.opacity) * Math.min(1, dt * 6);
+      fv.mat.color.setHex(this.night > 0.5 ? 0xb9bccb : 0xfbf8ef);
+    });
+    this.flourViews = keep;
+    // the sacks: a high little arc, spilling a trail of flour, its shadow growing on the floor
+    const seen = new Set<number>();
+    for (let i = 0; i + 6 < sacks.length; i += 7) {
+      const id = sacks[i], x0 = sacks[i + 1], y0 = sacks[i + 2], x1 = sacks[i + 3], y1 = sacks[i + 4], tt = sacks[i + 5], dur = sacks[i + 6];
+      seen.add(id);
+      let sv = this.sackViews.get(id);
+      if (!sv) {
+        const bag = new THREE.Mesh(millerGeo.flying, burlapMat);
+        bag.castShadow = true;
+        const shadow = new THREE.Mesh(geo.disc, lobShadowMat.clone());
+        shadow.rotation.x = -Math.PI / 2;
+        this.scene.add(bag, shadow);
+        sv = { bag, shadow, dustT: 0 };
+        this.sackViews.set(id, sv);
+      }
+      const u = Math.min(1, Math.max(0, tt / Math.max(0.05, dur)));
+      const d = Math.hypot(x1 - x0, y1 - y0);
+      const peak = 0.9 + d * 0.15;
+      const x = x0 + (x1 - x0) * u, z = y0 + (y1 - y0) * u;
+      const h = 0.7 * (1 - u) + 4 * peak * u * (1 - u) + 0.15 * u;
+      sv.bag.position.set(x, h, z);
+      sv.bag.rotation.x += dt * 9;
+      sv.bag.rotation.z += dt * 5;
+      sv.shadow.position.set(x, 0.03, z);
+      sv.shadow.scale.setScalar(0.1 + 0.08 * u);
+      (sv.shadow.material as THREE.MeshBasicMaterial).opacity = 0.1 + 0.22 * u;
+      sv.dustT -= dt;
+      if (sv.dustT <= 0 && u < 0.96) {
+        sv.dustT = 0.04;
+        this.smoke.emit({ x, y: h, z, vy: -0.1, life: 0.6, s0: 0.05, s1: 0.14, c0: 0xffffff, c1: 0xefe6d2, drag: 2 });
+      }
+    }
+    for (const [id, sv] of this.sackViews) {
+      if (seen.has(id)) continue;
+      this.scene.remove(sv.bag, sv.shadow);
+      (sv.shadow.material as THREE.Material).dispose();
+      this.sackViews.delete(id);
+    }
+  }
+
+  /** A sack bursts into a cloud (blown: a blast scatters a cloud): a ring of white puffs rolls out along the floor. */
+  flourBurst(x: number, y: number, blown: boolean) {
+    const n = blown ? 26 : 34;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.3, sp = (blown ? 3.2 : 2.2) * (0.6 + Math.random() * 0.6);
+      this.smoke.emit({ x: x + Math.cos(a) * 0.2, y: 0.25 + Math.random() * 0.5, z: y + Math.sin(a) * 0.2, vx: Math.cos(a) * sp, vy: 0.3 + Math.random() * 0.6, vz: Math.sin(a) * sp, life: blown ? 0.9 : 1.1, s0: 0.18, s1: 0.5, c0: 0xffffff, c1: 0xf2ead8, drag: 3 });
     }
   }
 

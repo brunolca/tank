@@ -4513,12 +4513,13 @@ console.log('total', Date.now() - t0, 'ms');
   // the missions
   if (getMission(49).tiles.filter((t) => t === Tile.Mill).length !== 1) fail('la 49ᵉ devrait avoir son moulin');
   if (getMission(78).tiles.filter((t) => t === Tile.Mill).length !== 3 || getMission(78).wind === undefined) fail('la 78ᵉ devrait avoir trois moulins dans le vent');
+  if (getMission(79).tiles.filter((t) => t === Tile.Mill).length !== 2 || getMission(79).wind === undefined) fail('la 79ᵉ (la minoterie) devrait avoir deux moulins dans le vent');
   const milly: number[] = [];
   for (let m = 1; m <= 400; m++) {
     const l = getMission(m);
     if (!l.tiles.includes(Tile.Mill)) continue;
-    if (m !== 49 && m !== 78) milly.push(m);
-    if (m !== 49 && m !== 78 && (m <= 80 || l.wind === undefined)) fail(`la mission ${m} a des moulins`);
+    if (m !== 49 && m !== 78 && m !== 79) milly.push(m);
+    if (m !== 49 && m !== 78 && m !== 79 && (m <= 80 || l.wind === undefined)) fail(`la mission ${m} a des moulins`);
     for (let i = 0; i < W * H; i++) if (l.tiles[i] === Tile.Mill && m > 80 && l.tiles[W * H - 1 - i] !== Tile.Mill) fail(`mission ${m} : moulins pas symétriques`);
     for (const [sx, sy] of l.spawns) if (l.tiles[Math.floor(sy) * W + Math.floor(sx)] !== Tile.Empty) fail(`mission ${m} : un départ sur un moulin`);
     for (const en of l.enemies) if (l.tiles[Math.floor(en.y) * W + Math.floor(en.x)] === Tile.Mill) fail(`mission ${m} : un ennemi sur un moulin`);
@@ -4549,4 +4550,122 @@ console.log('total', Date.now() - t0, 'ms');
   if (cleared === 0) fail('l’IA ne vient jamais à bout des missions des moulins');
   if (!chopped) fail('aucun obus renvoyé par les ailes pendant les parties');
   if (process.exitCode !== 1) console.log(`moulins OK (${cleared} partie(s) gagnée(s) par l’IA, ${chopped} obus renvoyé(s) par les ailes, ${milly.length} mission(s) générée(s) avec moulins, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Meunier » (iteration 64): it throws a sack of flour onto a friend in plain view of a foe (or onto itself); the sack
+// bursts into a cloud that hides whoever is inside from afar, like the mist; the cloud drifts in the wind, thins out and is
+// blown away by a blast; missions 79 and 83 have Meuniers, the generated ones from the 84th, never the daily challenge nor
+// the mole; the workshop knows it; the AI clears its missions and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('MEUNIER:', m); process.exitCode = 1; };
+  const open = () => new Array(W * H).fill(Tile.Empty);
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.buffs.shield = true; p.buffs.invuln = 99;
+    const mi = g.addTank('miller', 99, 14.5, 4.5, 0);
+    const friend = g.addTank('ash', 99, 12.5, 8.5, 0);
+    mi.ai = undefined; friend.ai = undefined;
+    g.frozen = false;
+    if (!g.canSee(p, friend)) fail('le joueur devrait voir le gris à découvert');
+    let sack: unknown[] | undefined, burst: unknown[] | undefined;
+    for (let i = 0; i < 30 * 6 && !burst; i++) {
+      g.step(new Map());
+      for (const e of g.events) { if (e[0] === 'sack') sack ??= e; if (e[0] === 'flour' && e[3] === 0) burst ??= e; }
+      g.events = [];
+    }
+    if (!sack) fail('le Meunier ne lance jamais de sac');
+    else if (Math.hypot((sack[3] as number) - friend.x, (sack[4] as number) - friend.y) > 0.6) fail(`le sac ne vise pas l’ami à découvert (${sack[3]}, ${sack[4]})`);
+    if (!burst || g.clouds.length !== 1) fail('le sac n’éclate pas en nuage');
+    else {
+      if (g.canSee(p, friend)) fail('le nuage ne cache pas l’ami du Meunier');
+      const snap = g.netClouds();
+      if (!snap || snap.length !== 3) fail('le nuage ne part pas dans les instantanés');
+      // up close, one still sees through it
+      const g2 = new Game(open());
+      const p2 = g2.addTank('player', 0, 11, 8.5, 0x3d7bff, 'p1', 'P');
+      const f2 = g2.addTank('ash', 99, 12.5, 8.5, 0);
+      g2.burstSack(12.5, 8.5);
+      if (!g2.canSee(p2, f2)) fail('de près, on devrait voir à travers la farine');
+      // a player inside is hidden from the enemies too
+      const g3 = new Game(open());
+      const p3 = g3.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+      const e3 = g3.addTank('ash', 99, 14.5, 8.5, 0);
+      g3.burstSack(4.5, 8.5);
+      if (g3.canSee(e3, p3)) fail('un joueur dans la farine reste visible des ennemis');
+      p3.reveal = 0.5;
+      if (!g3.canSee(e3, p3)) fail('un tir ne trahit pas le joueur dans la farine');
+    }
+    // the cloud thins out and goes
+    const g4 = new Game(open());
+    g4.frozen = false;
+    g4.burstSack(10.5, 8.5);
+    for (let i = 0; i < 30 * 9; i++) { g4.step(new Map()); g4.events = []; }
+    if (g4.clouds.length) fail('le nuage ne se dissipe jamais');
+    // a mine blast blows it away
+    const g5 = new Game(open());
+    const p5 = g5.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    g5.frozen = false;
+    g5.burstSack(10.5, 8.5);
+    g5.mines.push({ id: 950, owner: p5.id, team: 0, x: 11, y: 8.5, t: 0, fuse: -1, dead: false });
+    g5.explodeMine(g5.mines[0]);
+    let blown = g5.events.some((e) => e[0] === 'flour' && e[3] === 1);
+    for (let i = 0; i < 20; i++) { g5.step(new Map()); g5.events = []; }
+    if (!blown || g5.clouds.length) fail('le souffle d’une mine ne chasse pas la farine');
+    // the wind carries it along
+    const g6 = new Game(open());
+    g6.frozen = false;
+    g6.wind = 0;
+    g6.burstSack(6.5, 8.5);
+    for (let i = 0; i < 30 * 4; i++) { g6.step(new Map()); g6.events = []; }
+    if (!g6.clouds.length || g6.clouds[0].x < 7.3) fail(`le vent n’emporte pas la farine (x = ${g6.clouds[0]?.x})`);
+    // never more than FLOUR_CAP clouds
+    for (let i = 0; i < 9; i++) g6.burstSack(2 + i * 2, 4);
+    if (g6.clouds.length > 5) fail(`${g6.clouds.length} nuages à la fois`);
+    // nobody in view: no sack
+    const g7 = new Game(open());
+    const m7 = g7.addTank('miller', 99, 14.5, 4.5, 0);
+    m7.ai = undefined;
+    g7.frozen = false;
+    for (let i = 0; i < 30 * 6; i++) { g7.step(new Map()); if (g7.events.some((e) => e[0] === 'sack')) { fail('un sac sans personne à cacher'); break; } g7.events = []; }
+    if (killXp('miller') !== 2) fail('galons du Meunier');
+  }
+  // where it shows up
+  for (let mission = 1; mission <= 78; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'miller')) fail(`Meunier avant la 79ᵉ mission (${mission})`);
+  if (getMission(79).enemies.filter((e) => e.kind === 'miller').length !== 2) fail('la minoterie n’a pas ses deux Meuniers');
+  if (getMission(83).enemies.filter((e) => e.kind === 'miller').length !== 3) fail('le fournil n’a pas ses trois Meuniers');
+  let gen = 0;
+  for (let mission = 84; mission <= 240; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'miller')) gen++;
+  if (gen < 5) fail(`trop peu de Meuniers dans les missions générées (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'miller')) fail(`Meunier dans le défi du jour ${day}`);
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'miller')) fail('Meunier dans la taupe');
+  const am = { name: 'Farine', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 15) + 'F' + am.map[8].slice(16);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][15] !== 'F') fail('le Meunier se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le Meunier (${why})`); }
+  // its missions: AI duos clear them, sacks fly, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, sacks = 0, worst = 0;
+  for (let run = 0; run < 16 && cleared < 2; run++) {
+    const l = getMission(run % 2 ? 83 : 79);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.wind = l.wind;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      sacks += s2.events.filter((ev) => ev[0] === 'sack').length;
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (cleared === 0) fail('l’IA ne vient jamais à bout des missions du Meunier');
+  if (!sacks) fail('aucun sac lancé pendant les parties');
+  if (process.exitCode !== 1) console.log(`Meunier OK (${cleared} partie(s) gagnée(s) par l’IA, ${sacks} sac(s) lancé(s), ${gen} mission(s) générée(s) avec un Meunier, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
