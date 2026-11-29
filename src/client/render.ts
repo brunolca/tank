@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { PETARD_WARN } from '../shared/petard';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
+import { MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
 import { LAMP_R, isLamp, GATE_COLORS, gateColor, gateUp, isDrawbridge, isGate, isMirror, isSnowman, mirrorOf, reverseBelts } from '../shared/constants';
 import { gustAt, windAngle } from '../shared/wind';
 import { FOG_BANKS, FOG_HIDE, FOG_SIGHT, fogBanks, fogDensity, type FogBank } from '../shared/fog';
@@ -660,6 +661,42 @@ const lampGeo = {
   cap: new THREE.ConeGeometry(0.15, 0.12, 12),
   knob: new THREE.SphereGeometry(0.03, 8, 6),
 };
+// « Les moulins » (iteration 63): the windmill's parts, shared by every mill (sails at SAIL_Y, flat, above the tanks)
+const SAIL_Y = 0.78;
+const millGeo = {
+  tower: new THREE.CylinderGeometry(0.34, 0.45, 0.78, 18),
+  band: new THREE.CylinderGeometry(0.355, 0.355, 0.05, 18),
+  roof: new THREE.ConeGeometry(0.43, 0.5, 18),
+  door: new THREE.BoxGeometry(0.15, 0.24, 0.05),
+  window: new THREE.BoxGeometry(0.09, 0.09, 0.04),
+  hub: new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12),
+  spar: new THREE.BoxGeometry(MILL_R - 0.25, 0.035, 0.045),
+  cloth: new THREE.BoxGeometry(MILL_R - 0.55, 0.012, MILL_HALF * 2),
+  ring: new THREE.RingGeometry(MILL_R - 0.03, MILL_R + 0.01, 72),
+};
+const millWall = new THREE.MeshStandardMaterial({ color: 0xe6dac0, roughness: 0.92 });
+const millRoof = new THREE.MeshStandardMaterial({ color: 0xb8473a, roughness: 0.7 });
+const millWood = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: 0.8 });
+let millClothMat: THREE.MeshStandardMaterial | undefined;
+/** The canvas of the sails: cream cloth on a wooden lattice (drawn once). */
+function millCloth(): THREE.MeshStandardMaterial {
+  if (millClothMat) return millClothMat;
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 32;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#f2e6c6'; g.fillRect(0, 0, 128, 32);
+  g.fillStyle = '#d2483c'; // a toy's checkered sails: they show up on the cream of the table
+  for (let x = 0; x < 8; x++) for (let y = 0; y < 2; y++) if ((x + y) % 2) g.fillRect(x * 16, y * 16, 16, 16);
+  g.strokeStyle = '#6e4628'; g.lineWidth = 3;
+  g.strokeRect(1.5, 1.5, 125, 29);
+  g.lineWidth = 2;
+  for (let x = 16; x < 128; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 32); g.stroke(); }
+  g.beginPath(); g.moveTo(0, 16); g.lineTo(128, 16); g.stroke();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  millClothMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 });
+  return millClothMat;
+}
 const lampStone = new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 0.9 });
 const lampIron = new THREE.MeshStandardMaterial({ color: 0x2c2f38, roughness: 0.45, metalness: 0.6 });
 const snowmanGeo = {
@@ -1824,6 +1861,8 @@ export class Renderer {
   private lamps = new Map<number, { root: THREE.Group; globe: THREE.MeshStandardMaterial; pool: THREE.Mesh; x: number; y: number; on: number; state: number; flick: number }>();
   /** A fixed pool of lights for the first lamps of the table (shown at night only, so the shaders compile once per level). */
   private lampLights: THREE.PointLight[] = [];
+  /** « Les moulins » (iteration 63): the windmills of the table, in the order of their cells (the order of the snapshot's R). */
+  private mills: { root: THREE.Group; sails: THREE.Group; x: number; y: number; kick: number }[] = [];
   private lampPoolTex?: THREE.CanvasTexture;
   private plankGeo = new RoundedBoxGeometry(0.9, 0.05, 0.155, 2, 0.015);
   private railGeo = new THREE.BoxGeometry(0.06, 0.05, 1);
@@ -2279,6 +2318,8 @@ export class Renderer {
     this.mirrors.clear();
     for (const lp of this.lamps.values()) { this.levelGroup.remove(lp.root); this.levelGroup.remove(lp.pool); lp.globe.dispose(); (lp.pool.material as THREE.Material).dispose(); }
     this.lamps.clear();
+    for (const m of this.mills) this.levelGroup.remove(m.root);
+    this.mills = [];
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
     this.repairs.clear();
     for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); }
@@ -2336,6 +2377,7 @@ export class Renderer {
         else if (isSnowman(t)) this.addSnowman(x, y, t === Tile.Snowman);
         else if (isMirror(t)) this.addMirror(x, y, t);
         else if (isLamp(t)) this.addLamp(x, y, t === Tile.Lamp);
+        else if (t === Tile.Mill) this.addMill(x, y);
       }
     }
     // the switches show which gates stand (red at the start); a late arrival reads it off the map
@@ -3839,6 +3881,68 @@ export class Renderer {
       if (mr.flash > 0) mr.flash = Math.max(0, mr.flash - dt * 2.5);
       mr.glass.emissiveIntensity = 0.18 + mr.flash * 1.6;
     }
+  }
+
+  // ---------------------------------------------------------------- « Les moulins » (iteration 63)
+
+  private addMill(x: number, y: number) {
+    const root = new THREE.Group();
+    root.position.set(x + 0.5, 0, y + 0.5);
+    const add = (parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number) => {
+      const o = new THREE.Mesh(g, m);
+      o.position.set(px, py, pz);
+      o.castShadow = true;
+      parent.add(o);
+      return o;
+    };
+    add(root, millGeo.tower, millWall, 0, 0.39, 0).receiveShadow = true;
+    add(root, millGeo.band, millWood, 0, 0.74, 0);
+    add(root, millGeo.roof, millRoof, 0, 1.02, 0);
+    add(root, millGeo.door, millWood, 0, 0.12, 0.43).rotation.x = -0.1; // the door faces the players' side of the table
+    add(root, millGeo.window, millWood, 0, 0.5, 0.385).rotation.x = -0.1;
+    const sails = new THREE.Group();
+    sails.position.y = SAIL_Y;
+    add(sails, millGeo.hub, millWood, 0, 0, 0);
+    const cloth = millCloth();
+    for (let k = 0; k < MILL_SAILS; k++) {
+      const arm = new THREE.Group();
+      arm.rotation.y = (-k * Math.PI * 2) / MILL_SAILS;
+      add(arm, millGeo.spar, millWood, (MILL_R + 0.25) / 2, 0.012, 0);
+      add(arm, millGeo.cloth, cloth, (MILL_R + 0.55) / 2, 0, 0);
+      sails.add(arm);
+    }
+    root.add(sails);
+    // the circle the sails sweep, faintly drawn on the floor
+    const ring = new THREE.Mesh(millGeo.ring, new THREE.MeshBasicMaterial({ color: 0x5a3f28, transparent: true, opacity: 0.16, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.025;
+    ring.renderOrder = 1;
+    root.add(ring);
+    this.levelGroup.add(root);
+    this.mills.push({ root, sails, x: x + 0.5, y: y + 0.5, kick: 0 });
+  }
+
+  /** The sails turn to the angles of the simulation (one per mill, in the order of their cells); a batted sail shudders. */
+  syncMills(angles: ArrayLike<number> | undefined, dt: number) {
+    if (!this.mills.length || !angles) return;
+    for (let i = 0; i < this.mills.length && i < angles.length; i++) {
+      const m = this.mills[i];
+      m.sails.rotation.y = -angles[i];
+      if (m.kick > 0) m.kick = Math.max(0, m.kick - dt * 4);
+      m.sails.rotation.x = Math.sin(m.kick * 40) * m.kick * 0.06;
+      m.sails.position.y = SAIL_Y + m.kick * 0.03;
+    }
+  }
+
+  /** A sail bats a shell away at (x, y): a puff of dust and splinters, the sails shudder. */
+  sailHit(x: number, y: number, k: number) {
+    const m = this.mills[k];
+    if (m) m.kick = 1;
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 1.4;
+      this.debris.emit({ x, y: 0.35, z: y, vx: Math.cos(a) * sp, vy: 0.6 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.3, s0: 0.04 + Math.random() * 0.03, s1: 0.015, c0: 0xf2e6c6, c1: 0x8a5d38, grav: 8, drag: 0.8 });
+    }
+    this.glow.emit({ x, y: 0.35, z: y, life: 0.2, s0: 0.35, s1: 0.05, c0: 0xfff2c8, c1: 0xffb43d });
   }
 
   // ---------------------------------------------------------------- « Les réverbères » (iteration 62)

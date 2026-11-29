@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 56, night: true, arms: ['canon', 'ricochet'], hud: true, seconds: 22, lampShots: [3, 7.5, 12, 16.5], caption: 'Itération 62 : les réverbères', sub: 'La nuit, leur lumière trahit tous ceux qui s’y tiennent, toi comme eux' },
-  { mission: 59, night: true, storm: true, arms: ['fusee', 'canon'], hud: true, seconds: 20, lampShots: [3.5, 9, 14], caption: 'Le kiosque à musique', sub: 'Tchink ! Un obus casse le globe… il se rallume quatorze secondes plus tard' },
+  { mission: 49, arms: ['canon', 'ricochet'], hud: true, seconds: 22, millShots: [2.5, 6, 9.5, 13, 16.5], caption: 'Itération 63 : les moulins', sub: 'Leurs ailes tournent au-dessus de la table et renvoient les obus qu’elles touchent' },
+  { mission: 78, arms: ['fusee', 'canon'], hud: true, seconds: 20, millShots: [2.5, 6.5, 10.5, 14.5], caption: 'Les moulins à vent', sub: 'Dans les rafales, les ailes s’emballent ; un « Clac ! » les fait tourner à l’envers' },
   { manual: [8, ['terrain']], seconds: 8, caption: 'Nouveau sur la table', sub: 'Au manuel, et en pinceau dans l’atelier' },
-  { atelier: 8, atelierMission: 56, seconds: 8, caption: 'Dans l’atelier', sub: 'Allume tes propres rues, de nuit' },
+  { atelier: 8, atelierMission: 78, seconds: 8, caption: 'Dans l’atelier', sub: 'Plante tes propres moulins, avec ou sans vent' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -121,6 +121,7 @@ try {
       for (const s of shot.ghostShots ?? []) setTimeout(() => d.ghostShot?.(), s * 1000); // « Passe-muraille » (iteration 52): a shell through a wall
       for (const s of shot.remoteTraps ?? []) setTimeout(() => d.remoteTrap?.(), s * 1000); // « Détonateur » (iteration 52): a remote mine on an enemy's way
       for (const s of shot.squalls ?? []) setTimeout(() => d.squall?.(), s * 1000); // « Le blizzard » (iteration 54): the next squall rises within two seconds
+      for (const s of shot.millShots ?? []) setTimeout(() => d.millShot?.(), s * 1000); // « Les moulins » (iteration 63): a hero fires into the sails
       for (const s of shot.lampShots ?? []) setTimeout(() => d.lampShot?.(), s * 1000); // « Les réverbères » (iteration 62): a hero shoots a lamp's globe out
       for (const s of shot.snowShots ?? []) setTimeout(() => d.snowShot?.(), s * 1000); // « Les bonshommes de neige » (iteration 53): a shell into a snowman
       if (shot.friend) setTimeout(() => d.friendAim?.(shot.friend[1] * 1000), shot.friend[0] * 1000); // « Gare au tir ami » (iteration 53): the red reticle

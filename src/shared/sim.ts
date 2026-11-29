@@ -1,9 +1,10 @@
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MIRROR, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
-import { bend, windAt } from './wind';
+import { bend, gustAt, windAt } from './wind';
+import { batShell, millSpeed, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
 import { fogBanks, fogHides, type FogBank } from './fog';
 import { BLIZZARD_PUSH, BLIZZARD_REFILL, blizzardHides, whiteoutAt } from './blizzard';
 import { CTF_CAPTURE, CTF_GRAB, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, CTF_SAFE, type CtfFlag, type NetFlag } from './drapeau';
@@ -221,6 +222,7 @@ export interface Bullet {
   ghost?: number; // « Passe-muraille » (iteration 52): 1 the next wall it meets lets it through, 2 inside that wall right now
   depth?: number; // how far it has flown inside the wall
   through?: boolean; // it went into a wall (the slow motion says « À travers le mur ! »)
+  batted?: boolean; // « Les moulins » (iteration 63): a sail of a windmill batted it away (the slow motion says so)
   mirage?: boolean; // « L’Illusionniste » (iteration 58): fired by a mirage, it bursts into harmless stars on whatever it hits
 }
 
@@ -460,6 +462,10 @@ export class Game {
   lamps: number[] = [];
   /** Broken lamps, by cell: seconds before each comes back on. */
   lampOut = new Map<number, number>();
+  /** « Les moulins » (iteration 63): the windmills of the table, their sails turning above it. */
+  mills: Mill[] = [];
+  /** How fast their sails turn this tick (radians per second, the gust of the moment when it is windy). */
+  millSpin = 0;
   /** How many times the switches were flipped (even: the red gates stand, as at the start). */
   flips = 0;
   /** Seconds before a switch takes another shell. */
@@ -487,6 +493,7 @@ export class Game {
     this.snowmen = this.tiles.some(isSnowman);
     this.mirrors = this.tiles.some(isMirror);
     this.tiles.forEach((t, i) => { if (isLamp(t)) this.lamps.push(i); });
+    this.mills = newMills(this.tiles);
   }
 
   addTank(kind: TankKind, team: number, x: number, y: number, color: number, pid?: string, name?: string): Tank {
@@ -642,6 +649,7 @@ export class Game {
     if (this.decoys.length) this.stepDecoys(DT);
     if (this.frost.size || this.tanks.some((t) => t.kind === 'frost')) this.stepFrost(DT);
     if (this.snowy) this.stepSnow(DT);
+    if (this.mills.length) this.stepMills(DT);
     const sdt = DT / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) this.stepBullets(sdt);
     if (this.gates) this.stepGates(DT);
@@ -655,6 +663,41 @@ export class Game {
     if (this.crown) this.stepCrown(DT);
     if (this.ball) this.stepBall(DT);
     if (this.petard) this.stepPetard(DT);
+  }
+
+  // -------------------------------------------------------------- « Les moulins » (iteration 63)
+
+  /** The sails turn: steadily on a still day, with the gusts in the wind (a squall of the blizzard makes them race). */
+  stepMills(dt: number) {
+    this.millSpin = millSpeed(this.wind === undefined ? undefined : Math.min(1.4, gustAt(this.tick) * (1 + BLIZZARD_PUSH * this.whiteout)));
+    for (const m of this.mills) m.a = wrapAngle(m.a + m.dir * this.millSpin * dt);
+  }
+
+  /**
+   * A shell that meets a sail is batted away: it ricochets off it (one bounce used up, like off a wall) and the sail that
+   * catches up with it sends it off along its sweep; a shell of stars bursts into stars. True when the shell is gone.
+   */
+  sailBat(b: Bullet): boolean {
+    for (let k = 0; k < this.mills.length; k++) {
+      const m = this.mills[k];
+      const sail = sailAt(m.a, m.x, m.y, b.x, b.y);
+      if (Number.isNaN(sail)) continue;
+      if (b.mirage) { this.poofShell(b); return true; }
+      const o = batShell(sail, m.dir * this.millSpin, m.x, m.y, b.x, b.y, b.vx, b.vy);
+      this.events.push(['sail', r2(o.x), r2(o.y), k, b.owner]);
+      b.bounces--;
+      b.hits = (b.hits ?? 0) + 1;
+      b.batted = true;
+      if (b.bounces < 0 || bulletBlocked(this.tiles, o.x, o.y, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); return true; }
+      b.x = o.x; b.y = o.y; b.vx = o.vx; b.vy = o.vy;
+      return false;
+    }
+    return false;
+  }
+
+  /** The angles of the sails, for the snapshot (undefined on a table without a mill: older tabs never see the field). */
+  netMills(): number[] | undefined {
+    return this.mills.length ? this.mills.map((m) => r2(m.a)) : undefined;
   }
 
   // -------------------------------------------------------------- « Les réverbères » (iteration 62)
@@ -718,6 +761,7 @@ export class Game {
     this.events.push(['flip', cx, cy, this.flips & 1, owner]);
     // « Les ponts-levis » (iteration 48): the conveyor belts of the table turn round too (the client does the same on 'flip')
     if (this.belts.length) reverseBelts(this.belts);
+    for (const m of this.mills) m.dir = -m.dir; // « Les moulins » (iteration 63): and the sails turn the other way
     for (let i = 0; i < W * H; i++) {
       const t = this.tiles[i];
       if (isMirror(t)) {
@@ -1768,7 +1812,7 @@ export class Game {
       if (cx < 1 || cy < 1 || cx > W - 2 || cy > H - 2) return false;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const tl = this.tiles[(cy + dy) * W + cx + dx];
-        if (tl === Tile.Wall || tl === Tile.Tall || tl === Tile.Hole || tl === Tile.Switch || isLamp(tl) || isSwitchable(tl) || ((dx || dy) ? false : isPortal(tl) || tl === Tile.Tunnel)) return false;
+        if (tl === Tile.Wall || tl === Tile.Tall || tl === Tile.Hole || tl === Tile.Switch || isLamp(tl) || tl === Tile.Mill || isSwitchable(tl) || ((dx || dy) ? false : isPortal(tl) || tl === Tile.Tunnel)) return false;
       }
       return true;
     };
@@ -2933,6 +2977,7 @@ export class Game {
         this.events.push(['bounce', r2(b.x), r2(b.y)]);
       }
       if (this.mirrors) { this.mirrorStep(b, ox, oy); if (b.dead) continue; }
+      if (this.mills.length && b.ghost !== 2 && this.sailBat(b)) continue; // « Les moulins » (iteration 63): a sail bats it away
       const w = warpTarget(this.tiles, ox, oy, b.x, b.y);
       if (w) {
         this.events.push(['warp', r2(b.x), r2(b.y), w[0], w[1], 0]);
@@ -2951,7 +2996,7 @@ export class Game {
           if ((t.kind === 'rampart' || t.kind === 'train') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
           if (t.mag?.on && b.owner !== t.id) { this.catchShell(t, b); break; } // the Aimant catches it (iteration 27)
           b.dead = true;
-          this.killTank(t, this.tankById(b.owner), b.through ? KO_GHOST : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
+          this.killTank(t, this.tankById(b.owner), b.through ? KO_GHOST : b.batted ? KO_MILL : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
           break;
         }
       }
@@ -3505,6 +3550,12 @@ export class Game {
         // the shield would send it back: no use (and the AI-driven players learn to go round it)
         const hx = s.x0 + (s.x1 - s.x0) * bestT, hy = s.y0 + (s.y1 - s.y0) * bestT;
         if (this.shieldFaces(best, hx, hy)) return { len: acc + segLen * bestT };
+      }
+      // « Les moulins » (iteration 63): a sail that will be in the way when the shell gets there stops it
+      if (this.mills.length) {
+        const sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
+        const u = sailOnFlight(this.mills, this.millSpin, s.x0, s.y0, s.x1, s.y1, acc / sp, sp);
+        if (u >= 0 && (!best || u < bestT)) return { len: acc + segLen * u };
       }
       if (best) return { hit: best, len: acc + segLen * bestT };
       acc += segLen;

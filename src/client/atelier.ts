@@ -7,7 +7,7 @@ import { bridgeAxis, tunnelAxis } from '../shared/physics';
 import type { AtelierMap } from '../shared/protocol';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
-const GROUND = '.#Ho_=*+><^V~,%[]&/\\@!'; // then four conveyor belts (iteration 16), the ice (iteration 21), the sand (iteration 36), the switch and its gates (iteration 40)
+const GROUND = '.#Ho_=*+><^V~,%[]&/\\@!Y'; // then four conveyor belts (iteration 16), the ice (iteration 21), the sand (iteration 36), the switch and its gates (iteration 40)
 
 /** Draw a map onto a 2D canvas (the editor, the lobby preview). `hot`: a cell to highlight (the brush under the cursor). */
 export function drawMap(cv: HTMLCanvasElement, map: string[], hot?: { x: number; y: number; ch: string }) {
@@ -191,6 +191,20 @@ function drawCell(g: CanvasRenderingContext2D, px: number, py: number, s: number
     g.fillStyle = '#8f8a80'; g.fillRect(px + s * 0.28, py + s * 0.28, s * 0.44, s * 0.44);
     g.fillStyle = '#2f3138'; g.beginPath(); g.arc(cx, cy, s * 0.17, 0, 7); g.fill();
     g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(cx, cy, s * 0.1, 0, 7); g.fill();
+  } else if (c === 'Y') {
+    // a windmill (iteration 63): the round stone tower, its red roof and four cream sails crossed over the cell
+    const cx = px + s / 2, cy = py + s / 2;
+    g.strokeStyle = '#7a5532'; g.lineWidth = Math.max(1, s * 0.12); g.lineCap = 'round';
+    g.beginPath();
+    for (let k = 0; k < 4; k++) { const a = 0.4 + (k * Math.PI) / 2; g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * s * 0.5, cy + Math.sin(a) * s * 0.5); }
+    g.stroke();
+    g.strokeStyle = '#f3e6c4'; g.lineWidth = Math.max(1, s * 0.07);
+    g.beginPath();
+    for (let k = 0; k < 4; k++) { const a = 0.4 + (k * Math.PI) / 2; g.moveTo(cx + Math.cos(a) * s * 0.2, cy + Math.sin(a) * s * 0.2); g.lineTo(cx + Math.cos(a) * s * 0.48, cy + Math.sin(a) * s * 0.48); }
+    g.stroke();
+    g.lineWidth = 1; g.lineCap = 'butt';
+    g.fillStyle = '#c9b99a'; g.beginPath(); g.arc(cx, cy, s * 0.24, 0, 7); g.fill();
+    g.fillStyle = '#b8473a'; g.beginPath(); g.arc(cx, cy, s * 0.15, 0, 7); g.fill();
   } else if (c === '@') {
     // quicksand (iteration 59): darker wet sand on the gold, and a whirl drawn toward its heart
     g.fillStyle = '#e6b866'; g.fillRect(px, py, s, s);

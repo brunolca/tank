@@ -1,7 +1,7 @@
 {
-  "iteration": 62,
-  "date": "2026-11-28",
-  "title": "Les réverbères",
+  "iteration": 63,
+  "date": "2026-11-29",
+  "title": "Les moulins",
   "journal": [
     {
       "iteration": 1,
@@ -756,6 +756,18 @@
         "Un obus casse le globe, « Tchink ! », et le coin plonge dans le noir. Quatorze secondes plus tard, la lampe grésille et se rallume : file avant ! Le souffle d’une mine éteint aussi les réverbères d’alentour.",
         "Deux nouvelles missions de nuit : « La rue des réverbères » (la 56ᵉ) et « Le kiosque à musique » (la 59ᵉ), sous l’orage. À partir de la 81ᵉ, des réverbères éclairent aussi une mission de nuit générée sur deux.",
         "Le manuel présente la nouvelle case, et l’atelier gagne un pinceau « Réverbère » pour éclairer tes propres rues."
+      ]
+    },
+    {
+      "iteration": 63,
+      "date": "2026-11-29",
+      "title": "Les moulins",
+      "notes": [
+        "Nouvelle case : le moulin. Une tour de pierre au toit rouge, et quatre grandes ailes à damier qui tournent à plat au-dessus de la table.",
+        "Les tanks passent sous les ailes sans rien sentir, mais un obus qui en touche une est renvoyé, « Tac ! », comme par un mur qui tourne. Ça coûte un ricochet… et ça peut revenir vers toi !",
+        "Dans le vent, les ailes traînent pendant les accalmies et s’emballent dans les rafales. Et chaque « Clac ! » d’un interrupteur les fait tourner dans l’autre sens.",
+        "Deux nouvelles missions : « Le moulin » (la 49ᵉ) et « Les moulins à vent » (la 78ᵉ), trois moulins dans la bourrasque. À partir de la 81ᵉ, une mission venteuse sur deux plante aussi ses moulins.",
+        "Le manuel présente la nouvelle case, l’atelier gagne un pinceau « Moulin », et le ralenti annonce « Renvoyé par le moulin ! » quand une aile a fait le coup."
       ]
     }
   ]

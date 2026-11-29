@@ -17,6 +17,7 @@ import { HUNT_CRATES, HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, huntAre
 import { BALL_IDLE, BALL_PITCH_COUNT, BALL_R, BALL_ROUND, GOAL_BOTTOM, GOAL_TOP, KICKOFF, ballArena, goalAt, newBall } from '../src/shared/ballon';
 import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petardArena } from '../src/shared/petard';
 import { KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
+import { MILL_SPIN, sailHit } from '../src/shared/moulin';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
@@ -4426,4 +4427,126 @@ console.log('total', Date.now() - t0, 'ms');
   if (cleared === 0) fail('l’IA ne vient jamais à bout des missions des réverbères');
   if (!broken) fail('aucun globe cassé pendant les parties');
   if (process.exitCode !== 1) console.log(`réverbères OK (${cleared} partie(s) gagnée(s) par l’IA, ${broken} globe(s) cassé(s), ${lampy.length} mission(s) générée(s) éclairée(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Les moulins » (iteration 63): a windmill's tower stops tanks and shells; its sails turn above the table, let the tanks
+// drive underneath and bat away the shells they meet (a ricochet, one bounce used up); the sails follow the gusts in the
+// wind and turn the other way at a flip of the switches; missions 49 and 78 have them, about half the windy missions
+// from the 81st, never the daily challenge; the workshop knows them; the AI clears their missions and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('MOULINS:', m); process.exitCode = 1; };
+  if (!isSolidTank(Tile.Mill)) fail('la tour du moulin doit arrêter les tanks');
+  {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    tiles[8 * W + 11] = Tile.Mill;
+    const g = new Game(tiles);
+    g.frozen = false;
+    if (g.mills.length !== 1) fail('le moulin n’est pas compté');
+    const m = g.mills[0];
+    const p = g.addTank('player', 0, 4.5, 7.5, 0x3d7bff, 'p1', 'P'); // a row above the tower: only the sails are in the way
+    // a sail pointing straight up when the shell gets there: it is batted away (one bounce used up), the shooter's shell still
+    {
+      const g2 = new Game(tiles);
+      g2.frozen = false;
+      const p2 = g2.addTank('player', 0, 4.5, 7.5, 0x3d7bff, 'p1', 'P');
+      p2.turret = 0; p2.fireCd = 0;
+      const tArrive = (11.5 - 4.5 - 0.58 - 0.17) / BULLET_SPEED;
+      g2.mills[0].a = -Math.PI / 2 - g2.mills[0].dir * MILL_SPIN * tArrive;
+      g2.tryFire(p2);
+      const b0 = g2.bullets[0], n0 = b0.bounces;
+      let sail = false;
+      for (let i = 0; i < 40 && !sail; i++) { g2.step(new Map()); for (const ev of g2.events) if (ev[0] === 'sail') sail = ev[3] === 0 && ev[4] === p2.id; g2.events = []; }
+      if (!sail) fail('l’aile ne renvoie pas l’obus');
+      else {
+        if (b0.dead || b0.bounces !== n0 - 1) fail('l’obus renvoyé devrait rester en vol, un rebond en moins');
+        if (Math.abs(Math.hypot(b0.vx, b0.vy) - BULLET_SPEED) > 0.01) fail('l’obus renvoyé change de vitesse');
+        if (b0.vx > BULLET_SPEED * 0.95) fail('l’obus renvoyé file encore tout droit');
+        for (let i = 0; i < 30; i++) { g2.step(new Map()); if (g2.events.some((ev) => ev[0] === 'sail')) { fail('l’obus reste collé à l’aile'); break; } g2.events = []; if (b0.dead) break; }
+      }
+      // with no bounce left, the sail stops it (and a shell is never left inside a sail)
+      const g3 = new Game(tiles);
+      g3.frozen = false;
+      let left = 0;
+      for (let k = 0; k < 200; k++) {
+        const x = 8 + Math.random() * 7, y = 5 + Math.random() * 7, a = Math.random() * 7;
+        if (Math.hypot(x - 11.5, y - 8.5) < 0.6) continue;
+        g3.bullets.push({ id: 1000 + k, owner: 0, x, y, vx: Math.cos(a) * BULLET_SPEED, vy: Math.sin(a) * BULLET_SPEED, bounces: k % 3, dead: false });
+      }
+      for (let i = 0; i < 30 * 3; i++) {
+        g3.step(new Map());
+        g3.events = [];
+        for (const b of g3.bullets) if (sailHit(g3.mills[0].a, 11.5, 8.5, b.x, b.y, 0.0)) left++;
+      }
+      if (left > 3) fail(`${left} fois un obus pris dans une aile`);
+    }
+    // the tanks drive under the sails (the player, a row above the tower, drives right across the whole circle)
+    const gt = new Game(tiles);
+    gt.frozen = false;
+    const pt = gt.addTank('player', 0, 8.5, 7.4, 0x3d7bff, 'p1', 'P');
+    for (let i = 0; i < 30 * 4; i++) gt.step(new Map([['p1', { s: i, mx: 1, my: 0, a: 0, f: 0, m: 0 }]]));
+    if (pt.x < 14) fail(`un tank ne passe pas sous les ailes (x = ${pt.x.toFixed(2)})`);
+    void p;
+    // the sails turn, faster in a gust, the other way at a flip
+    const a1 = m.a;
+    for (let i = 0; i < 30; i++) g.step(new Map());
+    const turned = Math.abs(((m.a - a1 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+    if (Math.abs(turned - MILL_SPIN) > 0.05) fail(`les ailes tournent de ${turned.toFixed(2)} rad en une seconde`);
+    const d0 = m.dir;
+    g.flipGates(0, 0);
+    if (m.dir !== -d0) fail('un « Clac ! » ne retourne pas les ailes');
+    const gw = new Game(tiles);
+    gw.wind = 0;
+    gw.frozen = false;
+    let lo = Infinity, hi = 0;
+    for (let i = 0; i < 30 * 8; i++) { gw.step(new Map()); lo = Math.min(lo, gw.millSpin); hi = Math.max(hi, gw.millSpin); }
+    if (hi < lo * 2.5) fail(`dans le vent, les ailes ne suivent pas les rafales (${lo.toFixed(2)} à ${hi.toFixed(2)})`);
+    if (g.netMills()?.length !== 1 || new Game(new Array(W * H).fill(Tile.Empty)).netMills() !== undefined) fail('le champ R des instantanés');
+  }
+  // the workshop: brush, share code
+  const am = { name: 'Moulin', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 10) + 'Y' + am.map[8].slice(11);
+  am.map[4] = am.map[4].slice(0, 15) + 'a' + am.map[4].slice(16);
+  if (checkAtelier(am.map)) fail(`l’atelier refuse les moulins : ${checkAtelier(am.map)}`);
+  const back = decodeAtelier(encodeAtelier({ ...am, wind: true }));
+  if (!back || back.map[8][10] !== 'Y' || !back.wind) fail('les moulins se perdent dans le code de partage');
+  if (atelierLevel(am).tiles[8 * W + 10] !== Tile.Mill) fail('l’atelier ne pose pas les moulins');
+  // the missions
+  if (getMission(49).tiles.filter((t) => t === Tile.Mill).length !== 1) fail('la 49ᵉ devrait avoir son moulin');
+  if (getMission(78).tiles.filter((t) => t === Tile.Mill).length !== 3 || getMission(78).wind === undefined) fail('la 78ᵉ devrait avoir trois moulins dans le vent');
+  const milly: number[] = [];
+  for (let m = 1; m <= 400; m++) {
+    const l = getMission(m);
+    if (!l.tiles.includes(Tile.Mill)) continue;
+    if (m !== 49 && m !== 78) milly.push(m);
+    if (m !== 49 && m !== 78 && (m <= 80 || l.wind === undefined)) fail(`la mission ${m} a des moulins`);
+    for (let i = 0; i < W * H; i++) if (l.tiles[i] === Tile.Mill && m > 80 && l.tiles[W * H - 1 - i] !== Tile.Mill) fail(`mission ${m} : moulins pas symétriques`);
+    for (const [sx, sy] of l.spawns) if (l.tiles[Math.floor(sy) * W + Math.floor(sx)] !== Tile.Empty) fail(`mission ${m} : un départ sur un moulin`);
+    for (const en of l.enemies) if (l.tiles[Math.floor(en.y) * W + Math.floor(en.x)] === Tile.Mill) fail(`mission ${m} : un ennemi sur un moulin`);
+  }
+  if (milly.length < 6) fail(`trop peu de missions générées avec des moulins (${milly.length})`);
+  for (let day = SEVEN_TWISTS_FROM; day < SEVEN_TWISTS_FROM + 60; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).tiles.includes(Tile.Mill)) fail(`défi du jour ${day} : un moulin est apparu`);
+  // AI duos clear the two missions, sails bat shells away, the tick stays cheap
+  let cleared = 0, chopped = 0, spent = 0, steps = 0, worst = 0;
+  for (let run2 = 0; run2 < 16 && cleared < 2; run2++) {
+    const l = getMission(run2 % 2 ? 78 : 49);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.wind = l.wind;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      chopped += s2.events.filter((ev) => ev[0] === 'sail').length;
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (cleared === 0) fail('l’IA ne vient jamais à bout des missions des moulins');
+  if (!chopped) fail('aucun obus renvoyé par les ailes pendant les parties');
+  if (process.exitCode !== 1) console.log(`moulins OK (${cleared} partie(s) gagnée(s) par l’IA, ${chopped} obus renvoyé(s) par les ailes, ${milly.length} mission(s) générée(s) avec moulins, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

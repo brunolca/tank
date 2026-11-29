@@ -182,6 +182,15 @@ export const sfx = {
     tone(t + 0.04, 0.3, f * 2.01, f * 2.01, 0.025, 'sine');
     noise(t, 0.04, 7000, 2, 0.06, 'highpass');
   },
+  /** « Les moulins » (iteration 63): a sail bats a shell away, a hollow wooden « tac » and the flap of the cloth. */
+  sail() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const f = 520 + Math.random() * 120;
+    tone(t, 0.08, f, f * 0.6, 0.11, 'triangle');
+    noise(t, 0.03, 1800, 3, 0.12, 'bandpass', 1400);
+    noise(t + 0.03, 0.12, 900, 1, 0.05, 'lowpass');
+  },
   /** « Les réverbères » (iteration 62): a shell breaks a lamp's globe, a sharp tinkle of glass and the hiss of the light going out. */
   lampBreak() {
     if (!ctx) return;

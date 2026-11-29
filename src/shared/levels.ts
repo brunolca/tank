@@ -1,3 +1,4 @@
+import { MILL_CHAR } from './moulin';
 import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
 
 // Legend: . empty  # wall  H tall wall  o cork (destructible)  _ hole
@@ -16,6 +17,8 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //           strings); it stops tanks, turns shells a quarter turn (no bounce used up), and turns round on a flip of the switches
 //         ! « Les réverbères » (iteration 62): a street lamp; it stops tanks and shells; at night its light gives away whoever
 //           stands in it, a shell (or a blast) breaks its globe for a while
+//         Y « Les moulins » (iteration 63): a windmill; its tower stops tanks and shells, its sails turn above the table and
+//           stop the shells they meet (see moulin.ts)
 //         1 2 player spawns
 //         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)
 export const ENEMY_CHARS: Record<string, TankKind> = {
@@ -509,6 +512,55 @@ export const EXTRA_LEVELS: Record<number, LevelDef> = {
       '...##...,,,,,,...##...',
       '.......,,,@@,,,.......',
       '..2.....,,,,,,....w...',
+      '......................',
+    ],
+  },
+  // « Les moulins » (iteration 63): a windmill in the middle of the field. Its tower stops everything, its four sails turn
+  // flat above the table and stop the shells they meet: the straight lines across the field open and close in turn
+  49: {
+    name: 'Le moulin',
+    map: [
+      '......................',
+      '..1..............#..y.',
+      '.................#....',
+      '..2.....#........#..s.',
+      '........#.............',
+      '........#.....o.......',
+      '..............o....g..',
+      '......................',
+      '..........Y...........',
+      '......................',
+      '.......o..............',
+      '.......o.....#.....k..',
+      '.............#........',
+      '....#........#........',
+      '....#...............v.',
+      '....#.................',
+      '......................',
+    ],
+  },
+  // and three windmills in the wind (it blows to the right): the sails crawl in a lull and race in a gust, and a shot at
+  // the switch in the middle (« Clac ! ») turns them all the other way round
+  78: {
+    name: 'Les moulins à vent',
+    wind: 0,
+    map: [
+      '......................',
+      '..1...........#.....w.',
+      '..............#.......',
+      '..2...........#....k..',
+      '......................',
+      '......Y.........Y.....',
+      '......................',
+      '...........%..........',
+      '..##.............##...',
+      '......................',
+      '......................',
+      '...........Y.......h..',
+      '......................',
+      '....#.........#....M..',
+      '....#.........#....v..',
+      '....#..............s..',
       '......................',
     ],
   },
@@ -1783,6 +1835,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c === BRIDGE_CHAR) tiles[i] = Tile.Bridge;
       else if (c === SNOWMAN_CHAR) tiles[i] = Tile.Snowman;
       else if (c === LAMP_CHAR) tiles[i] = Tile.Lamp;
+      else if (c === MILL_CHAR) tiles[i] = Tile.Mill;
       else if (c === MIRROR_A_CHAR) tiles[i] = Tile.MirrorA;
       else if (c === MIRROR_B_CHAR) tiles[i] = Tile.MirrorB;
       else if (c === SWITCH_CHAR) tiles[i] = Tile.Switch;
@@ -2076,6 +2129,27 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
           tiles[i] = Tile.Lamp;
           tiles[W * H - 1 - i] = Tile.Lamp;
           for (let j = spots.length - 1; j >= 0; j--) if (Math.hypot((spots[j] % W) - (i % W), Math.floor(spots[j] / W) - Math.floor(i / W)) < 4) spots.splice(j, 1); // apart from each other
+        }
+      }
+    }
+    // « Les moulins » (iteration 63): from the 81st, about half the windy missions raise a windmill or a pair (mirrored like
+    // the rest) on open ground, a free cell all round, away from the tanks and from each other; own stream, nothing else moves
+    if (wind !== undefined && opt.seed === undefined && mission > 80) {
+      const rm = rng(mission * 6151 + 89);
+      if (rm() < 0.5) {
+        const open = (i: number) => tiles[i] === Tile.Empty && !belts?.[i];
+        const near = (i: number, d: number) => [...spawns, ...enemies.map((e) => [e.x, e.y] as [number, number])].some(([x, y]) => Math.hypot(x - (i % W) - 0.5, y - Math.floor(i / W) - 0.5) < d);
+        const spots: number[] = [];
+        for (let i = 0; i < (W * H) / 2; i++) {
+          const x = i % W, y = Math.floor(i / W), j = W * H - 1 - i;
+          if (x < 3 || y < 3 || x >= W - 3 || y >= H - 3 || !open(i) || !open(j)) continue;
+          if (Math.hypot((i % W) - (j % W), Math.floor(i / W) - Math.floor(j / W)) < 4.5) continue; // the pair's sails never meet
+          if ([-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1].every((d) => open(i + d) && open(j + d)) && !near(i, 2) && !near(j, 2)) spots.push(i);
+        }
+        if (spots.length) {
+          const i = spots[Math.floor(rm() * spots.length)];
+          tiles[i] = Tile.Mill;
+          tiles[W * H - 1 - i] = Tile.Mill;
         }
       }
     }

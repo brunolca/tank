@@ -60,6 +60,9 @@ export const enum Tile {
   // (Lamp -> LampOff, the shell bounces off the post as usual); LAMP_OUT seconds later it flickers and comes back on
   Lamp = 22,
   LampOff = 23,
+  // iteration 63, « Les moulins »: a windmill's round tower, stops tanks and shells like a wall; its sails turn flat above
+  // the table and stop the shells they meet (see moulin.ts)
+  Mill = 24,
 }
 
 export type TankKind =
@@ -495,7 +498,7 @@ export function isPortal(t: number) {
   return t === Tile.PortalA || t === Tile.PortalB;
 }
 export function isSolidBullet(t: number) {
-  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff;
+  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff || t === Tile.Mill;
 }
 /** « Les réverbères » (iteration 62): a street lamp, lit or broken. */
 export function isLamp(t: number) {
@@ -669,6 +672,7 @@ export const KO_TRAIN = 8; // « Le Tortillard » (iteration 49): run over by th
 export const KO_GHOST = 9; // « Passe-muraille » (iteration 52): a shell that went through a wall (older tabs read a plain shell)
 export const KO_MIRROR = 10; // « Les miroirs » (iteration 57): a shell turned by a mirror (older tabs read a plain shell)
 export const KO_PETARD = 12; // « Le pétard » (iteration 61): the firecracker went off on its back (older tabs read a plain shell)
+export const KO_MILL = 13; // « Les moulins » (iteration 63): a shell batted away by a windmill's sail (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)
 
 // ------------------------------------------------------------------ bridges (iteration 33)
