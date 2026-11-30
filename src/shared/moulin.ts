@@ -31,7 +31,28 @@ export interface Mill {
   a: number;
   /** +1 or −1: which way it turns. */
   dir: number;
+  /**
+   * « Le Grand Moulin » (iteration 65): the boss whose tower this is (it rolls along with it; cell −1), the reach and hub
+   * of its giant sails, and their own turning speed (radians per second, before `dir`).
+   */
+  owner?: number;
+  r?: number;
+  hub?: number;
+  w?: number;
 }
+
+/** « Le Grand Moulin » (iteration 65): reach of its giant sails, where they start (its hull stops the shells inside), and their speed (calm, then enraged). */
+export const GRAND_MILL_R = 2.55;
+export const GRAND_MILL_HUB = 0.74;
+export const GRAND_MILL_SPIN: [number, number] = [0.7, 1.15];
+
+/** The giant mill riding on the boss `owner`, at (x, y). */
+export function grandMill(owner: number, x: number, y: number): Mill {
+  return { cell: -1, x, y, a: 0.3, dir: 1, owner, r: GRAND_MILL_R, hub: GRAND_MILL_HUB, w: GRAND_MILL_SPIN[0] };
+}
+
+/** How fast this mill turns, signed (its own speed for the Grand Moulin, the table's otherwise). */
+export const millW = (m: Mill, spin: number) => m.dir * (m.w ?? spin);
 
 const STEP = (Math.PI * 2) / MILL_SAILS;
 
@@ -62,10 +83,10 @@ export function wrapAngle(a: number): number {
  * The sail of a mill at (mx, my), whose first sail points at a, that a round thing of radius r at (x, y) touches: its
  * angle (radians), or NaN when it touches none.
  */
-export function sailAt(a: number, mx: number, my: number, x: number, y: number, r = BULLET_R): number {
+export function sailAt(a: number, mx: number, my: number, x: number, y: number, r = BULLET_R, len = MILL_R, hub = MILL_HUB): number {
   const dx = x - mx, dy = y - my;
-  const d2 = dx * dx + dy * dy, reach = MILL_R + r;
-  if (d2 > reach * reach || d2 < MILL_HUB * MILL_HUB) return NaN;
+  const d2 = dx * dx + dy * dy, reach = len + r;
+  if (d2 > reach * reach || d2 < hub * hub) return NaN;
   const d = Math.sqrt(d2);
   let rel = (Math.atan2(dy, dx) - a) % STEP;
   if (rel < 0) rel += STEP;
@@ -74,8 +95,8 @@ export function sailAt(a: number, mx: number, my: number, x: number, y: number, 
 }
 
 /** Does a round thing of radius r at (x, y) touch one of the sails? */
-export function sailHit(a: number, mx: number, my: number, x: number, y: number, r = BULLET_R): boolean {
-  return !Number.isNaN(sailAt(a, mx, my, x, y, r));
+export function sailHit(a: number, mx: number, my: number, x: number, y: number, r = BULLET_R, len = MILL_R, hub = MILL_HUB): boolean {
+  return !Number.isNaN(sailAt(a, mx, my, x, y, r, len, hub));
 }
 
 /**
@@ -114,14 +135,15 @@ export function sailOnFlight(mills: readonly Mill[], spin: number, x0: number, y
   for (const m of mills) {
     // only the part of the flight inside the circle of the sails
     const fx = x0 - m.x, fy = y0 - m.y, ux = (x1 - x0) / len, uy = (y1 - y0) / len;
-    const b = fx * ux + fy * uy, c = fx * fx + fy * fy - (MILL_R + BULLET_R) ** 2;
+    const len0 = m.r ?? MILL_R, w = millW(m, spin);
+    const b = fx * ux + fy * uy, c = fx * fx + fy * fy - (len0 + BULLET_R) ** 2;
     const disc = b * b - c;
     if (disc <= 0) continue;
     const s0 = Math.max(0, -b - Math.sqrt(disc)), s1 = Math.min(len, -b + Math.sqrt(disc));
     for (let s = s0; s <= s1; s += 0.08) {
       if (best >= 0 && s / len >= best) break;
       const t = t0 + s / speed;
-      if (sailHit(m.a + m.dir * spin * t, m.x, m.y, x0 + ux * s, y0 + uy * s)) { best = s / len; break; }
+      if (sailHit(m.a + w * t, m.x, m.y, x0 + ux * s, y0 + uy * s, BULLET_R, len0, m.hub)) { best = s / len; break; }
     }
   }
   return best;

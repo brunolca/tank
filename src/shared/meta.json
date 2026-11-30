@@ -1,7 +1,7 @@
 {
-  "iteration": 64,
-  "date": "2026-11-29",
-  "title": "Le Meunier",
+  "iteration": 65,
+  "date": "2026-11-30",
+  "title": "Le Grand Moulin",
   "journal": [
     {
       "iteration": 1,
@@ -780,6 +780,18 @@
         "Le vent emporte les nuages, ils s’effilochent au bout de huit secondes, et le souffle d’une mine, d’un boulet ou de la foudre les chasse d’un coup. Et rien ne t’empêche de t’y glisser toi aussi : les ennemis te perdent de vue !",
         "Deux nouvelles missions : « La minoterie » (la 79ᵉ), deux Meuniers entre deux moulins dans le vent, et « Le fournil » (la 83ᵉ), trois Meuniers autour des fours. Ensuite, il se glisse dans les missions générées.",
         "Le Meunier a sa fiche au bestiaire et son pinceau dans l’atelier."
+      ]
+    },
+    {
+      "iteration": 65,
+      "date": "2026-11-30",
+      "title": "Le Grand Moulin",
+      "notes": [
+        "Un huitième boss entre en scène : le Grand Moulin, une tour de pierre au toit rouge montée sur chenilles, avec quatre immenses ailes à damier qui tournent au-dessus de lui. Il t’attend à la 80ᵉ mission, puis toutes les 100 missions (180, 280…), à la place d’un Grondeur sur deux.",
+        "Ses ailes renvoient tes obus, « Tac ! », comme celles des moulins. Pour toucher la tour, il faut tirer entre deux ailes, au bon moment. Les tanks, eux, passent dessous sans rien sentir.",
+        "Quand ses ailes grincent et tremblent, c’est « la moisson » : un obus part du bout de chaque aile, en tourniquet. À mi-vie, ses ailes s’emballent et la moisson double. Il se cache aussi dans ses propres sacs de farine… mais ses ailes dépassent toujours du nuage !",
+        "Nouveau : un sac de farine en vol éclate quand un obus le touche, « En plein vol ! ». Le nuage reste là où le sac a éclaté, loin de l’ami qu’il devait cacher. Ça marche aussi contre les Meuniers.",
+        "Le Grand Moulin a sa fiche au bestiaire et sa barre de vie à damier. Une fois sur deux, il se bat dans la tempête, où les petits moulins de sa ferme s’affolent."
       ]
     }
   ]

@@ -460,6 +460,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   const bombardFight = enemies.some((e) => e.kind === 'bombard');
   const trainFight = enemies.some((e) => e.kind === 'train');
   const magusFight = enemies.some((e) => e.kind === 'magus');
+  const millFight = enemies.some((e) => e.kind === 'windmill');
   if (online && coopLike(msg.mode)) meetEnemies(enemies.map((e) => e.kind));
   if (coopLike(msg.mode)) {
     // « Le bilan » (iteration 45): a full-screen briefing, as in the original, instead of the banner
@@ -468,10 +469,10 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
       ? { kicker: 'Défi du jour · étape', big: `${msg.daily.stage}/${msg.daily.stages}`, sub: TWIST_INFO[msg.daily.twist]?.label ?? '', cls: 'daily' }
       : msg.mode === 'rush'
       ? (rushSt >= RUSH_STAGES ? { kicker: 'Ronde des boss · le bouquet final', big: `${rushSt}/${RUSH_STAGES}`, sub: 'Deux boss à la fois : sépare-les, et garde un œil sur chacun !', cls: 'boss rush' }
-        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight), cls: 'boss rush' })
+        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight), cls: 'boss rush' })
       : msg.mode === 'taupe' ? { kicker: 'La taupe · étape', big: `${msg.mission}/${TAUPE_STAGES}`, sub: '', cls: 'mole' }
       : msg.mode === 'atelier' ? { kicker: 'Atelier · mission maison', big: '', sub: `${ATELIER_LIVES} vies pour en venir à bout`, cls: 'atelier' }
-      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight), cls: 'boss' }
+      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight), cls: 'boss' }
       : { kicker: 'Mission', big: String(msg.mission), sub: '', cls: '' };
     hideBanner();
     hideSheet();
@@ -496,6 +497,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
     banner(`Manche ${msg.mission}${wx}`, 'Versus', 'Le dernier tank debout gagne la manche', `intro${wxCls}`);
   }
   if (myTankId < 0) toast('Partie en cours : tu rejoindras à la prochaine manche.', 4000);
+  else if (millFight) setTimeout(() => toast('Le Grand Moulin : ses quatre grandes ailes renvoient tes obus, « Tac ! ». Vise entre deux ailes, quand elles passent : seule la tour compte. Quand ses ailes grincent, il lâche un obus du bout de chacune. Et ses sacs de farine, abats-les en plein vol !', 6400), 2200);
   else if (magusFight) setTimeout(() => toast('Le Grand Illusionniste : d’un coup de baguette, il devient quatre. Un seul est vrai ! Chaque fois que tu le touches, il échange sa place avec un mirage : regarde bien où il réapparaît. Ton tank traverse les mirages…', 6000), 2200);
   else if (sowerFight) setTimeout(() => toast('Le Semeur : ses graines mûres l’épargnent, mais une graine touchée par ton obus explose aussitôt… et le blesse s’il est à côté !', 4600), 2200);
   else if (trainFight) setTimeout(() => toast('Le Tortillard : « Tchou-tchou ! » Ne reste jamais sur les rails devant lui. Son chasse-pierres renvoie les obus de face : vise ses flancs, son dos… ou pose une mine sur la voie ! Quand il siffle à l’arrêt, il repart en marche arrière.', 6000), 2200);
@@ -592,8 +594,9 @@ function openSheet(v: SheetView, mission?: number) {
 }
 
 /** One line on how to beat the boss of the table (the intro banner of a boss fight). */
-function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false) {
-  return magus ? 'Il devient quatre d’un coup de baguette, et chaque coup reçu l’échange avec un mirage. Garde l’œil sur le vrai !'
+function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false) {
+  return mill ? 'Ses grandes ailes renvoient tes obus. Tire entre deux ailes, et file quand elles grincent !'
+    : magus ? 'Il devient quatre d’un coup de baguette, et chaque coup reçu l’échange avec un mirage. Garde l’œil sur le vrai !'
     : train ? 'Il fait le tour de la table sur ses rails et écrase tout ce qui traîne sur la voie. Vise-le de côté ou par-derrière !'
     : bombard ? 'Il pilonne des rangées entières de boulets. Ne longe pas la rangée : avance vers lui ou recule !'
     : thunder ? 'Il appelle la foudre sur toi. Quand son nuage gronde, bouge… ou file sous un tunnel !'
@@ -1182,7 +1185,8 @@ function handleEvent(e: GameEvent, audible: boolean) {
         // the boss goes down in a chain of blasts
         const kind = renderer.tankKind(e[3])!;
         renderer.explosion(e[1], e[2], true, renderer.tankColor(e[3]));
-        for (let i = 1; i <= 3; i++) setTimeout(() => renderer.explosion(e[1] + (Math.random() - 0.5) * 1.4, e[2] + (Math.random() - 0.5) * 1.4, false, kind === 'drill' ? 0x8a5a33 : kind === 'thunder' ? 0x8fc0ff : kind === 'sower' ? 0x7fd05a : kind === 'bombard' ? 0xc9a66b : kind === 'train' ? 0x8a8a8a : kind === 'magus' ? 0xc9a7f2 : 0xf2c14e), i * 180);
+        for (let i = 1; i <= 3; i++) setTimeout(() => renderer.explosion(e[1] + (Math.random() - 0.5) * 1.4, e[2] + (Math.random() - 0.5) * 1.4, false, kind === 'drill' ? 0x8a5a33 : kind === 'thunder' ? 0x8fc0ff : kind === 'sower' ? 0x7fd05a : kind === 'bombard' ? 0xc9a66b : kind === 'train' ? 0x8a8a8a : kind === 'magus' ? 0xc9a7f2 : kind === 'windmill' ? 0xf2e6c6 : 0xf2c14e), i * 180);
+        if (kind === 'windmill') { renderer.millFall(e[1], e[2]); if (audible) setTimeout(() => sfx.flour(false), 300); } // « Le Grand Moulin » (iteration 65): its sails fly off, a great puff of flour
         if (kind === 'magus') { renderer.doves(e[1], e[2]); renderer.starPuff(e[1], e[2], 1.6); if (audible) setTimeout(() => sfx.tada(), 420); } // « Le Grand Illusionniste » (iteration 60): doves fly out of its hat
         floater(e[1], e[2], `${specOf(kind).label} vaincu !`, 0xf2c14e);
         if (audible) { sfx.boom(true); setTimeout(() => sfx.boom(false), 250); }
@@ -1255,6 +1259,10 @@ function handleEvent(e: GameEvent, audible: boolean) {
       break;
     case 'sack': // « Le Meunier » (iteration 64): it throws a sack of flour
       if (audible) sfx.sack();
+      break;
+    case 'sackhit': // « Le Grand Moulin » (iteration 65): a shell bursts a sack of flour in the air
+      floater(e[1], e[2] - 0.5, 'En plein vol !', 0xfff6de);
+      if (audible) sfx.bounce();
       break;
     case 'flour': // the sack bursts into a cloud (1: a blast blows a cloud away)
       renderer.flourBurst(e[1], e[2], e[3] === 1);
@@ -1699,6 +1707,7 @@ function updateBoss(tanks: RTank[], hpOf: (id: number) => number, maxOf: (id: nu
   bar.classList.toggle('bombard', bossKind === 'bombard');
   bar.classList.toggle('train', bossKind === 'train');
   bar.classList.toggle('magus', bossKind === 'magus');
+  bar.classList.toggle('windmill', bossKind === 'windmill');
   $('#boss-hp').textContent = `${hp} / ${max}`;
   $('#boss-fill').style.width = `${(100 * hp) / max}%`;
 }
@@ -2585,7 +2594,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
     g.frozen = true;
     attractBriefUntil = performance.now() + 3000;
     const boss = foes.some((t) => !!t.boss);
-    showBrief({ kicker: boss ? 'Mission · Boss' : 'Mission', big: String(opts.mission ?? 1), name: lvl.name, sub: boss ? bossTip(foes.some((t) => t.kind === 'thunder'), foes.some((t) => t.kind === 'sower'), foes.some((t) => t.kind === 'drill'), foes.some((t) => t.kind === 'bombard'), foes.some((t) => t.kind === 'train'), foes.some((t) => t.kind === 'magus')) : '',
+    showBrief({ kicker: boss ? 'Mission · Boss' : 'Mission', big: String(opts.mission ?? 1), name: lvl.name, sub: boss ? bossTip(foes.some((t) => t.kind === 'thunder'), foes.some((t) => t.kind === 'sower'), foes.some((t) => t.kind === 'drill'), foes.some((t) => t.kind === 'bombard'), foes.some((t) => t.kind === 'train'), foes.some((t) => t.kind === 'magus'), foes.some((t) => t.kind === 'windmill')) : '',
       wx: weatherWords(g.night, g.storm, g.belts, g.wind, g.fog), kinds: kindCounts(foes.map((t) => t.kind)), total: foes.length, cls: `${boss ? 'boss' : ''}${g.night ? ' night' : ''}${g.storm ? ' storm' : ''}` }, briefArt, kindLabel);
   }
   attractEnd = 0;
@@ -3509,6 +3518,7 @@ const BESTIARY: [TankKind, string][] = [
   ['wagon', 'accroché derrière le Tortillard, son petit canon tire sur les côtés de la voie'],
   ['train', 'boss : fait le tour de la table sur ses rails et écrase tout ce qui est sur la voie ; de face, son chasse-pierres renvoie les obus'],
   ['magus', 'boss : devient quatre d’un coup de baguette, et chaque coup reçu l’échange avec un de ses mirages'],
+  ['windmill', 'boss : ses quatre grandes ailes renvoient les obus ; du bout de chacune, il lâche un obus en tournant, et il se cache dans sa farine'],
 ];
 // the crates (iteration 29): what each bonus does, in its colour
 const CRATES: [BonusKind, string][] = [
@@ -3577,6 +3587,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'wagon' ? '<rect x="7" y="22" width="4" height="4" fill="#2a1d12"/><rect x="37" y="22" width="4" height="4" fill="#2a1d12"/>'
     : kind === 'mechanic' ? '<path d="M14 24 H34" stroke="#dfe5ea" stroke-width="4" stroke-linecap="round"/><path d="M36 19.5 a5 5 0 1 0 0 9" fill="none" stroke="#dfe5ea" stroke-width="3.4"/><rect x="5" y="19" width="7" height="10" rx="1.5" fill="#d8392f" stroke="#2a1d12" stroke-width="1"/>'
     : kind === 'spectre' ? '<path d="M15 31 V20 a9 9 0 0 1 18 0 V31 l-3 -2.5 l-3 2.5 l-3 -2.5 l-3 2.5 l-3 -2.5 Z" fill="#f4fffb" stroke="#2a1d12" stroke-width="1.1" opacity=".92"/><ellipse cx="21" cy="21" rx="1.6" ry="2.4" fill="#1d2b28"/><ellipse cx="27" cy="21" rx="1.6" ry="2.4" fill="#1d2b28"/><circle cx="24" cy="26.5" r="1.4" fill="#1d2b28"/>'
+    : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'miller' ? '<ellipse cx="12" cy="24" rx="6" ry="7" fill="#cfae74" stroke="#2a1d12" stroke-width="1"/><path d="M10 16.5 h4" stroke="#8a6436" stroke-width="2"/><path d="M18 21 a7 6 0 0 1 14 0 Z" fill="#fffdf6" stroke="#2a1d12" stroke-width="1"/><circle cx="40" cy="12" r="4" fill="#fffdf6" opacity=".9"/><circle cx="44" cy="16" r="3.2" fill="#fffdf6" opacity=".9"/><circle cx="37" cy="16.5" r="3" fill="#fffdf6" opacity=".9"/>'
     : kind === 'conjurer' ? '<rect x="18" y="15" width="12" height="11" rx="1.5" fill="#1e1a26"/><rect x="15" y="25" width="18" height="3" rx="1.5" fill="#1e1a26"/><rect x="18" y="22" width="12" height="2.4" fill="#c9a7f2"/><path d="M33 12 L41 6" stroke="#1e1a26" stroke-width="2"/><path d="M42 2.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
@@ -3609,6 +3620,7 @@ function enemySheet(kind: string) {
   if (kind === 'conjurer') tags.push('Deux mirages', 'Obus d’étoiles');
   if (kind === 'miller') tags.push('Sacs de farine', 'Cache ses amis');
   if (kind === 'magus') tags.push('Trois mirages', 'Escamotage');
+  if (kind === 'windmill') tags.push('Ailes qui renvoient', 'La moisson', 'Sacs de farine');
   if (kind === 'train') tags.push('Roule sur des rails', 'Chasse-pierres');
   if (kind === 'wagon') tags.push('Suit la locomotive');
   return `<dl><dt>Vitesse</dt><dd>${speed ? pips(speed) : '<em>immobile</em>'}</dd><dt>Cadence</dt><dd>${pips(rate)}</dd></dl><p class="tags">${tags.map((t) => `<span>${escapeHtml(t)}</span>`).join('')}</p>`;
@@ -5128,6 +5140,37 @@ if (params.has('demo')) {
       best.h.fireCd = 0;
       const fired = g.tryFire(best.h);
       best.h.turret = keep;
+      return fired ? 1 : 0;
+    },
+    /**
+     * « Le Grand Moulin » (iteration 65): a flour thrower (the Grand Moulin or a Meunier) throws a sack toward the
+     * nearest hero in a clear line, and that hero fires straight back along the same line: the shell bursts the sack in
+     * the air, « En plein vol ! ». Returns 1 when it is on its way.
+     */
+    sackShot() {
+      const g = attract;
+      if (!g) return 0;
+      let best: { s: Tank; h: Tank; d: number } | undefined;
+      for (const s of g.tanks) {
+        if (!s.alive || !s.flour) continue;
+        for (const h of g.tanks) {
+          if (!h.alive || h.kind !== 'player' || h.team === s.team) continue;
+          const d = Math.hypot(h.x - s.x, h.y - s.y);
+          if (d < 4.5 || d > 11 || (best && d >= best.d) || !g.lineClear(h.x, h.y, s.x, s.y)) continue;
+          best = { s, h, d };
+        }
+      }
+      if (!best) return 0;
+      const { s, h, d } = best;
+      const ux = (h.x - s.x) / d, uy = (h.y - s.y) / d, reach = Math.min(d - 0.8, 8.5);
+      g.throwSack(s, s.x + ux * reach, s.y + uy * reach);
+      s.flour!.warn = 0;
+      s.flour!.t = 4;
+      const keep = h.turret;
+      h.turret = Math.atan2(-uy, -ux);
+      h.fireCd = 0;
+      const fired = g.tryFire(h);
+      h.turret = keep;
       return fired ? 1 : 0;
     },
     /** « Gare au tir ami » (iteration 53): the demo reticle shows red for that long (as when a teammate is in the line). */

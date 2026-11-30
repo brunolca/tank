@@ -355,6 +355,8 @@ body.demo #boss-bar { top: 18px; }
 #boss-bar.sower #boss-fill { background: linear-gradient(180deg, #b8ec8a, #4f8f2a); box-shadow: 0 0 12px rgba(140, 220, 90, 0.55); }
 #boss-bar.magus .boss-top b { color: #e6d4ff; } /* « Le Grand Illusionniste » (iteration 60) */
 #boss-bar.magus #boss-fill { background: linear-gradient(90deg, #c9a7f2, #ffd34d 50%, #6b46c1); box-shadow: 0 0 12px rgba(201, 167, 242, 0.6); }
+#boss-bar.windmill .boss-top b { color: #ffd9c4; } /* « Le Grand Moulin » (iteration 65): checkered like its sails */
+#boss-bar.windmill #boss-fill { background: repeating-linear-gradient(90deg, #f2e6c6 0 14px, #d2483c 14px 28px); box-shadow: 0 0 12px rgba(242, 230, 198, 0.55); }
 #boss-bar.bombard .boss-top b { color: #d2b0ff; }
 #boss-bar.bombard .boss-top b::before { content: '💣 '; }
 #boss-bar.bombard #boss-fill { background: linear-gradient(180deg, #d9bcff, #6b3fa0); box-shadow: 0 0 12px rgba(180, 130, 255, 0.55); }

@@ -661,7 +661,7 @@ console.log('total', Date.now() - t0, 'ms');
 // the Foreur (iteration 11): the boss of even tens; it digs, burrows toward a foe, shakes the ground, then bursts out
 {
   const fail = (m: string) => { console.error('FOREUR:', m); process.exitCode = 1; };
-  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'thunder'], [90, 'sower'], [100, 'bombard'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'boss'], [220, 'drill']] as const) {
+  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'sower'], [100, 'bombard'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'boss'], [220, 'drill']] as const) {
     if (!getMission(mission).enemies.some((e) => e.kind === kind)) fail(`la mission ${mission} devrait opposer ${kind}`);
   }
   if (getMission(20).night || getMission(120).night || getMission(20).storm) fail('le Foreur se bat de jour, sans orage');
@@ -1114,7 +1114,7 @@ console.log('total', Date.now() - t0, 'ms');
 // the Grondeur (iteration 18): the third boss calls the lightning on each foe; its own strikes never touch it
 {
   const fail = (m: string) => { console.error('GRONDEUR : ' + m); process.exitCode = 1; };
-  for (const m of [30, 80, 130]) {
+  for (const m of [30, 130, 230]) {
     const lvl = getMission(m);
     if (!lvl.storm || lvl.enemies.filter((e) => e.kind === 'thunder').length !== 1) fail(`la mission ${m} devrait opposer le Grondeur, sous l’orage`);
     for (const e of lvl.enemies) if (lvl.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un ennemi part dans un mur`);
@@ -4517,7 +4517,7 @@ console.log('total', Date.now() - t0, 'ms');
   const milly: number[] = [];
   for (let m = 1; m <= 400; m++) {
     const l = getMission(m);
-    if (!l.tiles.includes(Tile.Mill)) continue;
+    if (!l.tiles.includes(Tile.Mill) || bossOf(m) === 'windmill') continue; // the Grand Moulin's farmyard (iteration 65) has its own two mills
     if (m !== 49 && m !== 78 && m !== 79) milly.push(m);
     if (m !== 49 && m !== 78 && m !== 79 && (m <= 80 || l.wind === undefined)) fail(`la mission ${m} a des moulins`);
     for (let i = 0; i < W * H; i++) if (l.tiles[i] === Tile.Mill && m > 80 && l.tiles[W * H - 1 - i] !== Tile.Mill) fail(`mission ${m} : moulins pas symétriques`);
@@ -4668,4 +4668,125 @@ console.log('total', Date.now() - t0, 'ms');
   if (cleared === 0) fail('l’IA ne vient jamais à bout des missions du Meunier');
   if (!sacks) fail('aucun sac lancé pendant les parties');
   if (process.exitCode !== 1) console.log(`Meunier OK (${cleared} partie(s) gagnée(s) par l’IA, ${sacks} sac(s) lancé(s), ${gen} mission(s) générée(s) avec un Meunier, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Grand Moulin » (iteration 65): the eighth boss (missions 80, 180, 280…, every other Grondeur): its giant sails ride
+// on it and bat the shells away (not its own), they fall with it; « la moisson » fires a pinwheel of shells off the sail
+// tips (eight once enraged); it throws sacks of flour; a shell bursts a sack in the air; never in the boss round, the daily
+// challenge nor the mole; the AI beats it; the tick stays cheap
+{
+  const fail = (m: string) => { console.error('GRAND MOULIN :', m); process.exitCode = 1; };
+  const open = () => new Array(W * H).fill(Tile.Empty);
+  if (!isBossKind('windmill') || killXp('windmill') !== 8 || SPECS.windmill.hp !== 8) fail('le Grand Moulin devrait être un boss à 8 PV');
+  if (RUSH_BOSSES.includes('windmill' as never) || RUSH_DUOS.some((d) => d.includes('windmill' as never))) fail('la ronde des boss a changé en cours de semaine');
+  for (const m of [80, 180, 280, 380]) {
+    const l = getMission(m);
+    if (bossOf(m) !== 'windmill' || l.enemies.filter((e) => e.kind === 'windmill').length !== 1 || l.enemies.length !== 3) fail(`la mission ${m} devrait opposer le Grand Moulin et deux escortes`);
+    for (const e of l.enemies) if (l.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un tank dans un mur`);
+    if ((l.wind !== undefined) !== (m % 200 === 180)) fail(`mission ${m} : la tempête, c’est un passage sur deux`);
+  }
+  for (const m of [30, 130, 230]) if (bossOf(m) !== 'thunder') fail(`le Grondeur a perdu la mission ${m}`);
+  for (let m = 10; m <= 70; m += 10) if (getMission(m).enemies.some((e) => e.kind === 'windmill')) fail(`Grand Moulin trop tôt (${m})`);
+  for (let day = SEVEN_TWISTS_FROM; day < SEVEN_TWISTS_FROM + 40; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'windmill')) fail('Grand Moulin dans le défi du jour');
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'windmill')) fail('Grand Moulin dans la taupe');
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.buffs.invuln = 99; p.buffs.shield = true;
+    const m = g.addTank('windmill', 99, 12.5, 8.5, 0);
+    m.ai = undefined;
+    const mill = g.mills.find((k) => k.owner === m.id);
+    if (!mill || g.mills.length !== 1) fail('ses ailes ne sont pas montées sur lui');
+    g.frozen = false;
+    // the sails turn and follow it
+    const a0 = mill!.a;
+    m.x = 12.7;
+    g.step(new Map()); g.events = [];
+    if (Math.abs(mill!.x - 12.7) > 0.01 || Math.abs(mill!.a - a0) < 0.01) fail('ses ailes ne tournent pas, ou ne le suivent pas');
+    if (!g.netMills() || g.netMills()!.length !== 1) fail('l’angle des ailes ne part pas dans l’instantané');
+    // a shell flying into a sail is batted away, the boss's own shells fly through
+    mill!.a = 0; mill!.w = 0; m.boss!.volleyT = 99; m.flour!.t = 99;
+    const sx = m.x + 1.6;
+    g.bullets.push({ id: 900, owner: p.id, x: sx, y: m.y - 0.5, vx: 0, vy: 4, bounces: 1, rocket: false, dead: false });
+    g.bullets.push({ id: 901, owner: m.id, x: sx, y: m.y + 0.5, vx: 0, vy: -4, bounces: 1, rocket: false, dead: false });
+    let batted = 0;
+    for (let i = 0; i < 8; i++) { g.stepBullets(DT / 2); batted += g.events.filter((e) => e[0] === 'sail').length; g.events = []; }
+    const b0 = g.bullets.find((b) => b.id === 900), b1 = g.bullets.find((b) => b.id === 901);
+    if (batted !== 1 || !b0 || b0.vy >= 0) fail(`une aile ne renvoie pas l’obus d’un joueur (${batted} renvoi(s))`);
+    if (b1 && b1.vy > 0) fail('ses propres obus rebondissent sur ses ailes');
+    // a shell between the sails reaches the tower
+    g.bullets = [];
+    m.buffs.invuln = 0;
+    const hp0 = m.hp;
+    g.bullets.push({ id: 902, owner: p.id, x: m.x - 2.4, y: m.y - 2.4 + 0.02, vx: 4, vy: 4, bounces: 1, rocket: false, dead: false });
+    for (let i = 0; i < 30 && m.hp === hp0; i++) { g.stepBullets(DT / 2); g.events = []; }
+    if (m.hp !== hp0 - 1) fail('un obus entre deux ailes ne touche pas la tour');
+    // « la moisson »: four shells off the tips, along the sweep
+    g.bullets = [];
+    mill!.w = 0.7;
+    const n = g.millVolley(m);
+    if (n !== 4) fail(`${n} obus à la moisson au lieu de 4`);
+    for (const b of g.bullets) {
+      const rx = b.x - m.x, ry = b.y - m.y;
+      if (Math.hypot(rx, ry) < 1.8) fail('un obus de la moisson ne part pas du bout d’une aile');
+      if (Math.abs(rx * b.vx + ry * b.vy) / (Math.hypot(rx, ry) * Math.hypot(b.vx, b.vy)) > 0.3) fail('un obus de la moisson ne part pas le long du balayage');
+    }
+    g.bullets = [];
+    m.hp = 4; m.buffs.invuln = 0;
+    g.killTank(m, p);
+    if (!m.boss!.rage) fail('pas de colère à mi-vie');
+    if (g.millVolley(m) !== 8) fail('en colère, la moisson ne double pas');
+    g.bullets = [];
+    g.step(new Map()); g.events = [];
+    if (mill!.w !== 0.7 * 0 + 1.15) fail('en colère, ses ailes ne s’emballent pas');
+    // its sails fall with it
+    m.hp = 1; m.buffs.invuln = 0;
+    g.killTank(m, p);
+    g.step(new Map()); g.events = [];
+    if (m.alive || g.mills.length) fail('ses ailes lui survivent');
+  }
+  {
+    // a shell bursts a sack in the air, right there
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const mi = g.addTank('miller', 99, 14.5, 8.5, 0);
+    mi.ai = undefined; mi.flour!.t = 99;
+    g.frozen = false;
+    const s = g.throwSack(mi, 6.5, 8.5);
+    s.dur = 1.2;
+    let at: unknown[] | undefined;
+    for (let i = 0; i < 40 && g.sacks.length; i++) {
+      if (i === 8) { const [x, y] = [s.x0 + (s.x1 - s.x0) * ((s.t + DT) / s.dur), s.y0]; g.bullets.push({ id: 950, owner: p.id, x, y, vx: 0, vy: 0.01, bounces: 0, rocket: false, dead: false }); }
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'sackhit') at = e;
+      g.events = [];
+    }
+    if (!at) fail('un obus n’éclate pas le sac en plein vol');
+    else if (!g.clouds.length || Math.abs(g.clouds[0].x - 6.5) < 1.5) fail('le nuage ne reste pas là où le sac a éclaté');
+    if (g.bullets.some((b) => b.id === 950)) fail('l’obus qui éclate le sac continue sa route');
+  }
+  // its stages: AI duos beat it, volleys and sacks happen, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, volleys = 0, sacks = 0, bats = 0;
+  for (let run = 0; run < 12 && cleared < 1; run++) {
+    const l = getMission(run % 2 ? 180 : 80);
+    l.enemies = l.enemies.filter((e) => e.kind === 'windmill');
+    const s2 = new Game(l.tiles, l.belts);
+    s2.wind = l.wind;
+    for (const [sx, sy] of l.spawns.slice(0, 2)) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) { const t = s2.addTank(en.kind, 99, en.x, en.y, 0); s2.setHp(t, 11); }
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      spent += performance.now() - t1; steps++;
+      for (const e of s2.events) { if (e[0] === 'volley') volleys++; if (e[0] === 'sack') sacks++; if (e[0] === 'sail') bats++; }
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (cleared === 0) fail('l’IA ne vient jamais à bout du Grand Moulin');
+  if (!volleys) fail('pas de moisson pendant les parties');
+  if (process.exitCode !== 1) console.log(`Grand Moulin OK (${cleared} partie(s) gagnée(s) par l’IA, ${volleys} moisson(s), ${sacks} sac(s), ${bats} obus renvoyé(s) par ses ailes, ${per.toFixed(3)} ms/tick)`);
 }

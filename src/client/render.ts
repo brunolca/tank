@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { PETARD_WARN } from '../shared/petard';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
-import { MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
+import { GRAND_MILL_HUB, GRAND_MILL_R, MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
 import { LAMP_R, isLamp, GATE_COLORS, gateColor, gateUp, isDrawbridge, isGate, isMirror, isSnowman, mirrorOf, reverseBelts } from '../shared/constants';
 import { gustAt, windAngle } from '../shared/wind';
 import { FOG_BANKS, FOG_HIDE, FOG_SIGHT, fogBanks, fogDensity, type FogBank } from '../shared/fog';
@@ -235,6 +235,8 @@ interface TankView {
   trainY?: number;
   ice?: THREE.Group; // « Gel » (iteration 29): the ice cube it is frozen in (in the scene, not the tank: it gives away invisible tanks)
   iceT?: number; // seconds since it froze
+  bigSails?: THREE.Group; // « Le Grand Moulin » (iteration 65): its giant sails (in the scene, not the tank: they show above its flour)
+  bigKick?: number; // they shudder when they bat a shell away
 }
 
 /**
@@ -675,6 +677,18 @@ const millGeo = {
   spar: new THREE.BoxGeometry(MILL_R - 0.25, 0.035, 0.045),
   cloth: new THREE.BoxGeometry(MILL_R - 0.55, 0.012, MILL_HALF * 2),
   ring: new THREE.RingGeometry(MILL_R - 0.03, MILL_R + 0.01, 72),
+};
+// « Le Grand Moulin » (iteration 65): its stone tower (the turret, in the hull's units) and its giant sails (in tiles)
+const GRAND_SAIL_Y = 1.22;
+const grandGeo = {
+  tower: new THREE.CylinderGeometry(0.19, 0.24, 0.36, 18),
+  band: new THREE.CylinderGeometry(0.2, 0.2, 0.03, 18),
+  roof: new THREE.ConeGeometry(0.25, 0.24, 18),
+  door: new THREE.BoxGeometry(0.03, 0.12, 0.08),
+  hub: new THREE.CylinderGeometry(0.2, 0.2, 0.1, 14),
+  spar: new THREE.BoxGeometry(GRAND_MILL_R - 0.15, 0.05, 0.07),
+  cloth: new THREE.BoxGeometry(GRAND_MILL_R - GRAND_MILL_HUB - 0.12, 0.016, 0.46),
+  ring: new THREE.RingGeometry(GRAND_MILL_R - 0.04, GRAND_MILL_R + 0.02, 96),
 };
 const millWall = new THREE.MeshStandardMaterial({ color: 0xe6dac0, roughness: 0.92 });
 const millRoof = new THREE.MeshStandardMaterial({ color: 0xb8473a, roughness: 0.7 });
@@ -1711,6 +1725,47 @@ function buildTank(info: TankInfo): TankView {
     }
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
+  if (info.kind === 'windmill') {
+    // « Le Grand Moulin » (iteration 65): its turret is a stone tower with a red roof (it turns to aim, like a mill's cap),
+    // the barrel peeking out at its foot; its giant sails are a group of their own (see syncTanks)
+    for (const o of turret.children) if (o !== barrel && o !== muzzle) o.visible = false;
+    const tw = new THREE.Mesh(grandGeo.tower, millWall);
+    tw.position.y = 0.2;
+    const bd = new THREE.Mesh(grandGeo.band, millWood);
+    bd.position.y = 0.38;
+    const rf = new THREE.Mesh(grandGeo.roof, millRoof);
+    rf.position.y = 0.5;
+    const dr = new THREE.Mesh(grandGeo.door, millWood);
+    dr.position.set(-0.23, 0.08, 0);
+    turret.add(tw, bd, rf, dr);
+    barrel.position.y = muzzle.position.y = 0.05;
+    const sails = new THREE.Group();
+    const hub = new THREE.Mesh(grandGeo.hub, millWood);
+    sails.add(hub);
+    const cloth = millCloth();
+    for (let k = 0; k < MILL_SAILS; k++) {
+      const arm = new THREE.Group();
+      arm.rotation.y = (-k * Math.PI * 2) / MILL_SAILS;
+      const sp = new THREE.Mesh(grandGeo.spar, millWood);
+      sp.position.set((GRAND_MILL_R - 0.15) / 2, 0.018, 0);
+      const cl = new THREE.Mesh(grandGeo.cloth, cloth);
+      cl.position.set((GRAND_MILL_R + GRAND_MILL_HUB + 0.12) / 2, 0, 0.06);
+      arm.add(sp, cl);
+      sails.add(arm);
+    }
+    sails.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    // the circle its sails sweep, faintly drawn on the floor (it rolls with it)
+    const ring = new THREE.Mesh(grandGeo.ring, new THREE.MeshBasicMaterial({ color: 0x5a3f28, transparent: true, opacity: 0.2, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.025 - GRAND_SAIL_Y;
+    ring.renderOrder = 1;
+    ring.name = 'ring';
+    sails.add(ring);
+    sails.position.y = GRAND_SAIL_Y;
+    view.bigSails = sails;
+    view.bigKick = 0;
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
   if (armorGroup) {
     view.armor = armorGroup;
     const collar = turret.getObjectByName('collar');
@@ -2363,7 +2418,7 @@ export class Renderer {
     this.mills = [];
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
     this.repairs.clear();
-    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); }
+    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); }
     this.tanks.clear();
     this.decoyViews.clear();
     for (const b of this.bullets.values()) this.scene.remove(b);
@@ -2430,6 +2485,7 @@ export class Renderer {
       this.tanks.set(info.id, v);
       this.scene.add(v.root);
       if (v.lantern) this.scene.add(v.lantern.beam);
+      if (v.bigSails) this.scene.add(v.bigSails);
     }
   }
 
@@ -3913,6 +3969,36 @@ export class Renderer {
     this.glow.emit({ x, y: 0.45, z: y, life: 0.22, s0: 0.5, s1: 0.05, c0: 0xffffff, c1: 0xbfeaff });
   }
 
+  /** « Le Grand Moulin » (iteration 65): the angle of its first sail, from the snapshots (undefined: none on the table). */
+  private grandAngle: number | undefined;
+
+  /** Its giant sails ride on it, turn to the simulation's angle, creak and shake before « la moisson », shudder when they bat a shell. */
+  private tankGrandMill(v: TankView, t: RTank, dt: number) {
+    const s = v.bigSails!;
+    s.visible = t.alive && this.grandAngle !== undefined;
+    if (!s.visible) return;
+    const charging = !!((t.fx ?? 0) & FLAG_CHARGING);
+    v.bigKick = Math.max(0, (v.bigKick ?? 0) - dt * 4);
+    const shake = charging ? 0.05 + Math.sin(this.time * 40) * 0.03 : 0;
+    s.position.set(t.x, GRAND_SAIL_Y + v.bigKick * 0.04 + (charging ? Math.abs(Math.sin(this.time * 30)) * 0.03 : 0), t.y);
+    s.rotation.set(Math.sin(v.bigKick * 40) * v.bigKick * 0.05 + shake * 0.4, -this.grandAngle!, shake * 0.3);
+    if (charging && Math.random() < 20 * dt) {
+      // a puff of flour off a sail tip
+      const a = this.grandAngle! + Math.floor(Math.random() * 4) * (Math.PI / 2);
+      this.smoke.emit({ x: t.x + Math.cos(a) * (GRAND_MILL_R - 0.3), y: GRAND_SAIL_Y, z: t.y + Math.sin(a) * (GRAND_MILL_R - 0.3), vx: 0, vy: 0.4, vz: 0, life: 0.6, s0: 0.1, s1: 0.3, c0: 0xffffff, c1: 0xf2ead8, drag: 2 });
+    }
+  }
+
+  /** « Le Grand Moulin » (iteration 65) falls: its sails fly apart in splinters and a great cloud of flour bursts out. */
+  millFall(x: number, y: number) {
+    this.flourBurst(x, y, false);
+    this.flourBurst(x + 0.6, y - 0.4, true);
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2, d = Math.random() * GRAND_MILL_R, sp = 1 + Math.random() * 2.5;
+      this.debris.emit({ x: x + Math.cos(a) * d, y: GRAND_SAIL_Y, z: y + Math.sin(a) * d, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 2, vz: Math.sin(a) * sp, life: 0.9 + Math.random() * 0.5, s0: 0.07 + Math.random() * 0.05, s1: 0.03, c0: i % 3 ? 0xf2e6c6 : 0xd2483c, c1: 0x8a5d38, grav: 7, drag: 0.5 });
+    }
+  }
+
   /** A little puff of sawdust at the foot of a mirror that turns. */
   private snowPuffLike(x: number, z: number) {
     for (let i = 0; i < 6; i++) {
@@ -3971,7 +4057,9 @@ export class Renderer {
 
   /** The sails turn to the angles of the simulation (one per mill, in the order of their cells); a batted sail shudders. */
   syncMills(angles: ArrayLike<number> | undefined, dt: number) {
-    if (!this.mills.length || !angles) return;
+    if (!angles) return;
+    this.grandAngle = angles.length > this.mills.length ? angles[this.mills.length] : undefined; // « Le Grand Moulin » (iteration 65): its sails come after the table's mills
+    if (!this.mills.length) return;
     for (let i = 0; i < this.mills.length && i < angles.length; i++) {
       const m = this.mills[i];
       m.sails.rotation.y = -angles[i];
@@ -3985,6 +4073,7 @@ export class Renderer {
   sailHit(x: number, y: number, k: number) {
     const m = this.mills[k];
     if (m) m.kick = 1;
+    else for (const v of this.tanks.values()) if (v.bigSails) v.bigKick = 1; // the Grand Moulin's (iteration 65)
     for (let i = 0; i < 9; i++) {
       const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 1.4;
       this.debris.emit({ x, y: 0.35, z: y, vx: Math.cos(a) * sp, vy: 0.6 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.3, s0: 0.04 + Math.random() * 0.03, s1: 0.015, c0: 0xf2e6c6, c1: 0x8a5d38, grav: 8, drag: 0.8 });
@@ -4277,6 +4366,7 @@ export class Renderer {
       this.tankIce(v, t, dt);
       if (v.lantern) this.tankWatcher(v, t, dt);
       if (!t.alive) {
+        if (v.bigSails) v.bigSails.visible = false;
         if (v.wasAlive) this.deathMark(t.x, t.y, v.info);
         v.wasAlive = false;
         this.wreckUnderRepair(v, t);
@@ -4289,6 +4379,7 @@ export class Renderer {
       if (v.sheet) this.tankSpectre(v, t, dt, visible);
       if (v.flourSack) this.tankMiller(v, t, dt, visible);
       if (v.wand) this.tankConjurer(v, t, dt, visible);
+      if (v.bigSails) this.tankGrandMill(v, t, dt);
       v.root.position.set(t.x, 0, t.y);
       if (this.quickCells.size) this.tankSink(v, t, dt, visible);
       v.hull.rotation.y = -t.body;

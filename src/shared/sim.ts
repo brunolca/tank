@@ -1,12 +1,12 @@
 import {
-  BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
+  BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
   TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
-import { batShell, millSpeed, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
+import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
 import { fogBanks, fogDensity, fogHides, type FogBank } from './fog';
-import { FLOUR_BLOWN, FLOUR_CAP, FLOUR_DRIFT, FLOUR_EVERY, FLOUR_FIRST, FLOUR_LIFE, FLOUR_R, FLOUR_REACH, FLOUR_WARN, cloudRadius, sackFlight, type FlourCloud, type FlourSack } from './farine';
+import { FLOUR_BLOWN, FLOUR_CAP, FLOUR_DRIFT, FLOUR_EVERY, FLOUR_FIRST, FLOUR_LIFE, FLOUR_R, FLOUR_REACH, FLOUR_WARN, cloudRadius, sackAt, sackFlight, SACK_HIT, SACK_SAFE, type FlourCloud, type FlourSack } from './farine';
 import { BLIZZARD_PUSH, BLIZZARD_REFILL, blizzardHides, whiteoutAt } from './blizzard';
 import { CTF_CAPTURE, CTF_GRAB, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, CTF_SAFE, type CtfFlag, type NetFlag } from './drapeau';
 import { HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, type HuntState } from './caisses';
@@ -295,7 +295,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -523,6 +523,11 @@ export class Game {
     if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
     if (kind === 'conjurer') t.conj = { t: CONJ_FIRST + Math.random(), warn: 0, lx: x, ly: y };
     if (kind === 'magus') t.conj = { t: MAGUS_FIRST + Math.random(), warn: 0, lx: x, ly: y }; // « Le Grand Illusionniste » (iteration 60)
+    if (kind === 'windmill') {
+      // « Le Grand Moulin » (iteration 65): its giant sails ride on it like a windmill's, and it throws sacks of flour
+      t.flour = { t: FLOUR_FIRST + 2 + Math.random(), warn: 0, x, y, ally: 0 };
+      this.mills.push(grandMill(t.id, x, y));
+    }
     if (kind === 'train') this.putOnRail(t);
     if (kind === 'wagon') this.hookWagon(t);
     if (kind === 'frost') {
@@ -681,7 +686,18 @@ export class Game {
   /** The sails turn: steadily on a still day, with the gusts in the wind (a squall of the blizzard makes them race). */
   stepMills(dt: number) {
     this.millSpin = millSpeed(this.wind === undefined ? undefined : Math.min(1.4, gustAt(this.tick) * (1 + BLIZZARD_PUSH * this.whiteout)));
-    for (const m of this.mills) m.a = wrapAngle(m.a + m.dir * this.millSpin * dt);
+    let gone = false;
+    for (const m of this.mills) {
+      if (m.owner !== undefined) {
+        // « Le Grand Moulin » (iteration 65): the sails ride on the boss, faster once it is enraged; they fall with it
+        const o = this.tankById(m.owner);
+        if (!o || !o.alive) { gone = true; continue; }
+        m.x = o.x; m.y = o.y;
+        m.w = GRAND_MILL_SPIN[o.boss?.rage ? 1 : 0];
+      }
+      m.a = wrapAngle(m.a + millW(m, this.millSpin) * dt);
+    }
+    if (gone) this.mills = this.mills.filter((m) => m.owner === undefined || this.tankById(m.owner)?.alive);
   }
 
   /**
@@ -691,10 +707,11 @@ export class Game {
   sailBat(b: Bullet): boolean {
     for (let k = 0; k < this.mills.length; k++) {
       const m = this.mills[k];
-      const sail = sailAt(m.a, m.x, m.y, b.x, b.y);
+      if (m.owner === b.owner) continue; // the Grand Moulin's own shells fly out between its sails (iteration 65)
+      const sail = sailAt(m.a, m.x, m.y, b.x, b.y, BULLET_R, m.r, m.hub);
       if (Number.isNaN(sail)) continue;
       if (b.mirage) { this.poofShell(b); return true; }
-      const o = batShell(sail, m.dir * this.millSpin, m.x, m.y, b.x, b.y, b.vx, b.vy);
+      const o = batShell(sail, millW(m, this.millSpin), m.x, m.y, b.x, b.y, b.vx, b.vy);
       this.events.push(['sail', r2(o.x), r2(o.y), k, b.owner]);
       b.bounces--;
       b.hits = (b.hits ?? 0) + 1;
@@ -1647,7 +1664,7 @@ export class Game {
     if (bs.warn > 0) {
       bs.warn -= DT;
       if (bombard) t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 5 * DT); // its big barrel swings toward the row
-      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else this.bossVolley(t); }
+      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else this.bossVolley(t); }
       return;
     }
     bs.volleyT -= DT;
@@ -1660,8 +1677,9 @@ export class Game {
         if (!f) { bs.volleyT = 0.5; return; }
         bs.tx = r2(f.x); bs.ty = r2(f.y);
       }
-      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : BOSS_VOLLEY_WARN;
-      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
+      const mill = t.kind === 'windmill';
+      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : BOSS_VOLLEY_WARN;
+      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
     }
   }
 
@@ -1737,6 +1755,33 @@ export class Game {
       this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces: 0, rocket: false, dead: false });
     }
     this.events.push(['volley', r2(t.x), r2(t.y), t.id]);
+  }
+
+  /**
+   * « Le Grand Moulin » (iteration 65): « la moisson », a shell flies off the tip of each sail along its sweep (a pinwheel
+   * of four), and enraged a second one from the middle of each sail. Returns the shells fired.
+   */
+  millVolley(t: Tank): number {
+    const m = this.mills.find((k) => k.owner === t.id);
+    if (!m) return 0;
+    const rage = t.boss!.rage;
+    const reach = m.r ?? GRAND_MILL_R;
+    const spots = rage ? [reach - 0.35, reach * 0.6] : [reach - 0.35];
+    const volley = this.nextId++;
+    let n = 0;
+    for (let k = 0; k < 4; k++) {
+      const s = m.a + (k * Math.PI) / 2, ex = Math.cos(s), ey = Math.sin(s);
+      const tx = -ey * m.dir, ty = ex * m.dir; // the way the sail sweeps
+      for (const d of spots) {
+        const x = m.x + ex * d + tx * 0.3, y = m.y + ey * d + ty * 0.3;
+        if (x < 0.3 || y < 0.3 || x > W - 0.3 || y > H - 0.3 || bulletBlocked(this.tiles, x, y, BULLET_R)) continue;
+        const sp = BULLET_SPEED * MILL_VOLLEY_SPEED;
+        this.bullets.push({ id: this.nextId++, owner: t.id, x: r2(x), y: r2(y), vx: tx * sp, vy: ty * sp, bounces: 1, rocket: false, dead: false, volley });
+        n++;
+      }
+    }
+    this.events.push(['volley', r2(t.x), r2(t.y), t.id]);
+    return n;
   }
 
   enrage(t: Tank, loud = true) {
@@ -2607,6 +2652,7 @@ export class Game {
 
   /** Sacks fly and burst, clouds drift with the wind and thin out. */
   stepFlour(dt: number) {
+    if (this.sacks.length && this.bullets.length) this.shootSacks();
     for (const s of this.sacks) {
       s.t += dt;
       if (s.t >= s.dur) this.burstSack(s.x1, s.y1);
@@ -2620,6 +2666,29 @@ export class Game {
       c.r = cloudRadius(c.life);
     }
     if (this.clouds.some((c) => c.life <= 0)) this.clouds = this.clouds.filter((c) => c.life > 0);
+  }
+
+  /**
+   * « Le Grand Moulin » (iteration 65): a shell that meets a sack in the air bursts it on the spot (the shell is spent),
+   * and the cloud hangs there instead of over the friend it was meant for. Not the thrower's own shells.
+   */
+  shootSacks() {
+    let hit = false;
+    for (const s of this.sacks) {
+      if (s.t < SACK_SAFE || s.t >= s.dur) continue;
+      const [sx, sy] = sackAt(s);
+      for (const b of this.bullets) {
+        if (b.dead || b.mirage || b.owner === s.owner) continue;
+        if ((b.x - sx) ** 2 + (b.y - sy) ** 2 > SACK_HIT * SACK_HIT) continue;
+        b.dead = true;
+        s.x1 = r2(sx); s.y1 = r2(sy);
+        s.t = s.dur; // it bursts right there, this tick
+        this.events.push(['sackhit', s.x1, s.y1, b.owner]);
+        hit = true;
+        break;
+      }
+    }
+    if (hit) this.bullets = this.bullets.filter((b) => !b.dead);
   }
 
   /** A sack bursts into a cloud of flour (the oldest cloud goes when there are too many). */
@@ -3684,7 +3753,8 @@ export class Game {
       // « Les moulins » (iteration 63): a sail that will be in the way when the shell gets there stops it
       if (this.mills.length) {
         const sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
-        const u = sailOnFlight(this.mills, this.millSpin, s.x0, s.y0, s.x1, s.y1, acc / sp, sp);
+        const ms = t.kind === 'windmill' ? this.mills.filter((m) => m.owner !== t.id) : this.mills; // its own sails let its shells through
+        const u = sailOnFlight(ms, this.millSpin, s.x0, s.y0, s.x1, s.y1, acc / sp, sp);
         if (u >= 0 && (!best || u < bestT)) return { len: acc + segLen * u };
       }
       if (best) return { hit: best, len: acc + segLen * bestT };

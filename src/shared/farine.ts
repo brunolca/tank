@@ -24,6 +24,14 @@ export const FLOUR_FADE = 1.6;
 export const FLOUR_CAP = 5;
 /** How fast the wind carries a cloud, per tile/s² of pull (see wind.ts: up to 2.3 in a gust, 0.6 tile/s then). */
 export const FLOUR_DRIFT = 0.26;
+/** « Le Grand Moulin » (iteration 65): a shell that comes this close to a sack in the air bursts it there (not in the first FLOUR_SAFE seconds of its flight). */
+export const SACK_HIT = 0.42;
+export const SACK_SAFE = 0.1;
+/** Where a sack is now, along its flight (the server and the client draw it on the same straight line). */
+export function sackAt(s: FlourSack): [number, number] {
+  const u = Math.min(1, s.t / s.dur);
+  return [s.x0 + (s.x1 - s.x0) * u, s.y0 + (s.y1 - s.y0) * u];
+}
 /** Seconds left to a cloud caught in a blast (it vanishes in a puff). */
 export const FLOUR_BLOWN = 0.35;
 

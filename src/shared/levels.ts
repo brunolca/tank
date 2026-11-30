@@ -2571,17 +2571,40 @@ const MAGUS_ARENAS: string[][] = [
   ],
 ];
 
-export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus';
+/** « Le Grand Moulin » (iteration 65): its farmyard, two windmills and bales of hay; it starts on the right, its sails turning. */
+const GRAND_MILL_ARENA: string[] = [
+  '......................',
+  '.1....................',
+  '......................',
+  '...oo......Y.....##...',
+  '.................#....',
+  '......##..............',
+  '......#...............',
+  '..o...................',
+  '..o...................',
+  '..o...................',
+  '......#...............',
+  '......##..............',
+  '.................#....',
+  '...oo......Y.....##...',
+  '......................',
+  '.2....................',
+  '......................',
+];
+
+export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill';
 /**
  * Which boss holds a boss mission, in turn: the Colosse (10, 110, 210…), the Foreur (20, 120, 220…), the Grondeur
  * (30, 80, 130…), the Semeur (40, 90, 140…), since iteration 35 the Bombardier (50, 100, 150…) and, since
  * iteration 49, the Tortillard, which took over every other Colosse (60, 160, 260…), and since iteration 60 the
- * Grand Illusionniste, which took over every other Foreur (70, 170, 270…).
+ * Grand Illusionniste, which took over every other Foreur (70, 170, 270…), and since iteration 65 the Grand Moulin,
+ * which took over every other Grondeur (80, 180, 280…).
  */
 export function bossOf(mission: number): BossKind {
   const k = Math.round(mission / 10) % 5;
   if (k === 1 && Math.floor(mission / 50) % 2 === 1) return 'train';
   if (k === 2 && Math.floor(mission / 50) % 2 === 1) return 'magus';
+  if (k === 3 && Math.floor(mission / 50) % 2 === 1) return 'windmill';
   return k === 2 ? 'drill' : k === 3 ? 'thunder' : k === 4 ? 'sower' : k === 0 ? 'bombard' : 'boss';
 }
 
@@ -2612,6 +2635,16 @@ export function bossLevel(mission: number, who: BossKind = bossOf(mission)): Par
     const lvl = parseLevel({ name: `${night ? 'Le Grand Illusionniste au cabaret' : 'Le Grand Illusionniste'} · ${mission}`, map: MAGUS_ARENAS[night ? 1 : 0] });
     lvl.night = night;
     lvl.enemies.push({ kind: 'magus', x: 16.5, y: 8.5 });
+    const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
+    lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
+    return lvl;
+  }
+  if (who === 'windmill') {
+    // by day in its farmyard (80, 280…), in the gale every other time (180, 380…): the small mills race in the gusts
+    const windy = cycle % 4 === 3;
+    const lvl = parseLevel({ name: `${windy ? 'Le Grand Moulin dans la tempête' : 'Le Grand Moulin'} · ${mission}`, map: GRAND_MILL_ARENA });
+    if (windy) lvl.wind = Math.PI;
+    lvl.enemies.push({ kind: 'windmill', x: 16.5, y: 8.5 });
     const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
     lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
     return lvl;
