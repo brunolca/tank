@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PETARD_WARN } from '../shared/petard';
+import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
 import { GRAND_MILL_HUB, GRAND_MILL_R, MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
@@ -227,6 +228,7 @@ interface TankView {
   flourSack?: THREE.Group; // « Le Meunier » (iteration 64): the sack on its back deck (it rises when it is about to throw one)
   spanner?: THREE.Group; // « Le Mécano » (iteration 51): the big spanner on its turret (it turns while it works)
   patch?: THREE.Group; // a tank put back together by a Mécano: two crossed strips of plaster on its hull
+  rescuing?: boolean; // « La relève » (iteration 66): a player wreck waiting for help (drawn tilted, with its white flag)
   fixing?: boolean; // its wreck is being repaired right now (drawn half sunk and tilted, rising as the work goes on)
   lantern?: LanternView; // « Le Veilleur » (iteration 47): its lighthouse lamp and the beam it throws on the table
   wheels?: THREE.Mesh[]; // « Le Tortillard » (iteration 49): the wheels of the locomotive and its wagons (they turn as it runs)
@@ -768,6 +770,16 @@ const tickOnMat = new THREE.MeshBasicMaterial({ color: 0xffd648 });
 const tickOffMat = new THREE.MeshBasicMaterial({ color: 0x6b5236, transparent: true, opacity: 0.7 });
 /** Ticks of the repair ring (one lights up every 1/REPAIR_TICKS of the work). */
 const REPAIR_TICKS = 16;
+// « La relève » (iteration 66): a white flag waving over a player's wreck, the circle where a teammate must stand,
+// and green ticks that light up as the work goes on
+const rescueGeo = {
+  pole: new THREE.CylinderGeometry(0.02, 0.02, 0.95, 6),
+  cloth: (() => { const g = new THREE.PlaneGeometry(0.36, 0.24, 4, 1); g.translate(0.15, 0, 0); return g; })(),
+  zone: new THREE.RingGeometry(RESCUE_REACH - 0.06, RESCUE_REACH, 48),
+};
+const rescuePoleMat = new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.8 });
+const rescueClothMat = new THREE.MeshStandardMaterial({ color: 0xfbf8f0, roughness: 0.9, side: THREE.DoubleSide });
+const rescueOnMat = new THREE.MeshBasicMaterial({ color: RESCUE_COLOR });
 
 /** The Mécano's spanner: a handle, an open jaw at one end and a ring at the other, raised on a little post. */
 function buildSpanner(): THREE.Group {
@@ -1903,6 +1915,9 @@ export class Renderer {
   private shocks: { mesh: THREE.Mesh; t: number; max: number; size: number }[] = [];
   /** « Le Mécano » (iteration 51): the repairs going on, by Mécano id (the wreck, where it lies, when the work began). */
   private repairs = new Map<number, { wreck: number; x: number; y: number; t0: number; dur: number; ring: THREE.Group }>();
+  /** « La relève » (iteration 66): player wrecks waiting for help (tank id → share of the work done, 0 to 1), and their props. */
+  private rescueK = new Map<number, number>();
+  private rescueProps = new Map<number, { g: THREE.Group; zone: THREE.Mesh; zoneMat: THREE.MeshBasicMaterial; cloth: THREE.Mesh; ticks: THREE.Mesh[]; k: number }>();
   private flash: THREE.PointLight;
   private flashT = 0;
   private bulletMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d0, emissiveIntensity: 0.6, roughness: 0.3 });
@@ -2418,6 +2433,9 @@ export class Renderer {
     this.mills = [];
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
     this.repairs.clear();
+    for (const r of this.rescueProps.values()) this.scene.remove(r.g);
+    this.rescueProps.clear();
+    this.rescueK.clear();
     for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); }
     this.tanks.clear();
     this.decoyViews.clear();
@@ -4370,10 +4388,12 @@ export class Renderer {
         if (v.wasAlive) this.deathMark(t.x, t.y, v.info);
         v.wasAlive = false;
         this.wreckUnderRepair(v, t);
+        this.wreckAwaiting(v, t, dt);
         continue;
       }
       v.wasAlive = true;
       if (v.fixing) { v.fixing = false; v.root.rotation.set(0, 0, 0); }
+      if (v.rescuing) { v.rescuing = false; v.root.rotation.set(0, 0, 0); }
       if (!v.patch && (t.fx ?? 0) & FLAG_PATCHED) this.addPatch(v);
       if (v.spanner) this.tankMechanic(v, t, dt, visible);
       if (v.sheet) this.tankSpectre(v, t, dt, visible);
@@ -4625,6 +4645,78 @@ export class Renderer {
     for (let i = 0; i < 18; i++) {
       const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.5;
       this.glow.emit({ x, y: 0.5, z: y, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 2, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.3, s0: 0.07, s1: 0.01, c0: 0xfff2a0, c1: 0xff9a30, drag: 1.5, grav: 6 });
+    }
+  }
+
+  /** « La relève » (iteration 66): the player wrecks waiting for help, flat [tankId, percent…] from the snapshot. */
+  syncRescues(flat: number[]) {
+    const seen = new Set<number>();
+    for (let i = 0; i + 1 < flat.length; i += 2) {
+      seen.add(flat[i]);
+      this.rescueK.set(flat[i], Math.max(0, Math.min(1, flat[i + 1] / 100)));
+    }
+    for (const id of [...this.rescueK.keys()]) if (!seen.has(id)) this.rescueK.delete(id);
+    for (const [id, r] of this.rescueProps) if (!seen.has(id)) { this.scene.remove(r.g); r.zoneMat.dispose(); this.rescueProps.delete(id); }
+  }
+
+  /** Is this tank a wreck waiting for help right now (the HUD says so to its owner)? */
+  awaitingRescue(id: number) { return this.rescueK.has(id); }
+
+  /**
+   * A player's wreck waiting for help: tilted and half sunk, a white flag waving over it, a pulsing circle in its colour
+   * where a teammate must stand, and the green ticks lighting up as the work goes on (it straightens up with them).
+   */
+  private wreckAwaiting(v: TankView, t: RTank, dt: number) {
+    const k = this.rescueK.get(t.id);
+    if (k === undefined || v.fixing) {
+      if (v.rescuing) { v.rescuing = false; v.root.rotation.set(0, 0, 0); }
+      return;
+    }
+    let r = this.rescueProps.get(t.id);
+    if (!r) {
+      const g = new THREE.Group();
+      const zoneMat = new THREE.MeshBasicMaterial({ color: v.info.color || RESCUE_COLOR, transparent: true, opacity: 0.5, depthWrite: false });
+      const zone = new THREE.Mesh(rescueGeo.zone, zoneMat);
+      zone.rotation.x = -Math.PI / 2;
+      zone.position.y = 0.03;
+      g.add(zone);
+      const ticks: THREE.Mesh[] = [];
+      for (let i = 0; i < REPAIR_TICKS; i++) {
+        const a = (i / REPAIR_TICKS) * Math.PI * 2 - Math.PI / 2;
+        const m = new THREE.Mesh(mechGeo.tick, tickOffMat);
+        m.position.set(Math.cos(a) * 0.62, 0.04, Math.sin(a) * 0.62);
+        m.rotation.y = -a;
+        g.add(m);
+        ticks.push(m);
+      }
+      const pole = new THREE.Mesh(rescueGeo.pole, rescuePoleMat);
+      pole.position.set(0.12, 0.475, -0.1);
+      g.add(pole);
+      const cloth = new THREE.Mesh(rescueGeo.cloth, rescueClothMat);
+      cloth.position.set(0.12, 0.82, -0.1);
+      g.add(cloth);
+      this.scene.add(g);
+      r = { g, zone, zoneMat, cloth, ticks, k };
+      this.rescueProps.set(t.id, r);
+    }
+    const busy = k > r.k + 1e-4; // the work goes on right now
+    r.k = k;
+    r.g.position.set(t.x, 0, t.y);
+    r.g.visible = true;
+    r.zoneMat.opacity = busy ? 0.75 : 0.32 + 0.22 * Math.sin(this.time * 5);
+    r.zone.scale.setScalar(busy ? 1 : 1 + 0.04 * Math.sin(this.time * 5));
+    r.cloth.rotation.y = Math.sin(this.time * 6 + t.id) * 0.5;
+    r.cloth.position.y = 0.82 - 0.45 * k; // the flag comes down as the tank comes back
+    const lit = Math.floor(k * REPAIR_TICKS + 1e-6);
+    r.ticks.forEach((m, i) => { m.material = i < lit ? rescueOnMat : tickOffMat; });
+    v.rescuing = true;
+    v.root.visible = true;
+    const shake = busy ? Math.sin(this.time * 32) * 0.035 : 0;
+    v.root.position.set(t.x, -0.14 * (1 - k), t.y);
+    v.root.rotation.set(0.42 * (1 - k) + shake, 0, 0.22 * (1 - k));
+    if (busy && Math.random() < 0.4 * Math.min(1, dt * 60)) {
+      const a = Math.random() * Math.PI * 2;
+      this.glow.emit({ x: t.x + Math.cos(a) * 0.3, y: 0.3, z: t.y + Math.sin(a) * 0.3, vx: Math.cos(a) * 1.4, vy: 1 + Math.random() * 1.2, vz: Math.sin(a) * 1.4, life: 0.35, s0: 0.05, s1: 0.01, c0: 0xc8ffd8, c1: RESCUE_COLOR, drag: 1, grav: 5 });
     }
   }
 

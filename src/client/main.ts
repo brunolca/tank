@@ -6,6 +6,7 @@ import { CTF_RESPAWN, CTF_ROUND, CTF_TARGET, TEAM_COLORS, TEAM_NAMES, TEAM_TANK_
 import { GOLD_COLOR, HUNT_GOLD, HUNT_GOLD_AT, HUNT_HURRY, HUNT_RESPAWN, HUNT_ROUND, HUNT_TARGET, huntArena, newHunt, HUNT_CRATES } from '../shared/caisses';
 import { CROWN_COLOR, CROWN_HOLD, CROWN_HURRY, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, CROWN_TARGET, crownArena, newCrown } from '../shared/couronne';
 import { PETARD_COLOR, PETARD_SPEED, PETARD_TARGET, PETARD_WARN, newPetard, petardArena } from '../shared/petard';
+import { RESCUE_COLOR } from '../shared/releve';
 import { BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballArena, goalOf, newBall } from '../shared/ballon';
 import { MAX_RIVALS, RIVAL_LEVELS, RIVAL_NAMES, isRivalId, makeRival, rivalLevel, rivalMode } from '../shared/rivals';
 import META from '../shared/meta.json';
@@ -213,7 +214,7 @@ setInterval(() => send({ t: 'ping', c: performance.now() }), 2000);
 
 // ------------------------------------------------------------------ online game state
 
-interface Snap { U?: number[]; V?: number[]; R?: number[]; k: number; a: number; T: Map<number, NetTank>; B: Map<number, NetBullet>; M: NetMine[]; P: NetBonus[]; F: NetFlag[]; L: number[][]; C?: number[]; O?: number[]; D: Map<number, number[]>; at: number } // D: « L’Illusionniste » (iteration 58), its mirages by id: [owner, x, y, body, turret]
+interface Snap { S?: number[]; U?: number[]; V?: number[]; R?: number[]; k: number; a: number; T: Map<number, NetTank>; B: Map<number, NetBullet>; M: NetMine[]; P: NetBonus[]; F: NetFlag[]; L: number[][]; C?: number[]; O?: number[]; D: Map<number, number[]>; at: number } // D: « L’Illusionniste » (iteration 58), its mirages by id: [owner, x, y, body, turret]
 
 let online = false;
 let tiles: number[] = [];
@@ -721,7 +722,7 @@ function netDecoys(d: unknown): Map<number, number[]> {
   return out;
 }
 function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
-  const s: Snap = { k: msg.k, a: msg.a, T: new Map(msg.T.map((t) => [t[0], t])), B: new Map(msg.B.map((b) => [b[0], b])), M: msg.M, P: msg.P ?? [], F: Array.isArray(msg.F) ? msg.F : [], L: Array.isArray(msg.L) ? msg.L.filter((l) => Array.isArray(l) && l.length >= 7) : [], C: Array.isArray(msg.C) && msg.C.length >= 5 ? msg.C : undefined, O: Array.isArray(msg.O) && msg.O.length >= 4 && msg.O.every(Number.isFinite) ? msg.O : undefined, D: netDecoys(msg.D), R: Array.isArray(msg.R) && msg.R.every(Number.isFinite) ? msg.R : undefined, U: Array.isArray(msg.U) && msg.U.every(Number.isFinite) ? msg.U : undefined, V: Array.isArray(msg.V) && msg.V.every(Number.isFinite) ? msg.V : undefined, at: performance.now() };
+  const s: Snap = { k: msg.k, a: msg.a, T: new Map(msg.T.map((t) => [t[0], t])), B: new Map(msg.B.map((b) => [b[0], b])), M: msg.M, P: msg.P ?? [], F: Array.isArray(msg.F) ? msg.F : [], L: Array.isArray(msg.L) ? msg.L.filter((l) => Array.isArray(l) && l.length >= 7) : [], C: Array.isArray(msg.C) && msg.C.length >= 5 ? msg.C : undefined, O: Array.isArray(msg.O) && msg.O.length >= 4 && msg.O.every(Number.isFinite) ? msg.O : undefined, D: netDecoys(msg.D), R: Array.isArray(msg.R) && msg.R.every(Number.isFinite) ? msg.R : undefined, U: Array.isArray(msg.U) && msg.U.every(Number.isFinite) ? msg.U : undefined, V: Array.isArray(msg.V) && msg.V.every(Number.isFinite) ? msg.V : undefined, S: Array.isArray(msg.S) && msg.S.every(Number.isFinite) ? msg.S : undefined, at: performance.now() };
   snaps.push(s);
   if (snaps.length > 40) snaps.shift();
   latestK = msg.k;
@@ -1132,12 +1133,24 @@ function onlineFrame(dt: number) {
   const sacks = a.V ? a.V.map((v, i) => (i % 7 === 5 ? v + u * DT * (b.k - a.k) : v)) : [];
   const flour: [number[], number[]] = [a.U ?? [], sacks];
   renderer.syncFlour(flour[0], flour[1], dt);
+  renderer.syncRescues(latest.S ?? []); // « La relève » (iteration 66)
+  rescueHint(latest.S, latest.T);
   film.frame(dt, tanks, bullets, mines, bonuses, flags, lobs, flour);
   updateNameTags(tanks);
   updateTeamOnline(a);
   updateReticleOnline(latest);
   const myFlags = latest.T.get(myTankId)?.[5] ?? 0;
   renderBuffs(myFlags & 1 ? myFlags : 0);
+}
+
+/** « La relève » (iteration 66): tell a fallen player, once per fall, that a teammate can pick them up. */
+let rescueSaid = false;
+function rescueHint(S: number[] | undefined, T: Map<number, NetTank>) {
+  let mine = false;
+  if (S) for (let i = 0; i < S.length; i += 2) if (S[i] === myTankId) { mine = true; break; }
+  if (mine && ![...T.values()].some((t) => t[0] !== myTankId && t[5] & 1 && infos.get(t[0])?.kind === 'player')) return; // nobody left standing to help
+  if (mine && !rescueSaid) toast('Ton épave attend de l’aide : un coéquipier peut te relever en restant tout près !', 3600);
+  rescueSaid = mine;
 }
 
 const crateTips = new Set<BonusKind>();
@@ -1293,6 +1306,18 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.startRepair(e[3], e[4], e[1], e[2], e[5]);
       floater(e[1], e[2], 'Clic, clac…', enemyColor('mechanic'));
       if (audible) sfx.ratchet();
+      break;
+    case 'rescue': // « La relève » (iteration 66): a teammate at work on a player wreck, then it rolls again
+      if (e[4] === 1) {
+        floater(e[1], e[2], e[5] === myTankId ? 'Je te relève !' : 'Tiens bon !', RESCUE_COLOR);
+        if (audible || attract) sfx.rescueStart();
+      } else if (e[4] === 2) {
+        renderer.repaired(e[3], e[1], e[2]);
+        floater(e[1], e[2], 'Relevé !', RESCUE_COLOR);
+        if (audible || attract) sfx.rescued(e[3] === myTankId);
+        if (online && e[3] === myTankId) toast(`${tankName(e[5]) ?? 'Un coéquipier'} t’a relevé : te revoilà sur tes chenilles !`, 3000);
+        else if (online && e[5] === myTankId) toast(`Tu as relevé ${tankName(e[3]) ?? 'ton coéquipier'} !`, 2400);
+      }
       break;
     case 'fixed': // the wreck rolls again
       renderer.repaired(e[3], e[1], e[2]);
@@ -2583,6 +2608,9 @@ function startAttract(opts: AttractOpts = attractOpts) {
     if (v.kind === 'player' && k?.kind === 'player') g.events.push(['ff', v.x, v.y, v.id, k.id]);
     if (attractTally && !attractEnd) { if (v.team === 2) attractTally.kill(v.kind); else if (v.kind === 'player') attractTally.falls++; } // « Le bilan » (iteration 45)
   };
+  // « La relève » (iteration 66): the heroes pick each other up, as online
+  g.rescue = !!opts.heroes && !opts.daily && !opts.rush && !opts.taupe;
+  g.onRescue = () => { if (attractTally && !attractEnd) attractTally.up++; };
   g.frozen = false;
   attract = g;
   if (demoBilan && opts.heroes) {
@@ -3118,6 +3146,7 @@ function attractFrame(dt: number) {
   renderer.syncLobs(lobs);
   const flour: [number[], number[]] = [g.clouds.flatMap((c) => [c.x, c.y, c.r]), g.sacks.flatMap((k) => [k.id, k.x0, k.y0, k.x1, k.y1, k.t + u * DT, k.dur])]; // « Le Meunier » (iteration 64)
   renderer.syncFlour(flour[0], flour[1], dt);
+  renderer.syncRescues(g.netRescues() ?? []); // « La relève » (iteration 66)
   film.frame(dt, tanks, bullets, mines, bonuses, flags, lobs, flour);
   if (demoHud) updateDemoHud(g, tanks, dt);
   const ended = !!attractEnd;
@@ -3626,7 +3655,7 @@ function enemySheet(kind: string) {
   return `<dl><dt>Vitesse</dt><dd>${speed ? pips(speed) : '<em>immobile</em>'}</dd><dt>Cadence</dt><dd>${pips(rate)}</dd></dl><p class="tags">${tags.map((t) => `<span>${escapeHtml(t)}</span>`).join('')}</p>`;
 }
 const MODES: [string, string, string, string][] = [
-  ['tank', 'Campagne coop', '1 à 4', 'Des missions faites main puis générées à l’infini, un boss toutes les 10 missions, des vies partagées. Chaque mission réussie rapporte jusqu’à trois étoiles : personne ne tombe, sous le chrono, sans gaspiller ses obus. Des coéquipiers pilotés par l’ordinateur complètent l’équipe.'],
+  ['tank', 'Campagne coop', '1 à 4', 'Des missions faites main puis générées à l’infini, un boss toutes les 10 missions, des vies partagées. Chaque mission réussie rapporte jusqu’à trois étoiles : personne ne tombe, sous le chrono, sans gaspiller ses obus. Des coéquipiers pilotés par l’ordinateur complètent l’équipe. Un coéquipier tombe ? Reste près de son épave pour le relever (une fois par mission).'],
   ['calendar', 'Défi du jour', '1 à 4', `${DAILY_STAGES} missions, les mêmes pour tout le monde aujourd’hui, avec une consigne qui change chaque jour. Le chrono fait le classement.`],
   ['crown', 'Ronde des boss', '1 à 4', 'Les boss l’un après l’autre, puis deux à la fois. L’ordre change chaque lundi : le meilleur chrono de la semaine gagne.'],
   ['swords', 'Versus', '2 à 4', 'Chacun pour soi : le dernier tank debout marque un point, premier à 5 manches. Seul ? Ajoute des rivaux pilotés par l’ordinateur.'],
@@ -4681,6 +4710,31 @@ if (params.has('demo')) {
         n++;
       }
       return n;
+    },
+    /** « La relève » (iteration 66): the heroes of the demo table, for the tools (alive, wreck work done, picked up already). */
+    heroes() {
+      return (attract?.tanks ?? []).filter((t) => t.kind === 'player').map((t) => ({ id: t.id, alive: t.alive, x: +t.x.toFixed(2), y: +t.y.toFixed(2), rescue: t.rescue, rescued: !!t.rescued, invuln: +t.buffs.invuln.toFixed(2), goal: t.ai?.goal, helping: t.ai?.rescue }));
+    },
+    fall(safe = 6) {
+      // « La relève » (iteration 66): the hero standing nearest to a teammate is blown up (a big boom), and that teammate
+      // is untouchable for a few seconds, so the drive over, the white flag, the ring that fills up and « Relevé ! » all
+      // show on camera. Returns the fallen hero's id (0: no pair of heroes standing).
+      const g = attract;
+      if (!g || !g.rescue) return 0;
+      const heroes = g.tanks.filter((t) => t.alive && t.kind === 'player' && !t.rescued);
+      let best: [Tank, Tank] | undefined, bd = Infinity;
+      for (const a of heroes) for (const b of g.tanks) {
+        if (a === b || !b.alive || b.kind !== 'player' || b.team !== a.team) continue;
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < bd) { bd = d; best = [a, b]; }
+      }
+      if (!best) return 0;
+      const [down, help] = best;
+      down.buffs.invuln = 0; down.buffs.shield = false; down.hp = 1;
+      g.killTank(down, undefined);
+      help.buffs.invuln = Math.max(help.buffs.invuln, safe);
+      if (help.ai) help.ai.rescueLook = 0;
+      return down.id;
     },
     /**
      * « Le Mécano » (iteration 51): the nearest friend of every Mécano on the table is moved next to it and blown up,

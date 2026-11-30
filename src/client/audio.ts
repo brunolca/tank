@@ -780,6 +780,22 @@ export const sfx = {
     tone(t + 0.1, 0.4, 2350, 2340, 0.03, 'sine');
     noise(t, 0.08, 900, 1, 0.06, 'lowpass');
   },
+  /** « La relève » (iteration 66): a teammate gets to work on a wreck, two quick taps of a wooden mallet. */
+  rescueStart() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 2; i++) {
+      noise(t + i * 0.11, 0.04, 1300, 4, 0.12, 'bandpass');
+      tone(t + i * 0.11, 0.06, 420 + i * 120, 300, 0.06, 'triangle');
+    }
+  },
+  /** The wreck rolls again: a little rising fanfare of three notes (louder when it is you). */
+  rescued(me = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime, v = me ? 0.14 : 0.09;
+    [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.09, i === 3 ? 0.45 : 0.14, f, f * 1.003, v, 'triangle'));
+    tone(t + 0.27, 0.5, 2093, 2090, v * 0.25, 'sine');
+  },
   /** « Le Veilleur » (iteration 47) caught someone in its light: a little two-tone alarm bell (louder when it is you). */
   spot(me = false) {
     if (!ctx) return;

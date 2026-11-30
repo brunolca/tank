@@ -16,6 +16,7 @@ export interface Tally {
   shots: number; // shells fired by the players
   budget: number; // shells allowed for the third star
   falls: number; // player tanks destroyed
+  up?: number; // « La relève » (iteration 66): wrecks put back on their tracks by a teammate (older tabs ignore it)
   stars: [boolean, boolean, boolean];
 }
 
@@ -37,6 +38,7 @@ export class TallyCount {
   ticks = 0;
   shots = 0;
   falls = 0;
+  up = 0;
   constructor(public mission: number, public par: number, public budget: number) {}
 
   kill(kind: string) { this.kills.set(kind, (this.kills.get(kind) ?? 0) + 1); }
@@ -50,6 +52,7 @@ export class TallyCount {
       shots: this.shots,
       budget: this.budget,
       falls: this.falls,
+      up: this.up,
       stars: [this.falls === 0, s <= this.par, this.shots <= this.budget],
     };
   }
@@ -62,7 +65,7 @@ export function cleanTally(t: unknown): Tally | undefined {
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
   return {
     k: o.k.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'number').slice(0, 30).map((e) => [e[0], Math.max(0, Math.min(99, e[1] | 0))]),
-    s: num(o.s), par: num(o.par), shots: num(o.shots), budget: num(o.budget), falls: num(o.falls),
+    s: num(o.s), par: num(o.par), shots: num(o.shots), budget: num(o.budget), falls: num(o.falls), up: Math.max(0, Math.min(99, num(o.up) | 0)),
     stars: [!!o.stars[0], !!o.stars[1], !!o.stars[2]],
   };
 }

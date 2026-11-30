@@ -540,6 +540,12 @@ export class Room extends DurableObject<Env> {
     }
     if (this.mode === 'ballon') game.ball = newBall(); // « Le ballon » (iteration 55): on the kick-off spot
     if (this.mode === 'daily') applyTwist(game, dailyTwist(this.day));
+    // « La relève » (iteration 66): in the campaign and the workshop's missions, a teammate can put a wreck back on its tracks
+    game.rescue = this.mode === 'coop' || this.mode === 'atelier';
+    game.onRescue = (_t, by) => {
+      if (this.tally && this.phase === 'playing') this.tally.up++;
+      if (this.mode === 'coop' && by.pid) this.addXp(this.players.get(by.pid), 2);
+    };
     game.onKill = (victim, killer) => this.onKill(victim, killer);
     game.onRevive = (t) => { // « Le Mécano » (iteration 51): a repaired enemy is no longer destroyed for the next try
       const idx = this.enemyIndexByTank.get(t.id);
@@ -834,10 +840,10 @@ export class Room extends DurableObject<Env> {
     }
     game.step(inputs);
 
-    const T = game.netTanks(), B = game.netBullets(), M = game.netMines(), P = game.netBonuses(), F = game.netFlags(), I = game.netFrost(), L = game.netLobs(), H = game.netHunt(), N = game.netSnow(), C = game.netCrown(), O = game.netBall(), Q = game.netPetard(), R = game.netMills(), U = game.netClouds(), V = game.netSacks(), D = game.netDecoys(), E = game.events;
+    const T = game.netTanks(), B = game.netBullets(), M = game.netMines(), P = game.netBonuses(), F = game.netFlags(), I = game.netFrost(), L = game.netLobs(), H = game.netHunt(), N = game.netSnow(), C = game.netCrown(), O = game.netBall(), Q = game.netPetard(), R = game.netMills(), U = game.netClouds(), V = game.netSacks(), S = game.netRescues(), D = game.netDecoys(), E = game.events;
     game.events = [];
     for (const p of this.players.values()) {
-      if (p.ws) this.send(p.ws, { t: 'snap', k: game.tick, a: p.ack, T, B, M, E, P, F, I, L, H, N, C, O, D, Q, R, U, V });
+      if (p.ws) this.send(p.ws, { t: 'snap', k: game.tick, a: p.ack, T, B, M, E, P, F, I, L, H, N, C, O, D, Q, R, U, V, S });
     }
 
     this.phaseTimer -= DT;

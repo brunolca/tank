@@ -7,9 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 80, arms: ['canon', 'ricochet'], hud: true, seconds: 26, volleys: [3.5, 12, 19.5], millShots: [6, 9, 15.5], sackShots: [7.5, 17, 23], newcomers: [[1.2, ['windmill']]], caption: 'Itération 65 : le Grand Moulin', sub: 'Un huitième boss : ses quatre grandes ailes renvoient tes obus, et du bout de chacune il lâche un obus en tournant' },
-  { mission: 180, arms: ['fusee', 'canon'], hud: true, bossHp: 4, seconds: 22, volleys: [2.5, 9], hits: [5, 6.5], sackShots: [4, 12], millShots: [8, 14], caption: 'Le Grand Moulin dans la tempête', sub: 'À mi-vie, ses ailes s’emballent et la moisson double. Et ses sacs de farine, abats-les en plein vol !' },
-  { manual: [8, ['bestiaire'], 'windmill'], seconds: 8, caption: 'Une nouvelle fiche au bestiaire', sub: 'Il t’attend à la 80ᵉ mission, puis toutes les 100 missions' },
+  { mission: 9, arms: ['canon', 'ricochet'], hud: true, seconds: 24, falls: [3.5, 13], caption: 'Itération 66 : la relève', sub: 'Un coéquipier tombe ? Reste près de son épave : il repart, rafistolé' },
+  { mission: 14, arms: ['fusee', 'canon'], hud: true, night: true, seconds: 20, falls: [3, 11.5], caption: 'Même en pleine nuit', sub: 'Le drapeau blanc et le cercle d’aide te montrent où te garer. À deux, ça va plus vite' },
+  { mission: 6, arms: ['ricochet', 'sapeur'], hud: true, seconds: 14, falls: [2.5], caption: 'Une fois par mission', sub: 'Les coéquipiers pilotés par l’ordinateur viennent aussi te relever' },
+  { manual: [8, ['modes']], seconds: 8, caption: 'La campagne coop, plus solidaire', sub: 'Relevé une fois, ton tank garde ses pansements jusqu’à la fin de la mission' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -99,6 +100,7 @@ try {
       for (const s of shot.crowns ?? []) setTimeout(() => d.crown?.(), s * 1000); // « La couronne » (iteration 50): the crown onto the nearest rival's head
       for (const s of shot.trainMines ?? []) setTimeout(() => d.trainMine?.(), s * 1000); // « Le Tortillard » (iteration 49): a mine on the track ahead of the train
       for (const s of shot.reverses ?? []) setTimeout(() => d.reverse?.(), s * 1000); // and it stops whistling, then backs up
+      for (const s of shot.falls ?? []) setTimeout(() => d.fall?.(), s * 1000); // « La relève » (iteration 66): a hero falls beside a teammate, who picks it up
       for (const s of shot.wrecks ?? []) setTimeout(() => d.wreck?.(), s * 1000); // « Le Mécano » (iteration 51): a friend of each Mécano blows up, it repairs it
       for (const s of shot.watches ?? []) setTimeout(() => d.watch?.(), s * 1000); // « Le Veilleur » (iteration 47): every beam swings onto a hero
       for (const s of shot.hops ?? []) setTimeout(() => d.hop?.(), s * 1000); // « La Sauterelle » (iteration 41): every Sauterelle leaps at once

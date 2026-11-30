@@ -16,6 +16,7 @@ import { CROWN_COOL, CROWN_GRAB, CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_
 import { BALL_BLAST, BALL_BOUNCE, BALL_CAMBER, BALL_SLOPE, BALL_DRAG, BALL_ICE_DRAG, BALL_IDLE, BALL_KICK, BALL_MAX, BALL_PUSH, BALL_R, BALL_RESPAWN, GOAL_BOTTOM, GOAL_TOP, KICKOFF, goalAt, goalOf, ownGoal, type BallState } from './ballon';
 import { angDiff, beltStep, floorSpeed, glideStep, onIce, onQuick, onSand, onSnow, bulletBlocked, castRicochet, castWindy, mirrorHit, mirrorTurn, moveCircle, resolveCircle, rotateToward, segCircle, tileAt, warpTarget } from './physics';
 import type { GameEvent, Input, NetBonus, NetBullet, NetMine, NetTank, TankInfo } from './protocol';
+import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
 /** Radius of a seed of the Semeur on the table (what a shell must touch to set it off). */
@@ -69,6 +70,9 @@ export interface Tank {
   car?: CarState; // and each of its wagons
   conj?: ConjureState; // « L’Illusionniste » (iteration 58)
   flour?: FlourState; // « Le Meunier » (iteration 64)
+  rescue?: number; // « La relève » (iteration 66): a player's wreck waiting for help, seconds of work done on it
+  helped?: boolean; // a teammate stands by that wreck right now
+  rescued?: boolean; // put back on its tracks once this mission already (no second time)
 }
 
 /** « Le Meunier » (iteration 64): seconds until its next sack, the moment it holds the sack up, where it throws it and for whom. */
@@ -287,6 +291,8 @@ interface AIState {
   prowlT: number;
   escape?: number; // direction to leave a mine just laid (iteration 13)
   seed?: Mine; // AI-driven players (iteration 25): a seed of the Semeur worth a shot, right next to it
+  rescue?: number; // « La relève » (iteration 66): the teammate's wreck it is heading for (tank id, 0: none)
+  rescueLook?: number; // seconds before it looks around for wrecks again
 }
 
 type Pt = { x: number; y: number };
@@ -489,6 +495,10 @@ export class Game {
   private nextId = 1;
   onKill?: KillCb;
   onRevive?: ReviveCb;
+  /** « La relève » (iteration 66): destroyed player tanks leave a wreck their teammates can put back on its tracks. */
+  rescue = false;
+  /** A wreck is back on its tracks (the tank, the teammate who did most of it). */
+  onRescue?: ReviveCb;
 
   constructor(tiles: number[], belts?: number[]) {
     this.tiles = tiles.slice();
@@ -650,6 +660,11 @@ export class Game {
         this.rideBelt(t);
         continue;
       }
+      if (this.rescue && t.ai && t.kind === 'player' && this.aiRescue(t)) { // « La relève » (iteration 66): beside a teammate's wreck
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
       if (t.ai) {
         this.updateAI(t);
         if (this.ice && !t.slid) this.driveTank(t, 0, 0, DT); // nobody at the wheel: it slides on (iteration 21)
@@ -660,6 +675,7 @@ export class Game {
       }
     }
     this.separateTanks();
+    if (this.rescue) this.stepRescue(DT);
     if (this.quick) this.stepQuick(DT);
     if (this.decoys.length) this.stepDecoys(DT);
     if (this.frost.size || this.tanks.some((t) => t.kind === 'frost')) this.stepFrost(DT);
@@ -2382,6 +2398,110 @@ export class Game {
     this.onRevive?.(w, by);
   }
 
+  // -------------------------------------------------------------- « La relève » (iteration 66)
+
+  /** Is this player wreck waiting for help (and past the smoke of its blast)? */
+  rescuable(w: Tank): boolean {
+    if (w.alive || w.rescue === undefined || w.diedAt === undefined) return false;
+    return this.tick - w.diedAt >= RESCUE_COOL / DT;
+  }
+
+  /**
+   * The wrecks of player tanks: the teammates standing by one put it together bit by bit (faster together); left alone,
+   * the work slowly comes undone. A wreck whose cell gave way (a bridge, a gate) is lost.
+   */
+  private stepRescue(dt: number) {
+    for (const w of this.tanks) {
+      if (w.alive || w.rescue === undefined) continue;
+      if (isSolidTank(tileAt(this.tiles, Math.floor(w.x), Math.floor(w.y)))) { w.rescue = undefined; continue; }
+      if (!this.rescuable(w)) continue;
+      let by: Tank | undefined, n = 0, bd = Infinity;
+      for (const o of this.tanks) {
+        if (!o.alive || o.kind !== 'player' || o.team !== w.team || under(o) || (o.hop && o.hop.air >= 0)) continue;
+        const d = Math.hypot(o.x - w.x, o.y - w.y);
+        if (d > RESCUE_REACH) continue;
+        n++;
+        if (d < bd) { bd = d; by = o; }
+      }
+      if (!by) {
+        if (w.helped) { w.helped = false; this.events.push(['rescue', r2(w.x), r2(w.y), w.id, 3, 0]); }
+        w.rescue = Math.max(0, w.rescue - dt * RESCUE_DECAY);
+        continue;
+      }
+      if (!w.helped) { w.helped = true; this.events.push(['rescue', r2(w.x), r2(w.y), w.id, 1, by.id]); }
+      w.rescue = Math.min(RESCUE_TIME, w.rescue + dt * (1 + RESCUE_BOOST * (n - 1)));
+      if (w.rescue < RESCUE_TIME) continue;
+      this.rescueDone(w, by); // (a tank parked right on the wreck is nudged aside by separateTanks, next tick)
+    }
+  }
+
+  /** The wreck rolls again: patched with plaster, untouchable for a moment, and it cannot be picked up a second time. */
+  private rescueDone(w: Tank, by: Tank) {
+    w.alive = true;
+    w.rescued = true;
+    w.patched = true;
+    w.rescue = undefined;
+    w.helped = false;
+    w.hp = 1;
+    w.vx = w.vy = 0;
+    w.chill = w.sink = undefined;
+    w.sinkWarned = false;
+    w.buffs.shield = false;
+    w.buffs.bounce = w.buffs.turbo = w.buffs.fan = 0;
+    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = undefined;
+    w.buffs.invuln = RESCUE_SAFE;
+    w.fireCd = Math.max(w.fireCd, 0.6);
+    w.mineCd = Math.max(w.mineCd, 1);
+    if (w.ai) { w.ai.path = []; w.ai.pathT = 0; w.ai.dodgeT = 0; w.ai.goal = undefined; w.ai.locked = false; w.ai.escape = undefined; w.ai.rescue = 0; }
+    this.events.push(['rescue', r2(w.x), r2(w.y), w.id, 2, by.id]);
+    this.onRescue?.(w, by);
+    this.botSay(w, EMOTE_MERCI);
+  }
+
+  /**
+   * AI teammates: the nearest wreck of a teammate they can drive to (not too far) draws them over; beside it, they hold
+   * still until it rolls again. True while they stand by a wreck (no driving, no shooting: they are busy).
+   */
+  private aiRescue(t: Tank): boolean {
+    const ai = t.ai!;
+    let w = ai.rescue ? this.tankById(ai.rescue) : undefined;
+    if (w && (!this.rescuable(w) || w.team !== t.team)) {
+      if (ai.goal === Math.floor(w.y) * W + Math.floor(w.x)) { ai.goal = undefined; ai.path = []; }
+      w = undefined; ai.rescue = 0;
+    }
+    ai.rescueLook = (ai.rescueLook ?? 0) - DT;
+    if (!w && ai.rescueLook <= 0) {
+      ai.rescueLook = 0.5;
+      let dist: Int16Array | undefined, bd = Infinity;
+      for (const o of this.tanks) {
+        if (o === t || o.kind !== 'player' || o.team !== t.team || !this.rescuable(o)) continue;
+        dist ??= this.stepsFrom(t.x, t.y);
+        const d = dist[Math.floor(o.y) * W + Math.floor(o.x)];
+        if (d >= 0 && d <= RESCUE_STEPS && d < bd) { bd = d; w = o; }
+      }
+      if (w) ai.rescue = w.id;
+    }
+    if (!w) return false;
+    const d = Math.hypot(w.x - t.x, w.y - t.y);
+    if (d > RESCUE_REACH - 0.25) {
+      const cell = Math.floor(w.y) * W + Math.floor(w.x);
+      if (ai.goal !== cell) { ai.goal = cell; ai.path = []; ai.pathT = 0; }
+      if (!this.nearestFoe(t)) { this.aiMove(t, w); return true; } // nobody in sight: it simply drives there
+      return false; // on the way, it still fights
+    }
+    t.turret = rotateToward(t.turret, Math.atan2(w.y - t.y, w.x - t.x), 3 * DT);
+    t.alert = false;
+    return true;
+  }
+
+  /** « La relève »: the wrecks waiting for help, flat [tankId, percent of the work done…] (undefined: none). */
+  netRescues(): number[] | undefined {
+    if (!this.rescue) return undefined;
+    let out: number[] | undefined;
+    for (const w of this.tanks) if (this.rescuable(w)) (out ??= []).push(w.id, Math.round((w.rescue! / RESCUE_TIME) * 100));
+    return out;
+  }
+
   // -------------------------------------------------------------- « Le Veilleur » (iteration 47)
 
   /**
@@ -3508,7 +3628,12 @@ export class Game {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
       t.diedAt = this.tick;
       t.fixable = cause !== KO_FALL && cause !== KO_QUICK && !t.patched && !t.boss && !t.rail && !t.car && t.kind !== 'wagon';
-    }
+    } else if (this.rescue && !t.rescued && cause !== KO_FALL && cause !== KO_QUICK) {
+      // « La relève » (iteration 66): its wreck stays, a teammate can put it back on its tracks
+      t.diedAt = this.tick;
+      t.rescue = 0;
+      t.helped = false;
+    } else t.rescue = undefined;
     this.events.push(['boom', r2(t.x), r2(t.y), t.id]);
     this.events.push(['ko', t.id, killer?.id ?? 0, cause, n]);
     if (t.loot && this.bonusOn) this.dropLoot(t, t.loot);

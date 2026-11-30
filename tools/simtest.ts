@@ -1,3 +1,5 @@
+import { RESCUE_COOL, RESCUE_TIME } from '../src/shared/releve';
+import type { Input } from '../src/shared/protocol';
 import { TallyCount, cleanTally, parSeconds, shotBudget, starCount } from '../src/shared/bilan';
 import { RUSH_BOSSES, RUSH_DUO_HP, RUSH_DUO_HP_PER_PLAYER, RUSH_DUOS, RUSH_STAGES, rushDuo, rushLevel, rushOrder, rushStageBosses, weekNumber, weekStart } from '../src/shared/rush';
 import { ATELIER_SAMPLE, atelierLevel, blankMap, checkAtelier, cleanName, decodeAtelier, encodeAtelier } from '../src/shared/atelier';
@@ -4789,4 +4791,118 @@ console.log('total', Date.now() - t0, 'ms');
   if (cleared === 0) fail('l’IA ne vient jamais à bout du Grand Moulin');
   if (!volleys) fail('pas de moisson pendant les parties');
   if (process.exitCode !== 1) console.log(`Grand Moulin OK (${cleared} partie(s) gagnée(s) par l’IA, ${volleys} moisson(s), ${sacks} sac(s), ${bats} obus renvoyé(s) par ses ailes, ${per.toFixed(3)} ms/tick)`);
+}
+
+// « La relève » (iteration 66): a teammate standing by a player's wreck puts it back on its tracks after RESCUE_TIME
+// seconds (patched, untouchable for a moment, once per mission); nothing of the sort without the rule, after a fall
+// into a pit, or for an enemy; the work comes undone when the helper leaves; AI teammates drive over to help
+{
+  const fail = (m: string) => { console.error('RELÈVE:', m); process.exitCode = 1; };
+  const open = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const run = (g: Game, sec: number, inputs = new Map<string, Input>(), until?: () => boolean) => {
+    const ev: unknown[][] = [];
+    for (let i = 0; i < sec * 30 && !(until && until()); i++) { g.step(inputs); ev.push(...g.events); g.events = []; }
+    return ev;
+  };
+  { // a human teammate parks by the wreck
+    const g = new Game(open());
+    g.rescue = true;
+    const a = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'a', 'A');
+    const b = g.addTank('player', 0, 6.4, 8.5, 0xff7b3d, 'b', 'B');
+    g.addTank('brown', 99, 19.5, 2.5, 0);
+    g.frozen = false;
+    let ups = 0;
+    g.onRescue = (t, by) => { ups++; if (t !== a || by !== b) fail('mauvais tanks dans onRescue'); };
+    g.killTank(a, undefined, 1);
+    if (a.alive || a.rescue === undefined) fail('pas d’épave à relever');
+    if (g.netRescues() !== undefined) fail('l’épave se relève avant que la fumée retombe');
+    const hold = new Map<string, Input>([['b', { s: 1, mx: 0, my: 0, a: 0, f: 0, m: 0 }]]);
+    const t0 = g.tick;
+    const ev = run(g, 8, hold, () => a.alive);
+    const took = (g.tick - t0) / 30;
+    if (!a.alive) fail('le coéquipier immobile ne relève pas l’épave');
+    else {
+      if (Math.abs(took - (RESCUE_COOL + RESCUE_TIME)) > 0.2) fail(`relevé en ${took.toFixed(2)} s`);
+      if (!a.patched || !a.rescued || a.buffs.invuln <= 0) fail('le tank relevé n’est ni rafistolé ni intouchable un instant');
+      if (!ev.some((e) => e[0] === 'rescue' && e[4] === 1) || !ev.some((e) => e[0] === 'rescue' && e[4] === 2 && e[3] === a.id && e[5] === b.id)) fail('événements de relève manquants');
+      if (ups !== 1) fail('onRescue pas appelé une fois');
+    }
+    a.buffs.invuln = 0;
+    g.killTank(a, undefined, 1);
+    if (a.rescue !== undefined) fail('un tank déjà relevé peut l’être une deuxième fois');
+    run(g, 6, hold);
+    if (a.alive) fail('relevé deux fois dans la même mission');
+  }
+  { // the work comes undone when the helper drives off
+    const g = new Game(open());
+    g.rescue = true;
+    const a = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'a', 'A');
+    const b = g.addTank('player', 0, 6.4, 8.5, 0xff7b3d, 'b', 'B');
+    g.addTank('brown', 99, 19.5, 2.5, 0);
+    g.frozen = false;
+    g.killTank(a, undefined, 1);
+    run(g, RESCUE_COOL + RESCUE_TIME * 0.6, new Map([['b', { s: 1, mx: 0, my: 0, a: 0, f: 0, m: 0 }]]));
+    const half = a.rescue ?? 0;
+    if (half < RESCUE_TIME * 0.5) fail('le travail n’avance pas');
+    const ev = run(g, 2, new Map([['b', { s: 2, mx: 1, my: 0, a: 0, f: 0, m: 0 }]]));
+    if (!ev.some((e) => e[0] === 'rescue' && e[4] === 3)) fail('pas d’événement quand le coéquipier s’en va');
+    if ((a.rescue ?? 0) >= half) fail('le travail ne se défait pas quand personne ne reste');
+    if (a.alive) fail('relevé sans personne à côté');
+  }
+  { // no wreck without the rule, after a fall into a pit, nor for an enemy
+    const g = new Game(open());
+    const a = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'a', 'A');
+    g.addTank('player', 0, 6.4, 8.5, 0xff7b3d, 'b', 'B');
+    g.frozen = false;
+    g.killTank(a, undefined, 1);
+    run(g, 6);
+    if (a.alive || a.rescue !== undefined || g.netRescues()) fail('relève hors de la campagne');
+    const g2 = new Game(open());
+    g2.rescue = true;
+    const c = g2.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'c', 'C');
+    const e = g2.addTank('brown', 99, 9.5, 8.5, 0);
+    g2.addTank('player', 0, 6.4, 8.5, 0xff7b3d, 'd', 'D');
+    g2.frozen = false;
+    g2.killTank(c, undefined, KO_FALL);
+    g2.killTank(e, undefined, 1);
+    run(g2, 6);
+    if (c.alive || e.alive || c.rescue !== undefined || e.rescue !== undefined) fail('épave relevée après une chute ou chez l’ennemi');
+  }
+  { // AI teammates drive over to help, even across the table
+    const g = new Game(open());
+    g.rescue = true;
+    const a = g.addTank('player', 0, 4.5, 4.5, 0x3d7bff, 'a', 'A');
+    const b = g.addTank('player', 0, 12.5, 11.5, 0xff7b3d, 'b', 'B');
+    g.enableAI(b, { skill: 2 });
+    g.frozen = false;
+    g.killTank(a, undefined, 1);
+    run(g, 20, undefined, () => a.alive);
+    if (!a.alive) fail('le coéquipier de l’ordinateur ne vient pas relever l’épave');
+  }
+  // the missions with AI teammates: wrecks get picked up, the tick stays cheap
+  let spent = 0, steps = 0, ups = 0, wins = 0;
+  for (let run2 = 0; run2 < 10; run2++) {
+    const l = getMission(4 + run2);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.rescue = true;
+    s2.onRescue = () => ups++;
+    for (const [sx, sy] of l.spawns.slice(0, 2)) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 2 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 120 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      spent += performance.now() - t1; steps++;
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) wins++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Relève OK (${ups} relevé(s) en ${wins}/10 missions gagnées par l’IA, ${per.toFixed(3)} ms/tick)`);
 }
