@@ -456,6 +456,23 @@ export const sfx = {
     tone(t + 0.05, 0.3, 360, 1500, 0.05, 'square');
     noise(t, 0.3, 2400, 0.8, 0.12 + Math.min(6, n) * 0.02, 'bandpass');
   },
+  /** « Le Ferrailleur » (iteration 68): its electromagnet hums on and lifts a mine, a low buzz then a heavy « clang ». */
+  craneLift() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.22, 95, 110, 0.07, 'sawtooth');
+    tone(t, 0.22, 190, 220, 0.03, 'square');
+    for (const [f, g] of [[330, 0.1], [742, 0.06], [1210, 0.035]] as const) tone(t + 0.16, 0.5, f, f * 0.99, g, 'sine');
+    noise(t + 0.16, 0.06, 4000, 2, 0.14, 'bandpass');
+  },
+  /** It sets the mine down: the magnet lets go with a falling whine and a dull « tonk » on the floor. */
+  craneDrop() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.25, 220, 70, 0.06, 'sawtooth');
+    tone(t + 0.18, 0.12, 160, 90, 0.12, 'triangle');
+    noise(t + 0.18, 0.05, 900, 1.5, 0.12, 'lowpass');
+  },
   /** The boss takes a hit: a heavy metal clang. */
   bossHit() {
     if (!ctx) return;

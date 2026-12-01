@@ -4989,3 +4989,121 @@ console.log('total', Date.now() - t0, 'ms');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`peinture OK (${Math.round((cover / 8) * 100)} % de table couverte en moyenne, ${decided}/8 manches décidées, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
+
+// « Le Ferrailleur » (iteration 68): its magnet lifts a player's mine before it can go off, it carries it to the nearest
+// hero and sets it down close by (its own mine then: its friends never set it off); hit while it carries one, the mine
+// falls and goes off on the spot, credited to the shooter; it ignores lit, remote, buried mines and its friends' ones;
+// mission 81 has three of them, the generated ones from the 85th, never the daily challenge nor the mole; the workshop
+// knows it; the AI clears its mission and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('FERRAILLEUR:', m); process.exitCode = 1; };
+  const open = () => new Array(W * H).fill(Tile.Empty);
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.buffs.invuln = 99; p.buffs.shield = true;
+    const s = g.addTank('scrap', 99, 16.5, 8.5, 0);
+    s.fireCd = 99; s.spec = { ...s.spec, maxBullets: 0 };
+    g.frozen = false;
+    const m = g.layMineAt(p, 12.5, 8.5);
+    let lifted: unknown[] | undefined, dropped: unknown[] | undefined, boom = false;
+    for (let i = 0; i < 30 * 25 && !dropped; i++) {
+      g.step(new Map());
+      for (const e of g.events) { if (e[0] === 'crane' && e[4] === 0) lifted ??= e; if (e[0] === 'crane' && e[4] === 1) dropped ??= e; if (e[0] === 'mboom') boom = true; }
+      g.events = [];
+    }
+    if (!lifted) fail('le Ferrailleur ne soulève jamais la mine');
+    else if (lifted[5] !== p.id) fail('la mine soulevée ne dit pas à qui elle était');
+    if (boom) fail('la mine saute sous l’aimant');
+    if (g.mines.some((o) => o.id === m.id)) fail('la mine soulevée reste sur la table');
+    if (!dropped) fail('le Ferrailleur ne repose jamais la mine');
+    else {
+      if (Math.hypot((dropped[1] as number) - p.x, (dropped[2] as number) - p.y) > 2.6 + TANK_R + 0.6) fail(`la mine n’est pas reposée près du joueur (${dropped[1]}, ${dropped[2]})`);
+      const nm = g.mines.find((o) => o.owner === s.id);
+      if (!nm || nm.team !== 99) fail('la mine reposée n’est pas la sienne');
+      if (s.crane!.held) fail('l’aimant tient encore la mine');
+    }
+    // the snapshot says when it carries one
+    const g2 = new Game(open());
+    const p2 = g2.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const s2 = g2.addTank('scrap', 99, 12.5, 8.5, 0);
+    s2.crane!.held = 1.55;
+    if (!((g2.netTanks().find((t) => t[0] === s2.id)![5] as number) & FLAG_CHARGING)) fail('le drapeau « porte une mine » manque à l’instantané');
+    // hit while it carries one: the mine falls and goes off, on it and on a friend beside it, credited to the shooter
+    const friend = g2.addTank('ash', 99, 13.3, 9.2, 0);
+    friend.ai = undefined;
+    g2.frozen = false;
+    let fell = false;
+    const kills: number[] = [];
+    g2.onKill = (t, k) => { if (k === p2) kills.push(t.id); };
+    g2.killTank(s2, p2, KO_MINE);
+    if (g2.events.some((e) => e[0] === 'crane' && e[4] === 2 && e[5] === p2.id)) fell = true;
+    for (let i = 0; i < 15; i++) { g2.step(new Map()); g2.events = []; }
+    if (!fell) fail('la mine ne tombe pas quand le Ferrailleur est touché');
+    if (friend.alive) fail('la mine tombée épargne l’ami du Ferrailleur');
+    if (!kills.includes(friend.id)) fail('l’ami soufflé n’est pas compté au tireur');
+    if (!p2.alive) fail('la mine tombée a soufflé le tireur, loin de là');
+    // the mines it leaves alone: lit, remote, its friends', buried in the sand
+    const g3 = new Game(open());
+    const p3 = g3.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    const s3 = g3.addTank('scrap', 99, 10.5, 8.5, 0);
+    const e3 = g3.addTank('yellow', 99, 18.5, 14.5, 0);
+    const lit = g3.layMineAt(p3, 11, 8.5); lit.fuse = 0.4;
+    const rem = g3.layMineAt(p3, 10, 9.5); rem.remote = true;
+    const own = g3.layMineAt(e3, 10.5, 7.5);
+    if (g3.magnetable(s3, lit) || g3.magnetable(s3, rem) || g3.magnetable(s3, own)) fail('le Ferrailleur veut une mine allumée, télécommandée ou amie');
+    const plain = g3.layMineAt(p3, 9.5, 8.5);
+    if (!g3.magnetable(s3, plain)) fail('le Ferrailleur ne veut pas d’une mine ordinaire du joueur');
+    s3.crane!.held = 1.55;
+    if (g3.magnetable(s3, plain)) fail('un seul aimant : une mine à la fois');
+    // with a mine on its magnet, it sets the players' mines off like anyone
+    const g4 = new Game(open());
+    const p4 = g4.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    p4.buffs.invuln = 99;
+    const s4 = g4.addTank('scrap', 99, 10.5, 8.5, 0);
+    s4.ai = undefined;
+    s4.crane!.held = 1.55;
+    const m4 = g4.layMineAt(p4, 11.2, 8.5);
+    m4.t = 1;
+    g4.frozen = false;
+    g4.step(new Map());
+    if (m4.fuse < 0) fail('chargé, le Ferrailleur ne déclenche pas les mines');
+    if (killXp('scrap') !== 2) fail('galons du Ferrailleur');
+  }
+  // where it shows up
+  for (let mission = 1; mission <= 80; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'scrap')) fail(`Ferrailleur avant la 81ᵉ mission (${mission})`);
+  if (getMission(81).enemies.filter((e) => e.kind === 'scrap').length !== 3) fail('la casse n’a pas ses trois Ferrailleurs');
+  let gen = 0;
+  for (let mission = 85; mission <= 240; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'scrap')) gen++;
+  if (gen < 5) fail(`trop peu de Ferrailleurs dans les missions générées (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'scrap')) fail(`Ferrailleur dans le défi du jour ${day}`);
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'scrap')) fail('Ferrailleur dans la taupe');
+  const am = { name: 'Casse', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 15) + 'E' + am.map[8].slice(16);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][15] !== 'E') fail('le Ferrailleur se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le Ferrailleur (${why})`); }
+  // its mission: AI duos (who lay mines) clear it, mines get lifted, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, lifts = 0, worst = 0;
+  for (let run = 0; run < 16 && (cleared < 2 || !lifts); run++) {
+    const l = getMission(81);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      lifts += s2.events.filter((ev) => ev[0] === 'crane' && ev[4] === 0).length;
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (cleared === 0) fail('l’IA ne vient jamais à bout de la casse');
+  if (!lifts) fail('aucune mine soulevée pendant les parties');
+  if (process.exitCode !== 1) console.log(`Ferrailleur OK (${cleared} partie(s) gagnée(s) par l’IA, ${lifts} mine(s) soulevée(s), ${gen} mission(s) générée(s) avec un Ferrailleur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}

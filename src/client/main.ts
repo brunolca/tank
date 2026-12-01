@@ -523,6 +523,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (enemies.some((e) => e.kind === 'scrap')) setTimeout(() => toast('Le Ferrailleur : son électroaimant soulève tes mines avant qu’elles ne sautent, et il vient te les reposer sous le nez ! Mais pendant qu’une mine pend sous l’aimant, un seul obus suffit : elle lui tombe dessus. Pose-lui un appât…', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'miller')) setTimeout(() => toast('Le Meunier : dès qu’un de ses amis est à découvert, il lui lance un sac de farine. Dans le nuage blanc, on ne voit plus personne de loin… sauf au moment où il tire ! Le souffle d’une mine chasse la farine, et rien ne t’empêche de t’y cacher toi aussi.', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'conjurer')) setTimeout(() => toast('L’Illusionniste : « Abracadabra ! » Pouf, il se dédouble en trois tanks identiques. Deux sont des mirages : leurs obus ne font que des étoiles… mais lequel est le vrai ? Un obus suffit à dissiper un mirage, et ton tank passe à travers.', 6200), 2200);
   else if (enemies.some((e) => e.kind === 'spectre')) setTimeout(() => toast('Le Spectre : ses obus passent à travers le premier mur qu’ils touchent. Aucun abri ne te protège ! Écoute le « wouuh » d’un obus qui entre dans le mur… et bouge. Il recharge lentement : fonce-lui dessus.', 5600), 2200);
@@ -1331,6 +1332,13 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.hopLand(e[3], e[1], e[2]);
       floater(e[1], e[2], 'Boing !', enemyColor('hopper'));
       if (audible) sfx.hopLand();
+      break;
+    case 'crane': // « Le Ferrailleur » (iteration 68): its magnet lifts a mine (0), sets it down (1), or drops it as it is hit (2)
+      renderer.craneSpark(e[1], e[2], e[4]);
+      if (e[4] === 0) floater(e[1], e[2], e[5] === myTankId ? 'Ma mine !' : 'Clang !', enemyColor('scrap'));
+      else if (e[4] === 1) floater(e[1], e[2], 'Cadeau !', enemyColor('scrap'));
+      else floater(e[1], e[2], 'Patatras !', enemyColor('scrap'));
+      if (audible) { if (e[4] === 0) sfx.craneLift(); else if (e[4] === 1) sfx.craneDrop(); }
       break;
     case 'fix': // « Le Mécano » (iteration 51): it starts work on a wreck, a ring fills up around it
       renderer.startRepair(e[3], e[4], e[1], e[2], e[5]);
@@ -3630,6 +3638,7 @@ const BESTIARY: [TankKind, string][] = [
   ['spectre', 'ses obus traversent le premier mur qu’ils touchent : aucun abri ne tient, alors bouge, et fonce pendant qu’il recharge'],
   ['conjurer', 'd’un coup de baguette, il devient trois : deux mirages aux obus d’étoiles et un seul vrai tank ; ton tank traverse les mirages'],
   ['miller', 'lance des sacs de farine sur ses amis à découvert : dans le nuage, plus personne ne se voit de loin ; une mine chasse la farine'],
+  ['scrap', 'soulève tes mines avec son électroaimant et te les repose sous le nez ; touché pendant qu’il en porte une, elle lui saute dessus'],
   ['boss', 'boss : salves d’obus tout autour de lui'],
   ['drill', 'boss : creuse sous la table et jaillit sous toi'],
   ['thunder', 'boss : appelle la foudre sur ta tête'],
@@ -3709,6 +3718,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'spectre' ? '<path d="M15 31 V20 a9 9 0 0 1 18 0 V31 l-3 -2.5 l-3 2.5 l-3 -2.5 l-3 2.5 l-3 -2.5 Z" fill="#f4fffb" stroke="#2a1d12" stroke-width="1.1" opacity=".92"/><ellipse cx="21" cy="21" rx="1.6" ry="2.4" fill="#1d2b28"/><ellipse cx="27" cy="21" rx="1.6" ry="2.4" fill="#1d2b28"/><circle cx="24" cy="26.5" r="1.4" fill="#1d2b28"/>'
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
+    : kind === 'scrap' ? '<path d="M14 14 L6 8" stroke="#4a4f57" stroke-width="2.6" stroke-linecap="round"/><path d="M6 8 V15" stroke="#2a1d12" stroke-width="1"/><rect x="1.5" y="15" width="9" height="3.6" rx="1" fill="#4a4f57" stroke="#c8322e" stroke-width="1.2"/><g transform="translate(6 21.5)"><ellipse rx="3.6" ry="1.8" fill="#f4c542" stroke="#2a1d12" stroke-width=".8"/><circle cy="1.6" r="0.9" fill="#ff3b2f"/></g><circle cx="38" cy="34" r="4" fill="none" stroke="#24252a" stroke-width="2.6"/>'
     : kind === 'miller' ? '<ellipse cx="12" cy="24" rx="6" ry="7" fill="#cfae74" stroke="#2a1d12" stroke-width="1"/><path d="M10 16.5 h4" stroke="#8a6436" stroke-width="2"/><path d="M18 21 a7 6 0 0 1 14 0 Z" fill="#fffdf6" stroke="#2a1d12" stroke-width="1"/><circle cx="40" cy="12" r="4" fill="#fffdf6" opacity=".9"/><circle cx="44" cy="16" r="3.2" fill="#fffdf6" opacity=".9"/><circle cx="37" cy="16.5" r="3" fill="#fffdf6" opacity=".9"/>'
     : kind === 'conjurer' ? '<rect x="18" y="15" width="12" height="11" rx="1.5" fill="#1e1a26"/><rect x="15" y="25" width="18" height="3" rx="1.5" fill="#1e1a26"/><rect x="18" y="22" width="12" height="2.4" fill="#c9a7f2"/><path d="M33 12 L41 6" stroke="#1e1a26" stroke-width="2"/><path d="M42 2.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'watcher' ? '<path d="M24 24 L46 15 L46 33 Z" fill="#ffd648" opacity=".55"/><circle cx="24" cy="24" r="4" fill="#ffe680" stroke="#2a1d12" stroke-width="1.2"/>'
@@ -3739,6 +3749,7 @@ function enemySheet(kind: string) {
   if (kind === 'spectre') tags.push('Obus fantômes', 'Traverse les murs');
   if (kind === 'conjurer') tags.push('Deux mirages', 'Obus d’étoiles');
   if (kind === 'miller') tags.push('Sacs de farine', 'Cache ses amis');
+  if (kind === 'scrap') tags.push('Électroaimant', 'Vole tes mines');
   if (kind === 'magus') tags.push('Trois mirages', 'Escamotage');
   if (kind === 'windmill') tags.push('Ailes qui renvoient', 'La moisson', 'Sacs de farine');
   if (kind === 'train') tags.push('Roule sur des rails', 'Chasse-pierres');
@@ -5198,6 +5209,55 @@ if (params.has('demo')) {
       if (best.h.ai) best.h.ai.aim = best.ang;
       best.h.fireCd = 0;
       return g.tryFire(best.h) ? 1 : 0;
+    },
+    /**
+     * « Le Ferrailleur » (iteration 68): the nearest hero of every Ferrailleur with a free magnet « forgets » a mine on
+     * its way (a couple of tiles from it, toward the hero), and the Ferrailleur goes for it at once.
+     */
+    scrapBait() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const s of g.tanks) {
+        if (!s.alive || !s.crane || s.crane.held) continue;
+        const heroes = g.tanks.filter((t) => t.alive && t.kind === 'player');
+        if (!heroes.length) break;
+        const h = heroes.reduce((a, b) => (Math.hypot(a.x - s.x, a.y - s.y) <= Math.hypot(b.x - s.x, b.y - s.y) ? a : b));
+        const ang = Math.atan2(h.y - s.y, h.x - s.x);
+        let spot: [number, number] | undefined;
+        for (const k of [1.8, 1.4, 2.4, 1.1]) for (const da of [0, 0.6, -0.6, 1.2, -1.2]) {
+          if (spot) break;
+          const x = s.x + Math.cos(ang + da) * k, y = s.y + Math.sin(ang + da) * k;
+          const cell = g.tiles[Math.floor(y) * W + Math.floor(x)];
+          if (x < 0.5 || y < 0.5 || x > W - 0.5 || y > H - 0.5 || cell === undefined || isSolidTankTile(cell)) continue;
+          if (!g.lineClear(s.x, s.y, x, y) || g.mines.some((m) => Math.hypot(m.x - x, m.y - y) < 0.9)) continue;
+          spot = [x, y];
+        }
+        if (!spot) continue;
+        const m = g.layMineAt(h, spot[0], spot[1]);
+        s.crane.mine = m.id;
+        s.crane.look = 0.5;
+        n++;
+      }
+      return n;
+    },
+    /** « Le Ferrailleur »: a hero with a clear shot fires at every Ferrailleur carrying a mine (« Patatras ! »). */
+    scrapShot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const s of g.tanks) {
+        if (!s.alive || !s.crane?.held) continue;
+        const heroes = g.tanks.filter((t) => t.alive && t.kind === 'player' && g.lineClear(t.x, t.y, s.x, s.y)).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
+        const h = heroes.find((t) => Math.hypot(t.x - s.x, t.y - s.y) > (s.crane!.held ?? 1.55) + 0.8) ?? heroes[0];
+        if (!h) continue;
+        const ang = Math.atan2(s.y - h.y, s.x - h.x);
+        h.turret = ang;
+        if (h.ai) h.ai.aim = ang;
+        h.fireCd = 0;
+        if (g.tryFire(h)) n++;
+      }
+      return n;
     },
     /** « Le Meunier » (iteration 64): every Meunier throws a sack of flour now, onto its most exposed friend (or at its own feet). */
     flourShot() {

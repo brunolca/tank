@@ -1,7 +1,7 @@
 {
-  "iteration": 67,
+  "iteration": 68,
   "date": "2026-12-01",
-  "title": "La peinture",
+  "title": "Le Ferrailleur",
   "journal": [
     {
       "iteration": 1,
@@ -816,6 +816,18 @@
         "Un tank touché éclate en une flaque aux couleurs de celui qui l’a eu, puis revient dans son coin. La peinture recouvre la peinture : rien n’est jamais acquis.",
         "Au bout de 60 secondes, la plus grande surface gagne la manche ; le tableau affiche la part de la table de chacun. Premier à 3 manches, seul contre des rivaux ou jusqu’à quatre en ligne.",
         "Le mode rejoint le manuel, et l’accueil montre parfois une manche de peinture en fond d’écran."
+      ]
+    },
+    {
+      "iteration": 68,
+      "date": "2026-12-01",
+      "title": "Le Ferrailleur",
+      "notes": [
+        "Un nouvel ennemi couleur rouille : le Ferrailleur, avec une petite grue jaune sur le dos et un gros électroaimant au bout de son câble.",
+        "Il adore tes mines ! Il fonce dessus, son aimant les soulève avant qu’elles ne sautent, « Clang ! », et il vient te les reposer sous le nez. « Cadeau ! »",
+        "Pendant qu’une mine pend sous son aimant, un seul obus suffit : elle lui tombe dessus et saute, avec tout ce qui traîne autour. « Patatras ! » Pose-lui un appât, puis vise.",
+        "Il laisse tranquilles les mines déjà allumées, les mines télécommandées et celles cachées dans le sable ou sous la neige.",
+        "Une nouvelle mission faite main, « La casse » (81ᵉ), avec trois Ferrailleurs sous l’orage. On le croise ensuite dans les missions générées à partir de la 85ᵉ, et il rejoint l’atelier et le bestiaire."
       ]
     }
   ]

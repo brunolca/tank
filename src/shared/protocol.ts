@@ -88,6 +88,7 @@ export type GameEvent =
   | ['land', number, number, number] // x y tankId: it lands and bursts there (radius MORTAR_BLAST)
   | ['hop', number, number, number, number, number, number] // x0 y0 x1 y1 flightSeconds tankId: « La Sauterelle » (iteration 41) leaps (older tabs ignore it)
   | ['hopLand', number, number, number] // x y tankId: it lands there
+  | ['crane', number, number, number, number, number] // x y scrapId what otherId: « Le Ferrailleur » (iteration 68), 0 its magnet lifts a mine (otherId: the mine's owner), 1 it sets the mine down there, 2 it is hit and the mine falls and goes off (otherId: who hit it) (older tabs ignore it)
   | ['fix', number, number, number, number, number] // x y mechanicId wreckId seconds: « Le Mécano » (iteration 51) starts work on that wreck (older tabs ignore it)
   | ['fixed', number, number, number, number] // x y tankId mechanicId: the wreck rolls again (older tabs just see it come back)
   | ['rescue', number, number, number, number, number] // x y wreckId what byId: « La relève » (iteration 66), 1 a teammate starts work on that player wreck, 2 it rolls again, 3 the teammate left it (older tabs ignore it and just see the tank come back)

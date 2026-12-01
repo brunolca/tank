@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { peinture: [2, [2, 2, 2, 2], 27], seconds: 31, splashes: [8, 16.5], caption: 'Itération 67 : la peinture', sub: 'Un nouveau mode : chacun pour soi, et le sol devient le tableau des scores' },
-  { rivals: 6, lobby: 'peinture', seconds: 6, caption: 'Au salon : « Peinture »', sub: 'Seul contre des rivaux pilotés par l’ordinateur, ou jusqu’à quatre en ligne' },
-  { peinture: [6, [1, 2, 2, 2], 60], seconds: 22, splashes: [5, 12], caption: 'Les ricochets éclaboussent', sub: 'Chenilles, obus, mines : tout peint. Un tank touché éclate aux couleurs du tireur' },
-  { manual: [7, ['modes']], seconds: 7, caption: 'Au manuel', sub: 'La peinture rejoint les modes de jeu' },
+  { mission: 81, seconds: 30, scrapBaits: [2.5, 12, 21], scrapShots: [6.5, 16, 25], newcomers: [[1.2, ['scrap']]], caption: 'Itération 68 : le Ferrailleur', sub: 'Son électroaimant soulève tes mines… et il vient te les reposer sous le nez' },
+  { mission: 109, seconds: 16, scrapBaits: [1.5, 9], scrapShots: [5, 13], caption: 'Touché pendant qu’il porte une mine ?', sub: 'Elle lui tombe dessus, « Patatras ! » : pose-lui un appât, puis tire' },
+  { atelier: 7, atelierMission: 81, seconds: 7, caption: 'La casse, 81ᵉ mission', sub: 'Trois Ferrailleurs sous l’orage, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['bestiaire'], 'scrap'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Ferrailleur, tank rouille à la grue' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -97,6 +97,8 @@ try {
       for (const s of shot.shieldShots ?? []) setTimeout(() => d.shieldShot?.(), s * 1000); // the Rempart's shield (iteration 22)
       for (const s of shot.magnetShots ?? []) setTimeout(() => d.magnetShot?.(), s * 1000); // the Aimant (iteration 27)
       for (const s of shot.goalShots ?? []) setTimeout(() => d.goalShot?.(), s * 1000); // « Le ballon » (iteration 55): a Bleu lines up a shot at the goal
+      for (const s of shot.scrapBaits ?? []) setTimeout(() => d.scrapBait?.(), s * 1000); // « Le Ferrailleur » (iteration 68): a hero « forgets » a mine on its way
+      for (const s of shot.scrapShots ?? []) setTimeout(() => d.scrapShot?.(), s * 1000); // and a hero shoots it while the mine hangs from its magnet
       for (const s of shot.splashes ?? []) setTimeout(() => d.splash?.(), s * 1000); // « La peinture » (iteration 67): a rival's mine splashes a big puddle
       for (const s of shot.passes ?? []) setTimeout(() => d.pass?.(true), s * 1000); // « Le pétard » (iteration 61): the carrier hands it over to its nearest rival, « en bande ! »
       for (const s of shot.crowns ?? []) setTimeout(() => d.crown?.(), s * 1000); // « La couronne » (iteration 50): the crown onto the nearest rival's head

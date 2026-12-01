@@ -96,6 +96,7 @@ export type TankKind =
   | 'spectre'
   | 'conjurer'
   | 'miller'
+  | 'scrap'
   | 'magus'
   | 'windmill'
   | 'train'
@@ -172,6 +173,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // itself) stands in plain view of a foe, it throws a sack of flour onto it, and the white cloud hides whoever is inside
   // from afar, like a bank of mist (see farine.ts). A plain gun besides, slow to reload.
   miller: { speed: 1.8, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.1, turretSpeed: 2.2, mines: 0, skill: 1, reaction: 0.6, aimError: 0.08, label: 'Meunier' },
+  // iteration 68: « Le Ferrailleur », a rusty scrap dealer's tank with a crane and an electromagnet: it lifts the players'
+  // mines off the floor and sets them down under their nose; hit while it carries one, the mine goes off on it (see ferraille.ts)
+  scrap: { speed: 1.9, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.3, turretSpeed: 2.1, mines: 0, skill: 1, reaction: 0.6, aimError: 0.08, label: 'Ferrailleur' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
   // drive it, never the AI (speed 0 here: nothing pushes it about either).
@@ -228,6 +232,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   spectre: 0x7fd1ae,
   conjurer: 0xc9a7f2,
   miller: 0xf0e2c0,
+  scrap: 0xc8662d,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
   train: 0x2f7a4d,

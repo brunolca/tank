@@ -17,6 +17,7 @@ import { CROWN_COOL, CROWN_GRAB, CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_
 import { BALL_BLAST, BALL_BOUNCE, BALL_CAMBER, BALL_SLOPE, BALL_DRAG, BALL_ICE_DRAG, BALL_IDLE, BALL_KICK, BALL_MAX, BALL_PUSH, BALL_R, BALL_RESPAWN, GOAL_BOTTOM, GOAL_TOP, KICKOFF, goalAt, goalOf, ownGoal, type BallState } from './ballon';
 import { angDiff, beltStep, floorSpeed, glideStep, onIce, onQuick, onSand, onSnow, bulletBlocked, castRicochet, castWindy, mirrorHit, mirrorTurn, moveCircle, resolveCircle, rotateToward, segCircle, tileAt, warpTarget } from './physics';
 import type { GameEvent, Input, NetBonus, NetBullet, NetMine, NetTank, TankInfo } from './protocol';
+import { SCRAP_CARRY, SCRAP_DROP, SCRAP_FALL, SCRAP_GRAB, SCRAP_LOOK, SCRAP_REST, SCRAP_STEPS, type CraneState } from './ferraille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
@@ -71,6 +72,7 @@ export interface Tank {
   car?: CarState; // and each of its wagons
   conj?: ConjureState; // « L’Illusionniste » (iteration 58)
   flour?: FlourState; // « Le Meunier » (iteration 64)
+  crane?: CraneState; // « Le Ferrailleur » (iteration 68)
   rescue?: number; // « La relève » (iteration 66): a player's wreck waiting for help, seconds of work done on it
   helped?: boolean; // a teammate stands by that wreck right now
   rescued?: boolean; // put back on its tracks once this mission already (no second time)
@@ -533,6 +535,7 @@ export class Game {
     if (kind === 'hopper') t.hop = { t: HOP_FIRST + Math.random() * 1.5, warn: 0, air: -1, dur: 1, x0: x, y0: y, x1: x, y1: y, foe: 0 };
     if (kind === 'watcher') t.watch = { dir: Math.random() < 0.5 ? 1 : -1, flipT: WATCH_FLIP[0] + Math.random() * (WATCH_FLIP[1] - WATCH_FLIP[0]), foe: 0, lock: 0, lost: 0 };
     if (kind === 'mechanic') t.fix = { wreck: 0, t: 0, look: 0.5 };
+    if (kind === 'scrap') t.crane = { mine: 0, held: 0, t: 0, look: SCRAP_LOOK };
     if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
     if (kind === 'conjurer') t.conj = { t: CONJ_FIRST + Math.random(), warn: 0, lx: x, ly: y };
     if (kind === 'magus') t.conj = { t: MAGUS_FIRST + Math.random(), warn: 0, lx: x, ly: y }; // « Le Grand Illusionniste » (iteration 60)
@@ -659,6 +662,11 @@ export class Game {
         continue;
       }
       if (t.fix && this.updateMechanic(t)) { // « Le Mécano » (iteration 51): at work on a wreck, spanner turning
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
+      if (t.crane && this.updateScrap(t)) { // « Le Ferrailleur » (iteration 68): its magnet over a mine, or setting one down
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
         continue;
@@ -2471,8 +2479,113 @@ export class Game {
     if (w.mag) { w.mag.on = false; w.mag.held = 0; }
     if (w.mortar) w.mortar.warn = 0;
     if (w.fix) { w.fix.wreck = 0; w.fix.t = 0; w.fix.look = 1; }
+    if (w.crane) { w.crane.mine = 0; w.crane.held = 0; w.crane.t = 0; w.crane.look = 1; }
     this.events.push(['fixed', r2(w.x), r2(w.y), w.id, by.id]);
     this.onRevive?.(w, by);
+  }
+
+  // -------------------------------------------------------------- « Le Ferrailleur » (iteration 68)
+
+  /** Can the Ferrailleur t lift this mine? A foe's plain mine, not lit, that it can see, while its magnet is free. */
+  magnetable(t: Tank, m: Mine): boolean {
+    if (!t.crane || t.crane.held || m.dead || m.team === t.team || m.fuse >= 0 || m.seed !== undefined || m.remote) return false;
+    return !this.hiddenMine(m, t) && !isSolidTank(tileAt(this.tiles, Math.floor(m.x), Math.floor(m.y)));
+  }
+
+  /**
+   * The Ferrailleur: magnet free, it looks for the nearest mine of a foe it can drive to, heads there (the AI drives and
+   * still shoots on the way) and lifts it; carrying one, it heads for the nearest foe and sets it down once that foe is
+   * close and in sight (or after SCRAP_CARRY seconds). True while it is busy right by a mine (no other driving).
+   */
+  updateScrap(t: Tank): boolean {
+    const c = t.crane!, ai = t.ai;
+    c.look -= DT;
+    if (c.held) {
+      c.t += DT;
+      let foe: Tank | undefined, bd = Infinity;
+      for (const o of this.tanks) {
+        if (!o.alive || o.team === t.team || under(o)) continue;
+        const d = Math.hypot(o.x - t.x, o.y - t.y);
+        if (d < bd) { bd = d; foe = o; }
+      }
+      const close = !!foe && bd < SCRAP_DROP + foe.r && this.lineClear(t.x, t.y, foe.x, foe.y);
+      if ((close || c.t > SCRAP_CARRY) && this.dropScrapMine(t)) {
+        if (ai) { ai.goal = undefined; ai.path = []; ai.pathT = 0; }
+        return false;
+      }
+      if (foe && ai) {
+        const cell = Math.floor(foe.y) * W + Math.floor(foe.x);
+        if (ai.goal !== cell) { ai.goal = cell; ai.path = []; ai.pathT = 0; }
+      }
+      return false;
+    }
+    let m = c.mine ? this.mines.find((o) => o.id === c.mine) : undefined;
+    if (m && !this.magnetable(t, m)) { m = undefined; c.mine = 0; if (ai) { ai.goal = undefined; ai.path = []; } }
+    if (!m && c.look <= 0) {
+      c.look = SCRAP_LOOK;
+      let dist: Int16Array | undefined, bd = Infinity;
+      for (const o of this.mines) {
+        if (!this.magnetable(t, o)) continue;
+        dist ??= this.stepsFrom(t.x, t.y);
+        const d = dist[Math.floor(o.y) * W + Math.floor(o.x)];
+        if (d >= 0 && d <= SCRAP_STEPS && d < bd) { bd = d; m = o; }
+      }
+      if (m) c.mine = m.id;
+    }
+    if (!m) return false;
+    const d = Math.hypot(m.x - t.x, m.y - t.y);
+    if (d <= SCRAP_GRAB) {
+      // « Clang ! » the magnet lifts it off the floor
+      m.dead = true;
+      c.held = m.blast ?? MINE_BLAST;
+      c.t = 0;
+      c.mine = 0;
+      this.events.push(['crane', r2(m.x), r2(m.y), t.id, 0, m.owner]);
+      if (ai) { ai.goal = undefined; ai.path = []; ai.pathT = 0; }
+      return true;
+    }
+    if (d < 1.6 && this.lineClear(t.x, t.y, m.x, m.y)) {
+      // right by it: it noses in, turret on the mine
+      t.turret = rotateToward(t.turret, Math.atan2(m.y - t.y, m.x - t.x), 3 * DT);
+      this.driveTank(t, (m.x - t.x) / d, (m.y - t.y) / d, DT);
+      return true;
+    }
+    const cell = Math.floor(m.y) * W + Math.floor(m.x);
+    if (ai && ai.goal !== cell) { ai.goal = cell; ai.path = []; ai.pathT = 0; }
+    if (ai && !this.nearestFoe(t)) { this.aiMove(t, m); return true; } // nobody in sight: it simply drives there
+    return false;
+  }
+
+  /** A plain mine of `owner` laid at (x, y) (the demo's bait for the Ferrailleur, and the tests). */
+  layMineAt(owner: Tank, x: number, y: number): Mine {
+    const m: Mine = { id: this.nextId++, owner: owner.id, team: owner.team, x: r2(x), y: r2(y), t: 0, fuse: -1, dead: false };
+    this.mines.push(m);
+    this.events.push(['mineSet', r2(x), r2(y)]);
+    return m;
+  }
+
+  /** The Ferrailleur sets its mine down where it stands (its own now: it ticks away as usual); false when there is no room. */
+  dropScrapMine(t: Tank): boolean {
+    const c = t.crane!;
+    if (!c.held) return false;
+    if (isSolidTank(tileAt(this.tiles, Math.floor(t.x), Math.floor(t.y)))) return false;
+    for (const m of this.mines) if (!m.dead && Math.hypot(m.x - t.x, m.y - t.y) < MINE_R * 3) return false;
+    const blast = c.held !== MINE_BLAST ? c.held : undefined;
+    this.mines.push({ id: this.nextId++, owner: t.id, team: t.team, x: r2(t.x), y: r2(t.y), t: 0, fuse: -1, dead: false, blast });
+    this.events.push(['crane', r2(t.x), r2(t.y), t.id, 1, 0]);
+    this.events.push(['mineSet', r2(t.x), r2(t.y)]);
+    c.held = 0; c.t = 0; c.look = SCRAP_REST;
+    return true;
+  }
+
+  /** The Ferrailleur is destroyed: the mine on its magnet falls and goes off on the spot, credited to whoever did it. */
+  scrapFall(t: Tank, killer?: Tank) {
+    const c = t.crane!;
+    if (!c.held) return;
+    const blast = c.held !== MINE_BLAST ? c.held : undefined;
+    this.mines.push({ id: this.nextId++, owner: t.id, team: t.team, x: r2(t.x), y: r2(t.y), t: 0, fuse: SCRAP_FALL, dead: false, blast, by: killer && killer !== t ? killer.id : undefined });
+    this.events.push(['crane', r2(t.x), r2(t.y), t.id, 2, killer?.id ?? 0]);
+    c.held = 0; c.t = 0; c.mine = 0;
   }
 
   // -------------------------------------------------------------- « La relève » (iteration 66)
@@ -3530,6 +3643,7 @@ export class Game {
       if (m.fuse < 0 && m.t > 0.4 && m.seed === undefined && !m.remote) {
         for (const t of this.tanks) {
           if (!t.alive || t.team === m.team || t.id === m.owner || under(t)) continue;
+          if (t.crane && !t.crane.held) continue; // « Le Ferrailleur » (iteration 68): its magnet lifts the mine before it can go off
           if (Math.hypot(t.x - m.x, t.y - m.y) < MINE_TRIGGER_R + t.r - TANK_R) { m.fuse = 0.55; break; }
         }
       }
@@ -3716,6 +3830,7 @@ export class Game {
     this.events.push(['boom', r2(t.x), r2(t.y), t.id]);
     this.events.push(['ko', t.id, killer?.id ?? 0, cause, n]);
     if (t.loot && this.bonusOn) this.dropLoot(t, t.loot);
+    if (t.crane) this.scrapFall(t, killer);
     if (this.hunt && t.kind === 'player') this.huntDrop(t);
     if (this.paint && t.kind === 'player' && killer && killer !== t) { this.paintDisc(t.x, t.y, PAINT_BURST, killer.id); this.events.push(['splat', r2(t.x), r2(t.y), killer.id, 2]); } // bursts into the colour of who did it
     this.onKill?.(t, killer);
@@ -3877,7 +3992,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
   /**
@@ -4220,6 +4335,7 @@ export class Game {
     for (const m of this.mines) {
       if (m.seed !== undefined && m.owner === t.id) continue; // the Semeur strolls among its own seeds
       if (this.hiddenMine(m, t)) continue; // buried in the sand: it does not see it (iteration 36)
+      if (this.magnetable(t, m)) continue; // « Le Ferrailleur » (iteration 68): no fear of a mine its magnet will lift
       const dx = t.x - m.x, dy = t.y - m.y;
       const d = Math.hypot(dx, dy);
       // on a bridge, the blast reaches further: the planks give way under it (iteration 33)
@@ -4320,6 +4436,7 @@ export class Game {
     for (const m of this.mines) {
       if (m.seed !== undefined && m.owner === t.id) continue;
       if (this.hiddenMine(m, t)) continue; // buried in the sand (iteration 36)
+      if (this.magnetable(t, m)) continue; // « Le Ferrailleur » (iteration 68): it drives right up to the mines it is after
       const R = (m.blast ?? MINE_BLAST) + 0.4, k = Math.ceil(R + BRIDGE_REACH);
       for (let cy = Math.floor(m.y - k); cy <= Math.floor(m.y + k); cy++)
         for (let cx = Math.floor(m.x - k); cx <= Math.floor(m.x + k); cx++)

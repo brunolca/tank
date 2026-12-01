@@ -20,9 +20,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         Y « Les moulins » (iteration 63): a windmill; its tower stops tanks and shells, its sails turn above the table and
 //           stop the shells they meet (see moulin.ts)
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap',
 };
 
 export interface LevelDef {
@@ -611,6 +611,32 @@ export const EXTRA_LEVELS: Record<number, LevelDef> = {
       '....................F.',
       '......................',
       '......................',
+    ],
+  },
+  // iteration 68: « Le Ferrailleur ». A scrapyard: heaps of cork scrap, a tall crusher in the middle and two Ferrailleurs
+  // who come for every mine you lay. Lay one as bait, wait for the magnet to lift it… and shoot: the mine falls on them.
+  // Under a storm (the 81st was a stormy generated mission): the lightning sets the mines off too
+  81: {
+    name: 'La casse',
+    storm: true,
+    map: [
+      '......................',
+      '..1.......oo.......a..',
+      '..........oo..........',
+      '..2...............E...',
+      '....##..........##....',
+      '....#....oo......#....',
+      '.........oHHo.........',
+      '..oo.....oHHo.....p...',
+      '..oo......HH......oo..',
+      '.........oHHo.....oo..',
+      '....E....oHHo.........',
+      '....#............#....',
+      '....##..........##....',
+      '......................',
+      '..........oo.......E..',
+      '.....m....oo..........',
+      '...................r..',
     ],
   },
   // « Les réverbères » (iteration 62): a street at night, lit by six lamps. Whoever stands in their light is seen from the
@@ -2116,6 +2142,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 83 && enemies.length >= 3) {
       const rf = rng(mission * 7369 + 113);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'green') && rf() < 0.15) { e.kind = 'miller'; break; }
+    }
+    // the Ferrailleur (iteration 68) steals the players' mines from the 85th: one more stream, at most one of them, in place of a plain tank
+    if (opt.seed === undefined && mission > 84 && enemies.length >= 3) {
+      const rs = rng(mission * 7919 + 127);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'violet') && rs() < 0.14) { e.kind = 'scrap'; break; }
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {

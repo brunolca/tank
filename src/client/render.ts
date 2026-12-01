@@ -227,6 +227,7 @@ interface TankView {
   hat?: THREE.Group; // « L’Illusionniste » (iteration 58): its top hat (it jumps off the turret for a trick), and its wand
   wand?: THREE.Group;
   decoy?: boolean; // one of its mirages: drawn exactly like it (removed as soon as the snapshots drop it)
+  hook?: THREE.Group; // « Le Ferrailleur » (iteration 68): the cable and electromagnet hanging from its crane (userData.mine: the mine it carries)
   flourSack?: THREE.Group; // « Le Meunier » (iteration 64): the sack on its back deck (it rises when it is about to throw one)
   spanner?: THREE.Group; // « Le Mécano » (iteration 51): the big spanner on its turret (it turns while it works)
   patch?: THREE.Group; // a tank put back together by a Mécano: two crossed strips of plaster on its hull
@@ -862,6 +863,27 @@ const millerGeo = {
   flying: new THREE.SphereGeometry(0.13, 10, 8).scale(1, 1.1, 1.3),
   puff: new THREE.IcosahedronGeometry(1, 1),
 };
+// « Le Ferrailleur » (iteration 68): a little crane on its back deck, its boom reaching backward, and a big red-rimmed
+// electromagnet on a cable; a mine it carries clings under the magnet; a spare tyre and a few bolts of scrap on the deck
+const scrapGeo = {
+  post: new THREE.CylinderGeometry(0.035, 0.045, 0.42, 8),
+  boom: new THREE.BoxGeometry(0.46, 0.05, 0.05),
+  cable: new THREE.CylinderGeometry(0.008, 0.008, 1, 5).translate(0, -0.5, 0),
+  magnet: new THREE.CylinderGeometry(0.13, 0.13, 0.07, 18),
+  rim: new THREE.TorusGeometry(0.13, 0.018, 6, 20),
+  tyre: new THREE.TorusGeometry(0.1, 0.04, 8, 16),
+  bolt: new THREE.CylinderGeometry(0.03, 0.03, 0.05, 6),
+};
+const craneSteelMat = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.5, metalness: 0.45 });
+const craneYellowMat = new THREE.MeshStandardMaterial({ color: 0xf0b83a, roughness: 0.55, metalness: 0.15 });
+const magnetRimMat = new THREE.MeshStandardMaterial({ color: 0xc8322e, roughness: 0.4, metalness: 0.3 });
+const tyreMat = new THREE.MeshStandardMaterial({ color: 0x24252a, roughness: 0.9 });
+const heldMineMat = new THREE.MeshStandardMaterial({ color: 0xf4c542, roughness: 0.5, metalness: 0.2 });
+const heldMineTopMat = new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: 0.6 });
+const heldLedMat = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
+/** Where the Ferrailleur's hook hangs, in its hull's frame (the tip of the boom). */
+const HOOK_AT = { x: -0.62, y: 0.86, z: 0.16 };
+const HOOK_CABLE = 0.3;
 const burlapMat = new THREE.MeshStandardMaterial({ color: 0xcfae74, roughness: 0.95 });
 const twineMat = new THREE.MeshStandardMaterial({ color: 0x8a6436, roughness: 0.9 });
 const millerCapMat = new THREE.MeshStandardMaterial({ color: 0xfffdf6, roughness: 0.8 });
@@ -1556,6 +1578,55 @@ function buildTank(info: TankInfo): TankView {
     capG.position.set(-0.04, 0.15, 0);
     capG.rotation.z = 0.18;
     turret.add(capG);
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'scrap') {
+    // the crane: a yellow post on the back deck, its steel boom reaching backward, and the magnet on its cable
+    const post = new THREE.Mesh(scrapGeo.post, craneYellowMat);
+    post.position.set(-0.24, 0.62, HOOK_AT.z);
+    const boom = new THREE.Mesh(scrapGeo.boom, craneSteelMat);
+    boom.position.set((-0.24 + HOOK_AT.x) / 2, (0.8 + HOOK_AT.y) / 2, HOOK_AT.z);
+    boom.rotation.z = -Math.atan2(HOOK_AT.y - 0.8, HOOK_AT.x + 0.24);
+    boom.scale.x = Math.hypot(HOOK_AT.x + 0.24, HOOK_AT.y - 0.8) / 0.46 + 0.1;
+    const hook = new THREE.Group();
+    hook.position.set(HOOK_AT.x, HOOK_AT.y, HOOK_AT.z);
+    const cable = new THREE.Mesh(scrapGeo.cable, craneSteelMat);
+    cable.scale.y = HOOK_CABLE;
+    const mag = new THREE.Group();
+    mag.position.y = -HOOK_CABLE - 0.035;
+    const disc = new THREE.Mesh(scrapGeo.magnet, craneSteelMat);
+    const rim = new THREE.Mesh(scrapGeo.rim, magnetRimMat);
+    rim.rotation.x = Math.PI / 2;
+    mag.add(disc, rim);
+    // the mine it carries, stuck under the magnet (shown while it holds one)
+    const mine = new THREE.Group();
+    const base = new THREE.Mesh(geo.mineBase, heldMineMat);
+    base.position.y = -0.09;
+    const top = new THREE.Mesh(geo.mineTop, heldMineTopMat);
+    top.rotation.x = Math.PI;
+    top.scale.y = 0.6;
+    top.position.y = -0.13;
+    const led = new THREE.Mesh(geo.mineLed, heldLedMat);
+    led.position.y = -0.2;
+    mine.add(base, top, led);
+    mine.visible = false;
+    mag.add(mine);
+    hook.add(cable, mag);
+    hook.userData.mine = mine;
+    hook.userData.mag = mag;
+    hull.add(post, boom, hook);
+    // a spare tyre and a few bolts of scrap on the front deck
+    const tyre = new THREE.Mesh(scrapGeo.tyre, tyreMat);
+    tyre.rotation.x = Math.PI / 2;
+    tyre.position.set(-0.22, 0.45, -0.17);
+    hull.add(tyre);
+    for (const [x, z, a] of [[0.3, 0.2, 0.4], [0.33, -0.18, 1.2]]) {
+      const b = new THREE.Mesh(scrapGeo.bolt, craneSteelMat);
+      b.position.set(x, 0.43, z);
+      b.rotation.set(Math.PI / 2, 0, a);
+      hull.add(b);
+    }
+    view.hook = hook;
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'mechanic') {
@@ -4400,6 +4471,7 @@ export class Renderer {
       if (v.spanner) this.tankMechanic(v, t, dt, visible);
       if (v.sheet) this.tankSpectre(v, t, dt, visible);
       if (v.flourSack) this.tankMiller(v, t, dt, visible);
+      if (v.hook) this.tankScrap(v, t, dt, visible);
       if (v.wand) this.tankConjurer(v, t, dt, visible);
       if (v.bigSails) this.tankGrandMill(v, t, dt);
       v.root.position.set(t.x, 0, t.y);
@@ -5664,6 +5736,42 @@ export class Renderer {
   private sackViews = new Map<number, { bag: THREE.Mesh; shadow: THREE.Mesh; dustT: number }>();
 
   /** The Meunier: the sack on its back sways as it drives, and lifts, trembling, while it is about to throw one. */
+  /**
+   * « Le Ferrailleur » (iteration 68): its magnet swings on the cable as it drives (more when it turns or stops); while it
+   * carries a mine (FLAG_CHARGING), the mine clings under the magnet, its light blinking, and blue sparks crackle.
+   */
+  private tankScrap(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const h = v.hook!, held = !!((t.fx ?? 0) & FLAG_CHARGING);
+    const mine = h.userData.mine as THREE.Group, mag = h.userData.mag as THREE.Group;
+    const px = (h.userData.px as number | undefined) ?? t.x, py = (h.userData.py as number | undefined) ?? t.y;
+    const sp = dt > 0 ? Math.min(4, Math.hypot(t.x - px, t.y - py) / dt) : 0;
+    h.userData.px = t.x; h.userData.py = t.y;
+    const sw = (h.userData.sw = ((h.userData.sw as number | undefined) ?? 0) + (sp * 0.12 - ((h.userData.sw as number | undefined) ?? 0)) * Math.min(1, dt * 3)) as number;
+    h.rotation.z = -sw + Math.sin(this.time * 3.1 + t.id) * (0.05 + sw * 0.3);
+    h.rotation.x = Math.sin(this.time * 2.3 + t.id * 1.7) * (0.05 + sw * 0.2);
+    if (held && !mine.visible && visible) this.scrapSparks(t, 10);
+    mine.visible = held;
+    if (held) {
+      const led = mine.children[2] as THREE.Mesh;
+      led.visible = Math.sin(this.time * 14) > 0;
+      mag.position.y = -HOOK_CABLE - 0.035 + Math.sin(this.time * 9) * 0.006;
+      if (visible && Math.random() < 5 * dt) this.scrapSparks(t, 1);
+    }
+  }
+
+  /** Little blue sparks at the Ferrailleur's magnet (it hums, a mine stuck under it). */
+  private scrapSparks(t: RTank, n: number) {
+    const c = Math.cos(t.body), s = Math.sin(t.body);
+    const lx = HOOK_AT.x, lz = HOOK_AT.z;
+    const x = t.x + lx * c - lz * s, y = t.y + lx * s + lz * c;
+    for (let i = 0; i < n; i++) this.glow.emit({ x: x + (Math.random() - 0.5) * 0.2, y: HOOK_AT.y - HOOK_CABLE - 0.05, z: y + (Math.random() - 0.5) * 0.2, vx: (Math.random() - 0.5) * 1.6, vy: 0.4 + Math.random() * 0.8, vz: (Math.random() - 0.5) * 1.6, life: 0.3, s0: 0.05, s1: 0.01, c0: 0xcfe9ff, c1: 0x3d8bff });
+  }
+
+  /** « Le Ferrailleur »: a burst of sparks where its magnet takes or lets go of a mine (the event's spot). */
+  craneSpark(x: number, y: number, what: number) {
+    for (let i = 0; i < (what === 2 ? 6 : 12); i++) this.glow.emit({ x: x + (Math.random() - 0.5) * 0.3, y: 0.25, z: y + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 2, vy: 0.8 + Math.random(), vz: (Math.random() - 0.5) * 2, life: 0.35, s0: 0.06, s1: 0.01, c0: 0xe8f4ff, c1: 0x3d8bff });
+  }
+
   private tankMiller(v: TankView, t: RTank, dt: number, visible: boolean) {
     const s = v.flourSack!, charging = !!((t.fx ?? 0) & FLAG_CHARGING);
     const lift = (s.userData.lift = (s.userData.lift ?? 0) + ((charging ? 1 : 0) - (s.userData.lift ?? 0)) * Math.min(1, dt * 10));
