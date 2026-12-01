@@ -1,7 +1,7 @@
 {
-  "iteration": 66,
-  "date": "2026-11-30",
-  "title": "La relève",
+  "iteration": 67,
+  "date": "2026-12-01",
+  "title": "La peinture",
   "journal": [
     {
       "iteration": 1,
@@ -804,6 +804,18 @@
         "Chaque tank ne peut être relevé qu’une fois par mission. Si personne ne reste près de l’épave, le travail se défait peu à peu, et une épave tombée dans un trou est perdue.",
         "Les coéquipiers pilotés par l’ordinateur viennent eux aussi relever les copains tombés, et le bilan de fin de mission compte les relevés.",
         "En coop, relever un coéquipier rapporte un peu d’expérience pour les galons."
+      ]
+    },
+    {
+      "iteration": 67,
+      "date": "2026-12-01",
+      "title": "La peinture",
+      "notes": [
+        "Un nouveau mode, « Peinture » : chacun pour soi sur une table toute nue, et le sol devient le tableau des scores.",
+        "Tes chenilles laissent une traînée à ta couleur, chaque ricochet de tes obus éclabousse le pied du mur, et tes mines font de grandes flaques.",
+        "Un tank touché éclate en une flaque aux couleurs de celui qui l’a eu, puis revient dans son coin. La peinture recouvre la peinture : rien n’est jamais acquis.",
+        "Au bout de 60 secondes, la plus grande surface gagne la manche ; le tableau affiche la part de la table de chacun. Premier à 3 manches, seul contre des rivaux ou jusqu’à quatre en ligne.",
+        "Le mode rejoint le manuel, et l’accueil montre parfois une manche de peinture en fond d’écran."
       ]
     }
   ]

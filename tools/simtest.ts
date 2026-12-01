@@ -17,6 +17,7 @@ import { BLIZZARD_PERIOD, BLIZZARD_REFILL, SQUALL_FULL, SQUALL_RISE, squallIn, w
 import { RIVAL_LEVELS, makeRival, rivalLevel } from '../src/shared/rivals';
 import { HUNT_CRATES, HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, huntArena, huntLeader, newHunt } from '../src/shared/caisses';
 import { BALL_IDLE, BALL_PITCH_COUNT, BALL_R, BALL_ROUND, GOAL_BOTTOM, GOAL_TOP, KICKOFF, ballArena, goalAt, newBall } from '../src/shared/ballon';
+import { PAINT_BURST, PAINT_RESPAWN, PAINT_ROUND, decodePaint, encodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct } from '../src/shared/peinture';
 import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petardArena } from '../src/shared/petard';
 import { KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
 import { MILL_SPIN, sailHit } from '../src/shared/moulin';
@@ -4905,4 +4906,86 @@ console.log('total', Date.now() - t0, 'ms');
   const per = spent / Math.max(1, steps);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Relève OK (${ups} relevé(s) en ${wins}/10 missions gagnées par l’IA, ${per.toFixed(3)} ms/tick)`);
+}
+
+// « La peinture » (iteration 67): tanks paint their trail, ricochets and mines splash, a destroyed tank bursts into its
+// killer's colour, destroyed tanks come back, the canvas goes over the network; AI rounds cover the table, cheaply
+{
+  const fail = (m: string) => { console.error('peinture : ' + m); process.exitCode = 1; };
+  {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    const g = new Game(tiles);
+    g.paint = newPaint(tiles);
+    if (g.paint.open !== (W - 2) * (H - 2)) fail(`${g.paint.open} cases à peindre`);
+    const a = g.addTank('player', 1, 3.5, 3.5, 0, 'a', 'A');
+    const b = g.addTank('player', 2, 15.5, 12.5, 0, 'b', 'B');
+    g.frozen = false;
+    // a drives right: its trail takes its colour
+    const go = (mx: number, my: number): Map<string, Input> => new Map([['a', { s: 0, mx, my, a: 0, f: 0, m: 0 }]]);
+    for (let i = 0; i < 30; i++) g.step(go(1, 0));
+    const trail = paintCounts(g.paint.grid).get(a.id) ?? 0;
+    if (trail < 3) fail(`traînée de ${trail} case(s) en une seconde`);
+    if (g.paint.grid[3 * W + 3] !== a.id) fail('la case de départ n’est pas peinte');
+    if (g.paint.grid[0] !== 0) fail('un mur est peint');
+    // a ricochet splashes a blot of its shooter's colour
+    g.bullets.push({ id: 999, owner: b.id, x: 10.5, y: 1.6, vx: 0, vy: -6, bounces: 1, rocket: false, dead: false });
+    for (let i = 0; i < 6; i++) g.step(new Map());
+    if (g.paint.grid[1 * W + 10] !== b.id) fail('le ricochet ne laisse pas de tache');
+    // a mine throws a big blot of its owner's colour
+    g.mines.push({ id: 998, owner: b.id, team: 2, x: 8.5, y: 9.5, t: 0, fuse: -1, dead: false });
+    g.explodeMine(g.mines[g.mines.length - 1]);
+    const blot = paintCounts(g.paint.grid).get(b.id) ?? 0;
+    if (blot < 8) fail(`la mine ne peint que ${blot} case(s)`);
+    // a destroyed tank bursts into its killer's colour, and comes back at its corner
+    a.x = 12.5; a.y = 5.5;
+    g.killTank(a, b);
+    if (a.alive) fail('le tank n’est pas détruit');
+    if (g.paint.grid[5 * W + 12] !== b.id || g.paint.grid[5 * W + 13] !== b.id) fail(`l’épave n’éclabousse pas aux couleurs du tireur (rayon ${PAINT_BURST})`);
+    for (let i = 0; i < 30 * (PAINT_RESPAWN + 0.3); i++) g.step(new Map());
+    if (!a.alive) fail('le tank détruit ne revient pas');
+    // the network copy
+    const net = g.netPaint(true)!;
+    if (net.length !== W * H) fail(`copie réseau de ${net.length} caractères`);
+    const back = decodePaint(net);
+    if (back.some((v, i) => v !== g.paint!.grid[i])) fail('la copie réseau ne se relit pas');
+    if (g.netPaint() !== undefined) fail('copie renvoyée sans changement');
+    if (encodePaint([0, 1, 2]) !== '012') fail('encodage inattendu');
+    if (paintLeader(new Map([[1, 5], [2, 5]])) !== 0 || paintLeader(new Map([[1, 5], [2, 6]])) !== 2) fail('mauvais meneur');
+    if (paintPct(50, 200) !== 25) fail('mauvais pourcentage');
+  }
+  // AI rounds on the arenas: the table gets covered, everyone paints, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, cover = 0, decided = 0;
+  for (let round = 0; round < 8; round++) {
+    const lvl = paintArena(round);
+    if (lvl.storm || lvl.night || lvl.fog !== undefined || lvl.blizzard) fail(`${lvl.name} : nuit, orage ou brouillard dans l’arène`);
+    const g = new Game(lvl.tiles, lvl.belts);
+    g.setRail(lvl.rail);
+    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12];
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
+    g.wind = lvl.wind;
+    g.paint = newPaint(g.tiles);
+    const ts = lvl.spawns.slice(0, 4).map(([x, y], i) => { const t = g.addTank('player', i + 1, x, y, 0, `ia:${i + 1}`, `R${i}`); makeRival(g, t, 2); return t; });
+    g.frozen = false;
+    while (g.paint.time < PAINT_ROUND) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netPaint(g.tick % 30 === 0);
+      const dt = performance.now() - t1;
+      spent += dt; steps++; worst = Math.max(worst, dt);
+      g.events = [];
+    }
+    const counts = paintCounts(g.paint.grid);
+    let total = 0;
+    for (const n of counts.values()) total += n;
+    cover += total / g.paint.open;
+    if (ts.some((t) => (counts.get(t.id) ?? 0) < 4)) fail(`${lvl.name} (manche ${round}) : un rival n’a presque rien peint (${JSON.stringify([...counts])})`);
+    if (paintLeader(counts)) decided++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (cover / 8 < 0.3) fail(`les rivaux ne couvrent que ${Math.round((cover / 8) * 100)} % de la table en moyenne`);
+  if (decided < 7) fail(`trop d’égalités (${decided} manches décidées sur 8)`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`peinture OK (${Math.round((cover / 8) * 100)} % de table couverte en moyenne, ${decided}/8 manches décidées, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

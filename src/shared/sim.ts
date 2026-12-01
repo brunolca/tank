@@ -11,6 +11,7 @@ import { BLIZZARD_PUSH, BLIZZARD_REFILL, blizzardHides, whiteoutAt } from './bli
 import { CTF_CAPTURE, CTF_GRAB, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, CTF_SAFE, type CtfFlag, type NetFlag } from './drapeau';
 import { HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, type HuntState } from './caisses';
 import { CONJ_DECOYS, CONJ_EVERY, CONJ_FIRST, CONJ_LIFE, CONJ_MAX, CONJ_MIN, CONJ_RANGE, CONJ_WARN, POOF_DECOY, POOF_SHELL, MAGUS_DECOYS, MAGUS_EVERY, MAGUS_FIRST, MAGUS_GAP, MAGUS_LIFE, MAGUS_MAX, MAGUS_MIN, MAGUS_RANGE, MAGUS_WARN, type ConjureState, type Decoy } from './mirage';
+import { PAINT_BURST, PAINT_NET, PAINT_RESPAWN, PAINT_SPLASH, encodePaint, paintable, type PaintState } from './peinture';
 import { PETARD_BLAST, PETARD_COOL, PETARD_DAZE, PETARD_RELIGHT, PETARD_SAFE, PETARD_SPEED, PETARD_TOUCH, PETARD_WARN, fuseLength, type PetardState } from './petard';
 import { CROWN_COOL, CROWN_GRAB, CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_WARN, type CrownState } from './couronne';
 import { BALL_BLAST, BALL_BOUNCE, BALL_CAMBER, BALL_SLOPE, BALL_DRAG, BALL_ICE_DRAG, BALL_IDLE, BALL_KICK, BALL_MAX, BALL_PUSH, BALL_R, BALL_RESPAWN, GOAL_BOTTOM, GOAL_TOP, KICKOFF, goalAt, goalOf, ownGoal, type BallState } from './ballon';
@@ -460,6 +461,8 @@ export class Game {
   ball?: BallState;
   /** « Le pétard » (iteration 61): the firecracker of the round (undefined in every other mode). Shells only daze. */
   petard?: PetardState;
+  /** « La peinture » (iteration 67): the paint on the floor of the round (undefined in every other mode). */
+  paint?: PaintState;
   /** Where each tank stood last tick (« Le ballon »: how fast it drives into the ball). */
   private ballPrev = new Map<number, [number, number]>();
   /**
@@ -695,6 +698,7 @@ export class Game {
     if (this.crown) this.stepCrown(DT);
     if (this.ball) this.stepBall(DT);
     if (this.petard) this.stepPetard(DT);
+    if (this.paint) this.stepPaint(DT);
   }
 
   // -------------------------------------------------------------- « Les moulins » (iteration 63)
@@ -969,6 +973,79 @@ export class Game {
     const out = [r2(c.x), r2(c.y), c.holder, c.state, c.state === 2 ? Math.max(0, Math.ceil((CROWN_RETURN - c.dropT) * 10)) : 0];
     for (const t of this.tanks) if (t.kind === 'player') out.push(t.id, Math.floor((c.held.get(t.id) ?? 0) * 10));
     return out;
+  }
+
+  // -------------------------------------------------------------- « La peinture » (iteration 67)
+
+  /** The clock of the round, the tanks coming back at their corner, and the trail of paint under every tank. */
+  stepPaint(dt: number) {
+    const p = this.paint!;
+    p.time += dt;
+    this.ctfRespawn(dt, PAINT_RESPAWN);
+    for (const t of this.tanks) if (t.alive && t.kind === 'player' && !under(t)) this.paintDisc(t.x, t.y, 0.55, t.id);
+    this.paintBrains();
+  }
+
+  /** Every paintable cell whose middle lies within r of (x, y) takes the colour of that tank. */
+  paintDisc(x: number, y: number, r: number, id: number) {
+    const p = this.paint;
+    if (!p || !id) return;
+    const x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(W - 1, Math.floor(x + r));
+    const y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(H - 1, Math.floor(y + r));
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const i = cy * W + cx;
+      if (p.grid[i] === id || !paintable(this.tiles[i]) || Math.hypot(cx + 0.5 - x, cy + 0.5 - y) > r) continue;
+      p.grid[i] = id;
+      p.dirty = true;
+    }
+  }
+
+  /** A shell of a paint round leaves a blot where it hits a wall (a ricochet, or its last bounce). */
+  private paintShell(b: Bullet) {
+    if (!this.paint || b.mirage) return;
+    this.paintDisc(b.x, b.y, PAINT_SPLASH, b.owner);
+    this.events.push(['splat', r2(b.x), r2(b.y), b.owner, 0]);
+  }
+
+  /**
+   * AI tanks of a paint round: they drive to the nearest patch of floor that is not their colour yet (the more of it
+   * around, the better), and pick a new one once there, or now and then. They still shoot at whatever they see.
+   */
+  private paintBrains() {
+    const p = this.paint!;
+    for (const t of this.tanks) {
+      if (!t.alive || !t.ai || t.kind !== 'player') continue;
+      const old = t.ai.goal;
+      const ox = old !== undefined ? (old % W) + 0.5 : 0, oy = old !== undefined ? ((old / W) | 0) + 0.5 : 0;
+      const stale = old === undefined || Math.hypot(ox - t.x, oy - t.y) < 0.8 || p.grid[old] === t.id || (this.tick + t.id * 11) % 75 === 0;
+      if (!stale) continue;
+      let best = -1, bs = -Infinity;
+      for (let cy = 1; cy < H - 1; cy++) for (let cx = 1; cx < W - 1; cx++) {
+        const i = cy * W + cx;
+        if (this.tiles[i] !== Tile.Empty || (this.belts[i] ?? 0) === QUICK || p.grid[i] === t.id) continue;
+        let fresh = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const j = i + dy * W + dx;
+          if (paintable(this.tiles[j]) && p.grid[j] !== t.id) fresh++;
+        }
+        const d = Math.hypot(cx + 0.5 - t.x, cy + 0.5 - t.y);
+        if (d < 1.2) continue;
+        const s = fresh * 0.5 + (p.grid[i] ? 0.8 : 0) - d * 0.35 + ((cx * 7 + cy * 13 + t.id * 5 + (this.tick >> 4)) % 7) * 0.12;
+        if (s > bs) { bs = s; best = i; }
+      }
+      const cell = best >= 0 ? best : undefined;
+      if (cell !== t.ai.goal) { t.ai.goal = cell; t.ai.path = []; t.ai.pathT = 0; }
+    }
+  }
+
+  /** The canvas for the snapshots, every PAINT_NET ticks when it changed (undefined otherwise: the clients keep theirs). */
+  netPaint(force = false): string | undefined {
+    const p = this.paint;
+    if (!p) return undefined;
+    if (!force && (!p.dirty || this.tick % PAINT_NET !== 0)) return undefined;
+    p.dirty = false;
+    p.net = encodePaint(p.grid);
+    return p.net;
   }
 
   // -------------------------------------------------------------- « Le pétard » (iteration 61)
@@ -3291,6 +3368,7 @@ export class Game {
       if (bounced) {
         b.bounces--;
         b.hits = (b.hits ?? 0) + 1;
+        if (this.paint) this.paintShell(b); // « La peinture » (iteration 67): a blot of its colour on the wall's foot
         if (b.bounces < 0) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
         this.events.push(['bounce', r2(b.x), r2(b.y)]);
       }
@@ -3539,6 +3617,7 @@ export class Game {
     this.events.push(ev);
     const owner = this.tankById(m.owner);
     const killer = m.by !== undefined ? this.tankById(m.by) ?? owner : owner;
+    if (this.paint) { this.paintDisc(m.x, m.y, R, m.owner); this.events.push(['splat', r2(m.x), r2(m.y), m.owner, 1]); } // « La peinture » (iteration 67): a big splash of its owner's colour
     const cause = m.seed !== undefined ? KO_MINE : this.sand && onSand(this.belts, m.x, m.y) ? KO_SAND : this.snowy && onSnow(this.belts, m.x, m.y) ? KO_SNOW : KO_MINE; // a buried mine (iterations 36 and 42)
     for (const t of this.tanks) {
       if (t === owner && t.ranks && t.ranks[1] >= 3) continue; // « Sang-froid »: one's own mines spare one
@@ -3638,6 +3717,7 @@ export class Game {
     this.events.push(['ko', t.id, killer?.id ?? 0, cause, n]);
     if (t.loot && this.bonusOn) this.dropLoot(t, t.loot);
     if (this.hunt && t.kind === 'player') this.huntDrop(t);
+    if (this.paint && t.kind === 'player' && killer && killer !== t) { this.paintDisc(t.x, t.y, PAINT_BURST, killer.id); this.events.push(['splat', r2(t.x), r2(t.y), killer.id, 2]); } // bursts into the colour of who did it
     this.onKill?.(t, killer);
     this.quips(t, killer);
   }

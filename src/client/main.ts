@@ -5,6 +5,7 @@ import { EXTRA_LEVELS, LEVELS, getMission, nearestFree, versusArena, type Parsed
 import { CTF_RESPAWN, CTF_ROUND, CTF_TARGET, TEAM_COLORS, TEAM_NAMES, TEAM_TANK_COLORS, ctfArena, ctfTeam, newFlags, type NetFlag } from '../shared/drapeau';
 import { GOLD_COLOR, HUNT_GOLD, HUNT_GOLD_AT, HUNT_HURRY, HUNT_RESPAWN, HUNT_ROUND, HUNT_TARGET, huntArena, newHunt, HUNT_CRATES } from '../shared/caisses';
 import { CROWN_COLOR, CROWN_HOLD, CROWN_HURRY, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, CROWN_TARGET, crownArena, newCrown } from '../shared/couronne';
+import { PAINT_HURRY, PAINT_RESPAWN, PAINT_ROUND, PAINT_TARGET, decodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct, paintable } from '../shared/peinture';
 import { PETARD_COLOR, PETARD_SPEED, PETARD_TARGET, PETARD_WARN, newPetard, petardArena } from '../shared/petard';
 import { RESCUE_COLOR } from '../shared/releve';
 import { BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballArena, goalOf, newBall } from '../shared/ballon';
@@ -65,9 +66,9 @@ let bestMission = Math.max(1, Number(localStorage.getItem('tanks.best')) || 1);
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 /** The coop campaign and the daily challenge share their rules (lives, enemies, results). */
-const coopLike = (m: Mode) => m !== 'versus' && m !== 'drapeau' && m !== 'caisses' && m !== 'couronne' && m !== 'ballon' && m !== 'petard';
+const coopLike = (m: Mode) => m !== 'versus' && m !== 'drapeau' && m !== 'caisses' && m !== 'couronne' && m !== 'ballon' && m !== 'petard' && m !== 'peinture';
 /** Free-for-all modes that need at least two tanks (rivals count). */
-const needsTwo = (m: Mode) => m === 'versus' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard';
+const needsTwo = (m: Mode) => m === 'versus' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard' || m === 'peinture';
 /** Modes played Bleus against Rouges: « Drapeaux » (iteration 24) and « Le ballon » (iteration 55). */
 const teamPlay = (m: Mode) => m === 'drapeau' || m === 'ballon';
 
@@ -263,6 +264,12 @@ const HUNT_RESPAWN_TXT = String(HUNT_RESPAWN).replace('.', ','); // « 2,5 »
 /** « La couronne » (iteration 50): its cushion, and each tank's reign this round in tenths of a second (tank id → tenths), from the snapshots. */
 /** « Le pétard » (iteration 61): who carries the lit firecracker (0: nobody), its fuse in tenths (when the snapshot came), the fuse it had, and the handovers of each tank this round. */
 let petardHudTxt = '';
+/** « La peinture » (iteration 67): the paint on the floor (tank id per cell), the cells each colour covers, the floor that takes paint. */
+let paintGrid: number[] | undefined;
+let paintCnt = new Map<number, number>();
+let paintOpen = 1;
+let paintKey = '';
+const PAINT_RESPAWN_TXT = String(PAINT_RESPAWN).replace('.', ',');
 let petardHolder = 0, petardFuse = 0, petardLen = 0, petardAt = 0, petardKey = '';
 let petardPasses = new Map<number, number>();
 let crownHome: [number, number] | undefined;
@@ -401,6 +408,12 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   if (msg.mode === 'couronne') { ctfLeft = CROWN_ROUND; ctfLeftAt = performance.now(); }
   petardHolder = petardFuse = petardLen = 0; petardKey = ''; petardHudTxt = ''; petardPasses = new Map();
   renderer.setPetard(msg.mode === 'petard');
+  // « La peinture » (iteration 67): a bare floor, the clock
+  paintGrid = msg.mode === 'peinture' ? new Array(W * H).fill(0) : undefined;
+  paintCnt = new Map(); paintKey = '';
+  paintOpen = Math.max(1, tiles.filter(paintable).length);
+  renderer.setPaint(!!paintGrid);
+  if (msg.mode === 'peinture') { ctfLeft = PAINT_ROUND; ctfLeftAt = performance.now(); }
   // « Drapeaux » (iteration 24): the two bases, and a ring of the team's colour under each tank
   const bs = msg.mode === 'drapeau' && Array.isArray(msg.bases) && msg.bases.length >= 4 ? msg.bases.map(Number) : undefined;
   ctfBases = bs && bs.every(Number.isFinite) ? [[bs[0], bs[1]], [bs[2], bs[3]]] : undefined;
@@ -449,6 +462,8 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
     ? `<b>Manche ${msg.mission}</b><span>Le ballon · premier à ${BALL_TARGET} buts</span>`
     : msg.mode === 'petard'
     ? `<b>Manche ${msg.mission}</b><span>Le pétard · premier à ${PETARD_TARGET}</span>`
+    : msg.mode === 'peinture'
+    ? `<b>Manche ${msg.mission}</b><span>La peinture · premier à ${PAINT_TARGET}</span>`
     : `<b>Manche ${msg.mission}</b><span>Versus · premier à 5</span>`;
   $('#hud').dataset.mode = msg.mode;
   const enemies = msg.tanks.filter((t) => t.team === 99);
@@ -494,6 +509,9 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   } else if (msg.mode === 'petard') {
     banner(`Le pétard · manche ${msg.mission}${wx}`, 'Refile le pétard avant qu’il éclate !',
       'Fonce dans un tank ou touche-le d’un obus pour le lui passer. Les obus ne font que sonner. Le dernier debout gagne.', `intro petard${wxCls}`);
+  } else if (msg.mode === 'peinture') {
+    banner(`La peinture · manche ${msg.mission}${wx}`, 'Peins la table à ta couleur !',
+      `Tes chenilles laissent une traînée, tes ricochets et tes mines éclaboussent. Au bout de ${PAINT_ROUND} secondes, la plus grande surface gagne.`, `intro paint${wxCls}`);
   } else {
     banner(`Manche ${msg.mission}${wx}`, 'Versus', 'Le dernier tank debout gagne la manche', `intro${wxCls}`);
   }
@@ -633,7 +651,7 @@ function onPhase(msg: Extract<ServerMsg, { t: 'phase' }>) {
   }
   if (council) { council = undefined; $('#council').hidden = true; }
   if (prev === msg.phase && msg.phase === 'playing') return;
-  if (prev === 'playing' && (msg.phase === 'cleared' || msg.phase === 'failed' || (msg.phase === 'roundEnd' && currentMode !== 'caisses' && currentMode !== 'couronne' && currentMode !== 'ballon'))) queueReel(); // (the film has no ball in it: no replay of a goal)
+  if (prev === 'playing' && (msg.phase === 'cleared' || msg.phase === 'failed' || (msg.phase === 'roundEnd' && currentMode !== 'caisses' && currentMode !== 'couronne' && currentMode !== 'ballon' && currentMode !== 'peinture'))) queueReel(); // (the film has no ball in it: no replay of a goal)
   else if (msg.phase !== 'cleared' && msg.phase !== 'failed' && msg.phase !== 'roundEnd') stopReel();
   switch (msg.phase) {
     case 'intro':
@@ -695,6 +713,9 @@ function onPhase(msg: Extract<ServerMsg, { t: 'phase' }>) {
       } else if (currentMode === 'petard') {
         const mine = petardPasses.get(myTankId) ?? 0;
         banner(/dernier/.test(msg.text ?? '') ? 'Boum !' : 'Fin de manche', msg.text ?? '', `Tu as refilé le pétard ${mine} fois`, 'good petard');
+      } else if (currentMode === 'peinture') {
+        const mine = paintPct(paintCnt.get(myTankId) ?? 0, paintOpen);
+        banner('Temps écoulé !', msg.text ?? '', myTankId >= 0 ? `Ta couleur couvre ${mine} % de la table` : '', 'good paint');
       } else banner('Fin de manche', msg.text ?? '', '', 'good');
       break;
     case 'gameover':
@@ -736,6 +757,14 @@ function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
       for (let k = 0; k + 1 < msg.H.length; k += 2) huntGot.set(msg.H[k] | 0, Math.max(0, msg.H[k + 1] | 0));
       renderHud();
     }
+  }
+  if (typeof msg.G === 'string' && paintGrid) {
+    // « La peinture » (iteration 67): the whole canvas, when it changed
+    paintGrid = decodePaint(msg.G);
+    paintCnt = paintCounts(paintGrid);
+    renderer.syncPaint(paintGrid);
+    const key = [...paintCnt].map(([id, n]) => `${id}:${paintPct(n, paintOpen)}`).join(',');
+    if (key !== paintKey) { paintKey = key; renderHud(); }
   }
   if (Array.isArray(msg.Q) && msg.Q.length >= 3) {
     // « Le pétard » (iteration 61): who carries it, the fuse, and the handovers for the scoreboard
@@ -1070,11 +1099,11 @@ function onlineFrame(dt: number) {
   renderer.syncTanks(tanks, myTankId, dt);
   lastTanks = tanks;
   updateBoss(tanks, (id) => a.T.get(id)?.[6] ?? 0, (id) => infos.get(id)?.hp ?? 0);
-  if (currentMode === 'drapeau' || currentMode === 'caisses' || currentMode === 'couronne' || currentMode === 'ballon') {
+  if (currentMode === 'drapeau' || currentMode === 'caisses' || currentMode === 'couronne' || currentMode === 'ballon' || currentMode === 'peinture') {
     // the round clock: it runs while the round is being played (« La chasse aux caisses » too, iteration 37)
     const left = Math.max(0, Math.ceil(phase === 'playing' ? ctfLeft - (performance.now() - ctfLeftAt) / 1000 : ctfLeft));
     $('#hud-enemies').textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-    $('#hud-enemies').classList.toggle('hurry', left <= (currentMode === 'caisses' ? HUNT_HURRY : currentMode === 'couronne' ? CROWN_HURRY : currentMode === 'ballon' ? BALL_HURRY : 30) && phase === 'playing');
+    $('#hud-enemies').classList.toggle('hurry', left <= (currentMode === 'caisses' ? HUNT_HURRY : currentMode === 'couronne' ? CROWN_HURRY : currentMode === 'ballon' ? BALL_HURRY : currentMode === 'peinture' ? PAINT_HURRY : 30) && phase === 'playing');
   } else if (currentMode === 'petard') {
     // « Le pétard » (iteration 61): whose back it burns on, and the last seconds of the fuse
     const left = petardHolder ? Math.max(0, petardFuse / 10 - (phase === 'playing' ? (performance.now() - petardAt) / 1000 : 0)) : 0;
@@ -1193,6 +1222,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (online && audible && currentMode === 'drapeau' && e[3] === myTankId) toast(`Touché ! Retour à la base dans ${CTF_RESPAWN} secondes…`, 2600);
       if (online && audible && currentMode === 'caisses' && e[3] === myTankId) toast(`Touché ! Retour dans ton coin dans ${HUNT_RESPAWN_TXT} secondes…`, 2400);
       if (online && audible && currentMode === 'couronne' && e[3] === myTankId) toast(`Touché ! Retour dans ton coin dans ${CROWN_RESPAWN_TXT} secondes…`, 2400);
+      if (online && audible && currentMode === 'peinture' && e[3] === myTankId) toast(`Touché ! Retour dans ton coin dans ${PAINT_RESPAWN_TXT} secondes… pendant ce temps, ta couleur recule.`, 2600);
       if (online && audible && currentMode === 'ballon' && e[3] === myTankId) toast(`Touché ! Retour sur ton terrain dans ${BALL_RESPAWN_TXT} secondes…`, 2400);
       if (isBossKind(renderer.tankKind(e[3]) ?? '')) {
         // the boss goes down in a chain of blasts
@@ -1452,6 +1482,15 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (attract) renderAttractCrown();
       break;
     }
+    case 'splat': {
+      // « La peinture » (iteration 67): [x, y, tankId, what] a splash of that tank's colour: 0 a ricochet, 1 a mine, 2 a tank it destroyed
+      const [, x, y, who, what] = e;
+      const color = renderer.tankColor(who);
+      renderer.splat(x, y, color, what > 0);
+      if (audible) sfx.splat(what, online && who === myTankId);
+      if (what === 2) floater(x, y - 0.5, online && who === myTankId ? 'Splash !' : 'Splotch !', color);
+      break;
+    }
     case 'petard': {
       // « Le pétard » (iteration 61): [x, y, tankId, what, fromId] 0 lit, 1-2-4 handed over, 3 fuse nearly out, 5 dazed, 6 bang
       const [, x, y, who, what, from] = e;
@@ -1556,7 +1595,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
       const color = TEAM_COLORS[team - 1] ?? 0xffffff;
       if (what === 4) {
         // a destroyed tank is back at its base (or its corner, in a hunt)
-        renderer.bonusBurst(x, y, currentMode === 'caisses' || currentMode === 'couronne' || attractHunt || attractCrown ? renderer.tankColor(who) ?? color : color);
+        renderer.bonusBurst(x, y, currentMode === 'caisses' || currentMode === 'couronne' || currentMode === 'peinture' || attractHunt || attractCrown || (attractOpts.versus && attractVs?.paint) ? renderer.tankColor(who) ?? color : color);
         if (online && who === myTankId) floaterOnMe('De retour !');
         break;
       }
@@ -2127,6 +2166,11 @@ function renderHud() {
       name: t.name ?? '?', color: t.color, bot: isRivalId(t.pid ?? ''), passes: petardPasses.get(t.id) ?? 0, rounds: scores[t.pid ?? ''] ?? 0, mine: t.id === myTankId,
       hot: t.id === petardHolder, out: !!snap && !((snap.T.get(t.id)?.[5] ?? 1) & 1),
     })));
+  } else if (currentMode === 'peinture') {
+    // « La peinture » (iteration 67): the share of the table each colour covers (a gauge), then rounds won
+    sb.innerHTML = paintRows([...infos.values()].filter((t) => t.kind === 'player').map((t) => ({
+      name: t.name ?? '?', color: t.color, bot: isRivalId(t.pid ?? ''), pct: paintPct(paintCnt.get(t.id) ?? 0, paintOpen), rounds: scores[t.pid ?? ''] ?? 0, mine: t.id === myTankId,
+    })));
   } else if (currentMode === 'versus') {
     sb.innerHTML = lobbyPlayers
       .filter((p) => scores[p.id] !== undefined)
@@ -2136,6 +2180,14 @@ function renderHud() {
   } else sb.innerHTML = '';
   const isHost = lobbyPlayers.find((p) => p.id === pid)?.host;
   $('#menu-lobby').hidden = !isHost;
+}
+
+/** « La peinture » (iteration 67): the scoreboard rows, the widest colour first, each with a gauge of paint. */
+function paintRows(rows: { name: string; color: number; bot: boolean; pct: number; rounds: number; mine: boolean }[]) {
+  const top = Math.max(0, ...rows.map((r) => r.pct));
+  return rows.sort((a, b) => b.pct - a.pct || b.rounds - a.rounds)
+    .map((r) => `<div class="sb-row paint${r.mine ? ' mine' : ''}${r.pct > 0 && r.pct === top ? ' lead' : ''}" style="--c:${hex(r.color)}"><i style="--c:${hex(r.color)}"></i><span>${escapeHtml(r.name)}${r.bot ? ' <em>IA</em>' : ''}</span><em class="pct" title="Part de la table à sa couleur">${r.pct} %</em><b title="Manches gagnées">${r.rounds}</b><u style="width:${Math.min(100, r.pct)}%"></u></div>`)
+    .join('');
 }
 
 /** « Le pétard » (iteration 61): the scoreboard rows, most rounds first; the carrier's row burns, the blown-up ones are struck out. */
@@ -2216,6 +2268,8 @@ function renderLobby() {
     ? `La chasse aux caisses : chacun pour soi, ${HUNT_ROUND} secondes par manche, et les caisses pleuvent. Chaque caisse ramassée vaut un point (et son bonus). Un tank touché lâche une de ses caisses et revient dans son coin ${HUNT_RESPAWN_TXT} secondes plus tard. À ${HUNT_GOLD_AT} secondes de la fin tombe la caisse dorée : ${HUNT_GOLD} points d’un coup ! Le plus gros tas gagne la manche, premier à ${HUNT_TARGET} manches. Ajoute des rivaux pilotés par l’ordinateur si vous êtes peu.`
     : lobbyMode === 'ballon'
     ? `Le ballon : les Bleus contre les Rouges (les tanks de la liste sont répartis un sur deux), un gros ballon de plage au milieu de la table et un but de chaque côté. Chaque obus qui frappe le ballon le fait rouler, chaque tank qui fonce dedans le pousse, et le souffle d’une mine l’envoie valser. Un but gagne la manche, et la première équipe à ${BALL_TARGET} buts remporte le match. Un tank touché revient sur son terrain ${BALL_RESPAWN_TXT} secondes plus tard. Gare aux ricochets : le tir ami compte ! Pas assez de joueurs ? Ajoute des rivaux.`
+    : lobbyMode === 'peinture'
+    ? `La peinture : chacun pour soi, ${PAINT_ROUND} secondes par manche sur une table toute nue. Tes chenilles peignent le sol à ta couleur, chaque ricochet de tes obus laisse une tache au pied du mur, tes mines éclaboussent large, et un tank que tu touches éclate en une flaque à ta couleur. La peinture recouvre la peinture : à la fin du chrono, la plus grande surface gagne la manche. Premier à ${PAINT_TARGET} manches. Seul ou à deux ? Ajoute des rivaux pilotés par l’ordinateur.`
     : lobbyMode === 'petard'
     ? `Le pétard : chacun pour soi, et un pétard allumé sur le dos de l’un des tanks. Ici, les obus ne détruisent personne : ils sonnent une seconde. Pour te débarrasser du pétard, fonce dans un autre tank ou touche-le d’un obus (en bande, c’est plus beau). Quand la mèche est consumée : boum, son porteur sort de la manche et un nouveau pétard s’allume. Le dernier debout gagne. Premier à ${PETARD_TARGET} manches. Seul ou à deux ? Ajoute des rivaux pilotés par l’ordinateur.`
     : lobbyMode === 'couronne'
@@ -2476,10 +2530,12 @@ function showResults(r: Results) {
     : r.mode === 'caisses' ? `${r.players[0]?.name ?? ''} remporte la chasse aux caisses !`
     : r.mode === 'couronne' ? `${r.players[0]?.name ?? ''} règne sur la table !`
     : r.mode === 'petard' ? `${r.players[0]?.name ?? ''} n’a jamais sauté !`
+    : r.mode === 'peinture' ? `${r.players[0]?.name ?? ''} repeint la table à sa couleur !`
     : r.mode === 'coop' ? `Partie terminée · Mission ${r.mission}` : `${r.players[0]?.name ?? ''} remporte le versus !`;
   const ctf = !!r.drapeau;
   const hunt = r.mode === 'caisses';
   const reign = r.mode === 'couronne';
+  const daub = r.mode === 'peinture'; // « La peinture » (iteration 67): the best share of the table in a round
   const hot = r.mode === 'petard'; // « Le pétard » (iteration 61): firecrackers handed over
   const coop = coopLike(r.mode);
   const ff = coop && r.players.some((p) => p.ff !== undefined);
@@ -2487,14 +2543,14 @@ function showResults(r: Results) {
   $('#results-title').textContent = title;
   $('#results-body').innerHTML = `
     <table>
-      <thead><tr><th>Joueur</th>${coop ? kinds.map((k) => `<th title="${specOf(k).label}"><i class="dot" style="--c:${hex(enemyColor(k))}"></i></th>`).join('') : '<th>Kills</th>'}${ff ? '<th title="Coéquipiers détruits">Tirs amis</th>' : ''}${gal ? '<th title="Galons gagnés pendant la campagne">★</th>' : ''}${ctf ? (r.mode === 'ballon' ? '<th title="Buts marqués">Buts</th>' : '<th title="Drapeaux rapportés à la base">Drapeaux</th>') : ''}${hunt ? '<th title="Caisses ramassées pendant la partie">Caisses</th>' : ''}${reign ? '<th title="Secondes passées couronné pendant la partie">Règne</th>' : ''}${hot ? '<th title="Pétards refilés pendant la partie">Passes</th>' : ''}<th>Morts</th><th>${coop ? 'Total' : 'Manches'}</th></tr></thead>
+      <thead><tr><th>Joueur</th>${coop ? kinds.map((k) => `<th title="${specOf(k).label}"><i class="dot" style="--c:${hex(enemyColor(k))}"></i></th>`).join('') : '<th>Kills</th>'}${ff ? '<th title="Coéquipiers détruits">Tirs amis</th>' : ''}${gal ? '<th title="Galons gagnés pendant la campagne">★</th>' : ''}${ctf ? (r.mode === 'ballon' ? '<th title="Buts marqués">Buts</th>' : '<th title="Drapeaux rapportés à la base">Drapeaux</th>') : ''}${hunt ? '<th title="Caisses ramassées pendant la partie">Caisses</th>' : ''}${reign ? '<th title="Secondes passées couronné pendant la partie">Règne</th>' : ''}${hot ? '<th title="Pétards refilés pendant la partie">Passes</th>' : ''}${daub ? '<th title="Meilleure part de la table peinte en une manche">Peinture</th>' : ''}<th>Morts</th><th>${coop ? 'Total' : 'Manches'}</th></tr></thead>
       <tbody>${r.players
         .map((p) => {
           const kills = Object.values(p.kills).reduce((s, v) => s + (v ?? 0), 0);
           const team = ctf && (p.team === 1 || p.team === 2) ? ` <em class="ia" style="color:${hex(TEAM_COLORS[p.team - 1])}">${TEAM_NAMES[p.team - 1]}</em>` : '';
           return `<tr><td><i class="dot" style="--c:${hex(p.color)}"></i>${escapeHtml(p.name)}${team}${p.bot !== undefined ? ` <em class="ia">IA ${RIVAL_LEVELS[rivalLevel(p.bot)].label.toLowerCase()}</em>` : ''}</td>${
             coop ? kinds.map((k) => `<td>${p.kills[k] ?? '·'}</td>`).join('') : `<td>${kills}</td>`
-          }${ff ? `<td>${p.ff || '·'}</td>` : ''}${gal ? `<td>${p.g ?? '·'}</td>` : ''}${ctf ? `<td>${p.caps || '·'}</td>` : ''}${hunt ? `<td>${p.crates || '·'}</td>` : ''}${reign ? `<td>${p.crown ? `${p.crown} s` : '·'}</td>` : ''}${hot ? `<td>${p.passes || '·'}</td>` : ''}<td>${p.deaths}</td><td><b>${p.score}</b></td></tr>`;
+          }${ff ? `<td>${p.ff || '·'}</td>` : ''}${gal ? `<td>${p.g ?? '·'}</td>` : ''}${ctf ? `<td>${p.caps || '·'}</td>` : ''}${hunt ? `<td>${p.crates || '·'}</td>` : ''}${reign ? `<td>${p.crown ? `${p.crown} s` : '·'}</td>` : ''}${hot ? `<td>${p.passes || '·'}</td>` : ''}${daub ? `<td>${p.paint ? `${p.paint} %` : '·'}</td>` : ''}<td>${p.deaths}</td><td><b>${p.score}</b></td></tr>`;
         })
         .join('')}</tbody>
     </table>${coop && runStars.missions ? starsResultHtml(r.mode === 'coop') : ''}${r.daily ? dailyResultHtml(r.daily) : ''}${r.rush ? rushResultHtml(r.rush) : ''}${r.taupe ? taupeResultHtml(r.taupe, r.players) : ''}`;
@@ -2518,7 +2574,7 @@ let attractName = '';
 let attractPrev = new Map<number, { x: number; y: number; body: number; turret: number }>();
 
 /** A versus of AI rivals (iteration 17): the videos, and now and then the home-screen background. */
-interface AttractVersus { round: number; levels?: number[]; scores?: number[]; chain?: boolean; petard?: boolean; fuse?: number } // petard: « Le pétard » (iteration 61), its rules on its arenas; fuse: seconds of the first fuse (videos)
+interface AttractVersus { round: number; levels?: number[]; scores?: number[]; chain?: boolean; petard?: boolean; fuse?: number; paint?: boolean; seconds?: number } // paint: « La peinture » (iteration 67), its rules on its arenas; seconds: how long its round lasts (videos) // petard: « Le pétard » (iteration 61), its rules on its arenas; fuse: seconds of the first fuse (videos)
 /** « Drapeaux » (iteration 24): two teams of AI rivals, for the videos and the home-screen background. */
 interface AttractFlags { round: number; levels?: number[]; teams?: [number, number]; chain?: boolean; carry?: boolean } // carry: the round opens with a Bleu already holding the red flag, by the Rouges' base (videos)
 /** « La chasse aux caisses » (iteration 37): four AI rivals racing for the crates, for the videos and the home-screen background. */
@@ -2548,6 +2604,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
   film.clear();
   clearBubbles();
   renderer.setPetard(false);
+  renderer.setPaint(false);
   attractOpts = opts;
   // now and then, the home-screen background is a versus of AI rivals (iteration 17)
   if (!opts.versus && !opts.drapeau && !opts.caisses && !opts.couronne && !opts.ballon && !opts.heroes && opts.mission === undefined && !opts.atelier && !opts.daily && !opts.taupe && !opts.rush) {
@@ -2556,6 +2613,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
     if (r < 0.2) { startAttractFlags({ round: Math.floor(Math.random() * 12), levels: [1, 2, 2, 1] }); return; } // and, from iteration 24, a flag round
     if (r < 0.3) { startAttractHunt({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2] }); return; } // and, from iteration 37, a crate hunt
     if (r < 0.4) { startAttractCrown({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2] }); return; } // and, from iteration 50, a fight over the crown
+    if (r < 0.66 && r >= 0.58) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], paint: true }); return; } // and, from iteration 67, a paint round
     if (r < 0.58 && r >= 0.5) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], petard: true }); return; } // and, from iteration 61, a firecracker
     if (r < 0.5) { startAttractBall({ round: Math.floor(Math.random() * 12), levels: [2, 2, 1, 2] }); return; } // and, from iteration 55, a match
   }
@@ -2647,7 +2705,7 @@ let petardFirstFuse = 0;
 
 /** Four rivals, one team each, on a versus arena: the last one standing scores (and, in the videos, the next round follows). */
 function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
-  const lvl = vs.petard ? petardArena(vs.round) : versusArena(vs.round);
+  const lvl = vs.paint ? paintArena(vs.round) : vs.petard ? petardArena(vs.round) : versusArena(vs.round);
   const g = new Game(lvl.tiles, lvl.belts);
   g.bonusOn = true;
   g.bonusNext = 3; g.bonusEvery = [6, 9];
@@ -2657,7 +2715,15 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
     g.bonusKinds = ['shield', 'bounce', 'fan', 'heavy'];
     if (vs.fuse) { g.petard.wait = 0.8; petardFirstFuse = vs.fuse; } else petardFirstFuse = 0;
   }
+  if (vs.paint) {
+    // « La peinture » (iteration 67): the same rules as online (a shorter round in the videos)
+    g.paint = newPaint(g.tiles);
+    g.paint.time = Math.max(0, PAINT_ROUND - (vs.seconds ?? PAINT_ROUND));
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
+  }
   renderer.setPetard(!!vs.petard);
+  renderer.setPaint(!!vs.paint);
+  attractPaintSec = -1;
   g.night = !!lvl.night;
   g.storm = !!lvl.storm;
   g.wind = lvl.wind;
@@ -2990,6 +3056,13 @@ function renderVsBoard() {
     })));
     return;
   }
+  if (vs.paint && g?.paint) {
+    const p = g.paint, counts = paintCounts(p.grid);
+    $('#scoreboard').innerHTML = paintRows(g.tanks.filter((t) => t.kind === 'player').map((t, i) => ({
+      name: t.name ?? '', color: t.color, bot: true, pct: paintPct(counts.get(t.id) ?? 0, p.open), rounds: vs.scores[i] ?? 0, mine: false,
+    })));
+    return;
+  }
   $('#hud-enemies').textContent = `Manche ${vs.round + 1} · premier à 5`;
   $('#scoreboard').innerHTML = vs.names
     .map((n, i) => ({ n, i, s: vs.scores[i] }))
@@ -2998,15 +3071,31 @@ function renderVsBoard() {
     .join('');
 }
 
+/** « La peinture » (iteration 67) in the demo: the clock, and the scoreboard twice a second. */
+let attractPaintSec = -1;
+function attractPaintClock(g: Game) {
+  const left = Math.max(0, Math.ceil(PAINT_ROUND - (g.paint?.time ?? 0)));
+  const el = $('#hud-enemies');
+  el.innerHTML = `${icon('paint')} La peinture · ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  el.classList.toggle('hurry', left <= PAINT_HURRY && !attractEnd);
+  const half = Math.floor((g.paint?.time ?? 0) * 2);
+  if (half !== attractPaintSec) { attractPaintSec = half; renderVsBoard(); }
+}
+
 /** End of a rivals' round: the winner scores, then the next round (videos) or another background. */
 function endAttractVersus(g: Game) {
   const vs = attractVs!;
   const alive = g.tanks.filter((t) => t.alive && t.kind === 'player');
-  const w = alive.length === 1 ? alive[0].team - 1 : -1;
-  if (w >= 0) { vs.scores[w]++; g.cheer(alive[0].team); }
+  const lead = g.paint ? g.tankById(paintLeader(paintCounts(g.paint.grid))) : alive.length === 1 ? alive[0] : undefined;
+  const w = lead ? lead.team - 1 : -1;
+  if (lead) { vs.scores[w]++; g.cheer(lead.team); }
+  if (g.paint) { g.frozen = true; g.bullets = []; }
   renderVsBoard();
   if (document.body.classList.contains('demo') && screen === 'game') {
-    if (vs.petard) banner(`Le pétard · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} est le dernier debout !` : 'Égalité !', w >= 0 ? `${vs.scores[w]} manche${vs.scores[w] > 1 ? 's' : ''} gagnée${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro petard');
+    if (vs.paint && g.paint) {
+      const pct = lead ? paintPct(paintCounts(g.paint.grid).get(lead.id) ?? 0, g.paint.open) : 0;
+      banner(`La peinture · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} repeint la table !` : 'Égalité de peinture !', w >= 0 ? `${pct} % de la table à sa couleur` : '', 'intro paint');
+    } else if (vs.petard) banner(`Le pétard · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} est le dernier debout !` : 'Égalité !', w >= 0 ? `${vs.scores[w]} manche${vs.scores[w] > 1 ? 's' : ''} gagnée${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro petard');
     else banner(`Versus · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} gagne la manche !` : 'Égalité !', w >= 0 ? `${vs.scores[w]} point${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro');
     setTimeout(hideBanner, 2200);
   }
@@ -3139,6 +3228,7 @@ function attractFrame(dt: number) {
     if (petardFirstFuse && g.petard.holder) { g.petard.fuse = g.petard.len = petardFirstFuse; petardFirstFuse = 0; } // the videos: a shorter first fuse
     renderer.syncPetard(g.petard.holder, g.petard.fuse, g.petard.len);
   }
+  if (g.paint) renderer.syncPaint(g.paint.grid);
   if (g.crown) renderer.syncCrown({ x: g.crown.x, y: g.crown.y, holder: g.crown.holder, state: g.crown.state, left: CROWN_RETURN - g.crown.dropT });
   if (g.ball) renderer.syncBall(lerp(attractBallPrev[0], g.ball.x, u), lerp(attractBallPrev[1], g.ball.y, u), dt);
   if (g.mills.length) renderer.syncMills(g.mills.map((m, i) => lerpAng(attractMillPrev[i] ?? m.a, m.a, u)), dt); // « Les moulins » (iteration 63)
@@ -3188,7 +3278,8 @@ function attractFrame(dt: number) {
     }
   } else if (attractOpts.versus) {
     const alive = g.tanks.filter((t) => t.alive && t.kind === 'player').length;
-    if (!attractEnd && (alive <= 1 || g.tick > TICK_RATE * (attractVs?.petard ? 90 : 60))) { attractEnd = g.tick + TICK_RATE * 2.5; endAttractVersus(g); }
+    if (attractVs?.paint && g.paint) attractPaintClock(g);
+    if (!attractEnd && (attractVs?.paint ? (g.paint?.time ?? 0) >= PAINT_ROUND : alive <= 1 || g.tick > TICK_RATE * (attractVs?.petard ? 90 : 60))) { attractEnd = g.tick + TICK_RATE * 2.5; endAttractVersus(g); }
     if (attractEnd && g.tick > attractEnd) {
       const vs = attractVs!;
       attract = undefined;
@@ -3206,7 +3297,7 @@ function attractFrame(dt: number) {
     }
     if (attractEnd && g.tick > attractEnd) { attract = undefined; startAttract(); }
   }
-  if (!ended && attractEnd && attract === g && !attractOpts.couronne && !attractOpts.ballon) queueReel(); // a crown round does not end on a shot: no replay (nor a goal: the film has no ball)
+  if (!ended && attractEnd && attract === g && !attractOpts.couronne && !attractOpts.ballon && !(attractOpts.versus && attractVs?.paint)) queueReel(); // a crown round does not end on a shot: no replay (nor a goal: the film has no ball)
   attractState = { tick: g.tick, heroes: g.aliveCount(1), enemies: g.aliveCount(2), mission: attractOpts.mission, flags: g.flags?.map((f) => f.state), teams: attractCtf?.teams, replays };
 }
 
@@ -3663,6 +3754,7 @@ const MODES: [string, string, string, string][] = [
   ['ball', 'Le ballon', '2 à 4', `Les Bleus contre les Rouges, un ballon de plage et deux buts : pousse-le à coups d’obus, de chenilles ou de mines. Première équipe à ${BALL_TARGET} buts.`],
   ['crate', 'La chasse aux caisses', '2 à 4', `Les caisses pleuvent, chacune vaut un point, et la caisse dorée en vaut ${HUNT_GOLD}. Premier à ${HUNT_TARGET} manches.`],
   ['petard', 'Le pétard', '2 à 4', `Un pétard allumé à refiler : fonce dans un tank ou touche-le d’un obus. Les obus ne font que sonner. Quand la mèche est consumée, son porteur saute ! Le dernier debout gagne, premier à ${PETARD_TARGET} manches.`],
+  ['paint', 'La peinture', '2 à 4', `Peins la table à ta couleur : tes chenilles laissent une traînée, tes ricochets et tes mines éclaboussent, un tank touché éclate en flaque. Au bout de ${PAINT_ROUND} secondes, la plus grande surface gagne. Premier à ${PAINT_TARGET} manches.`],
   ['crown', 'La couronne', '2 à 4', `Une seule couronne au milieu de la table : mets-la et garde-la ${CROWN_HOLD} secondes. Touché ? Elle tombe de ta tête. Premier à ${CROWN_TARGET} manches.`],
   ['mask', 'La taupe', `${TAUPE_MIN_PLAYERS} ou 4`, 'Une campagne coop… avec un traître tiré au sort en secret. Après chaque mission, le conseil vote pour le démasquer.'],
   ['hammer', 'L’atelier', '1 à 4', 'Dessine ta mission case par case (murs, liège, tunnels, portails, ennemis, météo), puis jouez-la ensemble.'],
@@ -4063,7 +4155,7 @@ function debugMoved() {
 }
 (window as unknown as { __debug: unknown }).__debug = {
   get state() {
-    return { screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
+    return { screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, paint: currentMode === 'peinture' || (attract && attractVs?.paint) ? { on: !!(attract?.paint ?? paintGrid), cells: attract?.paint ? paintCounts(attract.paint.grid).size ? [...paintCounts(attract.paint.grid).values()].reduce((a, b) => a + b, 0) : 0 : [...paintCnt.values()].reduce((a, b) => a + b, 0), colours: attract?.paint ? paintCounts(attract.paint.grid).size : paintCnt.size, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
   },
 };
 if (params.has('demo')) {
@@ -4212,6 +4304,39 @@ if (params.has('demo')) {
       startAttract({ versus: { round, levels, chain, petard: true, fuse }, arms: arms?.filter(isWeapon) });
       return attractVs?.names;
     },
+    /**
+     * « La peinture » (iteration 67): four AI rivals painting the table on the arena of that round. `seconds`: how long
+     * the round lasts (a short one for the videos). Returns the rivals' names.
+     */
+    peinture(round = 0, levels?: number[], arms?: Weapon[], seconds = PAINT_ROUND, chain = false) {
+      show('game');
+      attract = undefined;
+      startAttract({ versus: { round, levels, chain, paint: true, seconds: Math.max(5, Math.min(PAINT_ROUND, Number(seconds) || PAINT_ROUND)) }, arms: arms?.filter(isWeapon) });
+      return attractVs?.names;
+    },
+    /** « La peinture »: a rival's mine goes off on a patch of floor away from every tank, a big splash of its colour (for the videos). Returns 1 when done. */
+    splash() {
+      const g = attract;
+      if (!g?.paint) return 0;
+      const rivals = g.tanks.filter((t) => t.alive && t.kind === 'player');
+      if (!rivals.length) return 0;
+      const counts = paintCounts(g.paint.grid);
+      const who = rivals.sort((a, b) => (counts.get(a.id) ?? 0) - (counts.get(b.id) ?? 0))[0]; // the one behind catches up a little
+      let best = -1, bs = -Infinity;
+      for (let i = 0; i < W * H; i++) {
+        if (!paintable(g.tiles[i])) continue;
+        const x = (i % W) + 0.5, y = Math.floor(i / W) + 0.5;
+        const near = Math.min(...g.tanks.filter((t) => t.alive).map((t) => Math.hypot(t.x - x, t.y - y)));
+        if (near < 2.4) continue;
+        const s = -Math.hypot(x - who.x, y - who.y) + (g.paint.grid[i] !== who.id ? 2 : 0);
+        if (s > bs) { bs = s; best = i; }
+      }
+      if (best < 0) return 0;
+      const m = { id: 900000 + g.tick, owner: who.id, team: who.team, x: (best % W) + 0.5, y: Math.floor(best / W) + 0.5, t: 0, fuse: -1, dead: false };
+      g.mines.push(m);
+      g.explodeMine(m);
+      return 1;
+    },
     /** « Le pétard »: the carrier hands it over at once to the tank nearest to it, by a ricochet if `bank` (for the videos). Returns 1 when done. */
     pass(bank = true) {
       const g = attract;
@@ -4231,7 +4356,7 @@ if (params.has('demo')) {
       const me: PlayerInfo = { id: pid, name: myName, color: PLAYER_COLORS[0], host: true, connected: true, score: 0, weapon: myWeapon };
       const bots: PlayerInfo[] = [0, 1, 2].map((i) => ({ id: `ia:${i + 1}`, name: RIVAL_NAMES[i * 3], color: PLAYER_COLORS[i + 1], host: false, connected: true, score: 0, weapon: VS_ARMS[i], bot: i }));
       lobbyPlayers = [me];
-      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' ? mode : 'versus';
+      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' || mode === 'peinture' ? mode : 'versus';
       roomCode = 'SOLO7';
       phase = 'lobby';
       renderLobby();

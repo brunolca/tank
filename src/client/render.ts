@@ -28,6 +28,8 @@ export interface RFlag { team: number; x: number; y: number; carrier: number; st
 /** « La couronne » (iteration 50): where the crown is, who wears it (0: nobody), 0 on its cushion / 1 worn / 2 dropped, seconds before it flies home. */
 export interface RCrown { x: number; y: number; holder: number; state: number; left: number }
 
+/** « La peinture » (iteration 67): pixels per cell of the coat of paint. */
+const PAINT_PX = 32;
 const PX = 64; // floor texture pixels per tile
 const SPX = 32; // skate scratch texture pixels per tile (iteration 38)
 const RAIN_DROPS = 700;
@@ -6245,6 +6247,97 @@ export class Renderer {
         halo.opacity = 0.25 + 0.15 * Math.sin(this.time * 2.5);
         v.halo.scale.setScalar(1);
       }
+    }
+  }
+
+  // -------------------------------------------------------------- « La peinture » (iteration 67)
+
+  private paintView?: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; mesh: THREE.Mesh; key: string };
+
+  /** Lay (or take away) the coat of paint: a transparent canvas just above the floor, one blot per painted cell. */
+  setPaint(on: boolean) {
+    const v = this.paintView;
+    if (v) {
+      this.scene.remove(v.mesh);
+      v.tex.dispose();
+      (v.mesh.material as THREE.Material).dispose();
+      v.mesh.geometry.dispose();
+      this.paintView = undefined;
+    }
+    if (!on) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = W * PAINT_PX;
+    canvas.height = H * PAINT_PX;
+    const ctx = canvas.getContext('2d')!;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(W / 2, 0.029, H / 2); // on the floor, under the skate scratches (0.031)
+    mesh.renderOrder = 1;
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    this.paintView = { canvas, ctx, tex, mesh, key: '' };
+  }
+
+  /**
+   * Repaint the coat from the grid (tank id per cell). Each cell is a round blot of its colour with a few drops around
+   * it, always the same for a cell (seeded by its index): neighbours of one colour run together into one big puddle.
+   */
+  syncPaint(grid: number[]) {
+    const v = this.paintView;
+    if (!v) return;
+    const key = grid.join('');
+    if (key === v.key) return;
+    v.key = key;
+    const g = v.ctx, P = PAINT_PX;
+    g.clearRect(0, 0, v.canvas.width, v.canvas.height);
+    const cols = new Map<number, string>();
+    const colOf = (id: number) => {
+      let c = cols.get(id);
+      if (!c) { c = '#' + this.tankColor(id).toString(16).padStart(6, '0'); cols.set(id, c); }
+      return c;
+    };
+    // two passes: a darker rim first (the edge of a puddle), then the paint itself, slightly smaller
+    for (const pass of [0, 1]) {
+      for (let i = 0; i < grid.length; i++) {
+        const id = grid[i];
+        if (!id) continue;
+        const cx = (i % W) + 0.5, cy = Math.floor(i / W) + 0.5;
+        const h = (i * 2654435761) >>> 0;
+        g.fillStyle = colOf(id);
+        g.globalAlpha = pass ? 0.82 : 0.5;
+        const grow = pass ? 0 : 0.07;
+        g.beginPath();
+        g.arc(cx * P, cy * P, (0.64 + grow + ((h & 7) / 7) * 0.08) * P, 0, Math.PI * 2);
+        g.fill();
+        for (let k = 0; k < 3; k++) {
+          const a = (((h >>> (4 + k * 6)) & 63) / 64) * Math.PI * 2, d = 0.5 + (((h >>> (8 + k * 5)) & 7) / 7) * 0.22;
+          const r = 0.09 + (((h >>> (3 + k * 7)) & 3) / 3) * 0.08 + grow * 0.5;
+          g.beginPath();
+          g.arc((cx + Math.cos(a) * d) * P, (cy + Math.sin(a) * d) * P, r * P, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+    g.globalAlpha = 1;
+    v.tex.needsUpdate = true;
+  }
+
+  /** A splash of paint: droplets of that colour thrown up from (x, y), a few more for a mine or a burst tank. */
+  splat(x: number, y: number, color: number, big = false) {
+    const n = big ? 26 : 9;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = (0.8 + Math.random() * 2.2) * (big ? 1.5 : 1);
+      this.debris.emit({ x, y: 0.2, z: y, vx: Math.cos(a) * s, vy: 1.5 + Math.random() * 2.5, vz: Math.sin(a) * s, life: 0.35 + Math.random() * 0.25, s0: 0.06 + Math.random() * 0.05, s1: 0.025, c0: color, c1: color, drag: 1.5, grav: 12 });
+    }
+    if (big) {
+      const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 0.05, y);
+      this.scene.add(ring);
+      this.shocks.push({ mesh: ring, t: 0, max: 0.35, size: 1.6 });
     }
   }
 

@@ -1045,6 +1045,13 @@ body.replaying #toast { bottom: calc(11vh + 16px); }
 @keyframes petard-hot { to { background-color: rgba(255, 75, 58, 0.18); } }
 @media (prefers-reduced-motion: reduce) { .sb-row.petard.hot { animation: none; } }
 #banner.petard .b-title { color: #ff7a5c; text-shadow: 0 0 24px rgba(255, 75, 58, 0.55); }
+/* « La peinture » (iteration 67): each row is a strip of its colour that fills up with the share of the table it covers */
+.sb-row.paint { position: relative; overflow: hidden; }
+.sb-row.paint u { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--c); border-radius: 0 2px 2px 0; transition: width 0.4s ease-out; opacity: 0.9; }
+.sb-row.paint .pct { margin-left: auto; font-size: 12px; font-weight: 900; font-style: normal; letter-spacing: 0; color: var(--c); filter: brightness(1.35); font-variant-numeric: tabular-nums; }
+.sb-row.paint.mine { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 60%, transparent); }
+.sb-row.paint.lead { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 35%, transparent), transparent 85%); }
+#banner.paint .b-title { color: #ff8fbf; text-shadow: 0 0 24px rgba(255, 111, 168, 0.55); }
 #banner.hunt .b-kicker::before { content: '▣ '; color: #ffc93a; }
 #banner.hunt .b-title { color: #ffd45a; text-shadow: 0 0 24px rgba(255, 190, 40, 0.55); }
 
@@ -1711,7 +1718,7 @@ svg.ico { width: 1em; height: 1em; vertical-align: -0.14em; flex: none; overflow
 #boss-bar.bombard .boss-top b::before, #boss-bar.magus .boss-top b::before, #boss-bar.duo .boss-top b::before,
 #banner.night .b-kicker::before, #banner.storm .b-kicker::before, #banner.storm.night .b-kicker::before,
 #banner.wind:not(.storm):not(.night) .b-kicker::before, #banner.fog:not(.storm):not(.wind) .b-kicker::before,
-#banner.ctf .b-kicker::before, #banner.hunt .b-kicker::before, #banner.crown .b-kicker::before, #banner.petard .b-kicker::before {
+#banner.ctf .b-kicker::before, #banner.hunt .b-kicker::before, #banner.crown .b-kicker::before, #banner.petard .b-kicker::before, #banner.paint .b-kicker::before {
   content: ''; display: inline-block; width: 1.05em; height: 1.05em; margin-right: 0.4em; vertical-align: -0.16em;
   background: currentColor; -webkit-mask: var(--pi) center / contain no-repeat; mask: var(--pi) center / contain no-repeat;
 }
@@ -1729,6 +1736,7 @@ svg.ico { width: 1em; height: 1em; vertical-align: -0.14em; flex: none; overflow
 #banner.hunt .b-kicker::before { --pi: var(--ico-crate); }
 #banner.crown .b-kicker::before { --pi: var(--ico-crown); color: #ffc93a; }
 #banner.petard .b-kicker::before { --pi: var(--ico-petard); color: #ff6a4a; }
+#banner.paint .b-kicker::before { --pi: var(--ico-paint); color: #ff6fa8; }
 .bubble span svg.ico { width: 17px; height: 17px; vertical-align: -0.18em; }
 #emote-pad button svg.ico { width: 15px; height: 15px; vertical-align: -0.2em; }
 

@@ -232,6 +232,31 @@ try {
   if (ps.moved < 0.3) fail(`pétard : les rivaux ne bougent pas (${ps.moved})`);
   await pet.context().close();
 
+  // « La peinture » (iteration 67): alone against two rivals, the floor takes their colours, the clock runs
+  const daub = await page('peinture', server.url + '/');
+  await sleep(1500);
+  await daub.click('#btn-create');
+  await daub.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await daub.click('#mode-select button[data-mode="peinture"]');
+  await daub.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  await daub.click('#btn-rival');
+  await sleep(500);
+  await daub.click('#btn-rival');
+  await sleep(1000);
+  await daub.click('#btn-start');
+  await sleep(10000); // intro, then a few seconds of painting
+  let ds = await state(daub);
+  for (let i = 0; i < 16 && ds.paint && ds.paint.colours < 2; i++) { await sleep(500); ds = await state(daub); }
+  if (!ds.online || ds.myTankId < 0) fail(`peinture : pas en partie (écran ${ds.screen}, phase ${ds.phase})`);
+  if (ds.tanks !== 3) fail(`peinture : ${ds.tanks} tank(s) au lieu de 3`);
+  if (!ds.paint?.on) fail(`peinture : le mode n’est pas affiché (${JSON.stringify(ds.paint)})`);
+  if (ds.paint && ds.paint.colours < 2) fail(`peinture : le sol ne prend pas les couleurs des rivaux (${JSON.stringify(ds.paint)})`);
+  if (ds.paint?.board !== 3) fail('peinture : le tableau ne montre pas les 3 tanks');
+  if (!/\d:\d\d/.test(ds.paint?.hud ?? '')) fail(`peinture : pas de chrono (${ds.paint?.hud})`);
+  if (ds.moved < 0.3) fail(`peinture : les rivaux ne bougent pas (${ds.moved})`);
+  await daub.context().close();
+
   // « Le ballon » (iteration 55): alone with three rivals, Bleus against Rouges, the ball leaves the kick-off spot
   const foot = await page('ballon', server.url + '/');
   await sleep(1500);
@@ -308,5 +333,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, ballon, coop avec un coéquipier, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, ballon, coop avec un coéquipier, ronde des boss, mode démo).');
 process.exit(0);

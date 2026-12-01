@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 9, arms: ['canon', 'ricochet'], hud: true, seconds: 24, falls: [3.5, 13], caption: 'Itération 66 : la relève', sub: 'Un coéquipier tombe ? Reste près de son épave : il repart, rafistolé' },
-  { mission: 14, arms: ['fusee', 'canon'], hud: true, night: true, seconds: 20, falls: [3, 11.5], caption: 'Même en pleine nuit', sub: 'Le drapeau blanc et le cercle d’aide te montrent où te garer. À deux, ça va plus vite' },
-  { mission: 6, arms: ['ricochet', 'sapeur'], hud: true, seconds: 14, falls: [2.5], caption: 'Une fois par mission', sub: 'Les coéquipiers pilotés par l’ordinateur viennent aussi te relever' },
-  { manual: [8, ['modes']], seconds: 8, caption: 'La campagne coop, plus solidaire', sub: 'Relevé une fois, ton tank garde ses pansements jusqu’à la fin de la mission' },
+  { peinture: [2, [2, 2, 2, 2], 27], seconds: 31, splashes: [8, 16.5], caption: 'Itération 67 : la peinture', sub: 'Un nouveau mode : chacun pour soi, et le sol devient le tableau des scores' },
+  { rivals: 6, lobby: 'peinture', seconds: 6, caption: 'Au salon : « Peinture »', sub: 'Seul contre des rivaux pilotés par l’ordinateur, ou jusqu’à quatre en ligne' },
+  { peinture: [6, [1, 2, 2, 2], 60], seconds: 22, splashes: [5, 12], caption: 'Les ricochets éclaboussent', sub: 'Chenilles, obus, mines : tout peint. Un tank touché éclate aux couleurs du tireur' },
+  { manual: [7, ['modes']], seconds: 7, caption: 'Au manuel', sub: 'La peinture rejoint les modes de jeu' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -64,6 +64,7 @@ try {
       else if (shot.playAtelier) { const a = d.atelierSample(); d.playAtelier({ ...a, ...shot.playAtelier }, shot.arms); }
       else if (shot.arsenal) { d.play(3, true, false, undefined, undefined, ['canon', 'fusee']); d.arsenal(shot.arsenal * 1000); }
       else if (shot.versus) d.versus(shot.versus[0], shot.versus[1], shot.arms);
+      else if (shot.peinture) d.peinture(shot.peinture[0], shot.peinture[1], shot.arms, shot.peinture[2], !!shot.peinture[3]); // « La peinture » (iteration 67)
       else if (shot.petard) d.petard(shot.petard[0], shot.petard[1], shot.arms, shot.petard[2], !!shot.petard[3]); // « Le pétard » (iteration 61)
       else if (shot.ballon) d.ballon(shot.ballon[0], shot.ballon[1], shot.arms, shot.ballon[2], !!shot.ballon[3]); // « Le ballon » (iteration 55)
       else if (shot.couronne) d.couronne(shot.couronne[0], shot.couronne[1], shot.arms, shot.couronne[2], !!shot.couronne[4], shot.couronne[3]); // « La couronne » (iteration 50)
@@ -96,6 +97,7 @@ try {
       for (const s of shot.shieldShots ?? []) setTimeout(() => d.shieldShot?.(), s * 1000); // the Rempart's shield (iteration 22)
       for (const s of shot.magnetShots ?? []) setTimeout(() => d.magnetShot?.(), s * 1000); // the Aimant (iteration 27)
       for (const s of shot.goalShots ?? []) setTimeout(() => d.goalShot?.(), s * 1000); // « Le ballon » (iteration 55): a Bleu lines up a shot at the goal
+      for (const s of shot.splashes ?? []) setTimeout(() => d.splash?.(), s * 1000); // « La peinture » (iteration 67): a rival's mine splashes a big puddle
       for (const s of shot.passes ?? []) setTimeout(() => d.pass?.(true), s * 1000); // « Le pétard » (iteration 61): the carrier hands it over to its nearest rival, « en bande ! »
       for (const s of shot.crowns ?? []) setTimeout(() => d.crown?.(), s * 1000); // « La couronne » (iteration 50): the crown onto the nearest rival's head
       for (const s of shot.trainMines ?? []) setTimeout(() => d.trainMine?.(), s * 1000); // « Le Tortillard » (iteration 49): a mine on the track ahead of the train

@@ -671,6 +671,18 @@ export const sfx = {
    * « hop ! », higher for a ricochet), 3 the wick hisses louder (a few seconds left), 5 a tank is dazed (a little
    * cartoon « boing » and twittering birds), 6 the bang (a big paper « BANG » and its crackle).
    */
+  /**
+   * « La peinture » (iteration 67): a wet « splotch » (a short low gurgle of filtered noise and a falling blob), bigger
+   * for a mine or a burst tank; a little brighter when it is your colour.
+   */
+  splat(what: number, mine = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const big = what > 0;
+    noise(t, big ? 0.22 : 0.09, big ? 900 : 1500, 2.5, (big ? 0.32 : 0.1) * (mine ? 1.3 : 1), 'bandpass', big ? 250 : 500);
+    tone(t, big ? 0.16 : 0.07, big ? 340 : 520, big ? 90 : 180, (big ? 0.14 : 0.05) * (mine ? 1.3 : 1), 'sine');
+    if (big) for (let i = 0; i < 4; i++) tone(t + 0.1 + i * 0.05 + Math.random() * 0.02, 0.04, 700 + Math.random() * 500, 300, 0.03, 'sine');
+  },
   petard(what: number, mine = false) {
     if (!ctx) return;
     const t = ctx.currentTime;

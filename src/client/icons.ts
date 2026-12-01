@@ -38,6 +38,7 @@ const P: Record<string, string> = {
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
   // the skill branches
   burst: '<path d="M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3z"/>',
+  paint: '<path d="M6 9h12l-1.3 11a1.5 1.5 0 0 1-1.5 1.3H8.8a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M5 9h14M8 9c0-3 1.5-5 4-5s4 2 4 5"/><path d="M9.5 9v3.5a1.2 1.2 0 0 0 2.4 0V9"/>', // « La peinture » (iteration 67): a pot of paint with a drip
   petard: '<rect x="5" y="9" width="10" height="12" rx="2"/><path d="M5 13h10M5 17h10M10 9V6c0-2 2-3 4-2M17 3.5l1.5-1M18.5 6h1.5M16.5 1.5V0"/>', // « Le pétard » (iteration 61)
   bomb: '<circle cx="10.5" cy="14" r="7"/><path d="M15.5 9l2-2M17 5.5l1-1M19 7.5l1.5-.5M18.5 3.5l.3-1.3"/>',
   // the bosses
