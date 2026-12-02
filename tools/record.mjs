@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 81, seconds: 30, scrapBaits: [2.5, 12, 21], scrapShots: [6.5, 16, 25], newcomers: [[1.2, ['scrap']]], caption: 'Itération 68 : le Ferrailleur', sub: 'Son électroaimant soulève tes mines… et il vient te les reposer sous le nez' },
-  { mission: 109, seconds: 16, scrapBaits: [1.5, 9], scrapShots: [5, 13], caption: 'Touché pendant qu’il porte une mine ?', sub: 'Elle lui tombe dessus, « Patatras ! » : pose-lui un appât, puis tire' },
-  { atelier: 7, atelierMission: 81, seconds: 7, caption: 'La casse, 81ᵉ mission', sub: 'Trois Ferrailleurs sous l’orage, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['bestiaire'], 'scrap'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Ferrailleur, tank rouille à la grue' },
+  { mission: 82, seconds: 26, bumpShots: [2.5, 7, 11.5, 16, 20.5], caption: 'Itération 69 : les champignons', sub: 'Des champignons de flipper : un obus qui les touche rebondit, « Boing ! », et repart plus vite' },
+  { mission: 84, seconds: 15, bumpShots: [2, 5.5, 9, 12.5], caption: 'La fête foraine, 84ᵉ mission', sub: 'De nuit, chaque coup allume le champignon : les trois premiers rebonds sont gratuits' },
+  { versus: [21], seconds: 13, bumpShots: [3, 6.5, 10], caption: 'Le flipper en versus', sub: 'La nouvelle arène : à toi les coups en bande' },
+  { atelier: 6, atelierMission: 82, seconds: 6, caption: 'Un nouveau pinceau dans l’atelier', sub: 'Dessine ton propre flipper' },
+  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Le champignon rejoint les cases du terrain' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -116,6 +117,7 @@ try {
       for (const s of shot.emotes ?? []) setTimeout(() => d.emote?.(), s * 1000); // « Les bulles » (iteration 30): each tank says a line
       for (const [s, n] of shot.lines ?? []) setTimeout(() => d.emote?.(n), s * 1000); // or the first one says that line
       for (const s of shot.trickShots ?? []) setTimeout(() => d.trickShot?.(), s * 1000);
+      for (const s of shot.bumpShots ?? []) setTimeout(() => d.bumpShot?.(), s * 1000); // « Les champignons » (iteration 69): a shell off a bumper, onto an enemy if possible
       for (const s of shot.mirrorShots ?? []) setTimeout(() => d.mirrorShot?.(), s * 1000); // « Les miroirs » (iteration 57): a shell turned by a mirror onto an enemy
       for (const s of shot.quickLures ?? []) setTimeout(() => d.quickLure?.(), s * 1000); // « Les sables mouvants » (iteration 59): an enemy into a whirl, until it is swallowed
       for (const s of shot.quickMines ?? []) setTimeout(() => d.quickMine?.(), s * 1000); // and a hero's mine swallowed by one

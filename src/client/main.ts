@@ -530,6 +530,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (enemies.some((e) => e.kind === 'watcher')) setTimeout(() => toast(msg.night ? 'Le Veilleur balaie la nuit de son faisceau. S’il t’éclaire, l’alarme sonne, tous les ennemis savent où tu es… et sa fusée suit la lumière : sors du faisceau !' : 'Le Veilleur balaie la table de son faisceau. S’il t’éclaire, l’alarme sonne et sa fusée suit la lumière : sors du faisceau ! Hors de sa lumière, il ne voit rien.', 5400), 2200);
   else if (levelBlizzard) setTimeout(() => toast(coopLike(msg.mode) ? 'Blizzard : toutes les quinze secondes, une bourrasque blanchit la table. Plus personne ne voit à plus de trois cases… les ennemis non plus ! Profite-en pour avancer, et tire entre deux bourrasques.' : 'Blizzard : pendant les bourrasques, personne ne voit à plus de trois cases. Glisse-toi dans le dos des autres… mais chaque tir te trahit !', 6000), 2200);
   else if (levelFog !== undefined) setTimeout(() => toast(coopLike(msg.mode) ? 'Brouillard : au cœur de la brume, un tank ne se voit que de près… ou quand il tire. Les ennemis aussi te perdent de vue !' : 'Brouillard : cache-toi dans la brume ! Chaque tir trahit ta position.', 4600), 2200);
+  else if (tiles.includes(Tile.Bumper)) setTimeout(() => toast(msg.night ? 'Champignons de flipper : un obus qui les touche rebondit, « Boing ! », et repart plus vite. Et chaque coup les allume dans la nuit !' : 'Champignons de flipper : un obus qui touche leur chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sont gratuits : vise en bande !', 5200), 2200);
   else if (tiles.includes(Tile.Mill)) setTimeout(() => toast(levelWind !== undefined ? 'Moulins dans le vent : leurs ailes tournent au-dessus de la table et renvoient les obus qu’elles touchent. Elles traînent dans les accalmies et s’emballent dans les rafales !' : `Moulins : leurs ailes tournent au-dessus de la table et renvoient les obus qu’elles touchent, comme un mur qui tourne. Les tanks, eux, passent dessous.${tiles.includes(Tile.Switch) ? ' Un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.' : ''}`, 5500), 2200);
   else if (levelWind !== undefined) setTimeout(() => toast(`Vent : il souffle ${windWords(levelWind!)} et courbe les obus en vol. Vise en amont… ou tire pendant les accalmies, quand la manche à air retombe !`, 4600), 2200);
   else if (msg.night && tiles.some(isLamp)) setTimeout(() => toast(coopLike(msg.mode) ? 'Réverbères : sous leur lumière, les ennemis te voient de loin… et toi aussi tu les vois. Tire dans le globe pour l’éteindre et file dans le noir : il se rallume au bout de quatorze secondes !' : 'Réverbères : sous leur lumière, tout le monde te voit. Casse le globe d’un obus pour te cacher dans le noir… il se rallume au bout de quatorze secondes !', 6000), 2200);
@@ -1376,6 +1377,11 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.setLamp(e[1], e[2], e[3]);
       if (e[3] === 0) floater(e[1] + 0.5, e[2] + 0.5, 'Tchink !', 0xffd27a);
       if (audible) (e[3] === 0 ? sfx.lampBreak() : e[3] === 2 ? sfx.lampBuzz() : sfx.lampOn());
+      break;
+    case 'bump': // « Les champignons » (iteration 69): a bumper throws a shell back
+      renderer.bump(e[3], e[4], e[1], e[2]);
+      if (Math.random() < 0.55) floater(e[1], e[2], 'Boing !', 0xffcf4a);
+      if (audible) sfx.bump();
       break;
     case 'sail': // « Les moulins » (iteration 63): a sail bats a shell away
       renderer.sailHit(e[1], e[2], e[3]);
@@ -3816,7 +3822,8 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['/', 'Miroir', 'Il arrête les tanks, mais un obus qui touche sa vitre repart à angle droit, sans perdre de ricochet : de quoi tirer derrière les coins. À chaque « Clac ! » d’un interrupteur, tous les miroirs pivotent d’un quart de tour.'],
   ['@', 'Sables mouvants', 'Un tourbillon de sable : on y roule deux fois moins vite, il t’aspire vers son centre et t’engloutit si tu t’y attardes trois secondes. Traverse sans t’arrêter ! Les mines qu’on y pose disparaissent, les obus passent au-dessus, et les caisses s’y laissent attirer.'],
   ['!', 'Réverbère', 'Il arrête les tanks et les obus. La nuit, sa lumière trahit tous ceux qui s’y tiennent, de près comme de loin. Un obus ou une mine casse son globe : le coin plonge dans le noir… et se rallume au bout de quatorze secondes, après un grésillement.'],
-  ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.', true],
+  ['O', 'Champignon', 'Un champignon de flipper. Il arrête les tanks, mais un obus qui touche son chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sur les champignons ne coûtent aucun ricochet : de quoi tirer en bande… ou se faire surprendre.', true],
+  ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.'],
 ];
 /** « Le temps qu’il fait » (iteration 41): the weathers of the table, on the same page as the terrain. */
 const WEATHER: [string, string, string, boolean?][] = [
@@ -5500,6 +5507,46 @@ if (params.has('demo')) {
           h.turret = keep;
           if (fired) { reelWanted = hit.id; return true; }
         }
+      }
+      return false;
+    },
+    /**
+     * « Les champignons » (iteration 69): a hero fires a shell off a bumper, onto an enemy when it can find such a shot
+     * (the slow motion shows it), or else just at the nearest bumper, to hear it « Boing ! ».
+     */
+    bumpShot() {
+      const g = attract;
+      if (!g) return false;
+      const fire = (h: Tank, ang: number) => {
+        const keep = h.turret;
+        h.turret = ang;
+        h.fireCd = 0;
+        const fired = g.tryFire(h);
+        h.turret = keep;
+        return fired;
+      };
+      const heroes = g.tanks.filter((h) => h.alive && h.kind === 'player');
+      for (const h of heroes) {
+        const tip = h.r + 0.22;
+        for (let i = 0; i < 1440; i++) {
+          const ang = (i / 1440) * Math.PI * 2;
+          const hit = g.traceShot(h, ang, 0).hit;
+          if (!hit || hit.team === h.team) continue;
+          const seg = castRicochet(g.tiles, h.x + Math.cos(ang) * tip, h.y + Math.sin(ang) * tip, ang, 0)[0];
+          if (!seg || g.tiles[Math.floor(seg.y1) * W + Math.floor(seg.x1)] !== Tile.Bumper) continue; // straight at it: no bumper on the way
+          if (fire(h, ang)) { reelWanted = hit.id; return true; }
+        }
+      }
+      for (const h of heroes) {
+        let best = -1, bestD = Infinity;
+        for (let i = 0; i < W * H; i++) {
+          if (g.tiles[i] !== Tile.Bumper) continue;
+          const bx = (i % W) + 0.5, by = Math.floor(i / W) + 0.5, d = Math.hypot(bx - h.x, by - h.y);
+          if (d >= bestD) continue;
+          const seg = castRicochet(g.tiles, h.x, h.y, Math.atan2(by - h.y, bx - h.x), 0, d)[0];
+          if (seg && Math.floor(seg.x1) === i % W && Math.floor(seg.y1) === Math.floor(i / W)) { best = i; bestD = d; }
+        }
+        if (best >= 0 && fire(h, Math.atan2(Math.floor(best / W) + 0.5 - h.y, (best % W) + 0.5 - h.x))) return true;
       }
       return false;
     },

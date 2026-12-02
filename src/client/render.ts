@@ -670,6 +670,19 @@ const lampGeo = {
   cap: new THREE.ConeGeometry(0.15, 0.12, 12),
   knob: new THREE.SphereGeometry(0.03, 8, 6),
 };
+// « Les champignons » (iteration 69): a pinball bumper's parts, shared by every bumper (the body's radius matches BUMPER_R)
+const bumperGeo = {
+  skirt: new THREE.CylinderGeometry(0.47, 0.48, 0.05, 28),
+  body: new THREE.CylinderGeometry(0.36, 0.37, 0.3, 28),
+  rubber: new THREE.TorusGeometry(0.37, 0.035, 8, 32),
+  rim: new THREE.TorusGeometry(0.33, 0.03, 8, 28),
+  cap: new THREE.SphereGeometry(0.3, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+  star: new THREE.CircleGeometry(0.09, 5),
+};
+const bumperSkirt = new THREE.MeshStandardMaterial({ color: 0xf4efe4, roughness: 0.45 });
+const bumperBody = new THREE.MeshStandardMaterial({ color: 0xd8343a, roughness: 0.35 });
+const bumperRubber = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.8 });
+const bumperGold = new THREE.MeshStandardMaterial({ color: 0xffcf4a, roughness: 0.3, metalness: 0.5 });
 // « Les moulins » (iteration 63): the windmill's parts, shared by every mill (sails at SAIL_Y, flat, above the tanks)
 const SAIL_Y = 0.78;
 const millGeo = {
@@ -2047,6 +2060,8 @@ export class Renderer {
   private lampLights: THREE.PointLight[] = [];
   /** « Les moulins » (iteration 63): the windmills of the table, in the order of their cells (the order of the snapshot's R). */
   private mills: { root: THREE.Group; sails: THREE.Group; x: number; y: number; kick: number }[] = [];
+  /** « Les champignons » (iteration 69): the bumpers, by cell; `kick` 1 right after a shell bounced off it, fading. */
+  private bumpers = new Map<number, { root: THREE.Group; body: THREE.Object3D; cap: THREE.Mesh; lit: THREE.MeshStandardMaterial; kick: number; x: number; y: number }>();
   private lampPoolTex?: THREE.CanvasTexture;
   private plankGeo = new RoundedBoxGeometry(0.9, 0.05, 0.155, 2, 0.015);
   private railGeo = new THREE.BoxGeometry(0.06, 0.05, 1);
@@ -2504,6 +2519,8 @@ export class Renderer {
     this.lamps.clear();
     for (const m of this.mills) this.levelGroup.remove(m.root);
     this.mills = [];
+    for (const bp of this.bumpers.values()) { this.levelGroup.remove(bp.root); bp.lit.dispose(); }
+    this.bumpers.clear();
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
     this.repairs.clear();
     for (const r of this.rescueProps.values()) this.scene.remove(r.g);
@@ -2566,6 +2583,7 @@ export class Renderer {
         else if (isMirror(t)) this.addMirror(x, y, t);
         else if (isLamp(t)) this.addLamp(x, y, t === Tile.Lamp);
         else if (t === Tile.Mill) this.addMill(x, y);
+        else if (t === Tile.Bumper) this.addBumper(x, y);
       }
     }
     // the switches show which gates stand (red at the start); a late arrival reads it off the map
@@ -4107,6 +4125,59 @@ export class Renderer {
     }
   }
 
+  // ---------------------------------------------------------------- « Les champignons » (iteration 69)
+
+  private addBumper(x: number, y: number) {
+    const root = new THREE.Group();
+    root.position.set(x + 0.5, 0, y + 0.5);
+    const add = (parent: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, py: number) => {
+      const o = new THREE.Mesh(g, m);
+      o.position.y = py;
+      o.castShadow = true;
+      parent.add(o);
+      return o;
+    };
+    add(root, bumperGeo.skirt, bumperSkirt, 0.025).receiveShadow = true;
+    const body = new THREE.Group();
+    root.add(body);
+    add(body, bumperGeo.body, bumperBody, 0.2);
+    add(body, bumperGeo.rubber, bumperRubber, 0.2).rotation.x = Math.PI / 2;
+    add(body, bumperGeo.rim, bumperGold, 0.35).rotation.x = Math.PI / 2;
+    const lit = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xffc23a, emissiveIntensity: 0.15, roughness: 0.25 });
+    const cap = add(body, bumperGeo.cap, lit, 0.33);
+    cap.scale.y = 0.45;
+    const star = add(body, bumperGeo.star, bumperBody, 0.47);
+    star.rotation.x = -Math.PI / 2;
+    star.castShadow = false;
+    this.levelGroup.add(root);
+    this.bumpers.set(y * W + x, { root, body, cap, lit, kick: 0, x: x + 0.5, y: y + 0.5 });
+  }
+
+  /** A shell bounced off the bumper of cell (cx, cy), at (x, y): it lights up, its body jumps, a ring of sparks flies off. */
+  bump(cx: number, cy: number, x: number, y: number) {
+    const bp = this.bumpers.get(cy * W + cx);
+    if (bp) bp.kick = 1;
+    const a0 = Math.atan2(y - (cy + 0.5), x - (cx + 0.5));
+    for (let i = 0; i < 8; i++) {
+      const a = a0 + (Math.random() - 0.5) * 1.8, sp = 1 + Math.random() * 1.6;
+      this.glow.emit({ x, y: 0.25, z: y, vx: Math.cos(a) * sp, vy: 0.4 + Math.random() * 0.8, vz: Math.sin(a) * sp, life: 0.25 + Math.random() * 0.2, s0: 0.09, s1: 0.02, c0: 0xfff2b0, c1: 0xff7a2a, grav: 3, drag: 1.5 });
+    }
+    this.glow.emit({ x: cx + 0.5, y: 0.5, z: cy + 0.5, life: 0.25, s0: 0.9, s1: 0.2, c0: 0xfff2c8, c1: 0xffb43d });
+  }
+
+  /** The bumpers glow (brighter by night), and the one just hit flashes and bounces back into shape. */
+  private animateBumpers(dt: number) {
+    const idle = 0.15 + this.night * 0.5;
+    for (const bp of this.bumpers.values()) {
+      if (bp.kick > 0) bp.kick = Math.max(0, bp.kick - dt * 3.2);
+      const k = bp.kick;
+      bp.lit.emissiveIntensity = idle + k * (2.2 + this.night * 1.5);
+      bp.body.position.y = Math.sin(k * Math.PI) * 0.05;
+      const sq = 1 + Math.sin(k * 14) * k * 0.08;
+      bp.body.scale.set(sq, 1 / sq, sq);
+    }
+  }
+
   // ---------------------------------------------------------------- « Les moulins » (iteration 63)
 
   private addMill(x: number, y: number) {
@@ -4443,6 +4514,7 @@ export class Renderer {
     }
     if (this.snowmen.size) this.animateSnowmen(list, dt);
     if (this.mirrors.size) this.animateMirrors(dt);
+    if (this.bumpers.size) this.animateBumpers(dt);
     this.animateLamps(dt);
     if (this.decoyViews.size || list.some((t) => t.decoy)) this.syncDecoys(list);
     for (const t of list) {

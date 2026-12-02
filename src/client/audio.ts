@@ -197,6 +197,16 @@ export const sfx = {
     if (!blown) tone(t, 0.1, 140, 70, 0.08, 'sine');
   },
   /** « Les moulins » (iteration 63): a sail bats a shell away, a hollow wooden « tac » and the flap of the cloth. */
+  /** « Les champignons » (iteration 69): a shell bounces off a pinball bumper, a springy « boing » and a bright bell. */
+  bump() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const f = 300 + Math.random() * 60;
+    tone(t, 0.16, f, f * 2.2, 0.12, 'square');
+    tone(t, 0.22, f * 4, f * 4, 0.05, 'sine');
+    tone(t + 0.05, 0.25, f * 5.04, f * 5.04, 0.04, 'triangle');
+    noise(t, 0.03, 2500, 2, 0.08, 'bandpass');
+  },
   sail() {
     if (!ctx) return;
     const t = ctx.currentTime;

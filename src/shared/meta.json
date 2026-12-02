@@ -1,7 +1,7 @@
 {
-  "iteration": 68,
-  "date": "2026-12-01",
-  "title": "Le Ferrailleur",
+  "iteration": 69,
+  "date": "2026-12-02",
+  "title": "Les champignons",
   "journal": [
     {
       "iteration": 1,
@@ -828,6 +828,18 @@
         "Pendant qu’une mine pend sous son aimant, un seul obus suffit : elle lui tombe dessus et saute, avec tout ce qui traîne autour. « Patatras ! » Pose-lui un appât, puis vise.",
         "Il laisse tranquilles les mines déjà allumées, les mines télécommandées et celles cachées dans le sable ou sous la neige.",
         "Une nouvelle mission faite main, « La casse » (81ᵉ), avec trois Ferrailleurs sous l’orage. On le croise ensuite dans les missions générées à partir de la 85ᵉ, et il rejoint l’atelier et le bestiaire."
+      ]
+    },
+    {
+      "iteration": 69,
+      "date": "2026-12-02",
+      "title": "Les champignons",
+      "notes": [
+        "Nouvelle case : le champignon de flipper. Un gros bouton rouge cerclé d’or, au chapeau lumineux, qui arrête les tanks comme un mur.",
+        "Un obus qui touche son chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds d’un obus sur les champignons ne coûtent aucun ricochet : de quoi tirer en bande… ou se faire surprendre.",
+        "Le réticule rouge « Gare au tir ami » et les ennemis qui visent au ricochet connaissent les champignons : les tanks verts adorent s’en servir.",
+        "Deux nouvelles missions : « Le flipper » (la 82ᵉ) et « La fête foraine » (la 84ᵉ), de nuit, où chaque coup allume le champignon. À partir de la 85ᵉ, une mission générée sur quatre plante aussi ses champignons.",
+        "Le flipper rejoint les arènes du versus, l’atelier gagne un pinceau « Champignon », le manuel présente la nouvelle case, et le ralenti crie « Boing ! Par le champignon ! » quand il a fait le coup."
       ]
     }
   ]

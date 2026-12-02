@@ -1,5 +1,5 @@
 import { MILL_CHAR } from './moulin';
-import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
+import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, BUMPER_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
 
 // Legend: . empty  # wall  H tall wall  o cork (destructible)  _ hole
 //         * + portals (each symbol appears exactly twice: going into one pops you out of the other)
@@ -19,6 +19,8 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //           stands in it, a shell (or a blast) breaks its globe for a while
 //         Y « Les moulins » (iteration 63): a windmill; its tower stops tanks and shells, its sails turn above the table and
 //           stop the shells they meet (see moulin.ts)
+//         O « Les champignons » (iteration 69): a pinball bumper (a capital O); it stops tanks like a wall, and throws back the
+//           shells that touch its round body, faster, without using up a bounce (the first three kicks of a shell)
 //         1 2 player spawns
 //         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)
 export const ENEMY_CHARS: Record<string, TankKind> = {
@@ -610,6 +612,54 @@ export const EXTRA_LEVELS: Record<number, LevelDef> = {
       '.......ooo....ooo.....',
       '....................F.',
       '......................',
+      '......................',
+    ],
+  },
+  // iteration 69: « Les champignons ». A pinball table: a triangle of bumpers in the middle, pairs on the wings, two flippers'
+  // walls. Every shell that touches a bumper comes back faster, « Boing ! », and the green tanks know how to use them
+  82: {
+    name: 'Le flipper',
+    map: [
+      '......................',
+      '..............#.......',
+      '..1.....O.....#....g..',
+      '..............#.......',
+      '..2...................',
+      '.......#....O.....a...',
+      '.......#..............',
+      '.......#..O...O.......',
+      '....O..............p..',
+      '.......#..O...O.......',
+      '.......#..............',
+      '.......#....O.....y...',
+      '..............#.......',
+      '..............#.......',
+      '........O.....#....m..',
+      '......................',
+      '...................g..',
+    ],
+  },
+  // iteration 69: the fairground at night. The bumpers light up at every kick: a shell flying round them gives itself away
+  84: {
+    name: 'La fête foraine',
+    night: true,
+    map: [
+      '......................',
+      '..1.......##.......w..',
+      '...........#..........',
+      '..2...O....#....O.....',
+      '...................b..',
+      '..........O...........',
+      '.....####.....####....',
+      '..O.........O......g..',
+      '......................',
+      '..O.........O......p..',
+      '.....####.....####....',
+      '..........O...........',
+      '...................a..',
+      '......O....#....O.....',
+      '...........#..........',
+      '...........##......w..',
       '......................',
     ],
   },
@@ -1911,6 +1961,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c === SNOWMAN_CHAR) tiles[i] = Tile.Snowman;
       else if (c === LAMP_CHAR) tiles[i] = Tile.Lamp;
       else if (c === MILL_CHAR) tiles[i] = Tile.Mill;
+      else if (c === BUMPER_CHAR) tiles[i] = Tile.Bumper;
       else if (c === MIRROR_A_CHAR) tiles[i] = Tile.MirrorA;
       else if (c === MIRROR_B_CHAR) tiles[i] = Tile.MirrorB;
       else if (c === SWITCH_CHAR) tiles[i] = Tile.Switch;
@@ -2235,6 +2286,27 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
           const i = spots[Math.floor(rm() * spots.length)];
           tiles[i] = Tile.Mill;
           tiles[W * H - 1 - i] = Tile.Mill;
+        }
+      }
+    }
+    // « Les champignons » (iteration 69): from the 85th, about one mission in four plants a pair of bumpers or two (mirrored
+    // like the rest) on open ground, a free cell all round, away from the tanks and from each other; own stream, nothing else moves
+    if (opt.seed === undefined && mission > 84) {
+      const rb = rng(mission * 8273 + 61);
+      if (rb() < 0.25) {
+        const open = (i: number) => tiles[i] === Tile.Empty && !belts?.[i];
+        const near = (i: number, d: number) => [...spawns, ...enemies.map((e) => [e.x, e.y] as [number, number])].some(([x, y]) => Math.hypot(x - (i % W) - 0.5, y - Math.floor(i / W) - 0.5) < d);
+        const spots: number[] = [];
+        for (let i = 0; i < (W * H) / 2; i++) {
+          const x = i % W, y = Math.floor(i / W), j = W * H - 1 - i;
+          if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2 || !open(i) || !open(j) || i === j) continue;
+          if ([-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1].every((d) => open(i + d) && open(j + d)) && !near(i, 1.8) && !near(j, 1.8)) spots.push(i);
+        }
+        for (let k = 0, n = 1 + Math.floor(rb() * 2); k < n && spots.length; k++) {
+          const i = spots.splice(Math.floor(rb() * spots.length), 1)[0];
+          tiles[i] = Tile.Bumper;
+          tiles[W * H - 1 - i] = Tile.Bumper;
+          for (let j = spots.length - 1; j >= 0; j--) if (Math.hypot((spots[j] % W) - (i % W), Math.floor(spots[j] / W) - Math.floor(i / W)) < 3) spots.splice(j, 1);
         }
       }
     }
@@ -2725,10 +2797,10 @@ export function getMission(mission: number): ParsedLevel {
 
 /** Arenas for versus mode: handmade maps with enemies stripped, spawns in opposite corners. */
 /** How many arenas the versus pool holds (a game starts on a random one of them, iteration 40). */
-export const VERSUS_ARENAS = 21;
+export const VERSUS_ARENAS = 22;
 export function versusArena(round: number): ParsedLevel {
   // handmade missions, plus the tunnels of mission 22 (iteration 13), the belts of mission 25 (iteration 16), the rink of mission 27 (iteration 21), the ravine of mission 32 (iteration 33) and the dunes of mission 46 (iteration 36)
-  const pool: LevelDef[] = [1, 2, 3, 5, 6, 7, 10, 12, 14, 15].map((i) => LEVELS[i]).concat(EXTRA_LEVELS[22], EXTRA_LEVELS[25], EXTRA_LEVELS[27], EXTRA_LEVELS[32], EXTRA_LEVELS[45], EXTRA_LEVELS[46], EXTRA_LEVELS[51], EXTRA_LEVELS[57], EXTRA_LEVELS[66], EXTRA_LEVELS[47], EXTRA_LEVELS[62]); // the mirrors of missions 47 and 62 (iteration 57: with 21 arenas, none is always fought at night any more), // the snowmen of mission 66 (iteration 53), the snow of mission 57 (iteration 42), and the dunes of mission 46 (iteration 36), the switches of missions 45 and 51 (iteration 40)
+  const pool: LevelDef[] = [1, 2, 3, 5, 6, 7, 10, 12, 14, 15].map((i) => LEVELS[i]).concat(EXTRA_LEVELS[22], EXTRA_LEVELS[25], EXTRA_LEVELS[27], EXTRA_LEVELS[32], EXTRA_LEVELS[45], EXTRA_LEVELS[46], EXTRA_LEVELS[51], EXTRA_LEVELS[57], EXTRA_LEVELS[66], EXTRA_LEVELS[47], EXTRA_LEVELS[62], EXTRA_LEVELS[82]); // the bumpers of mission 82 (iteration 69), // the mirrors of missions 47 and 62 (iteration 57: with 21 arenas, none is always fought at night any more), // the snowmen of mission 66 (iteration 53), the snow of mission 57 (iteration 42), and the dunes of mission 46 (iteration 36), the switches of missions 45 and 51 (iteration 40)
   const base = parseLevel(pool[round % pool.length]);
   base.enemies = [];
   const corners: [number, number][] = [[1, 1], [W - 2, H - 2], [W - 2, 1], [1, H - 2]];

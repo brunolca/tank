@@ -191,6 +191,14 @@ function drawCell(g: CanvasRenderingContext2D, px: number, py: number, s: number
     g.fillStyle = '#8f8a80'; g.fillRect(px + s * 0.28, py + s * 0.28, s * 0.44, s * 0.44);
     g.fillStyle = '#2f3138'; g.beginPath(); g.arc(cx, cy, s * 0.17, 0, 7); g.fill();
     g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(cx, cy, s * 0.1, 0, 7); g.fill();
+  } else if (c === 'O') {
+    // a pinball bumper (iteration 69): a white skirt, a red body ringed with gold, and its lit cap
+    const cx = px + s / 2, cy = py + s / 2;
+    g.fillStyle = '#f4efe4'; g.beginPath(); g.arc(cx, cy, s * 0.47, 0, 7); g.fill();
+    g.fillStyle = '#d8343a'; g.beginPath(); g.arc(cx, cy, s * 0.36, 0, 7); g.fill();
+    g.strokeStyle = '#ffcf4a'; g.lineWidth = Math.max(1, s * 0.07); g.beginPath(); g.arc(cx, cy, s * 0.3, 0, 7); g.stroke();
+    g.lineWidth = 1;
+    g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(cx, cy, s * 0.14, 0, 7); g.fill();
   } else if (c === 'Y') {
     // a windmill (iteration 63): the round stone tower, its red roof and four cream sails crossed over the cell
     const cx = px + s / 2, cy = py + s / 2;

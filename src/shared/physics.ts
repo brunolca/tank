@@ -1,4 +1,4 @@
-import { GHOST_DEPTH, BELT_DIRS, BELT_SPEED, ICE, ICE_GRIP, QUICK, QUICK_PULL, QUICK_SLOW, SAND, SAND_SLOW, SNOW, PACKED, SNOW_SLOW, H, W, PORTAL_MAX_R, isPortal, isSolidTank, isSolidBullet, isSnowman, isTunnel, isPit, mirrorOf, Tile } from './constants';
+import { GHOST_DEPTH, BELT_DIRS, BELT_SPEED, ICE, ICE_GRIP, QUICK, QUICK_PULL, QUICK_SLOW, SAND, SAND_SLOW, SNOW, PACKED, SNOW_SLOW, H, W, PORTAL_MAX_R, isPortal, isSolidTank, isSolidBullet, isSnowman, isTunnel, isPit, mirrorOf, Tile, BUMPER_R, BUMPER_FREE } from './constants';
 
 export function tileAt(tiles: ArrayLike<number>, cx: number, cy: number): number {
   if (cx < 0 || cy < 0 || cx >= W || cy >= H) return Tile.Wall;
@@ -91,7 +91,7 @@ export interface Segment { x0: number; y0: number; x1: number; y1: number }
 export function castRicochet(tiles: ArrayLike<number>, x: number, y: number, ang: number, bounces: number, maxLen = 60, ghost = false): Segment[] {
   const segs: Segment[] = [];
   let dx = Math.cos(ang), dy = Math.sin(ang);
-  let remaining = maxLen;
+  let remaining = maxLen, kicks = 0;
   for (let b = 0, hops = 0; b <= bounces && remaining > 0 && hops < 16; hops++) {
     const hit = dda(tiles, x, y, dx, dy, remaining);
     remaining -= hit.t;
@@ -109,6 +109,14 @@ export function castRicochet(tiles: ArrayLike<number>, x: number, y: number, ang
       [dx, dy] = mirrorTurn(hit.mirror, dx, dy);
       x = hit.x + dx * 1e-4;
       y = hit.y + dy * 1e-4;
+      continue;
+    }
+    if (hit.bump) {
+      // « Les champignons » (iteration 69): thrown back off the round body, free for the first kicks
+      [dx, dy] = kickOff(hit.cx + 0.5, hit.cy + 0.5, hit.x, hit.y, dx, dy);
+      x = hit.x + dx * 1e-3;
+      y = hit.y + dy * 1e-3;
+      if (++kicks > BUMPER_FREE) b++;
       continue;
     }
     if (!hit.hit) break;
@@ -156,7 +164,7 @@ export function castWindy(tiles: ArrayLike<number>, x: number, y: number, ang: n
   const segs: Segment[] = [];
   const R = 0.09, dt = Math.min(0.12, 0.85 / speed); // steps shorter than a wall is thick
   let vx = Math.cos(ang) * speed, vy = Math.sin(ang) * speed;
-  let x0 = x, y0 = y, steps = 0;
+  let x0 = x, y0 = y, steps = 0, kicks = 0;
   const pull = Math.hypot(ax, ay) > 1e-6;
   for (let len = 0; len < maxLen; len += speed * dt) {
     const ox = x, oy = y;
@@ -173,8 +181,16 @@ export function castWindy(tiles: ArrayLike<number>, x: number, y: number, ang: n
       x = px + rx; y = py + ry;
       [vx, vy] = mirrorTurn(mh.m, vx, vy);
     }
+    const bh = bumperHit(tiles, ox, oy, x, y);
+    if (bh) {
+      // « Les champignons » (iteration 69): thrown back off the bumper, as in the simulation (the speed-up aside)
+      const px = ox + (x - ox) * bh.s, py = oy + (y - oy) * bh.s;
+      [vx, vy] = kickOff(bh.cx + 0.5, bh.cy + 0.5, px, py, vx, vy);
+      x = px + vx * 1e-3; y = py + vy * 1e-3;
+      if (++kicks > BUMPER_FREE) bounced = true;
+    }
     const w = warpTarget(tiles, ox, oy, x, y);
-    if (bounced || w || mh || ++steps >= 2) {
+    if (bounced || w || mh || bh || ++steps >= 2) {
       segs.push({ x0, y0, x1: x, y1: y });
       steps = 0;
       if (bounced && --bounces < 0) return segs;
@@ -198,7 +214,8 @@ export function snowmanNear(tiles: ArrayLike<number>, x: number, y: number, r: n
   return false;
 }
 
-function dda(tiles: ArrayLike<number>, x: number, y: number, dx: number, dy: number, maxT: number) {
+interface RayHit { hit: boolean; t: number; x: number; y: number; axis: number; warp: number; cx: number; cy: number; mirror: number; bump?: boolean }
+function dda(tiles: ArrayLike<number>, x: number, y: number, dx: number, dy: number, maxT: number): RayHit {
   // inflate by bullet radius: shrink the effective free space by offsetting against wall faces
   const R = 0.09;
   let cx = Math.floor(x), cy = Math.floor(y);
@@ -210,12 +227,18 @@ function dda(tiles: ArrayLike<number>, x: number, y: number, dx: number, dy: num
   if (tMaxX < 0) tMaxX = 0;
   if (tMaxY < 0) tMaxY = 0;
   // « Les miroirs » (iteration 57): the ray may cross the glass of the cell it is in (a shell fired from right against a mirror)
-  const glass = (gx: number, gy: number, m: number) => {
+  const glass = (gx: number, gy: number, m: number): RayHit | undefined => {
     const s = mirrorRay(gx, gy, m, x, y, dx, dy);
     return s >= 0 && s <= maxT ? { hit: false, t: s, x: x + dx * s, y: y + dy * s, axis: 0, warp: -1, cx: gx, cy: gy, mirror: m } : undefined;
   };
   const m0 = mirrorOf(tileAt(tiles, cx, cy));
   if (m0) { const g = glass(cx, cy, m0); if (g) return g; }
+  // « Les champignons » (iteration 69): the round body of a bumper throws the ray back (its centre stays inside its cell)
+  const knob = (gx: number, gy: number): RayHit | undefined => {
+    const s = rayCircle(x, y, dx, dy, gx + 0.5, gy + 0.5, BUMPER_R + R);
+    return s >= 0 && s <= maxT ? { hit: true, t: s, x: x + dx * s, y: y + dy * s, axis: 0, warp: -1, cx: gx, cy: gy, mirror: 0, bump: true } : undefined;
+  };
+  if (tileAt(tiles, cx, cy) === Tile.Bumper) { const k = knob(cx, cy); if (k) return k; }
   for (let i = 0; i < 200; i++) {
     let t: number, axis: number;
     if (tMaxX < tMaxY) { t = tMaxX; axis = 0; cx += stepX; tMaxX += tDeltaX; }
@@ -224,6 +247,7 @@ function dda(tiles: ArrayLike<number>, x: number, y: number, dx: number, dy: num
     const tile = tileAt(tiles, cx, cy);
     const m = mirrorOf(tile);
     if (m) { const g = glass(cx, cy, m); if (g) return g; continue; }
+    if (tile === Tile.Bumper) { const k = knob(cx, cy); if (k) return k; continue; }
     if (isSolidBullet(tile)) return { hit: true, t, x: x + dx * t, y: y + dy * t, axis, warp: -1, cx, cy, mirror: 0 };
     if (isPortal(tile)) {
       const twin = portalTwin(tiles, cy * W + cx);
@@ -272,6 +296,49 @@ export function mirrorHit(tiles: ArrayLike<number>, x0: number, y0: number, x1: 
       const px = x0 + (x1 - x0) * s, py = y0 + (y1 - y0) * s;
       if (px < cx - 1e-6 || px > cx + 1 + 1e-6 || py < cy - 1e-6 || py > cy + 1 + 1e-6) continue;
       if (!best || s < best.s) best = { s, m, cx, cy };
+    }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- « Les champignons » (iteration 69)
+
+/** Distance along the ray (x, y) + s (dx, dy) (a unit direction) to where it enters the circle (cx, cy, r); -1 if it misses or goes away. */
+function rayCircle(x: number, y: number, dx: number, dy: number, cx: number, cy: number, r: number): number {
+  const fx = x - cx, fy = y - cy;
+  const b = fx * dx + fy * dy;
+  if (b >= 0) return -1; // moving away from it (or just thrown off it)
+  const c = fx * fx + fy * fy - r * r;
+  if (c <= 0) return 0; // starts inside, heading in
+  const disc = b * b - c;
+  if (disc < 0) return -1;
+  return -b - Math.sqrt(disc);
+}
+
+/** The direction (vx, vy) thrown back off a round body centred on (cx, cy), touched at (px, py): mirrored on the normal there. */
+export function kickOff(cx: number, cy: number, px: number, py: number, vx: number, vy: number): [number, number] {
+  let nx = px - cx, ny = py - cy;
+  const n = Math.hypot(nx, ny);
+  if (n < 1e-6) { const v = Math.hypot(vx, vy) || 1; nx = -vx / v; ny = -vy / v; } else { nx /= n; ny /= n; }
+  const d = vx * nx + vy * ny;
+  return d < 0 ? [vx - 2 * d * nx, vy - 2 * d * ny] : [vx, vy];
+}
+
+/**
+ * A shell moved from (x0, y0) to (x1, y1): did its centre run into the round body of a bumper (inflated by the shell's
+ * radius) on the way? Returns where (s, from 0 to 1 along the move) and the bumper's cell; the earliest one. Undefined otherwise.
+ */
+export function bumperHit(tiles: ArrayLike<number>, x0: number, y0: number, x1: number, y1: number): { s: number; cx: number; cy: number } | undefined {
+  let best: { s: number; cx: number; cy: number } | undefined;
+  const ax = Math.floor(Math.min(x0, x1)), bx = Math.floor(Math.max(x0, x1)), ay = Math.floor(Math.min(y0, y1)), by = Math.floor(Math.max(y0, y1));
+  const len = Math.hypot(x1 - x0, y1 - y0);
+  if (len < 1e-9) return undefined;
+  for (let cy = ay; cy <= by; cy++) {
+    for (let cx = ax; cx <= bx; cx++) {
+      if (tileAt(tiles, cx, cy) !== Tile.Bumper) continue;
+      const d = rayCircle(x0, y0, (x1 - x0) / len, (y1 - y0) / len, cx + 0.5, cy + 0.5, BUMPER_R + 0.09);
+      if (d < 0 || d > len) continue;
+      if (!best || d / len < best.s) best = { s: d / len, cx, cy };
     }
   }
   return best;

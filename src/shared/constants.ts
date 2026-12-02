@@ -65,6 +65,9 @@ export const enum Tile {
   // iteration 63, « Les moulins »: a windmill's round tower, stops tanks and shells like a wall; its sails turn flat above
   // the table and stop the shells they meet (see moulin.ts)
   Mill = 24,
+  // iteration 69, « Les champignons »: a pinball bumper, a round post that stops tanks like a wall (its whole cell) but
+  // throws back the shells that touch its round body, faster, « Boing ! », without using up a bounce (BUMPER_FREE times)
+  Bumper = 25,
 }
 
 export type TankKind =
@@ -696,6 +699,7 @@ export const KO_GHOST = 9; // « Passe-muraille » (iteration 52): a shell that 
 export const KO_MIRROR = 10; // « Les miroirs » (iteration 57): a shell turned by a mirror (older tabs read a plain shell)
 export const KO_PETARD = 12; // « Le pétard » (iteration 61): the firecracker went off on its back (older tabs read a plain shell)
 export const KO_MILL = 13; // « Les moulins » (iteration 63): a shell batted away by a windmill's sail (older tabs read a plain shell)
+export const KO_BUMP = 14; // « Les champignons » (iteration 69): a shell kicked back by a bumper (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)
 
 // ------------------------------------------------------------------ bridges (iteration 33)
@@ -722,6 +726,18 @@ export const LAMP_R = 2.6;
 export const LAMP_OUT = 14;
 /** Seconds of flickering (and buzzing) before it does: time to get out of its light. */
 export const LAMP_WARN = 1.6;
+
+// ------------------------------------------------------------------ « Les champignons » (iteration 69)
+/** Map character of a pinball bumper (a round post: a capital O, not the cork's small o). */
+export const BUMPER_CHAR = 'O';
+/** Radius of its round body, from the centre of its cell: a shell touching it is thrown back (inflated by the shell's radius). */
+export const BUMPER_R = 0.36;
+/** Each kick speeds the shell up this much… */
+export const BUMPER_KICK = 1.16;
+/** …up to this speed (tiles per second; a plain shell flies at 6.2, a rocket at 10.5). */
+export const BUMPER_MAX_SPEED = 13;
+/** A shell's first kicks are free (no bounce used up); every kick after these costs a bounce, like a wall. */
+export const BUMPER_FREE = 3;
 
 // ------------------------------------------------------------------ « Les interrupteurs » (iteration 40)
 /** Map characters: the switch block, a red gate (raised at the start) and a blue gate (lowered at the start). */

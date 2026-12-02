@@ -21,6 +21,7 @@ import { PAINT_BURST, PAINT_RESPAWN, PAINT_ROUND, decodePaint, encodePaint, newP
 import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petardArena } from '../src/shared/petard';
 import { KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
 import { MILL_SPIN, sailHit } from '../src/shared/moulin';
+import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, isSolidBullet } from '../src/shared/constants';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
@@ -5106,4 +5107,132 @@ console.log('total', Date.now() - t0, 'ms');
   if (cleared === 0) fail('l’IA ne vient jamais à bout de la casse');
   if (!lifts) fail('aucune mine soulevée pendant les parties');
   if (process.exitCode !== 1) console.log(`Ferrailleur OK (${cleared} partie(s) gagnée(s) par l’IA, ${lifts} mine(s) soulevée(s), ${gen} mission(s) générée(s) avec un Ferrailleur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Les champignons » (iteration 69): pinball bumpers. They stop tanks like a wall, throw back the shells that touch their
+// round body, faster (up to BUMPER_MAX_SPEED), the first BUMPER_FREE kicks of a shell free, the next ones a bounce each;
+// the ricochet rays (AI, reticle) see them; missions 82 and 84, a versus arena, a quarter of the generated missions from the
+// 85th (never the daily challenge); the workshop knows them; the AI clears their missions and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('CHAMPIGNONS:', m); process.exitCode = 1; };
+  if (!isSolidTank(Tile.Bumper)) fail('le champignon doit arrêter les tanks');
+  if (isSolidBullet(Tile.Bumper)) fail('le champignon ne doit pas renvoyer les obus comme un mur carré');
+  const tiles = new Array(W * H).fill(Tile.Empty);
+  tiles[8 * W + 11] = Tile.Bumper;
+  // head-on: the shell comes straight back, faster, no bounce used up
+  {
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.turret = 0; p.fireCd = 0;
+    g.tryFire(p);
+    p.x = 4.5; p.y = 2.5; // out of the way of its own shell
+    const b = g.bullets[0], n0 = b.bounces;
+    let bump: unknown[] | undefined;
+    for (let i = 0; i < 60 && !bump; i++) { g.step(new Map()); bump = g.events.find((e) => e[0] === 'bump'); g.events = []; }
+    if (!bump) fail('le champignon ne renvoie pas l’obus');
+    else {
+      if (bump[3] !== 11 || bump[4] !== 8 || bump[5] !== p.id) fail(`événement du champignon faux (${bump.join(',')})`);
+      if (b.dead || b.bounces !== n0) fail('le premier coup de champignon ne doit coûter aucun ricochet');
+      if (!(b.vx < 0) || Math.abs(b.vy) > 0.01) fail('l’obus de face devrait repartir tout droit en arrière');
+      if (Math.abs(Math.hypot(b.vx, b.vy) - BULLET_SPEED * BUMPER_KICK) > 0.02) fail('le champignon n’accélère pas l’obus');
+      if (Math.hypot(b.x - 11.5, b.y - 8.5) < 0.44) fail('l’obus reste dans le champignon');
+    }
+  }
+  // the ricochet ray sees it: the first stretch ends on the bumper, the second goes back
+  {
+    const segs = castRicochet(tiles, 4.5, 8.5, 0, 0);
+    if (segs.length < 2 || Math.abs(segs[0].x1 - (11.5 - 0.45)) > 0.02 || !(segs[1].x1 < segs[1].x0)) fail('le rayon des ricochets ignore le champignon');
+    const off = castRicochet(tiles, 11.2, 3.5, Math.PI / 2, 0);
+    if (off.length < 2 || !(off[1].x1 < off[1].x0 - 3)) fail('le rayon ne repart pas en biais d’un champignon frappé de côté');
+  }
+  // a juggle between two bumpers: free kicks first, then a bounce each, and it never lasts forever; the speed is capped
+  {
+    const t2 = tiles.slice();
+    t2[8 * W + 11] = Tile.Empty;
+    t2[8 * W + 6] = Tile.Bumper; t2[8 * W + 15] = Tile.Bumper;
+    const g = new Game(t2);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 2.5, 2.5, 0x3d7bff, 'p1', 'P');
+    g.bullets.push({ id: 9999, owner: p.id, x: 10.5, y: 8.5, vx: BULLET_SPEED, vy: 0, bounces: 1, rocket: false, dead: false });
+    const b = g.bullets[g.bullets.length - 1];
+    let kicks = 0, fastest = 0;
+    for (let i = 0; i < 30 * 20 && !b.dead; i++) {
+      g.step(new Map());
+      kicks += g.events.filter((e) => e[0] === 'bump').length;
+      fastest = Math.max(fastest, Math.hypot(b.vx, b.vy));
+      g.events = [];
+    }
+    if (!b.dead) fail('deux champignons jonglent avec un obus pour toujours');
+    if (kicks !== BUMPER_FREE + 2) fail(`l’obus devrait mourir au bout de ${BUMPER_FREE + 2} coups de champignon (${kicks})`);
+    if (fastest > BUMPER_MAX_SPEED + 1e-6) fail(`obus trop rapide (${fastest.toFixed(2)})`);
+  }
+  // a kill off a bumper is told as such in the slow motion
+  {
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 11.2, 3.5, 0x3d7bff, 'p1', 'P');
+    const segs = castRicochet(tiles, 11.2, 3.5 + 0.58, Math.PI / 2, 0);
+    const s1 = segs[1], L = Math.hypot(s1.x1 - s1.x0, s1.y1 - s1.y0);
+    const e = g.addTank('brown', 99, s1.x0 + ((s1.x1 - s1.x0) / L) * 4, s1.y0 + ((s1.y1 - s1.y0) / L) * 4, 0);
+    e.fireCd = 99;
+    p.turret = Math.PI / 2; p.fireCd = 0;
+    g.tryFire(p);
+    let ko: unknown[] | undefined;
+    for (let i = 0; i < 90 && !ko; i++) { g.step(new Map()); ko = g.events.find((ev) => ev[0] === 'ko' && ev[1] === e.id); g.events = []; }
+    if (!ko) fail('le tir en bande sur le champignon rate sa cible');
+    else if (ko[3] !== KO_BUMP) fail(`cause du ralenti fausse (${ko[3]})`);
+  }
+  // where they stand
+  const count = (m: number) => getMission(m).tiles.filter((t) => t === Tile.Bumper).length;
+  if (count(82) < 8) fail('le flipper (82ᵉ) devrait avoir ses champignons');
+  if (count(84) < 8 || !getMission(84).night) fail('la fête foraine (84ᵉ) devrait avoir ses champignons, de nuit');
+  for (let m = 1; m <= 81; m++) if (count(m)) fail(`champignon avant la 82ᵉ mission (${m})`);
+  let gen = 0;
+  for (let m = 85; m <= 300; m++) {
+    if (isBossMission(m) || EXTRA_LEVELS[m]) continue;
+    const l = getMission(m);
+    if (!l.tiles.includes(Tile.Bumper)) continue;
+    gen++;
+    for (let i = 0; i < W * H; i++) if (l.tiles[i] === Tile.Bumper && l.tiles[W * H - 1 - i] !== Tile.Bumper) fail(`mission ${m} : champignons pas symétriques`);
+    for (const en of l.enemies) if (l.tiles[Math.floor(en.y) * W + Math.floor(en.x)] === Tile.Bumper) fail(`mission ${m} : un ennemi sur un champignon`);
+    for (const [sx, sy] of l.spawns) if (l.tiles[Math.floor(sy) * W + Math.floor(sx)] === Tile.Bumper) fail(`mission ${m} : un départ sur un champignon`);
+  }
+  if (gen < 20) fail(`trop peu de missions générées à champignons (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 40; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).tiles.includes(Tile.Bumper)) fail(`champignon dans le défi du jour ${day}`);
+  if (!Array.from({ length: VERSUS_ARENAS }, (_, r) => versusArena(r).tiles.includes(Tile.Bumper)).some(Boolean)) fail('aucune arène de versus à champignons');
+  const am = { name: 'Flipper', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 12) + 'O' + am.map[8].slice(13);
+  am.map[8] = am.map[8].slice(0, 18) + 'b' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][12] !== 'O') fail('le champignon se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le champignon (${why})`); }
+  if (atelierLevel(am).tiles[8 * W + 12] !== Tile.Bumper) fail('l’atelier ne pose pas le champignon');
+  // their missions: AI duos clear them, shells get kicked, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, kicks = 0;
+  const wins: Record<number, number> = { 82: 0, 84: 0 };
+  for (const mission of [82, 84]) {
+    for (let run = 0; run < 12 && wins[mission] < 2; run++) {
+      const l = getMission(mission);
+      const s2 = new Game(l.tiles, l.belts);
+      s2.night = !!l.night;
+      for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+      for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+      s2.frozen = false;
+      for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+        const t1 = performance.now();
+        s2.step(new Map());
+        const dt = performance.now() - t1;
+        spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+        kicks += s2.events.filter((ev) => ev[0] === 'bump').length;
+        s2.events = [];
+      }
+      if (s2.aliveCount(99) === 0) wins[mission]++;
+    }
+    if (!wins[mission]) fail(`l’IA ne vient jamais à bout de la mission ${mission}`);
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!kicks) fail('aucun coup de champignon pendant les parties');
+  if (process.exitCode !== 1) console.log(`Champignons OK (${wins[82]} + ${wins[84]} partie(s) gagnée(s) par l’IA, ${kicks} coup(s) de champignon, ${gen} mission(s) générée(s) à champignons, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

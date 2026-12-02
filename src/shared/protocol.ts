@@ -97,6 +97,7 @@ export type GameEvent =
   | ['gate', number, number, number] // cx cy tile: that gate cell rises or sinks, its new tile (Tile.RedUp…Tile.BlueDown)
   | ['lamp', number, number, number, number] // cx cy state shooterTankId: « Les réverbères » (iteration 62), 0 that street lamp is broken (by that tank, 0: nobody), 2 it flickers (about to come back), 1 it is lit again (older tabs are told to reload)
   | ['sail', number, number, number, number] // x y mill shooterTankId: « Les moulins » (iteration 63), a sail of that mill (index in the snapshot's R) batted a shell away (older tabs are told to reload)
+  | ['bump', number, number, number, number, number] // x y cx cy shooterTankId: « Les champignons » (iteration 69), the bumper of cell (cx, cy) threw a shell back (older tabs ignore it)
   | ['bridge', number, number] // cx cy: « Les ponts » (iteration 33), that bridge cell gives way and becomes a hole (older tabs are told to reload)
   | ['bonus', number, number, number, number] // x y kind tankId (picked up)
   | ['shield', number, number, number] // x y tankId (a shield absorbed a hit)
