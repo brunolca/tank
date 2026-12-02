@@ -1,7 +1,7 @@
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -244,6 +244,7 @@ export interface Bolt {
   x: number;
   y: number;
   t: number;
+  rod?: number; // « Les paratonnerres » (iteration 70): the cell of the lightning rod it falls on (harmless but for the mines round its foot)
 }
 
 export interface Mine {
@@ -480,6 +481,10 @@ export class Game {
   mirrors = false;
   /** « Les champignons » (iteration 69): the table has pinball bumpers. */
   bumpers = false;
+  /** « Les paratonnerres » (iteration 70): the cells of the table's lightning rods. */
+  rods: number[] = [];
+  /** Strikes the lightning rods caught so far (the tests read it). */
+  rodHits = 0;
   /** « Les réverbères » (iteration 62): the cells of the table's street lamps (lit or broken). */
   lamps: number[] = [];
   /** Broken lamps, by cell: seconds before each comes back on. */
@@ -519,6 +524,8 @@ export class Game {
     this.snowmen = this.tiles.some(isSnowman);
     this.mirrors = this.tiles.some(isMirror);
     this.bumpers = this.tiles.includes(Tile.Bumper);
+    this.rods = [];
+    this.tiles.forEach((t, i) => { if (t === Tile.Rod) this.rods.push(i); });
     this.tiles.forEach((t, i) => { if (isLamp(t)) this.lamps.push(i); });
     this.mills = newMills(this.tiles);
   }
@@ -1656,6 +1663,21 @@ export class Game {
   boltAt(x: number, y: number, gap = BOLT_R * 2): Bolt | undefined {
     // rounded first: the announced spot is the one checked (a strike at 4.998 used to be sent as 5.00, on the wall next door)
     x = r2(Math.max(0.6, Math.min(W - 0.6, x))); y = r2(Math.max(0.6, Math.min(H - 0.6, y)));
+    // « Les paratonnerres » (iteration 70): the nearest lightning rod within reach draws the strike onto its tip
+    if (this.rods.length) {
+      let rod = -1, rd = ROD_REACH;
+      for (const i of this.rods) {
+        const d = Math.hypot((i % W) + 0.5 - x, Math.floor(i / W) + 0.5 - y);
+        if (d < rd) { rd = d; rod = i; }
+      }
+      if (rod >= 0) {
+        if (this.tiles[rod] !== Tile.Rod || this.bolts.some((o) => o.rod === rod)) return undefined; // one strike at a time on a rod
+        const bo: Bolt = { x: (rod % W) + 0.5, y: Math.floor(rod / W) + 0.5, t: 0, rod };
+        this.bolts.push(bo);
+        this.events.push(['rodzap', rod % W, Math.floor(rod / W), BOLT_WARN]);
+        return bo;
+      }
+    }
     const tile = tileAt(this.tiles, Math.floor(x), Math.floor(y));
     if (tile === Tile.Wall || tile === Tile.Tall || tile === Tile.Tunnel) return undefined;
     if (this.bolts.some((o) => Math.hypot(o.x - x, o.y - y) < gap)) return undefined;
@@ -1667,6 +1689,7 @@ export class Game {
 
   /** The lightning falls: tanks, shells and cork in reach are gone, mines go off, and the whole table lights up. */
   strike(bo: Bolt) {
+    if (bo.rod !== undefined) { this.rodStrike(bo); return; }
     this.events.push(['bolt', bo.x, bo.y]);
     this.flash = BOLT_FLASH;
     if (this.clouds.length) this.blowFlour(bo.x, bo.y, BOLT_R); // the flour of the Meunier is blown away (iteration 64)
@@ -1690,6 +1713,22 @@ export class Game {
       }
     }
     this.collapseBridges(bo.x, bo.y, BOLT_R); // the lightning brings bridges down too (iteration 33)
+  }
+
+  /**
+   * « Les paratonnerres » (iteration 70): the lightning falls on a rod's copper tip and runs down into the floor. Nobody is
+   * hurt (not even a tank leaning on the plinth), nothing breaks; but the current sets off every mine within ROD_SHOCK of
+   * its foot, and the whole table lights up like any strike.
+   */
+  rodStrike(bo: Bolt) {
+    this.flash = BOLT_FLASH;
+    this.rodHits++;
+    let mines = 0;
+    for (const m of this.mines) {
+      if (m.dead || Math.hypot(m.x - bo.x, m.y - bo.y) >= ROD_SHOCK) continue;
+      if (m.fuse < 0 || m.fuse > 0.25) { m.fuse = 0.25; mines++; }
+    }
+    this.events.push(['rodbolt', bo.rod! % W, Math.floor(bo.rod! / W), mines]);
   }
 
   // -------------------------------------------------------------- bonus crates
@@ -1974,7 +2013,7 @@ export class Game {
       if (cx < 1 || cy < 1 || cx > W - 2 || cy > H - 2) return false;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const tl = this.tiles[(cy + dy) * W + cx + dx];
-        if (tl === Tile.Wall || tl === Tile.Tall || tl === Tile.Hole || tl === Tile.Switch || isLamp(tl) || tl === Tile.Mill || tl === Tile.Bumper || isSwitchable(tl) || ((dx || dy) ? false : isPortal(tl) || tl === Tile.Tunnel)) return false;
+        if (tl === Tile.Wall || tl === Tile.Tall || tl === Tile.Hole || tl === Tile.Switch || isLamp(tl) || tl === Tile.Mill || tl === Tile.Bumper || tl === Tile.Rod || isSwitchable(tl) || ((dx || dy) ? false : isPortal(tl) || tl === Tile.Tunnel)) return false;
       }
       return true;
     };
@@ -4380,6 +4419,7 @@ export class Game {
     // announced lightning strikes: get out of the ring (everyone notices the crackling, even simple tanks)
     for (const bo of this.bolts) {
       if (t.kind === 'thunder') break; // its own lightning never touches it
+      if (bo.rod !== undefined) continue; // a lightning rod takes it (iteration 70): nothing to fear
       const dx = t.x - bo.x, dy = t.y - bo.y;
       const d = Math.hypot(dx, dy);
       if (d < BOLT_R + t.r + 0.45) { threat = true; ax += dx / (d + 0.01) * 2; ay += dy / (d + 0.01) * 2; }
@@ -4479,6 +4519,7 @@ export class Game {
           if (cx >= 0 && cy >= 0 && cx < W && cy < H && cy * W + cx !== start && Math.hypot(cx + 0.5 - b.x, cy + 0.5 - b.y) < BALL_R + 0.75) blocked[cy * W + cx] = 1;
     }
     for (const bo of this.bolts) {
+      if (bo.rod !== undefined) continue; // a lightning rod takes it (iteration 70)
       for (let cy = Math.floor(bo.y - 2); cy <= Math.floor(bo.y + 2); cy++)
         for (let cx = Math.floor(bo.x - 2); cx <= Math.floor(bo.x + 2); cx++)
           if (cx >= 0 && cy >= 0 && cx < W && cy < H && Math.hypot(cx + 0.5 - bo.x, cy + 0.5 - bo.y) < BOLT_R + 0.5) blocked[cy * W + cx] = 1;

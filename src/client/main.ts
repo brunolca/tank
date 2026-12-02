@@ -1,4 +1,4 @@
-import { type TankKind, isLamp, isMirror, isSolidTank as isSolidTankTile, BULLET_SPEED, GATE_COLORS, gateUp, isDrawbridge, isSnowman, reverseBelts, isSolidBullet, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, EMOTES, EMOTE_GAP, EMOTE_TIME, SEED_BLINK, BONUS_INFO, BONUS_KINDS, ICE, SAND, SNOW, PACKED, QUICK, KO_QUICK, isBossKind, CHECKPOINT_EVERY, DT, ENEMY_COLORS, enemyColor, specOf, FLAG_ALERT, FLAG_CHARGING, FLAG_FROZEN, SHELL_HEAVY, SHELL_GHOST, PLAYER_COLORS, SPECS, TANK_R, TICK_RATE, TURBO_MULT, Tile, W, H, WEAPONS, WEAPON_INFO, isPortal, isTunnel, isWeapon, playerSpec, tankRadius, type BonusKind, type TankSpec, type Weapon } from '../shared/constants';
+import { type TankKind, ROD_SHOCK, isLamp, isMirror, isSolidTank as isSolidTankTile, BULLET_SPEED, GATE_COLORS, gateUp, isDrawbridge, isSnowman, reverseBelts, isSolidBullet, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, EMOTES, EMOTE_GAP, EMOTE_TIME, SEED_BLINK, BONUS_INFO, BONUS_KINDS, ICE, SAND, SNOW, PACKED, QUICK, KO_QUICK, isBossKind, CHECKPOINT_EVERY, DT, ENEMY_COLORS, enemyColor, specOf, FLAG_ALERT, FLAG_CHARGING, FLAG_FROZEN, SHELL_HEAVY, SHELL_GHOST, PLAYER_COLORS, SPECS, TANK_R, TICK_RATE, TURBO_MULT, Tile, W, H, WEAPONS, WEAPON_INFO, isPortal, isTunnel, isWeapon, playerSpec, tankRadius, type BonusKind, type TankSpec, type Weapon } from '../shared/constants';
 import { ATELIER_LIVES, ATELIER_SAMPLE, atelierKinds, atelierLevel, decodeAtelier, encodeAtelier } from '../shared/atelier';
 import { applyTwist, DAILY_STAGES, DAILY_TWISTS, dailyLevel, dailyTwist, dayLabel, dayNumber, formatTicks, TWIST_INFO, type DailyTwist } from '../shared/daily';
 import { EXTRA_LEVELS, LEVELS, getMission, nearestFree, versusArena, type ParsedLevel } from '../shared/levels';
@@ -429,6 +429,8 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   renderer.setWind(levelWind);
   // the fog (iteration 26): you see through it around you, and around your teammates (in coop, or in your flag team)
   levelFog = typeof msg.fog === 'number' && Number.isFinite(msg.fog) ? msg.fog : undefined;
+  let lastSkid = 0;
+  renderer.onSkid = (side) => { const now = performance.now(); if (now - lastSkid > 240) { lastSkid = now; sfx.skid(side); } }; // the skates squeak on the ice (iteration 70)
   renderer.fogAlly = coopLike(msg.mode) ? (id) => infos.get(id)?.team !== 99 : teamPlay(msg.mode) ? (id) => !!myTeam && infos.get(id)?.team === myTeam : undefined;
   renderer.setFog(levelFog);
   levelBlizzard = msg.blizzard === 1 && levelWind !== undefined;
@@ -530,6 +532,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (enemies.some((e) => e.kind === 'watcher')) setTimeout(() => toast(msg.night ? 'Le Veilleur balaie la nuit de son faisceau. S’il t’éclaire, l’alarme sonne, tous les ennemis savent où tu es… et sa fusée suit la lumière : sors du faisceau !' : 'Le Veilleur balaie la table de son faisceau. S’il t’éclaire, l’alarme sonne et sa fusée suit la lumière : sors du faisceau ! Hors de sa lumière, il ne voit rien.', 5400), 2200);
   else if (levelBlizzard) setTimeout(() => toast(coopLike(msg.mode) ? 'Blizzard : toutes les quinze secondes, une bourrasque blanchit la table. Plus personne ne voit à plus de trois cases… les ennemis non plus ! Profite-en pour avancer, et tire entre deux bourrasques.' : 'Blizzard : pendant les bourrasques, personne ne voit à plus de trois cases. Glisse-toi dans le dos des autres… mais chaque tir te trahit !', 6000), 2200);
   else if (levelFog !== undefined) setTimeout(() => toast(coopLike(msg.mode) ? 'Brouillard : au cœur de la brume, un tank ne se voit que de près… ou quand il tire. Les ennemis aussi te perdent de vue !' : 'Brouillard : cache-toi dans la brume ! Chaque tir trahit ta position.', 4600), 2200);
+  else if (tiles.includes(Tile.Rod) && msg.storm) setTimeout(() => toast('Paratonnerres : la foudre qui tombe à moins de trois cases d’un paratonnerre file sur sa pointe, sans toucher personne. Abrite-toi à son pied… mais gare aux mines posées tout près : le courant les fait sauter !', 5600), 2200);
   else if (tiles.includes(Tile.Bumper)) setTimeout(() => toast(msg.night ? 'Champignons de flipper : un obus qui les touche rebondit, « Boing ! », et repart plus vite. Et chaque coup les allume dans la nuit !' : 'Champignons de flipper : un obus qui touche leur chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sont gratuits : vise en bande !', 5200), 2200);
   else if (tiles.includes(Tile.Mill)) setTimeout(() => toast(levelWind !== undefined ? 'Moulins dans le vent : leurs ailes tournent au-dessus de la table et renvoient les obus qu’elles touchent. Elles traînent dans les accalmies et s’emballent dans les rafales !' : `Moulins : leurs ailes tournent au-dessus de la table et renvoient les obus qu’elles touchent, comme un mur qui tourne. Les tanks, eux, passent dessous.${tiles.includes(Tile.Switch) ? ' Un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.' : ''}`, 5500), 2200);
   else if (levelWind !== undefined) setTimeout(() => toast(`Vent : il souffle ${windWords(levelWind!)} et courbe les obus en vol. Vise en amont… ou tire pendant les accalmies, quand la manche à air retombe !`, 4600), 2200);
@@ -1654,6 +1657,15 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'zap':
       renderer.zap(e[1], e[2], e[3]);
       if (audible) sfx.zap();
+      break;
+    case 'rodzap': // « Les paratonnerres » (iteration 70): a strike is announced on a rod
+      renderer.rodZap(e[1], e[2], e[3]);
+      if (audible) sfx.zap();
+      break;
+    case 'rodbolt': // the lightning falls on the rod: harmless, but the current sets the mines round its foot off
+      renderer.rodBolt(e[1], e[2]);
+      floater(e[1] + 0.5, e[2] + 0.5, e[3] > 1 ? `Bzzz ! ${e[3]} mines sautent !` : e[3] ? 'Bzzz ! La mine saute !' : 'Bzzz… capté !', 0x9fd0ff);
+      if (audible) { sfx.thunder(); sfx.rodHum(); }
       break;
     case 'bolt':
       renderer.bolt(e[1], e[2]);
@@ -3822,13 +3834,14 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['/', 'Miroir', 'Il arrête les tanks, mais un obus qui touche sa vitre repart à angle droit, sans perdre de ricochet : de quoi tirer derrière les coins. À chaque « Clac ! » d’un interrupteur, tous les miroirs pivotent d’un quart de tour.'],
   ['@', 'Sables mouvants', 'Un tourbillon de sable : on y roule deux fois moins vite, il t’aspire vers son centre et t’engloutit si tu t’y attardes trois secondes. Traverse sans t’arrêter ! Les mines qu’on y pose disparaissent, les obus passent au-dessus, et les caisses s’y laissent attirer.'],
   ['!', 'Réverbère', 'Il arrête les tanks et les obus. La nuit, sa lumière trahit tous ceux qui s’y tiennent, de près comme de loin. Un obus ou une mine casse son globe : le coin plonge dans le noir… et se rallume au bout de quatorze secondes, après un grésillement.'],
-  ['O', 'Champignon', 'Un champignon de flipper. Il arrête les tanks, mais un obus qui touche son chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sur les champignons ne coûtent aucun ricochet : de quoi tirer en bande… ou se faire surprendre.', true],
+  ['O', 'Champignon', 'Un champignon de flipper. Il arrête les tanks, mais un obus qui touche son chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sur les champignons ne coûtent aucun ricochet : de quoi tirer en bande… ou se faire surprendre.'],
+  ['T', 'Paratonnerre', 'Il arrête les tanks et les obus. Sous l’orage, toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe de cuivre : personne n’est touché, c’est un abri. Mais le courant court dans le sol et fait sauter les mines posées à son pied… pose-en une, attire un ennemi, et attends l’éclair !', true],
   ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.'],
 ];
 /** « Le temps qu’il fait » (iteration 41): the weathers of the table, on the same page as the terrain. */
 const WEATHER: [string, string, string, boolean?][] = [
   ['moon', 'Nuit', 'Les ennemis ne te voient que de près… ou quand tu tires. Tes phares éclairent devant toi.'],
-  ['bolt', 'Orage', 'Quand le sol crépite, la foudre va tomber : écarte-toi ! Chaque éclair montre tout le monde.'],
+  ['bolt', 'Orage', 'Quand le sol crépite, la foudre va tomber : écarte-toi, ou abrite-toi près d’un paratonnerre ! Chaque éclair montre tout le monde.'],
   ['wind', 'Vent', 'Il courbe les obus en vol : vise en amont, ou tire quand la manche à air retombe.'],
   ['fog', 'Brouillard', 'Des bancs de brume dérivent sur la table : on n’y voit que ses voisins proches.'],
   ['snowflake', 'Blizzard', 'Neige et vent : toutes les quinze secondes, une bourrasque blanchit la table. Plus personne ne voit à plus de trois cases, le vent redouble et les pistes se comblent vite.'],
@@ -5549,6 +5562,51 @@ if (params.has('demo')) {
         if (best >= 0 && fire(h, Math.atan2(Math.floor(best / W) + 0.5 - h.y, (best % W) + 0.5 - h.x))) return true;
       }
       return false;
+    },
+    /**
+     * « Les paratonnerres » (iteration 70): the storm strikes right by the rod nearest to a hero: the lightning goes for
+     * the rod's tip instead, and nobody is hurt.
+     */
+    rodStrike() {
+      const g = attract;
+      if (!g || !g.rods.length) return false;
+      const heroes = g.tanks.filter((t) => t.alive && t.kind === 'player');
+      let best = -1, bd = Infinity;
+      for (const i of g.rods) for (const h of heroes.length ? heroes : g.tanks.filter((t) => t.alive)) {
+        const d = Math.hypot((i % W) + 0.5 - h.x, Math.floor(i / W) + 0.5 - h.y);
+        if (d < bd) { bd = d; best = i; }
+      }
+      if (best < 0) best = g.rods[0];
+      return !!g.boltAt((best % W) + 0.5 + 0.8, Math.floor(best / W) + 0.5);
+    },
+    /**
+     * And the trap: a hero's mine at the foot of the rod nearest to an enemy (as close to the enemy as the current
+     * reaches), then the storm strikes that rod: the current sets the mine off under the enemy's tracks.
+     */
+    rodTrap() {
+      const g = attract;
+      if (!g || !g.rods.length) return false;
+      const heroes = g.tanks.filter((t) => t.alive && t.kind === 'player');
+      const foes = g.tanks.filter((t) => t.alive && t.team !== heroes[0]?.team && !isBossKind(t.kind));
+      if (!heroes.length || !foes.length) return false;
+      let pick: { rod: number; foe: Tank; d: number } | undefined;
+      for (const i of g.rods) for (const f of foes) {
+        const d = Math.hypot((i % W) + 0.5 - f.x, Math.floor(i / W) + 0.5 - f.y);
+        if (!pick || d < pick.d) pick = { rod: i, foe: f, d };
+      }
+      if (!pick) return false;
+      const rx = (pick.rod % W) + 0.5, ry = Math.floor(pick.rod / W) + 0.5;
+      // along the line from the rod to the enemy, within the reach of the current, on open floor
+      for (let k = 0; k < 12; k++) {
+        const u = Math.min(ROD_SHOCK - 0.3, Math.max(0.75, pick.d - 0.3)) - k * 0.12;
+        const a = Math.atan2(pick.foe.y - ry, pick.foe.x - rx) + (k % 2 ? 1 : -1) * Math.floor(k / 2) * 0.25;
+        const x = rx + Math.cos(a) * u, y = ry + Math.sin(a) * u;
+        if (g.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.Empty || g.mines.some((m) => Math.hypot(m.x - x, m.y - y) < 0.8)) continue;
+        g.mines.push({ id: 930000 + g.tick, owner: heroes[0].id, team: heroes[0].team, x, y, t: 0.3, fuse: -1, dead: false });
+        if (pick.d < ROD_SHOCK + 1.2) reelWanted = pick.foe.id;
+        return !!g.boltAt(rx, ry);
+      }
+      return !!g.boltAt(rx, ry);
     },
     caption(text: string, sub = '') {
       const c = $('#demo-caption');

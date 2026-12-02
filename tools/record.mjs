@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 82, seconds: 26, bumpShots: [2.5, 7, 11.5, 16, 20.5], caption: 'Itération 69 : les champignons', sub: 'Des champignons de flipper : un obus qui les touche rebondit, « Boing ! », et repart plus vite' },
-  { mission: 84, seconds: 15, bumpShots: [2, 5.5, 9, 12.5], caption: 'La fête foraine, 84ᵉ mission', sub: 'De nuit, chaque coup allume le champignon : les trois premiers rebonds sont gratuits' },
-  { versus: [21], seconds: 13, bumpShots: [3, 6.5, 10], caption: 'Le flipper en versus', sub: 'La nouvelle arène : à toi les coups en bande' },
-  { atelier: 6, atelierMission: 82, seconds: 6, caption: 'Un nouveau pinceau dans l’atelier', sub: 'Dessine ton propre flipper' },
-  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Le champignon rejoint les cases du terrain' },
+  { mission: 86, seconds: 26, rodStrikes: [2.5, 9, 15.5], rodTraps: [5.5, 12, 19, 22.5], caption: 'Itération 70 : les paratonnerres', sub: 'Sous l’orage, la foudre qui tombe près d’un paratonnerre file sur sa pointe : c’est un abri' },
+  { mission: 86, seconds: 16, rodTraps: [2, 6, 10, 13.5], caption: 'Le courant court dans le sol', sub: 'Les mines posées au pied du paratonnerre sautent à chaque éclair : « Bzzz ! »' },
+  { mission: 114, seconds: 12, rodStrikes: [2, 6.5, 9.5], caption: 'Dans les missions d’orage', sub: 'À partir de la 87ᵉ, deux missions d’orage sur trois plantent leur paire de paratonnerres' },
+  { atelier: 6, atelierMission: 86, seconds: 6, caption: 'Un nouveau pinceau dans l’atelier', sub: 'Plante tes paratonnerres, coche « Orage », et invite tes amis' },
+  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Le paratonnerre rejoint les cases du terrain' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -117,6 +117,8 @@ try {
       for (const s of shot.emotes ?? []) setTimeout(() => d.emote?.(), s * 1000); // « Les bulles » (iteration 30): each tank says a line
       for (const [s, n] of shot.lines ?? []) setTimeout(() => d.emote?.(n), s * 1000); // or the first one says that line
       for (const s of shot.trickShots ?? []) setTimeout(() => d.trickShot?.(), s * 1000);
+      for (const s of shot.rodStrikes ?? []) setTimeout(() => d.rodStrike?.(), s * 1000); // « Les paratonnerres » (iteration 70): a strike by the rod nearest to a hero
+      for (const s of shot.rodTraps ?? []) setTimeout(() => d.rodTrap?.(), s * 1000); // and a mine at the foot of a rod, set off by the current under an enemy
       for (const s of shot.bumpShots ?? []) setTimeout(() => d.bumpShot?.(), s * 1000); // « Les champignons » (iteration 69): a shell off a bumper, onto an enemy if possible
       for (const s of shot.mirrorShots ?? []) setTimeout(() => d.mirrorShot?.(), s * 1000); // « Les miroirs » (iteration 57): a shell turned by a mirror onto an enemy
       for (const s of shot.quickLures ?? []) setTimeout(() => d.quickLure?.(), s * 1000); // « Les sables mouvants » (iteration 59): an enemy into a whirl, until it is swallowed

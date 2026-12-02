@@ -5,7 +5,7 @@ import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
 import { GRAND_MILL_HUB, GRAND_MILL_R, MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
-import { LAMP_R, isLamp, GATE_COLORS, gateColor, gateUp, isDrawbridge, isGate, isMirror, isSnowman, mirrorOf, reverseBelts } from '../shared/constants';
+import { LAMP_R, ROD_REACH, ROD_SHOCK, isLamp, GATE_COLORS, gateColor, gateUp, isDrawbridge, isGate, isMirror, isSnowman, mirrorOf, reverseBelts } from '../shared/constants';
 import { gustAt, windAngle } from '../shared/wind';
 import { FOG_BANKS, FOG_HIDE, FOG_SIGHT, fogBanks, fogDensity, type FogBank } from '../shared/fog';
 import { FLOUR_R } from '../shared/farine';
@@ -670,6 +670,19 @@ const lampGeo = {
   cap: new THREE.ConeGeometry(0.15, 0.12, 12),
   knob: new THREE.SphereGeometry(0.03, 8, 6),
 };
+// « Les paratonnerres » (iteration 70): a lightning rod's parts, shared by every rod (on the street lamp's stone)
+const rodGeo = {
+  plinth: new RoundedBoxGeometry(0.66, 0.26, 0.66, 2, 0.05),
+  foot: new THREE.CylinderGeometry(0.1, 0.15, 0.14, 10),
+  post: new THREE.CylinderGeometry(0.03, 0.045, 1.45, 8),
+  bar: new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6),
+  ball: new THREE.SphereGeometry(0.05, 10, 8),
+  tip: new THREE.ConeGeometry(0.06, 0.26, 10),
+  cable: new THREE.CylinderGeometry(0.012, 0.012, 1.2, 5),
+  ring: new THREE.RingGeometry(ROD_REACH - 0.05, ROD_REACH, 64),
+  shock: new THREE.RingGeometry(ROD_SHOCK - 0.04, ROD_SHOCK, 48),
+};
+const rodCopper = new THREE.MeshStandardMaterial({ color: 0xc8743a, roughness: 0.35, metalness: 0.8 });
 // « Les champignons » (iteration 69): a pinball bumper's parts, shared by every bumper (the body's radius matches BUMPER_R)
 const bumperGeo = {
   skirt: new THREE.CylinderGeometry(0.47, 0.48, 0.05, 28),
@@ -1963,6 +1976,8 @@ export class Renderer {
   fogTick = 0;
   /** Who sees through the mist around them: set by the game (teammates in coop, only oneself in versus). */
   fogAlly?: (id: number) => boolean;
+  /** « Les paratonnerres » (iteration 70, the small one): my tank drifts sideways on the ice (how much, 0 to 1): the skates squeak. */
+  onSkid?: (side: number) => void;
   private fogMesh?: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private fogNow: FogBank[] = [];
   private fogSeers: { x: number; y: number }[] = [];
@@ -2062,6 +2077,8 @@ export class Renderer {
   private mills: { root: THREE.Group; sails: THREE.Group; x: number; y: number; kick: number }[] = [];
   /** « Les champignons » (iteration 69): the bumpers, by cell; `kick` 1 right after a shell bounced off it, fading. */
   private bumpers = new Map<number, { root: THREE.Group; body: THREE.Object3D; cap: THREE.Mesh; lit: THREE.MeshStandardMaterial; kick: number; x: number; y: number }>();
+  /** « Les paratonnerres » (iteration 70): the lightning rods, by cell; `warn` counts down a strike announced on it, `hum` fades after one. */
+  private rods = new Map<number, { root: THREE.Group; tip: THREE.MeshStandardMaterial; reach: THREE.Mesh; shock: THREE.Mesh; x: number; y: number; warn: number; max: number; hum: number }>();
   private lampPoolTex?: THREE.CanvasTexture;
   private plankGeo = new RoundedBoxGeometry(0.9, 0.05, 0.155, 2, 0.015);
   private railGeo = new THREE.BoxGeometry(0.06, 0.05, 1);
@@ -2521,6 +2538,8 @@ export class Renderer {
     this.mills = [];
     for (const bp of this.bumpers.values()) { this.levelGroup.remove(bp.root); bp.lit.dispose(); }
     this.bumpers.clear();
+    for (const rd of this.rods.values()) { this.levelGroup.remove(rd.root, rd.reach, rd.shock); rd.tip.dispose(); (rd.reach.material as THREE.Material).dispose(); (rd.shock.material as THREE.Material).dispose(); }
+    this.rods.clear();
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
     this.repairs.clear();
     for (const r of this.rescueProps.values()) this.scene.remove(r.g);
@@ -2584,6 +2603,7 @@ export class Renderer {
         else if (isLamp(t)) this.addLamp(x, y, t === Tile.Lamp);
         else if (t === Tile.Mill) this.addMill(x, y);
         else if (t === Tile.Bumper) this.addBumper(x, y);
+        else if (t === Tile.Rod) this.addRod(x, y);
       }
     }
     // the switches show which gates stand (red at the start); a late arrival reads it off the map
@@ -4125,6 +4145,126 @@ export class Renderer {
     }
   }
 
+  // ---------------------------------------------------------------- « Les paratonnerres » (iteration 70)
+
+  private addRod(x: number, y: number) {
+    const root = new THREE.Group();
+    root.position.set(x + 0.5, 0, y + 0.5);
+    const add = (g: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number) => {
+      const o = new THREE.Mesh(g, m);
+      o.position.set(px, py, pz);
+      o.castShadow = true;
+      root.add(o);
+      return o;
+    };
+    add(rodGeo.plinth, lampStone, 0, 0.13, 0).receiveShadow = true;
+    add(rodGeo.foot, lampIron, 0, 0.32, 0);
+    add(rodGeo.post, lampIron, 0, 1.08, 0);
+    add(rodGeo.bar, lampIron, 0, 1.45, 0).rotation.z = Math.PI / 2;
+    add(rodGeo.ball, rodCopper, 0.21, 1.45, 0);
+    add(rodGeo.ball, rodCopper, -0.21, 1.45, 0);
+    add(rodGeo.ball, rodCopper, 0, 1.68, 0);
+    const tip = new THREE.MeshStandardMaterial({ color: 0xd9803a, emissive: 0x6fb8ff, emissiveIntensity: 0, roughness: 0.3, metalness: 0.7 });
+    add(rodGeo.tip, tip, 0, 1.84, 0);
+    // the copper cable down the post, into the ground
+    const cable = add(rodGeo.cable, rodCopper, 0.06, 0.82, 0.03);
+    cable.castShadow = false;
+    this.levelGroup.add(root);
+    // its reach, faintly drawn on the floor (only under a storm): the shelter
+    const reach = new THREE.Mesh(rodGeo.ring, new THREE.MeshBasicMaterial({ color: 0xc8743a, transparent: true, opacity: 0, depthWrite: false }));
+    reach.rotation.x = -Math.PI / 2;
+    reach.position.set(x + 0.5, 0.026, y + 0.5);
+    reach.renderOrder = 1;
+    // and the reach of its current (the mines inside go off), blue, while a strike is coming
+    const shock = new THREE.Mesh(rodGeo.shock, new THREE.MeshBasicMaterial({ color: 0x8fc8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    shock.rotation.x = -Math.PI / 2;
+    shock.position.set(x + 0.5, 0.03, y + 0.5);
+    shock.renderOrder = 2;
+    this.levelGroup.add(reach, shock);
+    this.rods.set(y * W + x, { root, tip, reach, shock, x: x + 0.5, y: y + 0.5, warn: 0, max: 1, hum: 0 });
+  }
+
+  /** A strike is announced on the rod of cell (cx, cy): its tip glows brighter and brighter, sparks crawl up the post. */
+  rodZap(cx: number, cy: number, warn: number) {
+    const rd = this.rods.get(cy * W + cx);
+    if (!rd) return;
+    rd.warn = warn;
+    rd.max = Math.max(0.1, warn);
+  }
+
+  /** The lightning falls on the rod: a jagged bolt onto its tip, a white flash, a blue ripple along the floor, no blast. */
+  rodBolt(cx: number, cy: number) {
+    const rd = this.rods.get(cy * W + cx);
+    const x = cx + 0.5, y = cy + 0.5;
+    if (rd) { rd.warn = 0; rd.hum = 1; }
+    const meshes: THREE.Mesh[] = [];
+    const top = this.boltBranch(meshes, x + (Math.random() - 0.5) * 3, 16, y - 4 - Math.random() * 2, x, y, 1.95, 12, 0.055);
+    for (let b = 0; b < 2; b++) {
+      const p = top[3 + Math.floor(Math.random() * 6)];
+      this.boltBranch(meshes, p.x, p.y, p.z, p.x + (Math.random() - 0.5) * 3, p.z + (Math.random() - 0.5) * 3, p.y * (0.3 + Math.random() * 0.4), 5, 0.025);
+    }
+    // the current runs out along the floor in little forks
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + Math.random() * 0.8, l = ROD_SHOCK * (0.6 + Math.random() * 0.4);
+      this.boltBranch(meshes, x, 0.05, y, x + Math.cos(a) * l, y + Math.sin(a) * l, 0.04, 5, 0.018);
+    }
+    for (const m of meshes) this.scene.add(m);
+    this.bolts.push({ meshes, t: 0, max: 0.36 });
+    this.lightning = 1;
+    const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: 0x8fc8ff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.06, y);
+    this.scene.add(ring);
+    this.shocks.push({ mesh: ring, t: 0, max: 0.5, size: ROD_SHOCK });
+    for (let i = 0; i < 30; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 2.5;
+      this.glow.emit({ x, y: 1.9, z: y, vx: Math.cos(a) * sp, vy: Math.random() * 2.5, vz: Math.sin(a) * sp, life: 0.3 + Math.random() * 0.35, s0: 0.08, s1: 0.01, c0: 0xffffff, c1: 0x6f9dff, grav: 6, drag: 1.4 });
+    }
+    this.glow.emit({ x, y: 1.9, z: y, life: 0.3, s0: 1.3, s1: 0.2, c0: 0xffffff, c1: 0x8fc8ff });
+    this.flash.color.setHex(0xcfe0ff);
+    this.flash.position.set(x, 2.2, y);
+    this.flash.intensity = 70;
+    this.flashT = 0.3;
+    this.shake = Math.max(this.shake, 0.25);
+    this.floorMark((g) => {
+      g.save();
+      g.translate(x * PX, y * PX);
+      g.strokeStyle = 'rgba(30,40,70,0.28)';
+      g.lineCap = 'round';
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2 + Math.random() * 0.5, l = PX * (0.5 + Math.random() * 0.5);
+        g.lineWidth = 1.5 + Math.random() * 2;
+        g.beginPath(); g.moveTo(Math.cos(a) * PX * 0.36, Math.sin(a) * PX * 0.36);
+        g.lineTo(Math.cos(a) * l + (Math.random() - 0.5) * 6, Math.sin(a) * l + (Math.random() - 0.5) * 6);
+        g.stroke();
+      }
+      g.restore();
+    });
+  }
+
+  /** The rods: their reach drawn under a storm, the tip glowing while a strike is coming, a blue hum after one. */
+  private animateRods(dt: number) {
+    const storm = this.storm;
+    for (const rd of this.rods.values()) {
+      let k = 0;
+      if (rd.warn > 0) {
+        rd.warn = Math.max(0, rd.warn - dt);
+        k = 1 - rd.warn / rd.max;
+        if (Math.random() < dt * (6 + k * 30)) {
+          const h = 0.3 + Math.random() * 1.5, a = Math.random() * Math.PI * 2;
+          this.glow.emit({ x: rd.x + Math.cos(a) * 0.06, y: h, z: rd.y + Math.sin(a) * 0.06, vx: Math.cos(a) * 0.4, vy: 0.6 + Math.random(), vz: Math.sin(a) * 0.4, life: 0.2 + Math.random() * 0.2, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: 0x6fb8ff, drag: 1 });
+        }
+      }
+      if (rd.hum > 0) rd.hum = Math.max(0, rd.hum - dt * 0.9);
+      const flick = 0.75 + 0.25 * Math.sin(this.time * 55 + rd.x * 3);
+      rd.tip.emissiveIntensity = (k * k * 2.6 + rd.hum * 1.8) * flick + storm * 0.12;
+      (rd.reach.material as THREE.MeshBasicMaterial).opacity = storm * (0.34 + k * 0.3);
+      rd.reach.visible = storm > 0.02;
+      (rd.shock.material as THREE.MeshBasicMaterial).opacity = (k * 0.55 + rd.hum * 0.4) * flick;
+      rd.shock.visible = k > 0 || rd.hum > 0;
+    }
+  }
+
   // ---------------------------------------------------------------- « Les champignons » (iteration 69)
 
   private addBumper(x: number, y: number) {
@@ -4515,6 +4655,7 @@ export class Renderer {
     if (this.snowmen.size) this.animateSnowmen(list, dt);
     if (this.mirrors.size) this.animateMirrors(dt);
     if (this.bumpers.size) this.animateBumpers(dt);
+    if (this.rods.size) this.animateRods(dt);
     this.animateLamps(dt);
     if (this.decoyViews.size || list.some((t) => t.decoy)) this.syncDecoys(list);
     for (const t of list) {
@@ -4594,6 +4735,7 @@ export class Renderer {
         const side = Math.abs(Math.sin(Math.atan2(mvy, mvx) - t.body));
         v.lastMarkX = t.x; v.lastMarkY = t.y;
         this.iceScratch(t.x, t.y, Math.atan2(mvy, mvx), Math.hypot(mvx, mvy));
+        if (t.id === myId && side > 0.45) this.onSkid?.(side);
         if (!(t.invisible && t.id !== myId)) {
           for (let k = 0, n = side > 0.35 ? 3 : 1; k < n; k++) {
             this.smoke.emit({ x: t.x - mvx * 1.5 + (Math.random() - 0.5) * 0.5, y: 0.06, z: t.y - mvy * 1.5 + (Math.random() - 0.5) * 0.5, vx: -mvx * 3 + (Math.random() - 0.5) * 0.6, vy: 0.5 + Math.random() * 0.4, vz: -mvy * 3 + (Math.random() - 0.5) * 0.6, life: 0.5, s0: 0.05, s1: 0.12, c0: 0xffffff, c1: 0xdff3ff, drag: 2.5 });

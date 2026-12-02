@@ -1,7 +1,7 @@
 {
-  "iteration": 69,
+  "iteration": 70,
   "date": "2026-12-02",
-  "title": "Les champignons",
+  "title": "Les paratonnerres",
   "journal": [
     {
       "iteration": 1,
@@ -840,6 +840,18 @@
         "Le réticule rouge « Gare au tir ami » et les ennemis qui visent au ricochet connaissent les champignons : les tanks verts adorent s’en servir.",
         "Deux nouvelles missions : « Le flipper » (la 82ᵉ) et « La fête foraine » (la 84ᵉ), de nuit, où chaque coup allume le champignon. À partir de la 85ᵉ, une mission générée sur quatre plante aussi ses champignons.",
         "Le flipper rejoint les arènes du versus, l’atelier gagne un pinceau « Champignon », le manuel présente la nouvelle case, et le ralenti crie « Boing ! Par le champignon ! » quand il a fait le coup."
+      ]
+    },
+    {
+      "iteration": 70,
+      "date": "2026-12-02",
+      "title": "Les paratonnerres",
+      "notes": [
+        "Nouvelle case pour les soirs d’orage : le paratonnerre, une tige de fer sur son socle de pierre, avec sa pointe de cuivre. Il arrête les tanks et les obus comme un mur.",
+        "Toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe : personne n’est touché, « Bzzz… capté ! ». Sous l’orage, un cercle cuivré au sol montre l’abri.",
+        "Mais le courant court dans le sol : les mines posées à son pied sautent à chaque éclair. Pose une mine, attire un ennemi tout près… et attends le ciel !",
+        "Une nouvelle mission faite main, « Les paratonnerres » (la 86ᵉ), et à partir de la 87ᵉ, deux missions d’orage sur trois plantent leur paire de paratonnerres.",
+        "L’atelier gagne un pinceau « Paratonnerre », le manuel présente la nouvelle case, et sur la glace, ton tank fait maintenant crisser ses patins quand il dérape."
       ]
     }
   ]

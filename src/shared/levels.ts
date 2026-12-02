@@ -1,5 +1,5 @@
 import { MILL_CHAR } from './moulin';
-import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, BUMPER_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
+import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, BUMPER_CHAR, ROD_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
 
 // Legend: . empty  # wall  H tall wall  o cork (destructible)  _ hole
 //         * + portals (each symbol appears exactly twice: going into one pops you out of the other)
@@ -637,6 +637,32 @@ export const EXTRA_LEVELS: Record<number, LevelDef> = {
       '........O.....#....m..',
       '......................',
       '...................g..',
+    ],
+  },
+  // iteration 70: « Les paratonnerres ». A field under the storm with four lightning rods: every strike announced within
+  // three tiles of one falls on its copper tip, harmless… but for the mines round its foot, which the current sets off.
+  // Take shelter by a rod, or lure the enemies onto your mines next to one and wait for the sky
+  86: {
+    name: 'Les paratonnerres',
+    storm: true,
+    map: [
+      '......................',
+      '..1.......##.......v..',
+      '..........##..........',
+      '..2...T.........o..p..',
+      '................o.....',
+      '....##..........##....',
+      '....#.....oo.....#.g..',
+      '.........o..o.........',
+      '...T.....o..o.....T...',
+      '.........o..o.........',
+      '....#.....oo.....#.m..',
+      '....##..........##....',
+      '.....o................',
+      '.....o..........T..a..',
+      '..........##..........',
+      '..........##..........',
+      '......................',
     ],
   },
   // iteration 69: the fairground at night. The bumpers light up at every kick: a shell flying round them gives itself away
@@ -1962,6 +1988,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c === LAMP_CHAR) tiles[i] = Tile.Lamp;
       else if (c === MILL_CHAR) tiles[i] = Tile.Mill;
       else if (c === BUMPER_CHAR) tiles[i] = Tile.Bumper;
+      else if (c === ROD_CHAR) tiles[i] = Tile.Rod; // « Les paratonnerres » (iteration 70)
       else if (c === MIRROR_A_CHAR) tiles[i] = Tile.MirrorA;
       else if (c === MIRROR_B_CHAR) tiles[i] = Tile.MirrorB;
       else if (c === SWITCH_CHAR) tiles[i] = Tile.Switch;
@@ -2307,6 +2334,27 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
           tiles[i] = Tile.Bumper;
           tiles[W * H - 1 - i] = Tile.Bumper;
           for (let j = spots.length - 1; j >= 0; j--) if (Math.hypot((spots[j] % W) - (i % W), Math.floor(spots[j] / W) - Math.floor(i / W)) < 3) spots.splice(j, 1);
+        }
+      }
+    }
+    // « Les paratonnerres » (iteration 70): from the 87th, about two storm missions in three raise a pair of lightning rods
+    // (mirrored like the rest) on open ground, a free cell all round, away from the tanks; own stream, nothing else moves
+    if (storm && opt.seed === undefined && mission > 86) {
+      const rr = rng(mission * 9133 + 71);
+      if (rr() < 0.7) {
+        const open = (i: number) => tiles[i] === Tile.Empty && !belts?.[i];
+        const near = (i: number, d: number) => [...spawns, ...enemies.map((e) => [e.x, e.y] as [number, number])].some(([x, y]) => Math.hypot(x - (i % W) - 0.5, y - Math.floor(i / W) - 0.5) < d);
+        const spots: number[] = [];
+        for (let i = 0; i < (W * H) / 2; i++) {
+          const x = i % W, y = Math.floor(i / W), j = W * H - 1 - i;
+          if (x < 2 || y < 2 || x >= W - 2 || y >= H - 2 || !open(i) || !open(j)) continue;
+          if (Math.hypot((i % W) - (j % W), Math.floor(i / W) - Math.floor(j / W)) < 7) continue; // the pair stands well apart
+          if ([-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1].every((d) => open(i + d) && open(j + d)) && !near(i, 1.8) && !near(j, 1.8)) spots.push(i);
+        }
+        if (spots.length) {
+          const i = spots[Math.floor(rr() * spots.length)];
+          tiles[i] = Tile.Rod;
+          tiles[W * H - 1 - i] = Tile.Rod;
         }
       }
     }

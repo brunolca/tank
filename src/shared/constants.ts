@@ -68,6 +68,10 @@ export const enum Tile {
   // iteration 69, « Les champignons »: a pinball bumper, a round post that stops tanks like a wall (its whole cell) but
   // throws back the shells that touch its round body, faster, « Boing ! », without using up a bounce (BUMPER_FREE times)
   Bumper = 25,
+  // iteration 70, « Les paratonnerres »: a lightning rod on its stone plinth, stops tanks and shells like a wall. Under a
+  // storm, every strike announced within ROD_REACH of it falls on its copper tip instead: nobody is hurt, but the current
+  // runs through the floor and sets off the mines within ROD_SHOCK of its foot
+  Rod = 26,
 }
 
 export type TankKind =
@@ -524,7 +528,7 @@ export function isPortal(t: number) {
   return t === Tile.PortalA || t === Tile.PortalB;
 }
 export function isSolidBullet(t: number) {
-  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff || t === Tile.Mill;
+  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff || t === Tile.Mill || t === Tile.Rod;
 }
 /** « Les réverbères » (iteration 62): a street lamp, lit or broken. */
 export function isLamp(t: number) {
@@ -738,6 +742,14 @@ export const BUMPER_KICK = 1.16;
 export const BUMPER_MAX_SPEED = 13;
 /** A shell's first kicks are free (no bounce used up); every kick after these costs a bounce, like a wall. */
 export const BUMPER_FREE = 3;
+
+// ------------------------------------------------------------------ « Les paratonnerres » (iteration 70)
+/** Map character of a lightning rod (a T, like the rod and its crossbar). */
+export const ROD_CHAR = 'T';
+/** A strike announced within this distance (tiles, from the rod's centre) falls on the rod instead. */
+export const ROD_REACH = 3;
+/** The current runs through the floor: mines within this distance of the rod's centre go off. */
+export const ROD_SHOCK = 2.2;
 
 // ------------------------------------------------------------------ « Les interrupteurs » (iteration 40)
 /** Map characters: the switch block, a red gate (raised at the start) and a blue gate (lowered at the start). */

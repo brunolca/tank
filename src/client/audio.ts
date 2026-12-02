@@ -642,6 +642,20 @@ export const sfx = {
     for (let i = 0; i < 6; i++) noise(t + i * 0.2, 0.06, 5000 + i * 600, 4, 0.05 + i * 0.03, 'bandpass');
     tone(t, 1.3, 90, 260, 0.05, 'sawtooth');
   },
+  /** The ice (iteration 70): a skate blade scraping sideways, a short hiss that rises with the drift. */
+  skid(side: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.16, 3200 + side * 2200, 6, 0.035 + side * 0.04, 'bandpass', 5200 + side * 2400);
+  },
+  /** « Les paratonnerres » (iteration 70): the current runs down the rod into the floor, an electric hum that fades and a crackle. */
+  rodHum() {
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.05;
+    tone(t, 0.9, 100, 100, 0.12, 'sawtooth');
+    tone(t, 0.9, 150, 148, 0.06, 'square');
+    for (let i = 0; i < 5; i++) noise(t + 0.1 + i * 0.13, 0.04, 6000 + i * 500, 3, 0.08, 'bandpass');
+  },
   /** The Grondeur calls the lightning (iteration 18): a deep growl that climbs, an electric snap at the top. */
   call() {
     if (!ctx) return;

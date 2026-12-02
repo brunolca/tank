@@ -109,6 +109,8 @@ export type GameEvent =
   | ['ff', number, number, number, number] // x y victimTankId killerTankId: a player destroyed by a player (or by themselves), coop-like modes
   | ['zap', number, number, number] // x y seconds: a lightning strike is announced there (storm, iteration 9)
   | ['bolt', number, number] // x y: the lightning falls (older clients ignore both and just see the damage)
+  | ['rodzap', number, number, number] // cx cy seconds: « Les paratonnerres » (iteration 70), a strike is announced on the lightning rod of that cell (older tabs ignore it)
+  | ['rodbolt', number, number, number] // cx cy mines: the lightning falls on that rod, setting off that many mines round its foot (older tabs ignore it)
   | ['dig', number, number, number] // x y tankId: the Foreur goes under the table (iteration 11)
   | ['quake', number, number, number, number] // x y seconds tankId: the ground shakes where the Foreur is about to burst out
   | ['erupt', number, number, number] // x y tankId: it bursts out (older clients ignore all three and just see the damage)

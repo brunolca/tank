@@ -100,6 +100,8 @@ export const BRUSHES: Brush[] = [
   { ch: 'E', label: 'Ferrailleur', group: 'tank' },
   // iteration 69: « Les champignons » (share code ~F)
   { ch: 'O', label: 'Champignon', group: 'sol' },
+  // iteration 70: « Les paratonnerres » (share code ~G)
+  { ch: 'T', label: 'Paratonnerre', group: 'sol' },
 ];
 /** The showcase mission of the videos (and a good first example). */
 export const ATELIER_SAMPLE: AtelierMap = {
@@ -175,7 +177,7 @@ export function checkAtelier(map: unknown): string | undefined {
   // the players must be able to drive somewhere: at least one open cell next to the first spot
   const [sx, sy] = lvl.spawns[0];
   const cx = Math.floor(sx), cy = Math.floor(sy);
-  const open = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && !'#Ho_%{8/\\!YO'.includes(map[y][x]); // mirrors (iteration 57) stop tanks too
+  const open = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && !'#Ho_%{8/\\!YOT'.includes(map[y][x]); // mirrors (iteration 57) stop tanks too
   if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => open(cx + dx, cy + dy))) return 'Le départ 1 est emmuré : laisse-lui de la place.';
   return undefined;
 }

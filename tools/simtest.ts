@@ -5236,3 +5236,106 @@ console.log('total', Date.now() - t0, 'ms');
   if (!kicks) fail('aucun coup de champignon pendant les parties');
   if (process.exitCode !== 1) console.log(`Champignons OK (${wins[82]} + ${wins[84]} partie(s) gagnée(s) par l’IA, ${kicks} coup(s) de champignon, ${gen} mission(s) générée(s) à champignons, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
+
+// « Les paratonnerres » (iteration 70): lightning rods. They stop tanks and shells like a wall; under a storm, a strike
+// announced within ROD_REACH of one falls on its tip instead: nobody is hurt, but the mines within ROD_SHOCK of its foot go
+// off; one strike at a time on a rod; mission 86, two storm missions in three from the 87th (never the daily challenge);
+// the workshop knows them; the AI clears their mission and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('PARATONNERRES:', m); process.exitCode = 1; };
+  if (!isSolidTank(Tile.Rod) || !isSolidBullet(Tile.Rod)) fail('le paratonnerre doit arrêter les tanks et les obus');
+  const tiles = new Array(W * H).fill(Tile.Empty);
+  const rod = 8 * W + 11;
+  tiles[rod] = Tile.Rod;
+  {
+    const g = new Game(tiles);
+    g.storm = true;
+    g.stormNext = 999; // only the strikes of this test
+    const p = g.addTank('player', 0, 12.6, 8.5, 0x3d7bff, 'p1', 'P');
+    const e = g.addTank('brown', 99, 18.5, 14.5, 0);
+    e.fireCd = 99;
+    g.frozen = false;
+    g.mines.push({ id: 901, owner: p.id, team: 0, x: 11.5, y: 10.2, t: 0, fuse: -1, dead: false }); // at its foot
+    g.mines.push({ id: 902, owner: p.id, team: 0, x: 15.5, y: 8.5, t: 0, fuse: -1, dead: false }); // out of the current's reach
+    const bo = g.boltAt(12.4, 9.2);
+    if (!bo || bo.rod !== rod || bo.x !== 11.5 || bo.y !== 8.5) fail('le paratonnerre n’attire pas la foudre');
+    if (!g.events.some((ev) => ev[0] === 'rodzap' && ev[1] === 11 && ev[2] === 8)) fail('pas d’annonce sur le paratonnerre');
+    if (g.boltAt(10.2, 7.4)) fail('deux éclairs à la fois sur un même paratonnerre');
+    const far = g.boltAt(3.5, 3.5);
+    if (!far || far.rod !== undefined) fail('la foudre loin du paratonnerre devrait tomber normalement');
+    g.events = [];
+    let rb: unknown[] | undefined;
+    for (let i = 0; i < Math.ceil(BOLT_WARN / DT) + 3; i++) { p.x = 12.6; p.y = 8.5; g.step(new Map()); rb ??= g.events.find((ev) => ev[0] === 'rodbolt'); g.events = []; }
+    if (!rb) fail('pas d’éclair sur le paratonnerre');
+    else if (rb[3] !== 1) fail(`le courant devrait faire sauter une mine (${rb[3]})`);
+    if (g.rodHits !== 1) fail('éclair sur le paratonnerre mal compté');
+    for (let i = 0; i < 20; i++) g.step(new Map());
+    if (g.mines.some((m) => m.id === 901)) fail('la mine au pied du paratonnerre n’a pas sauté');
+    if (!g.mines.some((m) => m.id === 902)) fail('le courant fait sauter une mine trop loin');
+    if (g.tiles[rod] !== Tile.Rod) fail('le paratonnerre tombe sous la foudre');
+  }
+  {
+    const g = new Game(tiles);
+    g.storm = true;
+    g.stormNext = 999;
+    const p = g.addTank('player', 0, 12.6, 8.5, 0x3d7bff, 'p1', 'P');
+    g.frozen = false;
+    g.boltAt(12.6, 8.5);
+    for (let i = 0; i < Math.ceil(BOLT_WARN / DT) + 3; i++) { p.x = 12.6; p.y = 8.5; g.step(new Map()); }
+    if (!p.alive) fail('le paratonnerre ne protège pas le tank à son pied');
+    // the Grondeur's calls are caught too (they go through the same announcement)
+    g.boltAt(13.4, 9.6);
+    if (g.bolts.some((b) => b.rod === undefined)) fail('une annonce près du paratonnerre n’a pas été captée');
+  }
+  // where they stand
+  const count = (m: number) => getMission(m).tiles.filter((t) => t === Tile.Rod).length;
+  if (count(86) !== 4 || !getMission(86).storm) fail('la 86ᵉ devrait avoir quatre paratonnerres sous l’orage');
+  for (let m = 1; m <= 85; m++) if (count(m)) fail(`paratonnerre avant la 86ᵉ mission (${m})`);
+  let gen = 0;
+  for (let m = 87; m <= 300; m++) {
+    if (isBossMission(m) || EXTRA_LEVELS[m]) continue;
+    const l = getMission(m);
+    if (!l.tiles.includes(Tile.Rod)) continue;
+    gen++;
+    if (!l.storm) fail(`mission ${m} : paratonnerres sans orage`);
+    for (let i = 0; i < W * H; i++) if (l.tiles[i] === Tile.Rod && l.tiles[W * H - 1 - i] !== Tile.Rod) fail(`mission ${m} : paratonnerres pas symétriques`);
+    for (const en of l.enemies) if (l.tiles[Math.floor(en.y) * W + Math.floor(en.x)] === Tile.Rod) fail(`mission ${m} : un ennemi sur un paratonnerre`);
+    for (const [sx, sy] of l.spawns) if (l.tiles[Math.floor(sy) * W + Math.floor(sx)] === Tile.Rod) fail(`mission ${m} : un départ sur un paratonnerre`);
+  }
+  if (gen < 15) fail(`trop peu de missions générées à paratonnerres (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 60; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).tiles.includes(Tile.Rod)) fail(`paratonnerre dans le défi du jour ${day}`);
+  const am = { name: 'Orage', map: blankMap(), storm: true };
+  am.map[8] = am.map[8].slice(0, 12) + 'T' + am.map[8].slice(13);
+  am.map[8] = am.map[8].slice(0, 18) + 'b' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][12] !== 'T' || !back.storm) fail('le paratonnerre se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le paratonnerre (${why})`); }
+  if (atelierLevel(am).tiles[8 * W + 12] !== Tile.Rod) fail('l’atelier ne pose pas le paratonnerre');
+  // its mission: AI duos clear it under the storm, the rods catch strikes, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, hits = 0, wins = 0;
+  for (const mission of [86, 88]) {
+    for (let run = 0; run < 10 && wins < (mission === 86 ? 2 : 3); run++) {
+      const l = getMission(mission);
+      const s2 = new Game(l.tiles, l.belts);
+      s2.night = !!l.night;
+      s2.storm = !!l.storm;
+      for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+      for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+      s2.frozen = false;
+      for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+        const t1 = performance.now();
+        s2.step(new Map());
+        const dt = performance.now() - t1;
+        spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+        s2.events = [];
+      }
+      hits += s2.rodHits;
+      if (s2.aliveCount(99) === 0) wins++;
+    }
+    if (mission === 86 && !wins) fail('l’IA ne vient jamais à bout de la 86ᵉ mission');
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!hits) fail('aucun éclair capté pendant les parties');
+  if (process.exitCode !== 1) console.log(`Paratonnerres OK (${wins} partie(s) gagnée(s) par l’IA, ${hits} éclair(s) capté(s), ${gen} mission(s) générée(s) à paratonnerres, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
