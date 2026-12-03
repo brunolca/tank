@@ -1,7 +1,7 @@
 {
-  "iteration": 71,
+  "iteration": 72,
   "date": "2026-12-03",
-  "title": "L’Artificier",
+  "title": "Le flipper",
   "journal": [
     {
       "iteration": 1,
@@ -864,6 +864,18 @@
         "S’il te tombe dessus, le pétard se colle sur ton dos, mèche allumée. Fonce dans un ennemi pour le lui refiler : quand la mèche est consumée, « BOUM ! », il saute, et ses voisins avec lui.",
         "Les ennemis qui portent un pétard viennent te le rendre en te fonçant dessus. On peut aussi le refiler à un coéquipier… mais ce n’est pas très gentil.",
         "Une nouvelle mission faite main, « Le bouquet final » (87ᵉ), avec deux Artificiers sur la place de la fête. On le croise ensuite dans les missions générées à partir de la 88ᵉ, et il rejoint l’atelier et le bestiaire."
+      ]
+    },
+    {
+      "iteration": 72,
+      "date": "2026-12-03",
+      "title": "Le flipper",
+      "notes": [
+        "Un nouveau mode, « Flipper » : chacun pour soi sur trois tables de flipper couvertes de champignons, seul contre des rivaux ou jusqu’à quatre en ligne.",
+        "Chaque champignon que touchent tes obus rapporte des points : 10, puis 20, 30… tout le long d’un même tir. Les beaux ricochets font tourner le compteur !",
+        "Un champignon est en or, entouré d’un anneau de lumière et d’une couronne d’étoiles : touche-le pour le jackpot, cinq fois plus de points. Puis il s’allume ailleurs.",
+        "Un tank touché rapporte 50 points à qui l’a eu, puis revient dans son coin. Au bout d’une minute, « Tilt ! » : le plus gros score gagne la manche, premier à 3.",
+        "Les rivaux pilotés par l’ordinateur visent eux aussi le champignon d’or, une table sur trois se joue de nuit comme à la fête foraine, et le mode rejoint le manuel."
       ]
     }
   ]

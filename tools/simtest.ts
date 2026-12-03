@@ -17,6 +17,7 @@ import { BLIZZARD_PERIOD, BLIZZARD_REFILL, SQUALL_FULL, SQUALL_RISE, squallIn, w
 import { RIVAL_LEVELS, makeRival, rivalLevel } from '../src/shared/rivals';
 import { HUNT_CRATES, HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, huntArena, huntLeader, newHunt } from '../src/shared/caisses';
 import { BALL_IDLE, BALL_PITCH_COUNT, BALL_R, BALL_ROUND, GOAL_BOTTOM, GOAL_TOP, KICKOFF, ballArena, goalAt, newBall } from '../src/shared/ballon';
+import { FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROUND, FLIP_TABLES, decodeFlip, flipArena, flipFmt, flipLeader, flipPoints, newFlip } from '../src/shared/flipper';
 import { PAINT_BURST, PAINT_RESPAWN, PAINT_ROUND, decodePaint, encodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct } from '../src/shared/peinture';
 import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petardArena } from '../src/shared/petard';
 import { FLAG_CRACKER, KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
@@ -5456,4 +5457,84 @@ console.log('total', Date.now() - t0, 'ms');
   if (cleared === 0) fail('l’IA ne vient jamais à bout du bouquet final');
   if (!sticks) fail('aucun pétard collé pendant les parties');
   if (process.exitCode !== 1) console.log(`Artificier OK (${cleared} partie(s) gagnée(s) par l’IA, ${sticks} pétard(s) collé(s), ${passes} refilé(s), ${gen} mission(s) générée(s) avec un Artificier, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le flipper » (iteration 72): a kick scores for the shell's owner, more along its run, five times more on the golden
+// bumper, which then moves; a tank destroyed scores for its killer and comes back; AI rounds score, cheaply
+{
+  const fail = (m: string) => { console.error('flipper : ' + m); process.exitCode = 1; };
+  if (flipPoints(1, false) !== 10 || flipPoints(3, false) !== 30 || flipPoints(9, false) !== 50 || flipPoints(1, true) !== 10 * FLIP_JACKPOT) fail('barème inattendu');
+  if (flipLeader(new Map([[1, 50], [2, 50]])) !== 0 || flipLeader(new Map([[1, 40], [2, 60]])) !== 2 || flipLeader(new Map()) !== 0) fail('mauvais meneur');
+  if (flipFmt(1250) !== '1\u202f250' || flipFmt(80) !== '80') fail(`mauvais affichage (${flipFmt(1250)})`);
+  for (let r = 0; r < FLIP_TABLES; r++) {
+    const lvl = flipArena(r);
+    if (lvl.tiles.length !== W * H) fail(`${lvl.name} : table mal formée`);
+    if (lvl.spawns.length !== 4 || lvl.spawns.some(([x, y]) => lvl.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.Empty)) fail(`${lvl.name} : départs bouchés`);
+    const f = newFlip(lvl.tiles);
+    if (f.bumpers.length < 8 || f.gold < 0) fail(`${lvl.name} : ${f.bumpers.length} champignons`);
+    for (let i = 0; i < W * H; i++) if (lvl.tiles[i] !== lvl.tiles[W * H - 1 - i]) { fail(`${lvl.name} : table pas symétrique (case ${i})`); break; }
+  }
+  {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    tiles[8 * W + 10] = Tile.Bumper; tiles[3 * W + 4] = Tile.Bumper; tiles[13 * W + 17] = Tile.Bumper;
+    const g = new Game(tiles);
+    g.flip = newFlip(tiles);
+    if (g.flip.gold !== 8 * W + 10) fail(`le premier champignon d’or n’est pas celui du milieu (${g.flip.gold})`);
+    const a = g.addTank('player', 1, 2.5, 2.5, 0, 'a', 'A');
+    const b = g.addTank('player', 2, 19.5, 2.5, 0, 'b', 'B');
+    g.frozen = false;
+    // a shell of b runs into the plain bumper of (4, 3): 10 points
+    g.bullets.push({ id: 900, owner: b.id, x: 4.5, y: 6.5, vx: 0, vy: -6, bounces: 1, rocket: false, dead: false });
+    for (let i = 0; i < 20 && (g.flip.pts.get(b.id) ?? 0) === 0; i++) g.step(new Map());
+    if (g.flip.pts.get(b.id) !== 10) fail(`un coup de champignon rapporte ${g.flip.pts.get(b.id) ?? 0} au lieu de 10`);
+    if (!g.events.some((e) => e[0] === 'pinball')) fail('pas d’évènement de points');
+    g.bullets = [];
+    // the golden one: jackpot, and it moves to another bumper
+    g.bullets.push({ id: 901, owner: a.id, x: 10.5, y: 12.5, vx: 0, vy: -6, bounces: 1, rocket: false, dead: false, kicks: 1 });
+    for (let i = 0; i < 30 && (g.flip.pts.get(a.id) ?? 0) === 0; i++) g.step(new Map());
+    if (g.flip.pts.get(a.id) !== 20 * FLIP_JACKPOT) fail(`le jackpot rapporte ${g.flip.pts.get(a.id) ?? 0} au lieu de ${20 * FLIP_JACKPOT} (deuxième coup de la série)`);
+    if (g.flip.gold === 8 * W + 10 || g.flip.jackpots !== 1) fail('le champignon d’or ne change pas de place');
+    g.bullets = [];
+    // a tank destroyed: points for its killer, back at its corner a moment later
+    const before = g.flip.pts.get(a.id) ?? 0;
+    g.killTank(b, a);
+    if ((g.flip.pts.get(a.id) ?? 0) - before !== FLIP_KILL) fail('un tank détruit ne rapporte rien');
+    for (let i = 0; i < 30 * (FLIP_RESPAWN + 0.3); i++) g.step(new Map());
+    if (!b.alive) fail('le tank détruit ne revient pas');
+    const net = decodeFlip(g.netFlip());
+    if (!net || net.gold !== g.flip.gold || net.pts.get(a.id) !== g.flip.pts.get(a.id)) fail('la copie réseau ne se relit pas');
+    if (decodeFlip('x') !== undefined || decodeFlip([]) !== undefined) fail('une copie abîmée passe');
+  }
+  // AI rounds on the tables: everyone scores, jackpots fall, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, decided = 0, jackpots = 0, total = 0;
+  for (let round = 0; round < 6; round++) {
+    const lvl = flipArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12];
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
+    g.night = !!lvl.night;
+    g.flip = newFlip(g.tiles);
+    const ts = lvl.spawns.slice(0, 4).map(([x, y], i) => { const t = g.addTank('player', i + 1, x, y, 0, `ia:${i + 1}`, `R${i}`); makeRival(g, t, 2); return t; });
+    g.frozen = false;
+    while (g.flip.time < FLIP_ROUND) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netFlip();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; worst = Math.max(worst, dt);
+      g.events = [];
+    }
+    const scored = ts.filter((t) => (g.flip!.pts.get(t.id) ?? 0) > 0).length;
+    if (scored < 3) fail(`${lvl.name} (manche ${round}) : ${scored} rival(aux) seulement marquent (${JSON.stringify([...g.flip.pts])})`);
+    for (const n of g.flip.pts.values()) total += n;
+    jackpots += g.flip.jackpots;
+    if (flipLeader(g.flip.pts)) decided++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (jackpots < 6) fail(`${jackpots} jackpot(s) seulement en 6 manches`);
+  if (decided < 5) fail(`trop d’égalités (${decided} manches décidées sur 6)`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`flipper OK (${Math.round(total / 6)} points par manche, ${jackpots} jackpot(s), ${decided}/6 manches décidées, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

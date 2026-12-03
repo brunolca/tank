@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 87, seconds: 30, tosses: [2, 9, 16, 23], newcomers: [[1.2, ['artificer']]], caption: 'Itération 71 : l’Artificier', sub: 'Il lance des pétards allumés par-dessus les murs… et le cercle doré te suit' },
-  { mission: 173, seconds: 16, tosses: [1.5, 7, 12], caption: 'Un pétard collé sur le dos ?', sub: 'Fonce dans un ennemi pour le lui refiler avant que la mèche ne soit consumée' },
-  { atelier: 7, atelierMission: 87, seconds: 7, caption: 'Le bouquet final, 87ᵉ mission', sub: 'Deux Artificiers sur la place de la fête, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['bestiaire'], 'artificer'], seconds: 7, caption: 'Au bestiaire', sub: 'L’Artificier, tank fuchsia à fusées' },
+  { flipper: [0, [2, 2, 2, 2], 60], seconds: 24, jackpots: [5, 12, 19], caption: 'Itération 72 : le flipper', sub: 'Un nouveau mode : chaque champignon que touchent tes obus rapporte des points' },
+  { flipper: [2, [2, 3, 2, 3], 60], seconds: 17, jackpots: [3, 9.5, 14], caption: 'Le champignon d’or : jackpot !', sub: 'Cinq fois plus de points… puis il s’allume ailleurs sur la table' },
+  { flipper: [1, [2, 2, 3, 2], 11], seconds: 13, jackpots: [2.5, 7], caption: 'Tilt ! Le plus gros score gagne', sub: 'Une minute par manche, premier à 3, seul contre des rivaux ou jusqu’à quatre en ligne' },
+  { manual: [7, ['modes']], seconds: 7, caption: 'Au manuel', sub: 'Le flipper rejoint les modes de jeu' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -64,6 +64,7 @@ try {
       else if (shot.playAtelier) { const a = d.atelierSample(); d.playAtelier({ ...a, ...shot.playAtelier }, shot.arms); }
       else if (shot.arsenal) { d.play(3, true, false, undefined, undefined, ['canon', 'fusee']); d.arsenal(shot.arsenal * 1000); }
       else if (shot.versus) d.versus(shot.versus[0], shot.versus[1], shot.arms);
+      else if (shot.flipper) d.flipper(shot.flipper[0], shot.flipper[1], shot.arms, shot.flipper[2], !!shot.flipper[3]); // « Le flipper » (iteration 72)
       else if (shot.peinture) d.peinture(shot.peinture[0], shot.peinture[1], shot.arms, shot.peinture[2], !!shot.peinture[3]); // « La peinture » (iteration 67)
       else if (shot.petard) d.petard(shot.petard[0], shot.petard[1], shot.arms, shot.petard[2], !!shot.petard[3]); // « Le pétard » (iteration 61)
       else if (shot.ballon) d.ballon(shot.ballon[0], shot.ballon[1], shot.arms, shot.ballon[2], !!shot.ballon[3]); // « Le ballon » (iteration 55)
@@ -100,6 +101,7 @@ try {
       for (const s of shot.tosses ?? []) setTimeout(() => d.toss?.(), s * 1000); // « L’Artificier » (iteration 71): every Artificier tosses a firecracker at its nearest hero
       for (const s of shot.scrapBaits ?? []) setTimeout(() => d.scrapBait?.(), s * 1000); // « Le Ferrailleur » (iteration 68): a hero « forgets » a mine on its way
       for (const s of shot.scrapShots ?? []) setTimeout(() => d.scrapShot?.(), s * 1000); // and a hero shoots it while the mine hangs from its magnet
+      for (const s of shot.jackpots ?? []) setTimeout(() => d.jackpot?.(), s * 1000); // « Le flipper » (iteration 72): a rival fires at the golden bumper
       for (const s of shot.splashes ?? []) setTimeout(() => d.splash?.(), s * 1000); // « La peinture » (iteration 67): a rival's mine splashes a big puddle
       for (const s of shot.passes ?? []) setTimeout(() => d.pass?.(true), s * 1000); // « Le pétard » (iteration 61): the carrier hands it over to its nearest rival, « en bande ! »
       for (const s of shot.crowns ?? []) setTimeout(() => d.crown?.(), s * 1000); // « La couronne » (iteration 50): the crown onto the nearest rival's head

@@ -2150,6 +2150,10 @@ export class Renderer {
   private mills: { root: THREE.Group; sails: THREE.Group; x: number; y: number; kick: number }[] = [];
   /** « Les champignons » (iteration 69): the bumpers, by cell; `kick` 1 right after a shell bounced off it, fading. */
   private bumpers = new Map<number, { root: THREE.Group; body: THREE.Object3D; cap: THREE.Mesh; lit: THREE.MeshStandardMaterial; kick: number; x: number; y: number }>();
+  /** « Le flipper » (iteration 72): the golden bumper's marks (a glowing ring on the floor, a crown of stars above) and its cell. */
+  private goldMark?: { root: THREE.Group; ring: THREE.Mesh; halo: THREE.Mesh; stars: THREE.Group };
+  private goldCell = -1;
+  private goldT = 0;
   /** « Les paratonnerres » (iteration 70): the lightning rods, by cell; `warn` counts down a strike announced on it, `hum` fades after one. */
   private rods = new Map<number, { root: THREE.Group; tip: THREE.MeshStandardMaterial; reach: THREE.Mesh; shock: THREE.Mesh; x: number; y: number; warn: number; max: number; hum: number }>();
   private lampPoolTex?: THREE.CanvasTexture;
@@ -2611,6 +2615,7 @@ export class Renderer {
     this.mills = [];
     for (const bp of this.bumpers.values()) { this.levelGroup.remove(bp.root); bp.lit.dispose(); }
     this.bumpers.clear();
+    this.setGold(-1);
     for (const rd of this.rods.values()) { this.levelGroup.remove(rd.root, rd.reach, rd.shock); rd.tip.dispose(); (rd.reach.material as THREE.Material).dispose(); (rd.shock.material as THREE.Material).dispose(); }
     this.rods.clear();
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
@@ -4378,13 +4383,77 @@ export class Renderer {
     this.glow.emit({ x: cx + 0.5, y: 0.5, z: cy + 0.5, life: 0.25, s0: 0.9, s1: 0.2, c0: 0xfff2c8, c1: 0xffb43d });
   }
 
+  /**
+   * « Le flipper » (iteration 72): the golden bumper (a cell, -1 none). Its cap glows gold, a ring of light turns on the
+   * floor round it and a crown of little stars spins above; when it moves, the marks jump to the new one with a flash.
+   */
+  setGold(cell: number) {
+    if (cell === this.goldCell) return;
+    const old = this.bumpers.get(this.goldCell);
+    if (old) { old.lit.color.setHex(0xfff6d8); old.lit.emissive.setHex(0xffc23a); }
+    this.goldCell = cell;
+    const bp = this.bumpers.get(cell);
+    if (!bp) { if (this.goldMark) this.goldMark.root.visible = false; return; }
+    if (!this.goldMark) {
+      const root = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.66, 40), new THREE.MeshBasicMaterial({ color: 0xffcf4a, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.035;
+      ring.renderOrder = 2;
+      root.add(ring);
+      const halo = new THREE.Mesh(new THREE.RingGeometry(0.7, 0.78, 40), new THREE.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }));
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.036;
+      halo.renderOrder = 2;
+      root.add(halo);
+      const stars = new THREE.Group();
+      stars.position.y = 0.72;
+      const starMat = new THREE.MeshBasicMaterial({ color: 0xffd84a, side: THREE.DoubleSide });
+      const starGeo = new THREE.CircleGeometry(0.09, 5);
+      for (let i = 0; i < 5; i++) {
+        const st = new THREE.Mesh(starGeo, starMat);
+        const a = (i / 5) * Math.PI * 2;
+        st.position.set(Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3);
+        st.rotation.x = -Math.PI / 2;
+        stars.add(st);
+      }
+      root.add(stars);
+      this.goldMark = { root, ring, halo, stars }; // (no light of its own: a new light would make every material recompile)
+    }
+    const m = this.goldMark;
+    if (m.root.parent !== this.levelGroup) this.levelGroup.add(m.root);
+    m.root.visible = true;
+    m.root.position.set(bp.x, 0, bp.y);
+    bp.lit.color.setHex(0xffc21a);
+    bp.lit.emissive.setHex(0xff9a00);
+    this.goldT = 0;
+    this.glow.emit({ x: bp.x, y: 0.5, z: bp.y, life: 0.45, s0: 0.4, s1: 1.8, c0: 0xfff2c8, c1: 0xffb43d });
+  }
+
+  /** The golden bumper's marks breathe and spin (the ring swells in a beat, the halo spreads, the stars turn). */
+  private animateGold(dt: number) {
+    const m = this.goldMark;
+    if (!m || !m.root.visible) return;
+    this.goldT += dt;
+    const t = this.goldT;
+    const beat = 0.5 + 0.5 * Math.sin(t * 6);
+    m.ring.scale.setScalar(1 + beat * 0.08 + Math.max(0, 0.6 - t) * 1.2);
+    (m.ring.material as THREE.MeshBasicMaterial).opacity = 0.55 + beat * 0.35;
+    const h = (t * 0.9) % 1;
+    m.halo.scale.setScalar(1 + h * 0.9);
+    (m.halo.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - h);
+    m.stars.rotation.y = t * 2.2;
+    m.stars.position.y = 0.72 + Math.sin(t * 3) * 0.04;
+  }
+
   /** The bumpers glow (brighter by night), and the one just hit flashes and bounces back into shape. */
   private animateBumpers(dt: number) {
     const idle = 0.15 + this.night * 0.5;
+    this.animateGold(dt);
     for (const bp of this.bumpers.values()) {
       if (bp.kick > 0) bp.kick = Math.max(0, bp.kick - dt * 3.2);
       const k = bp.kick;
-      bp.lit.emissiveIntensity = idle + k * (2.2 + this.night * 1.5);
+      bp.lit.emissiveIntensity = (idle + k * (2.2 + this.night * 1.5)) * (bp === this.bumpers.get(this.goldCell) ? 1.5 : 1) + (bp === this.bumpers.get(this.goldCell) ? 0.35 : 0);
       bp.body.position.y = Math.sin(k * Math.PI) * 0.05;
       const sq = 1 + Math.sin(k * 14) * k * 0.08;
       bp.body.scale.set(sq, 1 / sq, sq);

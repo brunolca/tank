@@ -1052,6 +1052,11 @@ body.replaying #toast { bottom: calc(11vh + 16px); }
 .sb-row.paint.mine { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 60%, transparent); }
 .sb-row.paint.lead { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 35%, transparent), transparent 85%); }
 #banner.paint .b-title { color: #ff8fbf; text-shadow: 0 0 24px rgba(255, 111, 168, 0.55); }
+/* « Le flipper » (iteration 72): each row ends on its counter, in the glowing digits of a pinball's backglass */
+.sb-row.flip .pts { margin-left: auto; min-width: 4.2ch; padding: 1px 5px; border-radius: 4px; background: #1b1410; color: #ffcf4a; font-size: 12px; font-weight: 900; font-style: normal; letter-spacing: 0.04em; text-align: right; font-variant-numeric: tabular-nums; text-shadow: 0 0 6px rgba(255, 190, 60, 0.75); }
+.sb-row.flip.mine { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 60%, transparent); }
+.sb-row.flip.lead { background: linear-gradient(90deg, rgba(255, 207, 74, 0.32), transparent 85%); }
+#banner.flip .b-title { color: #ffd76a; text-shadow: 0 0 24px rgba(255, 190, 60, 0.6); }
 #banner.hunt .b-kicker::before { content: '▣ '; color: #ffc93a; }
 #banner.hunt .b-title { color: #ffd45a; text-shadow: 0 0 24px rgba(255, 190, 40, 0.55); }
 
@@ -1718,7 +1723,7 @@ svg.ico { width: 1em; height: 1em; vertical-align: -0.14em; flex: none; overflow
 #boss-bar.bombard .boss-top b::before, #boss-bar.magus .boss-top b::before, #boss-bar.duo .boss-top b::before,
 #banner.night .b-kicker::before, #banner.storm .b-kicker::before, #banner.storm.night .b-kicker::before,
 #banner.wind:not(.storm):not(.night) .b-kicker::before, #banner.fog:not(.storm):not(.wind) .b-kicker::before,
-#banner.ctf .b-kicker::before, #banner.hunt .b-kicker::before, #banner.crown .b-kicker::before, #banner.petard .b-kicker::before, #banner.paint .b-kicker::before {
+#banner.ctf .b-kicker::before, #banner.hunt .b-kicker::before, #banner.crown .b-kicker::before, #banner.petard .b-kicker::before, #banner.paint .b-kicker::before, #banner.flip .b-kicker::before {
   content: ''; display: inline-block; width: 1.05em; height: 1.05em; margin-right: 0.4em; vertical-align: -0.16em;
   background: currentColor; -webkit-mask: var(--pi) center / contain no-repeat; mask: var(--pi) center / contain no-repeat;
 }
@@ -1737,6 +1742,7 @@ svg.ico { width: 1em; height: 1em; vertical-align: -0.14em; flex: none; overflow
 #banner.crown .b-kicker::before { --pi: var(--ico-crown); color: #ffc93a; }
 #banner.petard .b-kicker::before { --pi: var(--ico-petard); color: #ff6a4a; }
 #banner.paint .b-kicker::before { --pi: var(--ico-paint); color: #ff6fa8; }
+#banner.flip .b-kicker::before { --pi: var(--ico-flipper); color: #ffcf4a; }
 .bubble span svg.ico { width: 17px; height: 17px; vertical-align: -0.18em; }
 #emote-pad button svg.ico { width: 15px; height: 15px; vertical-align: -0.2em; }
 

@@ -1,7 +1,7 @@
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -12,6 +12,7 @@ import { CTF_CAPTURE, CTF_GRAB, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, CTF_SAFE, ty
 import { HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, type HuntState } from './caisses';
 import { CONJ_DECOYS, CONJ_EVERY, CONJ_FIRST, CONJ_LIFE, CONJ_MAX, CONJ_MIN, CONJ_RANGE, CONJ_WARN, POOF_DECOY, POOF_SHELL, MAGUS_DECOYS, MAGUS_EVERY, MAGUS_FIRST, MAGUS_GAP, MAGUS_LIFE, MAGUS_MAX, MAGUS_MIN, MAGUS_RANGE, MAGUS_WARN, type ConjureState, type Decoy } from './mirage';
 import { PAINT_BURST, PAINT_NET, PAINT_RESPAWN, PAINT_SPLASH, encodePaint, paintable, type PaintState } from './peinture';
+import { FLIP_KILL, FLIP_RESPAWN, encodeFlip, flipPoints, nextGold, type FlipState } from './flipper';
 import { PETARD_BLAST, PETARD_COOL, PETARD_DAZE, PETARD_RELIGHT, PETARD_SAFE, PETARD_SPEED, PETARD_TOUCH, PETARD_WARN, fuseLength, type PetardState } from './petard';
 import { CROWN_COOL, CROWN_GRAB, CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_WARN, type CrownState } from './couronne';
 import { BALL_BLAST, BALL_BOUNCE, BALL_CAMBER, BALL_SLOPE, BALL_DRAG, BALL_ICE_DRAG, BALL_IDLE, BALL_KICK, BALL_MAX, BALL_PUSH, BALL_R, BALL_RESPAWN, GOAL_BOTTOM, GOAL_TOP, KICKOFF, goalAt, goalOf, ownGoal, type BallState } from './ballon';
@@ -301,6 +302,7 @@ interface AIState {
   prowlT: number;
   escape?: number; // direction to leave a mine just laid (iteration 13)
   seed?: Mine; // AI-driven players (iteration 25): a seed of the Semeur worth a shot, right next to it
+  pin?: number; // « Le flipper » (iteration 72): the angle of a shot at the golden bumper (a glancing one, never back at itself)
   rescue?: number; // « La relève » (iteration 66): the teammate's wreck it is heading for (tank id, 0: none)
   rescueLook?: number; // seconds before it looks around for wrecks again
 }
@@ -472,6 +474,8 @@ export class Game {
   petard?: PetardState;
   /** « La peinture » (iteration 67): the paint on the floor of the round (undefined in every other mode). */
   paint?: PaintState;
+  /** « Le flipper » (iteration 72): the score of the round and its golden bumper (undefined in every other mode). */
+  flip?: FlipState;
   /** Where each tank stood last tick (« Le ballon »: how fast it drives into the ball). */
   private ballPrev = new Map<number, [number, number]>();
   /**
@@ -735,6 +739,7 @@ export class Game {
     if (this.ball) this.stepBall(DT);
     if (this.petard) this.stepPetard(DT);
     if (this.paint) this.stepPaint(DT);
+    if (this.flip) this.stepFlip(DT);
   }
 
   // -------------------------------------------------------------- « Les moulins » (iteration 63)
@@ -1082,6 +1087,113 @@ export class Game {
     p.dirty = false;
     p.net = encodePaint(p.grid);
     return p.net;
+  }
+
+  // -------------------------------------------------------------- « Le flipper » (iteration 72)
+
+  /** The clock of the round, the tanks coming back at their corner, and the AI rivals heading for the golden bumper. */
+  stepFlip(dt: number) {
+    this.flip!.time += dt;
+    this.ctfRespawn(dt, FLIP_RESPAWN);
+    this.flipBrains();
+  }
+
+  /** Points for a tank: `what` 0 a kick, 1 the jackpot, 2 a tank destroyed (the floater over the spot says which). */
+  flipScore(t: Tank, pts: number, x: number, y: number, what: number) {
+    const f = this.flip;
+    if (!f || pts <= 0) return;
+    f.pts.set(t.id, (f.pts.get(t.id) ?? 0) + pts);
+    this.events.push(['pinball', r2(x), r2(y), t.id, pts, what]);
+  }
+
+  /** A shell of a pinball round bounced off a bumper: points for its owner, five times more on the golden one. */
+  private flipBump(b: Bullet, cell: number, x: number, y: number) {
+    const f = this.flip!;
+    const owner = this.tankById(b.owner);
+    if (!owner || owner.kind !== 'player') return;
+    const gold = cell === f.gold;
+    this.flipScore(owner, flipPoints(b.kicks ?? 1, gold), x, y, gold ? 1 : 0);
+    if (!gold) return;
+    f.jackpots++;
+    f.gold = nextGold(f, this.tick * 7 + f.jackpots * 13 + owner.id);
+    this.botSay(owner, EMOTE_HEHE);
+  }
+
+  /**
+   * The angle of a glancing shot at the golden bumper for an AI tank (undefined: none): not too far, nothing in the way,
+   * aimed at one side of its round body so the shell flies off sideways (straight at it, it would come right back),
+   * and never a shot whose rebounds come back at the shooter.
+   */
+  flipAim(t: Tank): number | undefined {
+    const f = this.flip;
+    if (!f || f.gold < 0 || t.spec.bounces < 0) return undefined;
+    const gx = (f.gold % W) + 0.5, gy = Math.floor(f.gold / W) + 0.5;
+    const d = Math.hypot(gx - t.x, gy - t.y);
+    if (d < 1.6 || d > 11) return undefined;
+    const ux = (gx - t.x) / d, uy = (gy - t.y) / d;
+    const tip = t.r + 0.22;
+    for (const o of [0.2, -0.2, 0.27, -0.27, 0.12, -0.12]) {
+      const ang = Math.atan2(gy + ux * o - t.y, gx - uy * o - t.x);
+      const sx = t.x + Math.cos(ang) * tip, sy = t.y + Math.sin(ang) * tip;
+      if (bulletBlocked(this.tiles, sx, sy, BULLET_R)) continue;
+      const seg = castRicochet(this.tiles, sx, sy, ang, 0, d + 1)[0];
+      if (!seg || Math.hypot(seg.x1 - gx, seg.y1 - gy) > BUMPER_R + 0.3) continue; // something else first
+      if (this.tanks.some((o2) => o2 !== t && o2.alive && segCircle(seg, o2.x, o2.y, o2.r + BULLET_R) >= 0)) continue; // a tank in the way
+      const res = this.traceShot(t, ang, t.spec.bounces);
+      if (res.hit === t) continue; // it would come back at us
+      return ang;
+    }
+    return undefined;
+  }
+
+  /** Nobody in sight (a night table): aim at the golden bumper and fire if the shot is clean, and keep driving to the goal. */
+  private flipIdle(t: Tank): boolean {
+    const ai = t.ai!;
+    if (ai.think <= 0) { ai.think = 0.3; ai.pin = this.flipAim(t); }
+    if (ai.pin === undefined && ai.goal === undefined) return false;
+    if (ai.pin !== undefined) {
+      t.turret = rotateToward(t.turret, ai.pin, t.spec.turretSpeed * DT);
+      if (Math.abs(angDiff(t.turret, ai.pin)) < 0.035 && t.fireCd <= 0 && ai.hesitate <= 0 && this.ownBullets(t) < t.spec.maxBullets && this.tryFire(t)) { ai.pin = undefined; ai.hesitate = 0.5 + Math.random() * 0.5; }
+    }
+    if (t.spec.speed > 0 && ai.goal !== undefined) this.aiMove(t, { x: (ai.goal % W) + 0.5, y: Math.floor(ai.goal / W) + 0.5 });
+    return true;
+  }
+
+  /**
+   * AI tanks of a pinball round: they drive to a spot a few tiles from the golden bumper with a clear line to it (the
+   * nearer, the better), and pick another when it moves, or now and then. They still shoot at whatever they see.
+   */
+  private flipBrains() {
+    const f = this.flip!;
+    if (f.gold < 0) return;
+    const gx = (f.gold % W) + 0.5, gy = Math.floor(f.gold / W) + 0.5;
+    for (const t of this.tanks) {
+      if (!t.alive || !t.ai || t.kind !== 'player') continue;
+      const old = t.ai.goal;
+      const ox = old !== undefined ? (old % W) + 0.5 : 0, oy = old !== undefined ? Math.floor(old / W) + 0.5 : 0;
+      const od = Math.hypot(ox - gx, oy - gy);
+      const stale = old === undefined || od < 2 || od > 6 || (this.tick + t.id * 11) % 90 === 0;
+      if (!stale) continue;
+      let best = -1, bs = -Infinity;
+      for (let cy = 1; cy < H - 1; cy++) for (let cx = 1; cx < W - 1; cx++) {
+        const i = cy * W + cx;
+        if (this.tiles[i] !== Tile.Empty) continue;
+        const x = cx + 0.5, y = cy + 0.5;
+        const dg = Math.hypot(x - gx, y - gy);
+        if (dg < 2.5 || dg > 5.5) continue;
+        const seg = castRicochet(this.tiles, x, y, Math.atan2(gy - y, gx - x), 0, dg)[0]; // (lineClear would count the bumper itself as in the way)
+        if (!seg || Math.hypot(seg.x1 - gx, seg.y1 - gy) > BUMPER_R + 0.3) continue;
+        const s = -Math.hypot(x - t.x, y - t.y) * 0.3 - Math.abs(dg - 3.5) * 0.4 + ((cx * 7 + cy * 13 + t.id * 5 + (this.tick >> 5)) % 7) * 0.15;
+        if (s > bs) { bs = s; best = i; }
+      }
+      const cell = best >= 0 ? best : undefined;
+      if (cell !== t.ai.goal) { t.ai.goal = cell; t.ai.path = []; t.ai.pathT = 0; }
+    }
+  }
+
+  /** For the snapshots: the golden bumper and the points of the round. */
+  netFlip(): number[] | undefined {
+    return this.flip ? encodeFlip(this.flip) : undefined;
   }
 
   // -------------------------------------------------------------- « Le pétard » (iteration 61)
@@ -3806,6 +3918,7 @@ export class Game {
     b.hits = (b.hits ?? 0) + 1;
     this.events.push(['bump', r2(px), r2(py), h.cx, h.cy, b.owner]);
     if (this.paint) this.paintShell(b); // « La peinture » (iteration 67): a blot of its colour round the bumper
+    if (this.flip && !b.mirage) this.flipBump(b, h.cy * W + h.cx, px, py); // « Le flipper » (iteration 72): points!
     if (b.kicks > BUMPER_FREE && --b.bounces < 0) { b.x = px; b.y = py; b.dead = true; this.events.push(['pop', r2(px), r2(py)]); return; }
     const nx = px + (vx / to) * (rest + 1e-3), ny = py + (vy / to) * (rest + 1e-3);
     if (bulletBlocked(this.tiles, nx, ny, BULLET_R) || bumperHit(this.tiles, px + (vx / to) * 1e-3, py + (vy / to) * 1e-3, nx, ny)) { b.x = px + (vx / to) * 1e-3; b.y = py + (vy / to) * 1e-3; }
@@ -4078,6 +4191,7 @@ export class Game {
     if (t.crane) this.scrapFall(t, killer);
     if (t.cracker) { this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 7, 0, 0]); t.cracker = undefined; } // « L’Artificier »: gone with its carrier
     if (this.hunt && t.kind === 'player') this.huntDrop(t);
+    if (this.flip && t.kind === 'player' && killer && killer !== t && killer.kind === 'player') this.flipScore(killer, FLIP_KILL, t.x, t.y, 2); // « Le flipper » (iteration 72)
     if (this.paint && t.kind === 'player' && killer && killer !== t) { this.paintDisc(t.x, t.y, PAINT_BURST, killer.id); this.events.push(['splat', r2(t.x), r2(t.y), killer.id, 2]); } // bursts into the colour of who did it
     this.onKill?.(t, killer);
     this.quips(t, killer);
@@ -4367,6 +4481,7 @@ export class Game {
     const foe = this.nearestFoe(t);
     t.alert = !!foe;
     if (!foe) {
+      if (this.flip && t.kind === 'player' && this.flipIdle(t)) return; // « Le flipper » (iteration 72): nobody in sight, the golden bumper is
       // nobody in sight (night, or everyone hiding in tunnels): go and look for them
       if (this.tanks.some((o) => o.alive && o.team !== t.team && !under(o))) this.aiProwl(t);
       else if (t.follow) { const l = this.followSpot(t); if (l && spec.speed > 0) this.aiMove(t, l); } // the table is clear: still come along
@@ -4386,6 +4501,9 @@ export class Game {
       this.aiThinkAim(t, foe);
       ai.seed = t.kind === 'player' ? this.seedTarget(t) : undefined;
       if (ai.seed) { ai.aim = Math.atan2(ai.seed.y - t.y, ai.seed.x - t.x); ai.aimValid = true; }
+      // « Le flipper » (iteration 72): the golden bumper in a clear line, when there is no shot at a rival (and now and then anyway)
+      ai.pin = this.flip && t.kind === 'player' && !ai.seed && (!ai.aimValid || (t.id + this.tick) % 3 === 0) ? this.flipAim(t) : undefined;
+      if (ai.pin !== undefined) { ai.aim = ai.pin; ai.aimValid = true; }
       if (spec.mines > 0 && ai.mineCd <= 0 && this.ownMines(t) < spec.mines && !this.mines.some((m) => m.remote && m.owner === t.id && !m.dead)) {
         const d = Math.hypot(foe.x - t.x, foe.y - t.y);
         const allyNear = this.tanks.some((o) => o.alive && o !== t && o.team === t.team && Math.hypot(o.x - t.x, o.y - t.y) < MINE_BLAST + 0.6);
@@ -4426,6 +4544,9 @@ export class Game {
       } else if (seed && !seed.dead && Math.abs(angDiff(t.turret, Math.atan2(seed.y - t.y, seed.x - t.x))) < 0.05) {
         // the seed is in the sights: no hesitation, it will not dodge
         if (this.tryFire(t)) { ai.seed = undefined; ai.hesitate = 0.3; }
+      } else if (ai.pin !== undefined && Math.abs(angDiff(t.turret, ai.pin)) < 0.035) {
+        // « Le flipper » (iteration 72): a glancing shot at the golden bumper
+        if (this.tryFire(t)) { ai.pin = undefined; ai.hesitate = 0.8 + Math.random() * 0.9; }
       } else if (ai.snow && aligned && !res?.hit) {
         // a snowman in the way (iteration 53): an unhurried shot to clear it
         if (this.tryFire(t)) { ai.snow = undefined; ai.hesitate = 0.5 + Math.random() * 0.5; }

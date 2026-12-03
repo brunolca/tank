@@ -257,6 +257,32 @@ try {
   if (ds.moved < 0.3) fail(`peinture : les rivaux ne bougent pas (${ds.moved})`);
   await daub.context().close();
 
+  // « Le flipper » (iteration 72): alone against two rivals, the counters turn, the golden bumper glows, the clock runs
+  const pin = await page('flipper', server.url + '/');
+  await sleep(1500);
+  await pin.click('#btn-create');
+  await pin.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await pin.click('#mode-select button[data-mode="flipper"]');
+  await pin.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  await pin.click('#btn-rival');
+  await sleep(500);
+  await pin.click('#btn-rival');
+  await sleep(1000);
+  await pin.click('#btn-start');
+  await sleep(10000); // intro, then a few seconds of pinball
+  let fl = await state(pin);
+  for (let i = 0; i < 20 && fl.flip && fl.flip.total <= 0; i++) { await sleep(500); fl = await state(pin); }
+  if (!fl.online || fl.myTankId < 0) fail(`flipper : pas en partie (écran ${fl.screen}, phase ${fl.phase})`);
+  if (fl.tanks !== 3) fail(`flipper : ${fl.tanks} tank(s) au lieu de 3`);
+  if (!fl.flip?.on) fail(`flipper : le mode n’est pas affiché (${JSON.stringify(fl.flip)})`);
+  if ((fl.flip?.gold ?? -1) < 0) fail(`flipper : pas de champignon d’or (${JSON.stringify(fl.flip)})`);
+  if ((fl.flip?.total ?? 0) <= 0) fail(`flipper : personne ne marque (${JSON.stringify(fl.flip)})`);
+  if (fl.flip?.board !== 3) fail('flipper : le tableau ne montre pas les 3 tanks');
+  if (!/\d:\d\d/.test(fl.flip?.hud ?? '')) fail(`flipper : pas de chrono (${fl.flip?.hud})`);
+  if (fl.moved < 0.3) fail(`flipper : les rivaux ne bougent pas (${fl.moved})`);
+  await pin.context().close();
+
   // « Le ballon » (iteration 55): alone with three rivals, Bleus against Rouges, the ball leaves the kick-off spot
   const foot = await page('ballon', server.url + '/');
   await sleep(1500);
@@ -333,5 +359,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, ballon, coop avec un coéquipier, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, ballon, coop avec un coéquipier, ronde des boss, mode démo).');
 process.exit(0);

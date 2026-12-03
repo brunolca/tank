@@ -207,6 +207,22 @@ export const sfx = {
     tone(t + 0.05, 0.25, f * 5.04, f * 5.04, 0.04, 'triangle');
     noise(t, 0.03, 2500, 2, 0.08, 'bandpass');
   },
+  /** « Le flipper » (iteration 72): the counter ticks up (a bell, higher along the shell's run: rank 1 to 5). */
+  flipDing(rank: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const f = 880 * Math.pow(2, (Math.max(1, Math.min(5, rank)) - 1) * (2 / 12));
+    tone(t, 0.12, f, f, 0.05, 'sine');
+    tone(t + 0.04, 0.18, f * 1.5, f * 1.5, 0.035, 'triangle');
+  },
+  /** The jackpot: a quick run up the bells, then a ringing chord, like a pinball paying out. */
+  jackpot() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + i * 0.055, 0.14, f, f, 0.07, 'square'));
+    for (const f of [1047, 1319, 1568]) tone(t + 0.3, 0.7, f, f, 0.05, 'triangle');
+    noise(t + 0.3, 0.25, 6000, 1, 0.04, 'highpass');
+  },
   sail() {
     if (!ctx) return;
     const t = ctx.currentTime;
