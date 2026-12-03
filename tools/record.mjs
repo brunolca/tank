@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 86, seconds: 26, rodStrikes: [2.5, 9, 15.5], rodTraps: [5.5, 12, 19, 22.5], caption: 'Itération 70 : les paratonnerres', sub: 'Sous l’orage, la foudre qui tombe près d’un paratonnerre file sur sa pointe : c’est un abri' },
-  { mission: 86, seconds: 16, rodTraps: [2, 6, 10, 13.5], caption: 'Le courant court dans le sol', sub: 'Les mines posées au pied du paratonnerre sautent à chaque éclair : « Bzzz ! »' },
-  { mission: 114, seconds: 12, rodStrikes: [2, 6.5, 9.5], caption: 'Dans les missions d’orage', sub: 'À partir de la 87ᵉ, deux missions d’orage sur trois plantent leur paire de paratonnerres' },
-  { atelier: 6, atelierMission: 86, seconds: 6, caption: 'Un nouveau pinceau dans l’atelier', sub: 'Plante tes paratonnerres, coche « Orage », et invite tes amis' },
-  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Le paratonnerre rejoint les cases du terrain' },
+  { mission: 87, seconds: 30, tosses: [2, 9, 16, 23], newcomers: [[1.2, ['artificer']]], caption: 'Itération 71 : l’Artificier', sub: 'Il lance des pétards allumés par-dessus les murs… et le cercle doré te suit' },
+  { mission: 173, seconds: 16, tosses: [1.5, 7, 12], caption: 'Un pétard collé sur le dos ?', sub: 'Fonce dans un ennemi pour le lui refiler avant que la mèche ne soit consumée' },
+  { atelier: 7, atelierMission: 87, seconds: 7, caption: 'Le bouquet final, 87ᵉ mission', sub: 'Deux Artificiers sur la place de la fête, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['bestiaire'], 'artificer'], seconds: 7, caption: 'Au bestiaire', sub: 'L’Artificier, tank fuchsia à fusées' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -98,6 +97,7 @@ try {
       for (const s of shot.shieldShots ?? []) setTimeout(() => d.shieldShot?.(), s * 1000); // the Rempart's shield (iteration 22)
       for (const s of shot.magnetShots ?? []) setTimeout(() => d.magnetShot?.(), s * 1000); // the Aimant (iteration 27)
       for (const s of shot.goalShots ?? []) setTimeout(() => d.goalShot?.(), s * 1000); // « Le ballon » (iteration 55): a Bleu lines up a shot at the goal
+      for (const s of shot.tosses ?? []) setTimeout(() => d.toss?.(), s * 1000); // « L’Artificier » (iteration 71): every Artificier tosses a firecracker at its nearest hero
       for (const s of shot.scrapBaits ?? []) setTimeout(() => d.scrapBait?.(), s * 1000); // « Le Ferrailleur » (iteration 68): a hero « forgets » a mine on its way
       for (const s of shot.scrapShots ?? []) setTimeout(() => d.scrapShot?.(), s * 1000); // and a hero shoots it while the mine hangs from its magnet
       for (const s of shot.splashes ?? []) setTimeout(() => d.splash?.(), s * 1000); // « La peinture » (iteration 67): a rival's mine splashes a big puddle

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PETARD_WARN } from '../shared/petard';
+import { CRACKER_COLOR, CRACKER_FUSE, CRACKER_STICK, CRACKER_WARN } from '../shared/artificier';
+import { FLAG_CRACKER } from '../shared/constants';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
@@ -23,7 +25,7 @@ export interface RBullet { id: number; x: number; y: number; vx: number; vy: num
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
-export interface RLob { id: number; x0: number; y0: number; x1: number; y1: number; t: number; dur: number }
+export interface RLob { id: number; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; k?: number } // k (iteration 71): 1 for a firecracker of the Artificier
 export interface RFlag { team: number; x: number; y: number; carrier: number; state: number; left: number }
 /** « La couronne » (iteration 50): where the crown is, who wears it (0: nobody), 0 on its cushion / 1 worn / 2 dropped, seconds before it flies home. */
 export interface RCrown { x: number; y: number; holder: number; state: number; left: number }
@@ -227,6 +229,7 @@ interface TankView {
   hat?: THREE.Group; // « L’Illusionniste » (iteration 58): its top hat (it jumps off the turret for a trick), and its wand
   wand?: THREE.Group;
   decoy?: boolean; // one of its mirages: drawn exactly like it (removed as soon as the snapshots drop it)
+  rockets?: THREE.Group; // « L’Artificier » (iteration 71): its rack of rockets (userData.held: the lit firecracker it raises before a throw)
   hook?: THREE.Group; // « Le Ferrailleur » (iteration 68): the cable and electromagnet hanging from its crane (userData.mine: the mine it carries)
   flourSack?: THREE.Group; // « Le Meunier » (iteration 64): the sack on its back deck (it rises when it is about to throw one)
   spanner?: THREE.Group; // « Le Mécano » (iteration 51): the big spanner on its turret (it turns while it works)
@@ -910,6 +913,42 @@ const heldLedMat = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
 /** Where the Ferrailleur's hook hangs, in its hull's frame (the tip of the boom). */
 const HOOK_AT = { x: -0.62, y: 0.86, z: 0.16 };
 const HOOK_CABLE = 0.3;
+// « L’Artificier » (iteration 71): a rack of three rockets on its back deck, a golden band round the turret, and the lit
+// firecracker it raises before a throw; the firecrackers on the tanks' backs and in the air share the same paper stick
+const artGeo = {
+  tube: new THREE.CylinderGeometry(0.04, 0.04, 0.3, 10),
+  cone: new THREE.ConeGeometry(0.05, 0.1, 10),
+  stick: new THREE.CylinderGeometry(0.006, 0.006, 0.26, 4),
+  rack: new THREE.BoxGeometry(0.2, 0.05, 0.3),
+  band: new THREE.TorusGeometry(0.24, 0.025, 6, 24),
+  cracker: new THREE.CylinderGeometry(0.06, 0.06, 0.24, 12),
+  crackerBand: new THREE.CylinderGeometry(0.063, 0.063, 0.035, 12),
+  crackerCap: new THREE.CylinderGeometry(0.058, 0.06, 0.02, 12),
+  wick: new THREE.CylinderGeometry(0.01, 0.01, 1, 5).translate(0, 0.5, 0),
+};
+const rocketMats = [0xe03a2e, 0xffc93a, 0x3d8bff].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.1 }));
+const artTipMat = new THREE.MeshStandardMaterial({ color: 0xf6efe0, roughness: 0.6 });
+const goldBandMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.35, metalness: 0.5, emissive: 0x6a4a00, emissiveIntensity: 0.2 });
+const rackMat = new THREE.MeshStandardMaterial({ color: 0x6e4628, roughness: 0.85 });
+const crackerPaperMat = new THREE.MeshStandardMaterial({ color: 0xe03a2e, roughness: 0.7, emissive: 0x5a0a04, emissiveIntensity: 0.6 });
+const crackerBandMat = new THREE.MeshStandardMaterial({ color: 0xffc93a, roughness: 0.5, emissive: 0x6a4a00, emissiveIntensity: 0.5 });
+const crackerCapMat = new THREE.MeshStandardMaterial({ color: 0xf6efe0, roughness: 0.8 });
+const wickMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 1 });
+/** A firecracker: a red paper stick, two yellow bands, a white cap and its wick (the paper material may be its own, to blink). */
+function buildCracker(paper: THREE.Material = crackerPaperMat): { stick: THREE.Group; wick: THREE.Mesh } {
+  const stick = new THREE.Group();
+  const body = new THREE.Mesh(artGeo.cracker, paper);
+  body.castShadow = true;
+  const b1 = new THREE.Mesh(artGeo.crackerBand, crackerBandMat); b1.position.y = 0.065;
+  const b2 = new THREE.Mesh(artGeo.crackerBand, crackerBandMat); b2.position.y = -0.065;
+  const cap = new THREE.Mesh(artGeo.crackerCap, crackerCapMat); cap.position.y = 0.13;
+  const wick = new THREE.Mesh(artGeo.wick, wickMat);
+  wick.position.y = 0.135;
+  wick.rotation.z = 0.35;
+  wick.scale.y = 0.14;
+  stick.add(body, b1, b2, cap, wick);
+  return { stick, wick };
+}
 const burlapMat = new THREE.MeshStandardMaterial({ color: 0xcfae74, roughness: 0.95 });
 const twineMat = new THREE.MeshStandardMaterial({ color: 0x8a6436, roughness: 0.9 });
 const millerCapMat = new THREE.MeshStandardMaterial({ color: 0xfffdf6, roughness: 0.8 });
@@ -1653,6 +1692,40 @@ function buildTank(info: TankInfo): TankView {
       hull.add(b);
     }
     view.hook = hook;
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'artificer') {
+    // a wooden rack of three rockets on the back deck, leaning back; a golden band round the turret
+    const rack = new THREE.Group();
+    const base = new THREE.Mesh(artGeo.rack, rackMat);
+    rack.add(base);
+    for (let i = 0; i < 3; i++) {
+      const r = new THREE.Group();
+      const tube = new THREE.Mesh(artGeo.tube, rocketMats[i]);
+      const cone = new THREE.Mesh(artGeo.cone, artTipMat);
+      cone.position.y = 0.2;
+      const st = new THREE.Mesh(artGeo.stick, rackMat);
+      st.position.set(0, -0.2, 0.045);
+      r.add(tube, cone, st);
+      r.position.set(0, 0.17, (i - 1) * 0.1);
+      r.rotation.z = 0.45;
+      rack.add(r);
+    }
+    rack.position.set(-0.3, 0.45, 0);
+    hull.add(rack);
+    const band = new THREE.Mesh(artGeo.band, goldBandMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.04;
+    turret.add(band);
+    // the lit firecracker it raises over its turret before a throw (FLAG_CHARGING)
+    const { stick, wick } = buildCracker();
+    stick.position.set(-0.05, 0.42, 0);
+    stick.scale.setScalar(1.3);
+    stick.visible = false;
+    stick.userData.wick = wick;
+    turret.add(stick);
+    rack.userData.held = stick;
+    view.rockets = rack;
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'mechanic') {
@@ -4685,6 +4758,7 @@ export class Renderer {
       if (v.sheet) this.tankSpectre(v, t, dt, visible);
       if (v.flourSack) this.tankMiller(v, t, dt, visible);
       if (v.hook) this.tankScrap(v, t, dt, visible);
+      if (v.rockets) this.tankArtificer(v, t, visible);
       if (v.wand) this.tankConjurer(v, t, dt, visible);
       if (v.bigSails) this.tankGrandMill(v, t, dt);
       v.root.position.set(t.x, 0, t.y);
@@ -4776,6 +4850,89 @@ export class Renderer {
     }
     this.headlights(list);
     this.watchLights(list);
+    this.syncCrackers(list);
+  }
+
+  // -------------------------------------------------------------- « L’Artificier » (iteration 71)
+
+  /** The Artificier raises its lit firecracker over the turret while it gets ready to throw (FLAG_CHARGING), sparks flying. */
+  private tankArtificer(v: TankView, t: RTank, visible: boolean) {
+    const held = v.rockets!.userData.held as THREE.Group;
+    const on = !!((t.fx ?? 0) & FLAG_CHARGING);
+    held.visible = on;
+    if (!on || !visible) return;
+    held.rotation.set(0.25 * Math.sin(this.time * 9), 0, 0.5 + 0.1 * Math.sin(this.time * 13));
+    held.updateMatrixWorld();
+    const tip = new THREE.Vector3(0, 1, 0).applyMatrix4((held.userData.wick as THREE.Mesh).matrixWorld);
+    for (let i = 0; i < 2; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.4;
+      this.glow.emit({ x: tip.x, y: tip.y, z: tip.z, vx: Math.cos(a) * sp, vy: 0.8 + Math.random() * 1.4, vz: Math.sin(a) * sp, life: 0.15 + Math.random() * 0.2, s0: 0.05, s1: 0.01, c0: 0xffffff, c1: Math.random() < 0.5 ? 0xffb43d : 0xff5a2a, grav: 5, drag: 1.5 });
+    }
+  }
+
+  /** The fuses of the firecrackers on the tanks' backs, as the events told them: tank id → [time it goes off, seconds it had]. */
+  private crackerFuse = new Map<number, [number, number]>();
+  private crackerViews = new Map<number, { stick: THREE.Group; wick: THREE.Mesh; paper: THREE.MeshStandardMaterial; ring: THREE.Mesh; pop: number }>();
+
+  /** A firecracker was stuck on, or handed over to, that tank with that many seconds of fuse (out of len). */
+  crackerLit(id: number, left: number, len = CRACKER_FUSE) {
+    this.crackerFuse.set(id, [this.time + left, len]);
+    const v = this.crackerViews.get(id);
+    if (v) v.pop = 1;
+  }
+
+  /** The firecrackers on the tanks' backs (FLAG_CRACKER): the wick burns down, the paper blinks once it hisses, a red ring at the tank's feet. */
+  private syncCrackers(list: RTank[]) {
+    const seen = new Set<number>();
+    for (const t of list) {
+      if (!t.alive || !((t.fx ?? 0) & FLAG_CRACKER)) continue;
+      const tv = this.tanks.get(t.id);
+      if (!tv) continue;
+      seen.add(t.id);
+      let v = this.crackerViews.get(t.id);
+      if (!v) {
+        const paper = crackerPaperMat.clone();
+        const { stick, wick } = buildCracker(paper);
+        stick.rotation.order = 'YXZ';
+        const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: CRACKER_COLOR, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2;
+        this.scene.add(stick, ring);
+        v = { stick, wick, paper, ring, pop: 1 };
+        this.crackerViews.set(t.id, v);
+      }
+      let f = this.crackerFuse.get(t.id);
+      if (!f) { f = [this.time + CRACKER_FUSE, CRACKER_FUSE]; this.crackerFuse.set(t.id, f); }
+      const left = Math.max(0, f[0] - this.time), u = Math.max(0, Math.min(1, left / f[1]));
+      const hot = left <= CRACKER_WARN;
+      const shown = tv.root.visible;
+      v.stick.visible = v.ring.visible = shown;
+      v.pop = Math.max(0, v.pop - 1 / 30);
+      const x = tv.root.position.x, z = tv.root.position.z;
+      v.stick.position.set(x, tv.root.position.y + 0.85 * tv.scale + v.pop * 0.25 + Math.sin(this.time * 4 + t.id) * 0.03, z);
+      v.stick.scale.setScalar(2.8 * (1 + v.pop * 0.5) * (hot ? 1 + 0.08 * Math.sin(this.time * 30) : 1));
+      v.stick.rotation.set(1.05 + 0.15 * Math.sin(this.time * 5), this.time * 1.4 + t.id, 0);
+      v.wick.scale.y = 0.03 + 0.15 * u;
+      v.paper.emissiveIntensity = hot ? 0.6 + 1.4 * (Math.sin(this.time * (10 + (1 - left / CRACKER_WARN) * 22)) > 0 ? 1 : 0) : 0.6;
+      v.ring.position.set(x, 0.035, z);
+      v.ring.scale.setScalar(0.75 * tv.scale * (1 + 0.1 * Math.sin(this.time * (hot ? 14 : 5))));
+      (v.ring.material as THREE.MeshBasicMaterial).opacity = hot ? 0.75 : 0.4;
+      if (!shown) continue;
+      v.stick.updateMatrixWorld();
+      const tip = new THREE.Vector3(0, 1, 0).applyMatrix4(v.wick.matrixWorld);
+      const n = hot ? 3 : Math.random() < 0.6 ? 1 : 0;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * (hot ? 2.2 : 1.2);
+        this.glow.emit({ x: tip.x, y: tip.y, z: tip.z, vx: Math.cos(a) * sp, vy: 0.8 + Math.random() * 1.5, vz: Math.sin(a) * sp, life: 0.18 + Math.random() * 0.2, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: Math.random() < 0.5 ? 0xffb43d : 0xff5a2a, grav: 5, drag: 1.5 });
+      }
+    }
+    for (const [id, v] of this.crackerViews) {
+      if (seen.has(id)) continue;
+      this.scene.remove(v.stick, v.ring);
+      v.paper.dispose();
+      (v.ring.material as THREE.Material).dispose();
+      this.crackerViews.delete(id);
+      this.crackerFuse.delete(id);
+    }
   }
 
   /**
@@ -5739,6 +5896,22 @@ export class Renderer {
   }
 
   /** Burst of colour when a crate is picked up (or a shield breaks). */
+  /** « L’Artificier » (iteration 71) is destroyed: its three rockets shoot up and burst into stars of red, gold and blue. */
+  fireworks(x: number, y: number) {
+    const cols = [0xff4b3a, 0xffc93a, 0x5aa8ff];
+    for (let k = 0; k < 3; k++) {
+      const bx = x + (k - 1) * 0.9 + (Math.random() - 0.5) * 0.4, bz = y + (Math.random() - 0.5) * 0.8, by = 3.2 + Math.random() * 0.9;
+      // the trail of the rocket going up
+      for (let i = 0; i < 8; i++) this.glow.emit({ x: x + ((bx - x) * i) / 8, y: 0.6 + ((by - 0.6) * i) / 8, z: y + ((bz - y) * i) / 8, vy: 0.2, life: 0.15 + i * 0.045, s0: 0.05, s1: 0.01, c0: 0xffffff, c1: 0xffd080, drag: 1 });
+      setTimeout(() => {
+        for (let i = 0; i < 34; i++) {
+          const a = Math.random() * Math.PI * 2, e = Math.acos(2 * Math.random() - 1), sp = 2.2 + Math.random() * 0.6;
+          this.glow.emit({ x: bx, y: by, z: bz, vx: Math.cos(a) * Math.sin(e) * sp, vy: Math.cos(e) * sp, vz: Math.sin(a) * Math.sin(e) * sp, life: 0.7 + Math.random() * 0.4, s0: 0.12, s1: 0.02, c0: 0xffffff, c1: cols[k], drag: 2.2, grav: 1.5 });
+        }
+      }, 380 + k * 230);
+    }
+  }
+
   bonusBurst(x: number, y: number, color: number, big = false) {
     for (let i = 0; i < (big ? 36 : 26); i++) {
       const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 2.5;
@@ -5883,7 +6056,7 @@ export class Renderer {
 
   // ---------------------------------------------------------------- « Le Mortier » (iteration 34)
 
-  private lobs = new Map<number, { ball: THREE.Mesh; shadow: THREE.Mesh; ring: THREE.Mesh; core: THREE.Mesh; puffT: number }>();
+  private lobs = new Map<number, { ball: THREE.Object3D; shadow: THREE.Mesh; ring: THREE.Mesh; core: THREE.Mesh; puffT: number; k: number }>();
 
   /**
    * The cannonballs in the air: each flies in a high arc toward its target, its shadow growing on the floor, while a
@@ -5895,19 +6068,20 @@ export class Renderer {
       seen.add(l.id);
       let v = this.lobs.get(l.id);
       if (!v) {
-        const ball = new THREE.Mesh(mortarGeo.flight, cannonballMat);
-        ball.castShadow = true;
+        let ball: THREE.Object3D;
+        if (l.k === 1) { ball = buildCracker().stick; ball.scale.setScalar(2.4); } // « L’Artificier » (iteration 71): a lit firecracker tumbling through the air
+        else { ball = new THREE.Mesh(mortarGeo.flight, cannonballMat); ball.castShadow = true; }
         const shadow = new THREE.Mesh(geo.disc, lobShadowMat.clone());
         shadow.rotation.x = -Math.PI / 2;
-        const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: 0xff3a24, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+        const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: l.k === 1 ? 0xffb43d : 0xff3a24, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(l.x1, 0.045, l.y1);
         const core = new THREE.Mesh(geo.disc, new THREE.MeshBasicMaterial({ color: 0xff5a30, transparent: true, opacity: 0, depthWrite: false }));
         core.rotation.x = -Math.PI / 2;
         core.position.set(l.x1, 0.04, l.y1);
-        core.scale.setScalar(MORTAR_BLAST);
+        core.scale.setScalar(l.k === 1 ? CRACKER_STICK : MORTAR_BLAST);
         this.scene.add(ball, shadow, ring, core);
-        v = { ball, shadow, ring, core, puffT: 0 };
+        v = { ball, shadow, ring, core, puffT: 0, k: l.k ?? 0 };
         this.lobs.set(l.id, v);
       }
       const u = Math.min(1, Math.max(0, l.t / l.dur));
@@ -5917,17 +6091,21 @@ export class Renderer {
       const h = 0.62 * (1 - u) + 4 * peak * u * (1 - u) + 0.17 * u;
       v.ball.position.set(x, h, z);
       v.ball.rotation.x += 0.15;
+      if (v.k === 1) v.ball.rotation.z += 0.21;
+      v.ring.position.set(l.x1, 0.045, l.y1); // a firecracker's spot drifts after its foe
+      v.core.position.set(l.x1, 0.04, l.y1);
       v.shadow.position.set(x, 0.03, z);
       v.shadow.scale.setScalar(0.12 + 0.1 * (1 - h / (peak + 0.6)));
       (v.shadow.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.25 * u;
       // the ring closes in on the blast's edge, flickering faster and faster
       const flick = 0.5 + 0.5 * Math.sin(this.time * (8 + u * 36));
-      v.ring.scale.setScalar(MORTAR_BLAST * (1 + (1 - u) * 0.9));
+      v.ring.scale.setScalar((v.k === 1 ? CRACKER_STICK : MORTAR_BLAST) * (1 + (1 - u) * 0.9));
       (v.ring.material as THREE.MeshBasicMaterial).opacity = (0.35 + 0.55 * u) * (0.65 + 0.35 * flick);
       (v.core.material as THREE.MeshBasicMaterial).opacity = 0.06 + 0.2 * u * u;
       // a thin trail of smoke behind the ball
       v.puffT -= 1 / 60;
-      if (v.puffT <= 0 && u < 0.97) {
+      if (v.k === 1 && u < 0.97) this.glow.emit({ x, y: h, z, vx: (Math.random() - 0.5) * 0.8, vy: 0.3, vz: (Math.random() - 0.5) * 0.8, life: 0.3, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: 0xffb43d, grav: 3, drag: 1.5 });
+      else if (v.puffT <= 0 && u < 0.97) {
         v.puffT = 0.05;
         this.smoke.emit({ x, y: h, z, vy: 0.1, life: 0.5, s0: 0.06, s1: 0.16, c0: 0x9a8f80, c1: 0xd8d0c4, drag: 2 });
       }

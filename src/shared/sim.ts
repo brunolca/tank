@@ -1,6 +1,6 @@
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
-  FAN_SPREAD, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
+  FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
   TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
@@ -18,6 +18,7 @@ import { BALL_BLAST, BALL_BOUNCE, BALL_CAMBER, BALL_SLOPE, BALL_DRAG, BALL_ICE_D
 import { angDiff, beltStep, floorSpeed, glideStep, onIce, onQuick, onSand, onSnow, bulletBlocked, castRicochet, castWindy, bumperHit, kickOff, mirrorHit, mirrorTurn, moveCircle, resolveCircle, rotateToward, segCircle, tileAt, warpTarget } from './physics';
 import type { GameEvent, Input, NetBonus, NetBullet, NetMine, NetTank, TankInfo } from './protocol';
 import { SCRAP_CARRY, SCRAP_DROP, SCRAP_FALL, SCRAP_GRAB, SCRAP_LOOK, SCRAP_REST, SCRAP_STEPS, type CraneState } from './ferraille';
+import { ART_EVERY, ART_FIRST, ART_HOME, ART_FLIGHT, ART_FLIGHT_PER, ART_LEAD, ART_MAX, ART_MIN, ART_WARN, CRACKER_BLAST, CRACKER_COOL, CRACKER_FLOOR, CRACKER_FLOOR_BLAST, CRACKER_FUSE, CRACKER_STICK, CRACKER_TOUCH, CRACKER_WARN, type ArtState, type CrackerState } from './artificier';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
@@ -73,6 +74,8 @@ export interface Tank {
   conj?: ConjureState; // « L’Illusionniste » (iteration 58)
   flour?: FlourState; // « Le Meunier » (iteration 64)
   crane?: CraneState; // « Le Ferrailleur » (iteration 68)
+  art?: ArtState; // « L’Artificier » (iteration 71)
+  cracker?: CrackerState; // a lit firecracker of the Artificier on this tank's back (iteration 71)
   rescue?: number; // « La relève » (iteration 66): a player's wreck waiting for help, seconds of work done on it
   helped?: boolean; // a teammate stands by that wreck right now
   rescued?: boolean; // put back on its tracks once this mission already (no second time)
@@ -166,6 +169,8 @@ export interface Lob {
   y1: number;
   t: number;
   dur: number;
+  cracker?: boolean; // « L’Artificier » (iteration 71): a lit firecracker, not a cannonball (it sticks on the tank it lands on)
+  foe?: number; // the tank a firecracker was thrown at: its landing spot drifts after it (ART_HOME)
 }
 
 /** The Aimant: whether its field is on, seconds left in that phase, and the shells it caught. */
@@ -547,6 +552,7 @@ export class Game {
     if (kind === 'watcher') t.watch = { dir: Math.random() < 0.5 ? 1 : -1, flipT: WATCH_FLIP[0] + Math.random() * (WATCH_FLIP[1] - WATCH_FLIP[0]), foe: 0, lock: 0, lost: 0 };
     if (kind === 'mechanic') t.fix = { wreck: 0, t: 0, look: 0.5 };
     if (kind === 'scrap') t.crane = { mine: 0, held: 0, t: 0, look: SCRAP_LOOK };
+    if (kind === 'artificer') t.art = { t: ART_FIRST + Math.random() * 1.2, warn: 0, x, y };
     if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
     if (kind === 'conjurer') t.conj = { t: CONJ_FIRST + Math.random(), warn: 0, lx: x, ly: y };
     if (kind === 'magus') t.conj = { t: MAGUS_FIRST + Math.random(), warn: 0, lx: x, ly: y }; // « Le Grand Illusionniste » (iteration 60)
@@ -659,6 +665,11 @@ export class Game {
       if (t.mag) this.updateMagnet(t);
       if (t.mortar) this.updateMortar(t);
       if (t.flour) this.updateMiller(t);
+      if (t.art && this.updateArtificer(t)) { // « L’Artificier » (iteration 71): the lit firecracker raised, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
       if (t.hop && this.updateHop(t)) continue; // crouching on its springs, or just leapt (iteration 41)
       t.slid = false;
       if (t.watch) { // « Le Veilleur » (iteration 47): its beam does all its thinking, it never drives
@@ -687,6 +698,11 @@ export class Game {
         this.rideBelt(t);
         continue;
       }
+      if (t.cracker && t.ai && this.crackerChase(t)) { // « L’Artificier » (iteration 71): a firecracker on its back, a tank right there
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
       if (t.ai) {
         this.updateAI(t);
         if (this.ice && !t.slid) this.driveTank(t, 0, 0, DT); // nobody at the wheel: it slides on (iteration 21)
@@ -709,6 +725,7 @@ export class Game {
     if (this.lampOut.size) this.stepLamps(DT);
     this.stepMines(DT);
     if (this.lobs.length) this.stepLobs(DT);
+    this.stepCrackers(DT);
     if (this.sacks.length || this.clouds.length) this.stepFlour(DT);
     if (this.storm || this.bolts.length || this.flash > 0) this.stepStorm(DT);
     if (this.bonusOn) this.stepBonuses(DT);
@@ -2523,8 +2540,161 @@ export class Game {
     if (w.mortar) w.mortar.warn = 0;
     if (w.fix) { w.fix.wreck = 0; w.fix.t = 0; w.fix.look = 1; }
     if (w.crane) { w.crane.mine = 0; w.crane.held = 0; w.crane.t = 0; w.crane.look = 1; }
+    if (w.art) { w.art.warn = 0; w.art.t = 1.5; }
     this.events.push(['fixed', r2(w.x), r2(w.y), w.id, by.id]);
     this.onRevive?.(w, by);
+  }
+
+  // -------------------------------------------------------------- « L’Artificier » (iteration 71)
+
+  /**
+   * Every few seconds the Artificier picks a foe it can make out, ART_MIN to ART_MAX away (walls or not) with no
+   * firecracker on its back yet, raises a lit firecracker for ART_WARN seconds (no driving), then tosses it where that
+   * foe is heading. Only one of its firecrackers at a time, in the air or on a back. True while it holds still.
+   */
+  updateArtificer(t: Tank): boolean {
+    const st = t.art!;
+    if (st.warn > 0) {
+      st.warn -= DT;
+      t.turret = rotateToward(t.turret, Math.atan2(st.y - t.y, st.x - t.x), 6 * DT);
+      if (st.warn <= 0) this.toss(t, st.x, st.y, st.foe);
+      return true;
+    }
+    st.t -= DT;
+    if (st.t > 0) return false;
+    st.t = 0.4; // nobody to aim at right now: look again shortly
+    if (this.lobs.some((l) => l.cracker && l.owner === t.id) || this.tanks.some((o) => o.alive && o.cracker?.by === t.id)) return false;
+    const spot = this.artSpot(t);
+    if (!spot) return false;
+    st.x = spot.x; st.y = spot.y; st.foe = spot.foe;
+    st.warn = ART_WARN;
+    st.t = ART_EVERY[0] + Math.random() * (ART_EVERY[1] - ART_EVERY[0]);
+    if (t.ai) { t.ai.path = []; t.ai.dodgeT = 0; }
+    return true;
+  }
+
+  /** Where the Artificier would toss its next firecracker (undefined: nobody in range, or only next to its friends). */
+  artSpot(t: Tank): (Pt & { foe: number }) | undefined {
+    const foes = this.tanks.filter((o) => {
+      if (!o.alive || o.team === t.team || under(o) || o.cracker || !this.canSee(t, o)) return false;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      return d >= ART_MIN && d <= ART_MAX;
+    });
+    if (!foes.length) return undefined;
+    const f = foes[Math.floor(Math.random() * foes.length)];
+    for (let tries = 0; tries < 6; tries++) {
+      const lead = tries < 3 && Math.random() < 0.6 ? ART_LEAD * Math.random() : 0;
+      const x = r2(Math.max(0.6, Math.min(W - 0.6, f.x + Math.cos(f.body) * lead)));
+      const y = r2(Math.max(0.6, Math.min(H - 0.6, f.y + Math.sin(f.body) * lead)));
+      if (this.tanks.some((o) => o.alive && o.team === t.team && Math.hypot(o.x - x, o.y - y) < CRACKER_STICK + 0.6)) continue;
+      return { x, y, foe: f.id };
+    }
+    return undefined;
+  }
+
+  /** The Artificier tosses a lit firecracker from its turret to (x, y). */
+  toss(t: Tank, x: number, y: number, foe?: number): Lob {
+    const d = Math.hypot(x - t.x, y - t.y);
+    const dur = r2(ART_FLIGHT + ART_FLIGHT_PER * d);
+    const lb: Lob = { id: this.nextId++, owner: t.id, team: t.team, x0: r2(t.x), y0: r2(t.y), x1: x, y1: y, t: 0, dur, cracker: true, foe };
+    this.lobs.push(lb);
+    t.turret = Math.atan2(y - t.y, x - t.x);
+    t.reveal = NIGHT_REVEAL; // the fizz of the wick gives it away at night
+    this.events.push(['toss', lb.x0, lb.y0, x, y, dur, t.id]);
+    return lb;
+  }
+
+  /**
+   * A firecracker comes down: on the back of the tank right under it (the nearest one), fuse burning; or, nobody
+   * there, on the floor, where it goes off a moment later like a small mine of the Artificier.
+   */
+  crackerLand(lb: Lob) {
+    const { x1: x, y1: y } = lb;
+    let best: Tank | undefined, bd = Infinity;
+    for (const o of this.tanks) {
+      if (!o.alive || under(o) || o.id === lb.owner || o.cracker || this.inTunnel(o)) continue;
+      const d = Math.hypot(o.x - x, o.y - y);
+      if (d < CRACKER_STICK + (o.r - TANK_R) && d < bd) { bd = d; best = o; }
+    }
+    if (best) { this.stickCracker(best, lb.owner); return; }
+    this.mines.push({ id: this.nextId++, owner: lb.owner, team: lb.team, x, y, t: 0, fuse: CRACKER_FLOOR, dead: false, blast: CRACKER_FLOOR_BLAST });
+    this.events.push(['cracker', x, y, 0, 8, lb.owner, 0]);
+  }
+
+  /** A lit firecracker of the Artificier `by` sticks on tank t's back. */
+  stickCracker(t: Tank, by: number, fuse = CRACKER_FUSE) {
+    t.cracker = { fuse, len: fuse, cool: CRACKER_COOL, by, last: 0, warned: false };
+    this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 0, by, Math.round(fuse * 10)]);
+    if (t.ai) { t.ai.goal = undefined; t.ai.path = []; t.ai.pathT = 0; }
+  }
+
+  /** The firecrackers on the tanks' backs: the fuses burn, a touch hands one over, a fuse burnt out goes off. */
+  stepCrackers(dt: number) {
+    for (const t of this.tanks) {
+      const c = t.cracker;
+      if (!c) continue;
+      if (!t.alive) { t.cracker = undefined; continue; }
+      c.fuse -= dt;
+      c.cool -= dt;
+      if (!c.warned && c.fuse <= CRACKER_WARN) {
+        c.warned = true;
+        this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 3, 0, Math.round(c.fuse * 10)]);
+      }
+      if (c.fuse <= 0) { this.crackerBang(t); continue; }
+      if (c.cool > 0 || under(t)) continue;
+      for (const o of this.tanks) {
+        if (o === t || !o.alive || o.cracker || under(o) || Math.hypot(o.x - t.x, o.y - t.y) > t.r + o.r + CRACKER_TOUCH) continue;
+        // handed over: the fuse burns on, on the other one's back
+        o.cracker = { fuse: c.fuse, len: c.len, cool: CRACKER_COOL, by: c.by, last: t.id, warned: c.warned };
+        t.cracker = undefined;
+        this.events.push(['cracker', r2(o.x), r2(o.y), o.id, 1, t.id, Math.round(c.fuse * 10)]);
+        for (const k of [t, o]) if (k.ai) { k.ai.goal = undefined; k.ai.path = []; k.ai.pathT = 0; }
+        break;
+      }
+    }
+  }
+
+  /** The fuse is out: the firecracker goes off on its carrier's back, and on whoever stands right beside it. */
+  crackerBang(t: Tank) {
+    const c = t.cracker!;
+    t.cracker = undefined;
+    if (t.ai) { t.ai.goal = undefined; t.ai.path = []; t.ai.pathT = 0; }
+    const x = t.x, y = t.y;
+    // the blast is whoever handed it over last (if not the carrier's own friend), else the Artificier's
+    const lastTank = c.last ? this.tankById(c.last) : undefined;
+    const credit = lastTank && lastTank.team !== t.team ? lastTank : this.tankById(c.by);
+    this.events.push(['cracker', r2(x), r2(y), t.id, 6, credit?.id ?? 0, 0]);
+    this.killTank(t, credit, KO_PETARD);
+    for (const o of this.tanks) {
+      if (o === t || !o.alive || this.inTunnel(o) || Math.hypot(o.x - x, o.y - y) > CRACKER_BLAST + o.r * 0.4) continue;
+      this.killTank(o, credit, KO_PETARD);
+    }
+    for (const m of this.mines) if (!m.dead && Math.hypot(m.x - x, m.y - y) < CRACKER_BLAST && (m.fuse < 0 || m.fuse > 0.12)) m.fuse = 0.12;
+    if (this.clouds.length) this.blowFlour(x, y, CRACKER_BLAST);
+  }
+
+  /**
+   * An AI tank with a firecracker on its back goes and bumps into the nearest foe (an enemy into a hero, a teammate
+   * into an enemy). True when that foe is right there and it charges straight in (no other driving).
+   */
+  crackerChase(t: Tank): boolean {
+    const ai = t.ai!;
+    let best: Tank | undefined, bd = Infinity;
+    for (const o of this.tanks) {
+      if (o === t || !o.alive || o.team === t.team || under(o) || o.cracker || this.inTunnel(o)) continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d < bd) { bd = d; best = o; }
+    }
+    if (!best) return false;
+    if (bd < 2.4 && t.spec.speed > 0 && this.lineClear(t.x, t.y, best.x, best.y)) {
+      const a = Math.atan2(best.y - t.y, best.x - t.x);
+      t.turret = rotateToward(t.turret, a, t.spec.turretSpeed * DT);
+      this.driveTank(t, Math.cos(a), Math.sin(a), DT);
+      return true;
+    }
+    const cell = Math.floor(best.y) * W + Math.floor(best.x);
+    if (ai.goal !== cell) { ai.goal = cell; ai.path = []; ai.pathT = 0; }
+    return false;
   }
 
   // -------------------------------------------------------------- « Le Ferrailleur » (iteration 68)
@@ -2853,7 +3023,14 @@ export class Game {
   stepLobs(dt: number) {
     for (const lb of this.lobs) {
       lb.t += dt;
-      if (lb.t >= lb.dur) this.land(lb);
+      if (lb.foe) { // « L’Artificier » (iteration 71): the firecracker's landing spot drifts after its foe
+        const f = this.tankById(lb.foe);
+        if (f && f.alive && !under(f)) {
+          const dx = f.x - lb.x1, dy = f.y - lb.y1, d = Math.hypot(dx, dy), k = Math.min(d, ART_HOME * dt);
+          if (d > 0.01) { lb.x1 = r2(lb.x1 + (dx / d) * k); lb.y1 = r2(lb.y1 + (dy / d) * k); }
+        }
+      }
+      if (lb.t >= lb.dur) { if (lb.cracker) this.crackerLand(lb); else this.land(lb); }
     }
     this.lobs = this.lobs.filter((lb) => lb.t < lb.dur);
   }
@@ -2937,7 +3114,7 @@ export class Game {
   /** Cannonballs in the air for the snapshot: [id, x0, y0, x1, y1, seconds in the air, flight time]. */
   netLobs(): number[][] | undefined {
     if (!this.lobs.length) return undefined;
-    return this.lobs.map((lb) => [lb.id, lb.x0, lb.y0, lb.x1, lb.y1, r2(lb.t), lb.dur]);
+    return this.lobs.map((lb) => (lb.cracker ? [lb.id, lb.x0, lb.y0, lb.x1, lb.y1, r2(lb.t), lb.dur, 1] : [lb.id, lb.x0, lb.y0, lb.x1, lb.y1, r2(lb.t), lb.dur])); // 8th (iteration 71): 1 for a firecracker of the Artificier
   }
 
   // -------------------------------------------------------------- « Le Meunier » (iteration 64)
@@ -3899,6 +4076,7 @@ export class Game {
     this.events.push(['ko', t.id, killer?.id ?? 0, cause, n]);
     if (t.loot && this.bonusOn) this.dropLoot(t, t.loot);
     if (t.crane) this.scrapFall(t, killer);
+    if (t.cracker) { this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 7, 0, 0]); t.cracker = undefined; } // « L’Artificier »: gone with its carrier
     if (this.hunt && t.kind === 'player') this.huntDrop(t);
     if (this.paint && t.kind === 'player' && killer && killer !== t) { this.paintDisc(t.x, t.y, PAINT_BURST, killer.id); this.events.push(['splat', r2(t.x), r2(t.y), killer.id, 2]); } // bursts into the colour of who did it
     this.onKill?.(t, killer);
@@ -4060,7 +4238,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
   /**
@@ -4424,8 +4602,18 @@ export class Game {
       const d = Math.hypot(dx, dy);
       if (d < BOLT_R + t.r + 0.45) { threat = true; ax += dx / (d + 0.01) * 2; ay += dy / (d + 0.01) * 2; }
     }
+    // « L’Artificier » (iteration 71): keep away from a foe with a firecracker on its back (and from anyone whose fuse is nearly out)
+    if (!t.cracker) {
+      for (const o of this.tanks) {
+        if (o === t || !o.alive || !o.cracker || (o.team === t.team && o.cracker.fuse > CRACKER_WARN + 0.5)) continue;
+        const dx = t.x - o.x, dy = t.y - o.y;
+        const d = Math.hypot(dx, dy);
+        if (d < t.r + o.r + 1.1) { threat = true; ax += dx / (d + 0.01) * 2; ay += dy / (d + 0.01) * 2; }
+      }
+    }
     // a cannonball of the Mortier is coming down: everyone sees its ring on the floor and clears it (iteration 34)
     for (const lb of this.lobs) {
+      if (lb.cracker) continue; // « L’Artificier »: a firecracker follows its foe anyway (the AI hands it over instead)
       const dx = t.x - lb.x1, dy = t.y - lb.y1;
       const d = Math.hypot(dx, dy);
       if (d < MORTAR_BLAST + t.r + 0.5) { threat = true; ax += dx / (d + 0.01) * 2; ay += dy / (d + 0.01) * 2; }

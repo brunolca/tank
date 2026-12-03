@@ -22,9 +22,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         O « Les champignons » (iteration 69): a pinball bumper (a capital O); it stops tanks like a wall, and throws back the
 //           shells that touch its round body, faster, without using up a bounce (the first three kicks of a shell)
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer',
 };
 
 export interface LevelDef {
@@ -662,6 +662,31 @@ export const EXTRA_LEVELS: Record<number, LevelDef> = {
       '.....o..........T..a..',
       '..........##..........',
       '..........##..........',
+      '......................',
+    ],
+  },
+  // iteration 71: « L’Artificier ». A fairground square on the eve of the fireworks: crates of rockets (cork) in rows, a
+  // bandstand in the middle, and two Artificiers who toss lit firecrackers over the walls. A firecracker on your back?
+  // Charge into an enemy to hand it over… the escorts are right there for that
+  87: {
+    name: 'Le bouquet final',
+    map: [
+      '......................',
+      '..1........o.......y..',
+      '...........o..........',
+      '..2...##.......##..Q..',
+      '......#.........#.....',
+      '..........oo..........',
+      '.....o...#..#...o..a..',
+      '.....o..........o.....',
+      '........#.HH.#........',
+      '.....o..........o..p..',
+      '.....o...#..#...o.....',
+      '..........oo.......Q..',
+      '......#.........#.....',
+      '......##.......##..a..',
+      '...........o..........',
+      '...........o.......b..',
       '......................',
     ],
   },
@@ -2225,6 +2250,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 84 && enemies.length >= 3) {
       const rs = rng(mission * 7919 + 127);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'violet') && rs() < 0.14) { e.kind = 'scrap'; break; }
+    }
+    // the Artificier (iteration 71) tosses firecrackers from the 88th: one more stream, at most one of them, in place of a plain tank
+    if (opt.seed === undefined && mission > 87 && enemies.length >= 3) {
+      const ra = rng(mission * 8209 + 131);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'green') && ra() < 0.14) { e.kind = 'artificer'; break; }
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {

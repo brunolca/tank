@@ -19,7 +19,7 @@ import { HUNT_CRATES, HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, huntAre
 import { BALL_IDLE, BALL_PITCH_COUNT, BALL_R, BALL_ROUND, GOAL_BOTTOM, GOAL_TOP, KICKOFF, ballArena, goalAt, newBall } from '../src/shared/ballon';
 import { PAINT_BURST, PAINT_RESPAWN, PAINT_ROUND, decodePaint, encodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct } from '../src/shared/peinture';
 import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petardArena } from '../src/shared/petard';
-import { KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
+import { FLAG_CRACKER, KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
 import { MILL_SPIN, sailHit } from '../src/shared/moulin';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, isSolidBullet } from '../src/shared/constants';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
@@ -5338,4 +5338,122 @@ console.log('total', Date.now() - t0, 'ms');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!hits) fail('aucun éclair capté pendant les parties');
   if (process.exitCode !== 1) console.log(`Paratonnerres OK (${wins} partie(s) gagnée(s) par l’IA, ${hits} éclair(s) capté(s), ${gen} mission(s) générée(s) à paratonnerres, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « L’Artificier » (iteration 71): it tosses a lit firecracker onto a foe it sees; landed on a tank, it sticks on its back
+// (flag in the snapshot); a bump hands it over to another tank; when the fuse is out it destroys its carrier and whoever
+// stands beside it, credited to whoever handed it over last; missed, it lies on the floor and goes off like a small mine;
+// one firecracker at a time; mission 87 has two Artificiers, the generated ones from the 88th, never the daily challenge
+// nor the mole; the workshop knows it; the AI clears its mission and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('ARTIFICIER:', m); process.exitCode = 1; };
+  const open = () => new Array(W * H).fill(Tile.Empty);
+  {
+    // it throws, the firecracker sticks on the player standing still
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const a = g.addTank('artificer', 99, 12.5, 8.5, 0);
+    a.fireCd = 99; a.spec = { ...a.spec, maxBullets: 0, speed: 0 };
+    a.art!.t = 0.1;
+    g.frozen = false;
+    let tossed = false, stuck = false;
+    for (let i = 0; i < 30 * 4 && !stuck; i++) {
+      p.buffs.invuln = 0;
+      g.step(new Map());
+      for (const e of g.events) { if (e[0] === 'toss') tossed = true; if (e[0] === 'cracker' && e[4] === 0 && e[3] === p.id) stuck = true; }
+      g.events = [];
+    }
+    if (!tossed) fail('l’Artificier ne lance jamais de pétard');
+    if (!stuck || !p.cracker) fail('le pétard ne se colle pas sur le joueur immobile');
+    if (!((g.netTanks().find((t) => t[0] === p.id)![5] as number) & FLAG_CRACKER)) fail('le drapeau « pétard sur le dos » manque à l’instantané');
+    // one at a time: no second throw while it burns on the player's back
+    let again = false;
+    for (let i = 0; i < 30 * 3; i++) { g.step(new Map()); if (g.events.some((e) => e[0] === 'toss')) again = true; g.events = []; if (!p.cracker) break; }
+    if (again) fail('un deuxième pétard part alors que le premier brûle encore');
+    // the fuse burns out: the player goes, and the friend at its side too
+    const g2 = new Game(open());
+    const p2 = g2.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const mate = g2.addTank('player', 0, 6.4, 9.2, 0x3dff7b, 'p2', 'Q');
+    const a2 = g2.addTank('artificer', 99, 18.5, 2.5, 0);
+    a2.ai = undefined; a2.art!.t = 99;
+    g2.frozen = false;
+    g2.stickCracker(p2, a2.id, 0.5);
+    let banged = false;
+    for (let i = 0; i < 30; i++) { g2.step(new Map()); if (g2.events.some((e) => e[0] === 'cracker' && e[4] === 6)) banged = true; g2.events = []; }
+    if (!banged || p2.alive) fail('le pétard n’éclate pas sur son porteur');
+    if (mate.alive) fail('le pétard épargne le voisin collé au porteur');
+    if (!a2.alive) fail('le pétard a soufflé l’Artificier, loin de là');
+    // a bump hands it over: the enemy gets it, and the bang is credited to the player
+    const g3 = new Game(open());
+    const p3 = g3.addTank('player', 0, 8.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const foe = g3.addTank('ash', 99, 9.25, 8.5, 0);
+    foe.ai = undefined;
+    const a3 = g3.addTank('artificer', 99, 18.5, 2.5, 0);
+    a3.ai = undefined; a3.art!.t = 99;
+    g3.frozen = false;
+    g3.stickCracker(p3, a3.id, 1.5);
+    p3.cracker!.cool = 0;
+    const kills: number[] = [];
+    g3.onKill = (t, k) => { if (k === p3) kills.push(t.id); };
+    let passed = false;
+    for (let i = 0; i < 30 * 2.5; i++) {
+      g3.step(new Map());
+      if (g3.events.some((e) => e[0] === 'cracker' && e[4] === 1 && e[3] === foe.id && e[5] === p3.id)) { passed = true; p3.x = 3.5; p3.y = 3.5; }
+      g3.events = [];
+    }
+    if (!passed) fail('le contact ne refile pas le pétard');
+    if (p3.cracker) fail('le pétard reste aussi sur le dos de celui qui l’a refilé');
+    if (foe.alive) fail('le pétard refilé n’éclate pas sur l’ennemi');
+    if (!kills.includes(foe.id)) fail('le pétard refilé n’est pas compté au joueur');
+    if (!p3.alive) fail('le joueur saute avec le pétard qu’il a refilé');
+    // missed: it lies on the floor and goes off a moment later
+    const g4 = new Game(open());
+    const p4 = g4.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    const a4 = g4.addTank('artificer', 99, 18.5, 14.5, 0);
+    a4.ai = undefined; a4.art!.t = 99;
+    g4.frozen = false;
+    g4.toss(a4, 12.5, 8.5);
+    let floor = false, boom = false;
+    for (let i = 0; i < 30 * 4; i++) { g4.step(new Map()); for (const e of g4.events) { if (e[0] === 'cracker' && e[4] === 8) floor = true; if (e[0] === 'mboom') boom = true; } g4.events = []; }
+    if (!floor) fail('le pétard manqué ne tombe pas sur la table');
+    if (!boom) fail('le pétard tombé sur la table n’éclate pas');
+    if (!p4.alive) fail('le pétard tombé loin du joueur l’a soufflé');
+    if (killXp('artificer') !== 2) fail('galons de l’Artificier');
+  }
+  // where it shows up
+  for (let mission = 1; mission <= 86; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'artificer')) fail(`Artificier avant la 87ᵉ mission (${mission})`);
+  if (getMission(87).enemies.filter((e) => e.kind === 'artificer').length !== 2) fail('le bouquet final n’a pas ses deux Artificiers');
+  let gen = 0;
+  for (let mission = 88; mission <= 260; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'artificer')) gen++;
+  if (gen < 5) fail(`trop peu d’Artificiers dans les missions générées (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'artificer')) fail(`Artificier dans le défi du jour ${day}`);
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'artificer')) fail('Artificier dans la taupe');
+  const am = { name: 'Fête', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 15) + 'Q' + am.map[8].slice(16);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][15] !== 'Q') fail('l’Artificier se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse l’Artificier (${why})`); }
+  // its mission: AI duos clear it, firecrackers stick and change hands, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, sticks = 0, passes = 0, worst = 0;
+  for (let run = 0; run < 16 && (cleared < 2 || !sticks); run++) {
+    const l = getMission(87);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      for (const ev of s2.events) if (ev[0] === 'cracker') { if (ev[4] === 0) sticks++; if (ev[4] === 1) passes++; }
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (cleared === 0) fail('l’IA ne vient jamais à bout du bouquet final');
+  if (!sticks) fail('aucun pétard collé pendant les parties');
+  if (process.exitCode !== 1) console.log(`Artificier OK (${cleared} partie(s) gagnée(s) par l’IA, ${sticks} pétard(s) collé(s), ${passes} refilé(s), ${gen} mission(s) générée(s) avec un Artificier, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

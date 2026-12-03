@@ -88,6 +88,8 @@ export type GameEvent =
   | ['land', number, number, number] // x y tankId: it lands and bursts there (radius MORTAR_BLAST)
   | ['hop', number, number, number, number, number, number] // x0 y0 x1 y1 flightSeconds tankId: « La Sauterelle » (iteration 41) leaps (older tabs ignore it)
   | ['hopLand', number, number, number] // x y tankId: it lands there
+  | ['toss', number, number, number, number, number, number] // x0 y0 x1 y1 flightSeconds tankId: « L’Artificier » (iteration 71) tosses a lit firecracker (older tabs ignore it, and see a cannonball that never lands)
+  | ['cracker', number, number, number, number, number, number] // x y tankId what otherId fuseTenths: 0 it sticks on that tank's back (otherId: the Artificier), 1 handed over by a bump (otherId: from), 3 the fuse is nearly out, 6 it goes off on that tank (otherId: whose blast it is), 7 gone with its carrier, 8 missed, it lies on the floor (tankId 0) (older tabs ignore it)
   | ['crane', number, number, number, number, number] // x y scrapId what otherId: « Le Ferrailleur » (iteration 68), 0 its magnet lifts a mine (otherId: the mine's owner), 1 it sets the mine down there, 2 it is hit and the mine falls and goes off (otherId: who hit it) (older tabs ignore it)
   | ['fix', number, number, number, number, number] // x y mechanicId wreckId seconds: « Le Mécano » (iteration 51) starts work on that wreck (older tabs ignore it)
   | ['fixed', number, number, number, number] // x y tankId mechanicId: the wreck rolls again (older tabs just see it come back)

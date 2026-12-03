@@ -1,7 +1,7 @@
 {
-  "iteration": 70,
-  "date": "2026-12-02",
-  "title": "Les paratonnerres",
+  "iteration": 71,
+  "date": "2026-12-03",
+  "title": "L’Artificier",
   "journal": [
     {
       "iteration": 1,
@@ -852,6 +852,18 @@
         "Mais le courant court dans le sol : les mines posées à son pied sautent à chaque éclair. Pose une mine, attire un ennemi tout près… et attends le ciel !",
         "Une nouvelle mission faite main, « Les paratonnerres » (la 86ᵉ), et à partir de la 87ᵉ, deux missions d’orage sur trois plantent leur paire de paratonnerres.",
         "L’atelier gagne un pinceau « Paratonnerre », le manuel présente la nouvelle case, et sur la glace, ton tank fait maintenant crisser ses patins quand il dérape."
+      ]
+    },
+    {
+      "iteration": 71,
+      "date": "2026-12-03",
+      "title": "L’Artificier",
+      "notes": [
+        "Un nouvel ennemi fuchsia, une bande dorée autour de la tourelle : l’Artificier, avec un râtelier de trois fusées sur le dos.",
+        "Toutes les quelques secondes, il lève un pétard allumé et le lance par-dessus les murs. Un cercle doré montre où il va tomber… et il te suit ! Fais un écart au dernier moment.",
+        "S’il te tombe dessus, le pétard se colle sur ton dos, mèche allumée. Fonce dans un ennemi pour le lui refiler : quand la mèche est consumée, « BOUM ! », il saute, et ses voisins avec lui.",
+        "Les ennemis qui portent un pétard viennent te le rendre en te fonçant dessus. On peut aussi le refiler à un coéquipier… mais ce n’est pas très gentil.",
+        "Une nouvelle mission faite main, « Le bouquet final » (87ᵉ), avec deux Artificiers sur la place de la fête. On le croise ensuite dans les missions générées à partir de la 88ᵉ, et il rejoint l’atelier et le bestiaire."
       ]
     }
   ]

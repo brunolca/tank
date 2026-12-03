@@ -808,6 +808,22 @@ export const sfx = {
     noise(t + 0.12, 0.5, 4200, 0.9, 0.18, 'bandpass', 2400);
   },
   /** « Le Mortier » (iteration 34): the hollow « ploc » of the barrel, then the cannonball whistling up and away. */
+  /** A firework bursts high up (the Artificier's rockets, iteration 71): a crackling pop and a shimmer of sparks. */
+  firework() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.18, 1200, 0.8, 0.22, 'lowpass');
+    tone(t, 0.12, 220, 80, 0.12, 'sine');
+    for (let i = 0; i < 6; i++) noise(t + 0.12 + i * 0.07 + Math.random() * 0.04, 0.03, 6000, 3, 0.06, 'bandpass');
+  },
+  /** « L’Artificier » (iteration 71) tosses a lit firecracker: a fizzing wick and a rising whistle as it flies off. */
+  toss() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.35, 5200, 1.5, 0.12, 'highpass');
+    tone(t + 0.05, 0.55, 700, 1900, 0.05, 'triangle');
+    tone(t + 0.05, 0.55, 1400, 3800, 0.015, 'sine');
+  },
   lob() {
     if (!ctx) return;
     const t = ctx.currentTime;

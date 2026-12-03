@@ -104,6 +104,7 @@ export type TankKind =
   | 'conjurer'
   | 'miller'
   | 'scrap'
+  | 'artificer'
   | 'magus'
   | 'windmill'
   | 'train'
@@ -183,6 +184,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 68: « Le Ferrailleur », a rusty scrap dealer's tank with a crane and an electromagnet: it lifts the players'
   // mines off the floor and sets them down under their nose; hit while it carries one, the mine goes off on it (see ferraille.ts)
   scrap: { speed: 1.9, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.3, turretSpeed: 2.1, mines: 0, skill: 1, reaction: 0.6, aimError: 0.08, label: 'Ferrailleur' },
+  // iteration 71: « L’Artificier », a fireworks tank: it tosses lit firecrackers over the walls onto its foes' backs; the
+  // carrier has a few seconds to hand it over by bumping into another tank (see artificier.ts). A plain slow gun besides.
+  artificer: { speed: 1.7, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.4, turretSpeed: 2.1, mines: 0, skill: 1, reaction: 0.6, aimError: 0.09, label: 'Artificier' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
   // drive it, never the AI (speed 0 here: nothing pushes it about either).
@@ -240,6 +244,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   conjurer: 0xc9a7f2,
   miller: 0xf0e2c0,
   scrap: 0xc8662d,
+  artificer: 0xd0207f,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
   train: 0x2f7a4d,
@@ -636,6 +641,8 @@ export const MECA_SAFE = 0.8;
 export const FLAG_REPAIR = 262144;
 /** Tank flag: this tank was put back together by a Mécano (a patch and a bandage on its hull). */
 export const FLAG_PATCHED = 524288;
+/** Tank flag (« L’Artificier », iteration 71): a lit firecracker on this tank's back (older tabs do not draw it). */
+export const FLAG_CRACKER = 4194304;
 /** Bullet field 5 (rocket) gets this bit for a « Gros calibre » shell (old tabs just see a rocket). */
 export const SHELL_HEAVY = 2;
 export const TURBO_MULT = 1.45;
