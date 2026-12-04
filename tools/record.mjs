@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { flipper: [0, [2, 2, 2, 2], 60], seconds: 24, jackpots: [5, 12, 19], caption: 'Itération 72 : le flipper', sub: 'Un nouveau mode : chaque champignon que touchent tes obus rapporte des points' },
-  { flipper: [2, [2, 3, 2, 3], 60], seconds: 17, jackpots: [3, 9.5, 14], caption: 'Le champignon d’or : jackpot !', sub: 'Cinq fois plus de points… puis il s’allume ailleurs sur la table' },
-  { flipper: [1, [2, 2, 3, 2], 11], seconds: 13, jackpots: [2.5, 7], caption: 'Tilt ! Le plus gros score gagne', sub: 'Une minute par manche, premier à 3, seul contre des rivaux ou jusqu’à quatre en ligne' },
-  { manual: [7, ['modes']], seconds: 7, caption: 'Au manuel', sub: 'Le flipper rejoint les modes de jeu' },
+  { mission: 88, seconds: 26, beamHeroes: [1.5, 8.5, 16], beaconShots: [5, 12, 20], caption: 'Itération 73 : le phare', sub: 'Son faisceau balaie la nuit : tous ceux qu’il éclaire sont vus de partout' },
+  { mission: 89, seconds: 18, beamHeroes: [1.5, 9], beaconShots: [5.5, 13], caption: 'La corne de brume, 89ᵉ mission', sub: 'Deux phares face à face : leurs faisceaux percent les bancs de brume' },
+  { mission: 96, seconds: 11, beamHeroes: [1.5, 6.5], beaconShots: [4], caption: 'Dans les missions de nuit et de brume', sub: 'Tire dans la tour, « Clong ! » : le faisceau repart dans l’autre sens' },
+  { atelier: 6, atelierMission: 88, seconds: 6, caption: 'Un nouveau pinceau dans l’atelier', sub: 'Dresse ton phare, coche « Nuit », et invite tes amis' },
+  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Le phare rejoint les cases du terrain' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -119,6 +120,8 @@ try {
       for (const s of shot.emotes ?? []) setTimeout(() => d.emote?.(), s * 1000); // « Les bulles » (iteration 30): each tank says a line
       for (const [s, n] of shot.lines ?? []) setTimeout(() => d.emote?.(n), s * 1000); // or the first one says that line
       for (const s of shot.trickShots ?? []) setTimeout(() => d.trickShot?.(), s * 1000);
+      for (const s of shot.beamHeroes ?? []) setTimeout(() => d.beamHero?.(), s * 1000); // « Le phare » (iteration 73): the beams swing round onto the heroes
+      for (const s of shot.beaconShots ?? []) setTimeout(() => d.beaconShot?.(), s * 1000); // and a hero fires into a tower, turning its lantern round
       for (const s of shot.rodStrikes ?? []) setTimeout(() => d.rodStrike?.(), s * 1000); // « Les paratonnerres » (iteration 70): a strike by the rod nearest to a hero
       for (const s of shot.rodTraps ?? []) setTimeout(() => d.rodTrap?.(), s * 1000); // and a mine at the foot of a rod, set off by the current under an enemy
       for (const s of shot.bumpShots ?? []) setTimeout(() => d.bumpShot?.(), s * 1000); // « Les champignons » (iteration 69): a shell off a bumper, onto an enemy if possible

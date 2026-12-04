@@ -1,4 +1,5 @@
 import { MILL_CHAR } from './moulin';
+import { BEACON_CHAR } from './phare';
 import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, BUMPER_CHAR, ROD_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
 
 // Legend: . empty  # wall  H tall wall  o cork (destructible)  _ hole
@@ -21,6 +22,8 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //           stop the shells they meet (see moulin.ts)
 //         O « Les champignons » (iteration 69): a pinball bumper (a capital O); it stops tanks like a wall, and throws back the
 //           shells that touch its round body, faster, without using up a bounce (the first three kicks of a shell)
+//         Z « Le phare » (iteration 73): a lighthouse; its tower stops tanks and shells, its beam turns over the table and
+//           gives away whoever it sweeps, through night and mist; a shell on the tower turns it round (see phare.ts)
 //         1 2 player spawns
 //         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)
 export const ENEMY_CHARS: Record<string, TankKind> = {
@@ -662,6 +665,57 @@ export const EXTRA_LEVELS: Record<number, LevelDef> = {
       '.....o..........T..a..',
       '..........##..........',
       '..........##..........',
+      '......................',
+    ],
+  },
+  // iteration 73: « Le phare ». A rocky cape at night with a lighthouse in the middle: its beam sweeps the whole table,
+  // and whoever it catches is seen from everywhere for a moment. Wait in the shadow of the rocks for it to pass, then go;
+  // a shell on the tower turns the lantern round (handy to send the beam back onto the enemies)
+  88: {
+    name: 'Le phare',
+    night: true,
+    map: [
+      '......................',
+      '..1.......##.......y..',
+      '..........##..........',
+      '..2...o.........o..a..',
+      '......o....#....o.....',
+      '....###.........###...',
+      '..........ooo.........',
+      '.......#.......#...m..',
+      '....##....Z.....##.g..',
+      '.......#.......#......',
+      '..........ooo......p..',
+      '....###.........###...',
+      '......o....#....o.....',
+      '......o.........o..a..',
+      '..........##..........',
+      '..........##.......y..',
+      '......................',
+    ],
+  },
+  // and the next one, by day in the mist: two lighthouses face each other across a foggy harbour, turning opposite ways;
+  // their beams cut through the banks of mist and give away whoever drives in them
+  89: {
+    name: 'La corne de brume',
+    fog: 7,
+    map: [
+      '......................',
+      '..1..........o.....v..',
+      '.............o........',
+      '..2....##.........y...',
+      '.......#..............',
+      '..........#####.......',
+      '...................m..',
+      '....o............o....',
+      '....o.Z.......Z..o..a.',
+      '....o............o....',
+      '...................p..',
+      '..........#####.......',
+      '.......#..............',
+      '.......##.........y...',
+      '.............o........',
+      '.............o.....g..',
       '......................',
     ],
   },
@@ -2014,6 +2068,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c === MILL_CHAR) tiles[i] = Tile.Mill;
       else if (c === BUMPER_CHAR) tiles[i] = Tile.Bumper;
       else if (c === ROD_CHAR) tiles[i] = Tile.Rod; // « Les paratonnerres » (iteration 70)
+      else if (c === BEACON_CHAR) tiles[i] = Tile.Beacon; // « Le phare » (iteration 73)
       else if (c === MIRROR_A_CHAR) tiles[i] = Tile.MirrorA;
       else if (c === MIRROR_B_CHAR) tiles[i] = Tile.MirrorB;
       else if (c === SWITCH_CHAR) tiles[i] = Tile.Switch;
@@ -2385,6 +2440,27 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
           const i = spots[Math.floor(rr() * spots.length)];
           tiles[i] = Tile.Rod;
           tiles[W * H - 1 - i] = Tile.Rod;
+        }
+      }
+    }
+    // « Le phare » (iteration 73): from the 91st, about two night or foggy missions in five raise a pair of lighthouses
+    // (mirrored like the rest, turning opposite ways) on open ground, a free cell all round, well apart, away from the tanks
+    if ((night || fog !== undefined) && opt.seed === undefined && mission > 90) {
+      const rb = rng(mission * 7411 + 59);
+      if (rb() < 0.4) {
+        const open = (i: number) => tiles[i] === Tile.Empty && !belts?.[i];
+        const near = (i: number, d: number) => [...spawns, ...enemies.map((e) => [e.x, e.y] as [number, number])].some(([x, y]) => Math.hypot(x - (i % W) - 0.5, y - Math.floor(i / W) - 0.5) < d);
+        const spots: number[] = [];
+        for (let i = 0; i < (W * H) / 2; i++) {
+          const x = i % W, y = Math.floor(i / W), j = W * H - 1 - i;
+          if (x < 3 || y < 2 || x >= W - 3 || y >= H - 2 || !open(i) || !open(j)) continue;
+          if (Math.hypot((i % W) - (j % W), Math.floor(i / W) - Math.floor(j / W)) < 8) continue; // the pair stands well apart
+          if ([-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1].every((d) => open(i + d) && open(j + d)) && !near(i, 2) && !near(j, 2)) spots.push(i);
+        }
+        if (spots.length) {
+          const i = spots[Math.floor(rb() * spots.length)];
+          tiles[i] = Tile.Beacon;
+          tiles[W * H - 1 - i] = Tile.Beacon;
         }
       }
     }

@@ -72,6 +72,9 @@ export const enum Tile {
   // storm, every strike announced within ROD_REACH of it falls on its copper tip instead: nobody is hurt, but the current
   // runs through the floor and sets off the mines within ROD_SHOCK of its foot
   Rod = 26,
+  // iteration 73, « Le phare »: a lighthouse, a round tower that stops tanks and shells like a wall; its lantern turns and
+  // its beam gives away whoever it sweeps over, through the night and the mist; a shell on the tower turns it round (phare.ts)
+  Beacon = 27,
 }
 
 export type TankKind =
@@ -533,7 +536,7 @@ export function isPortal(t: number) {
   return t === Tile.PortalA || t === Tile.PortalB;
 }
 export function isSolidBullet(t: number) {
-  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff || t === Tile.Mill || t === Tile.Rod;
+  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff || t === Tile.Mill || t === Tile.Rod || t === Tile.Beacon;
 }
 /** « Les réverbères » (iteration 62): a street lamp, lit or broken. */
 export function isLamp(t: number) {

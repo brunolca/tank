@@ -11,6 +11,7 @@ import { LAMP_R, ROD_REACH, ROD_SHOCK, isLamp, GATE_COLORS, gateColor, gateUp, i
 import { gustAt, windAngle } from '../shared/wind';
 import { FOG_BANKS, FOG_HIDE, FOG_SIGHT, fogBanks, fogDensity, type FogBank } from '../shared/fog';
 import { FLOUR_R } from '../shared/farine';
+import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
 import { CTF_RETURN, TEAM_COLORS } from '../shared/drapeau';
@@ -686,6 +687,99 @@ const rodGeo = {
   shock: new THREE.RingGeometry(ROD_SHOCK - 0.04, ROD_SHOCK, 48),
 };
 const rodCopper = new THREE.MeshStandardMaterial({ color: 0xc8743a, roughness: 0.35, metalness: 0.8 });
+// « Le phare » (iteration 73): a lighthouse's parts, shared by every lighthouse: a rock, a tower in red and white rings,
+// a gallery, the glass lantern and its red cap
+const BEACON_TOP = 1.95; // height of the lamp inside the lantern
+const beaconGeo = {
+  rock: new THREE.DodecahedronGeometry(0.5, 0),
+  ring: (k: number) => new THREE.CylinderGeometry(0.31 - (k + 1) * 0.022, 0.31 - k * 0.022, 0.34, 20),
+  gallery: new THREE.CylinderGeometry(0.3, 0.3, 0.05, 20),
+  rail: new THREE.TorusGeometry(0.28, 0.015, 5, 24),
+  lantern: new THREE.CylinderGeometry(0.15, 0.15, 0.24, 14),
+  cap: new THREE.ConeGeometry(0.2, 0.18, 14),
+  knob: new THREE.SphereGeometry(0.04, 8, 6),
+  lens: new THREE.BoxGeometry(0.08, 0.14, 0.2),
+  door: new THREE.BoxGeometry(0.02, 0.2, 0.12),
+};
+const beaconRock = new THREE.MeshStandardMaterial({ color: 0x8c8a86, roughness: 0.95, flatShading: true });
+const beaconWhite = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.6 });
+const beaconRed = new THREE.MeshStandardMaterial({ color: 0xd2373a, roughness: 0.55 });
+const beaconDark = new THREE.MeshStandardMaterial({ color: 0x2c2f38, roughness: 0.5, metalness: 0.5 });
+/** The floor fan's material: vertex colours with their alpha, cut at the frame of the table. */
+const beaconFanMat = () => new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: { uAmt: { value: 0.3 } },
+  vertexShader: `
+    attribute vec4 color;
+    varying vec4 vC;
+    varying vec2 vW;
+    void main() {
+      vC = color;
+      vec4 w = modelMatrix * vec4(position, 1.0);
+      vW = w.xz;
+      gl_Position = projectionMatrix * viewMatrix * w;
+    }`,
+  fragmentShader: `
+    uniform float uAmt;
+    varying vec4 vC;
+    varying vec2 vW;
+    void main() {
+      if (vW.x < 0.0 || vW.y < 0.0 || vW.x > ${W}.0 || vW.y > ${H}.0) discard;
+      gl_FragColor = vec4(vC.rgb * vC.a * uAmt, 1.0);
+    }`,
+});
+/** The floor fan of a beam (along +x, from the hub to the reach), its alpha fading out with distance. */
+function beaconFanGeo(): THREE.BufferGeometry {
+  const n = 12, pos: number[] = [], col: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= n; i++) {
+    const a = -BEACON_HALF + (i / n) * BEACON_HALF * 2;
+    pos.push(Math.cos(a) * BEACON_HUB, 0, Math.sin(a) * BEACON_HUB, Math.cos(a) * BEACON_REACH, 0, Math.sin(a) * BEACON_REACH);
+    const edge = 1 - Math.abs(i / n - 0.5) * 2; // brighter in the middle of the beam
+    const e = 0.45 + 0.55 * Math.sqrt(edge);
+    col.push(1, 0.95, 0.75, 0.9 * e, 1, 0.95, 0.75, 0.05 * e);
+    if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  return g;
+}
+/** The shaft of light in the air, from the lantern down to the far end of the beam (a cone, brighter near the lamp). */
+function beaconShaftGeo(): THREE.BufferGeometry {
+  const len = Math.hypot(BEACON_REACH, BEACON_TOP);
+  const g = new THREE.ConeGeometry(Math.tan(BEACON_HALF) * len, len, 20, 1, true);
+  g.translate(0, -len / 2, 0); // apex at the origin, opening down −y
+  g.rotateZ(Math.PI / 2 + Math.atan2(BEACON_TOP, BEACON_REACH)); // pointing along +x, down to the floor at the reach
+  return g;
+}
+const beaconShaftMat = () => new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  side: THREE.DoubleSide,
+  uniforms: { uAmt: { value: 0.1 } },
+  vertexShader: `
+    varying float vD;
+    varying vec2 vW;
+    void main() {
+      vD = length(position) / ${(Math.hypot(BEACON_REACH, BEACON_TOP) / Math.cos(BEACON_HALF)).toFixed(3)};
+      vec4 w = modelMatrix * vec4(position, 1.0);
+      vW = w.xz;
+      gl_Position = projectionMatrix * viewMatrix * w;
+    }`,
+  fragmentShader: `
+    uniform float uAmt;
+    varying float vD;
+    varying vec2 vW;
+    void main() {
+      if (vW.x < 0.0 || vW.y < 0.0 || vW.x > ${W}.0 || vW.y > ${H}.0) discard; // the light stops at the frame of the table
+      float k = pow(1.0 - clamp(vD, 0.0, 1.0), 1.6);
+      gl_FragColor = vec4(vec3(1.0, 0.93, 0.7) * uAmt * k, 1.0);
+    }`,
+});
 // « Les champignons » (iteration 69): a pinball bumper's parts, shared by every bumper (the body's radius matches BUMPER_R)
 const bumperGeo = {
   skirt: new THREE.CylinderGeometry(0.47, 0.48, 0.05, 28),
@@ -2148,6 +2242,14 @@ export class Renderer {
   private lampLights: THREE.PointLight[] = [];
   /** « Les moulins » (iteration 63): the windmills of the table, in the order of their cells (the order of the snapshot's R). */
   private mills: { root: THREE.Group; sails: THREE.Group; x: number; y: number; kick: number }[] = [];
+  /** « Le phare » (iteration 73): the lighthouses, their turning lens, their beam (fan on the floor, shaft in the air). */
+  private beacons: { root: THREE.Group; lens: THREE.Group; glass: THREE.MeshStandardMaterial; beam: THREE.Group; fan: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; shaft: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; x: number; y: number; kick: number }[] = [];
+  /** Where their beams point right now (radians, one per lighthouse). */
+  private beaconAngles: number[] = [];
+  /** Was our own tank in a beam on the previous frame? */
+  private meInBeam = false;
+  /** The beam sweeps over our own tank (the enemies see it now). */
+  onBeamSpot?: () => void;
   /** « Les champignons » (iteration 69): the bumpers, by cell; `kick` 1 right after a shell bounced off it, fading. */
   private bumpers = new Map<number, { root: THREE.Group; body: THREE.Object3D; cap: THREE.Mesh; lit: THREE.MeshStandardMaterial; kick: number; x: number; y: number }>();
   /** « Le flipper » (iteration 72): the golden bumper's marks (a glowing ring on the floor, a crown of stars above) and its cell. */
@@ -2616,6 +2718,10 @@ export class Renderer {
     for (const bp of this.bumpers.values()) { this.levelGroup.remove(bp.root); bp.lit.dispose(); }
     this.bumpers.clear();
     this.setGold(-1);
+    for (const bc of this.beacons) { this.levelGroup.remove(bc.root, bc.beam); bc.glass.dispose(); bc.fan.material.dispose(); bc.shaft.material.dispose(); bc.fan.geometry.dispose(); bc.shaft.geometry.dispose(); }
+    this.beacons = [];
+    this.beaconAngles = [];
+    this.meInBeam = false;
     for (const rd of this.rods.values()) { this.levelGroup.remove(rd.root, rd.reach, rd.shock); rd.tip.dispose(); (rd.reach.material as THREE.Material).dispose(); (rd.shock.material as THREE.Material).dispose(); }
     this.rods.clear();
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
@@ -2682,6 +2788,7 @@ export class Renderer {
         else if (t === Tile.Mill) this.addMill(x, y);
         else if (t === Tile.Bumper) this.addBumper(x, y);
         else if (t === Tile.Rod) this.addRod(x, y);
+        else if (t === Tile.Beacon) this.addBeacon(x, y);
       }
     }
     // the switches show which gates stand (red at the start); a late arrival reads it off the map
@@ -2882,7 +2989,7 @@ export class Renderer {
       const mat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uBank: { value: banks }, uSeer: { value: seers }, uTime: { value: 0 }, uAmt: { value: 0 }, uSight: { value: FOG_SIGHT } },
+        uniforms: { uBank: { value: banks }, uSeer: { value: seers }, uTime: { value: 0 }, uAmt: { value: 0 }, uSight: { value: FOG_SIGHT }, uBeam: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] } },
         vertexShader: `
           varying vec2 vP;
           void main() {
@@ -2893,6 +3000,7 @@ export class Renderer {
         fragmentShader: `
           uniform vec3 uBank[${FOG_BANKS}];
           uniform vec3 uSeer[4];
+          uniform vec4 uBeam[2];
           uniform float uTime, uAmt, uSight;
           varying vec2 vP;
           float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -2923,6 +3031,17 @@ export class Renderer {
               a *= mix(1.0, 0.25 + 0.75 * c, s.z);
             }
             vec3 col = mix(vec3(0.74, 0.76, 0.78), vec3(0.98, 0.97, 0.94), n * 0.6 + m * 0.4);
+            // « Le phare » (iteration 73): a lighthouse's beam cuts a glowing lane through the mist
+            for (int i = 0; i < 2; i++) {
+              vec4 b = uBeam[i];
+              if (b.w < 0.5) continue;
+              vec2 q = vP - b.xy;
+              float dist = length(q);
+              float rel = abs(atan(sin(atan(q.y, q.x) - b.z), cos(atan(q.y, q.x) - b.z)));
+              float k = (1.0 - smoothstep(${(BEACON_HALF * 0.55).toFixed(3)}, ${(BEACON_HALF * 1.15).toFixed(3)}, rel)) * (1.0 - smoothstep(${(BEACON_REACH - 2).toFixed(1)}, ${BEACON_REACH.toFixed(1)}, dist)) * step(0.4, dist);
+              a *= 1.0 - 0.55 * k;
+              col = mix(col, vec3(1.0, 0.94, 0.72), 0.7 * k);
+            }
             gl_FragColor = vec4(col, clamp(a, 0.0, 0.94) * uAmt);
           }`,
       });
@@ -3057,6 +3176,11 @@ export class Renderer {
     for (let i = 0; i < seers.length; i++) {
       const s = this.fogSeers[i];
       if (s) seers[i].set(s.x, s.y, 1); else seers[i].set(0, 0, 0);
+    }
+    const beams = u.uBeam.value as THREE.Vector4[];
+    for (let i = 0; i < beams.length; i++) {
+      const bc = this.beacons[i], a = this.beaconAngles[i];
+      if (bc && a !== undefined) beams[i].set(bc.x, bc.y, a, 1); else beams[i].set(0, 0, 0, 0);
     }
     // a foghorn now and then, far away
     if ((this.fogHorn -= dt) <= 0) { this.fogHorn = 16 + Math.random() * 10; this.onFogHorn?.(); }
@@ -4320,6 +4444,87 @@ export class Renderer {
     });
   }
 
+  // ---------------------------------------------------------------- « Le phare » (iteration 73)
+
+  private addBeacon(x: number, y: number) {
+    const root = new THREE.Group();
+    root.position.set(x + 0.5, 0, y + 0.5);
+    const add = (g: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number, parent: THREE.Object3D = root) => {
+      const o = new THREE.Mesh(g, m);
+      o.position.set(px, py, pz);
+      o.castShadow = true;
+      parent.add(o);
+      return o;
+    };
+    const rock = add(beaconGeo.rock, beaconRock, 0, 0.1, 0);
+    rock.scale.set(1.0, 0.45, 1.0);
+    rock.rotation.y = (x * 7 + y * 3) % 6;
+    rock.receiveShadow = true;
+    for (let k = 0; k < 5; k++) add(beaconGeo.ring(k), k % 2 ? beaconRed : beaconWhite, 0, 0.3 + k * 0.34, 0);
+    add(beaconGeo.door, beaconDark, 0.3, 0.42, 0);
+    add(beaconGeo.gallery, beaconDark, 0, 1.82, 0);
+    add(beaconGeo.rail, beaconDark, 0, 1.92, 0).rotation.x = Math.PI / 2;
+    const glass = new THREE.MeshStandardMaterial({ color: 0xfff4c8, emissive: 0xffd977, emissiveIntensity: 0.8, roughness: 0.15, transparent: true, opacity: 0.85 });
+    add(beaconGeo.lantern, glass, 0, BEACON_TOP, 0).castShadow = false;
+    add(beaconGeo.cap, beaconRed, 0, BEACON_TOP + 0.21, 0);
+    add(beaconGeo.knob, beaconDark, 0, BEACON_TOP + 0.32, 0);
+    // the lens turns inside the lantern: a bright block facing the beam
+    const lens = new THREE.Group();
+    lens.position.set(0, BEACON_TOP, 0);
+    const lensMat = new THREE.MeshBasicMaterial({ color: 0xfffbe0 });
+    add(beaconGeo.lens, lensMat, 0.07, 0, 0, lens).castShadow = false;
+    root.add(lens);
+    this.levelGroup.add(root);
+    // the beam: a fan of light on the floor and a shaft in the air, above the mist (renderOrder 6)
+    const beam = new THREE.Group();
+    beam.position.set(x + 0.5, 0, y + 0.5);
+    const fan = new THREE.Mesh(beaconFanGeo(), beaconFanMat());
+    fan.position.y = 0.04;
+    fan.renderOrder = 6;
+    const shaft = new THREE.Mesh(beaconShaftGeo(), beaconShaftMat());
+    shaft.position.y = BEACON_TOP;
+    shaft.renderOrder = 6;
+    shaft.frustumCulled = false;
+    beam.add(fan, shaft);
+    this.levelGroup.add(beam);
+    this.beacons.push({ root, lens, glass, beam, fan, shaft, x: x + 0.5, y: y + 0.5, kick: 0 });
+  }
+
+  /** The beams point where the server says (interpolated by the caller); brighter by night and in the mist. */
+  syncBeacons(angles: ArrayLike<number> | undefined, dt: number) {
+    if (!angles || !this.beacons.length) return;
+    const dark = Math.max(this.night, this.fogSeed !== undefined ? 0.6 : 0, this.storm * 0.4);
+    for (let i = 0; i < this.beacons.length && i < angles.length; i++) {
+      const bc = this.beacons[i], a = angles[i];
+      this.beaconAngles[i] = a;
+      bc.beam.rotation.y = -a;
+      bc.lens.rotation.y = -a;
+      if (bc.kick > 0) bc.kick = Math.max(0, bc.kick - dt * 2.5);
+      bc.lens.position.y = BEACON_TOP + Math.sin(bc.kick * 30) * bc.kick * 0.03;
+      const flick = 1 - bc.kick * 0.6 * (0.5 + 0.5 * Math.sin(this.time * 70));
+      bc.fan.material.uniforms.uAmt.value = (0.16 + dark * 0.42) * flick;
+      bc.shaft.material.uniforms.uAmt.value = (0.05 + dark * 0.2) * flick;
+      bc.glass.emissiveIntensity = (0.7 + dark * 1.6) * flick;
+    }
+  }
+
+  /** A shell turned the lantern of the lighthouse of cell (cx, cy) round: it shudders, sparks fly off the gallery. */
+  beaconFlip(cx: number, cy: number, _dir: number) {
+    const bc = this.beacons.find((b) => Math.floor(b.x) === cx && Math.floor(b.y) === cy);
+    if (!bc) return;
+    bc.kick = 1;
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.6;
+      this.glow.emit({ x: bc.x + Math.cos(a) * 0.3, y: 1.85, z: bc.y + Math.sin(a) * 0.3, vx: Math.cos(a) * sp, vy: 0.5 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.3 + Math.random() * 0.3, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: 0xffc860, grav: 6, drag: 1.2 });
+    }
+    this.glow.emit({ x: bc.x, y: BEACON_TOP, z: bc.y, life: 0.25, s0: 0.9, s1: 0.2, c0: 0xffffff, c1: 0xffd977 });
+  }
+
+  /** Is (x, y) in the beam of a lighthouse right now (as drawn)? */
+  private inBeacon(x: number, y: number, r = 0): boolean {
+    return this.beacons.length > 0 && inAnyBeam(this.beacons, this.beaconAngles, x, y, r);
+  }
+
   /** The rods: their reach drawn under a storm, the tip glowing while a strike is coming, a blue hum after one. */
   private animateRods(dt: number) {
     const storm = this.storm;
@@ -4806,8 +5011,12 @@ export class Renderer {
       // a lightning flash shows invisible tanks for an instant
       // and, in the fog (iteration 26), the tanks lost in a bank of mist far from you and your teammates
       if (v.seenT) v.seenT = Math.max(0, v.seenT - dt);
+      // « Le phare » (iteration 73): a beam sweeping over a tank shows it through the mist for a moment, and lights up the invisible ones
+      const beamLit = this.beacons.length > 0 && t.alive && !this.tunnelBusy.has(Math.floor(t.y) * W + Math.floor(t.x)) && this.inBeacon(t.x, t.y, v.scale * TANK_R * 0.6);
+      if (beamLit) v.seenT = Math.max(v.seenT ?? 0, BEACON_REVEAL);
+      if (t.id === myId) { if (beamLit && !this.meInBeam) this.onBeamSpot?.(); this.meInBeam = beamLit; }
       // « Le Veilleur » (iteration 47): its beam lights up the invisible tanks too
-      const visible = t.alive && !(t.invisible && t.id !== myId && this.lightning < 0.45 && !this.inLight(list, t)) && !this.lostInFog(t, v);
+      const visible = t.alive && !(t.invisible && t.id !== myId && this.lightning < 0.45 && !beamLit && !this.inLight(list, t)) && !this.lostInFog(t, v);
       v.root.visible = visible;
       this.tankIce(v, t, dt);
       if (v.lantern) this.tankWatcher(v, t, dt);
@@ -5094,11 +5303,25 @@ export class Renderer {
   private watchLights(list: RTank[]) {
     let n = 0;
     if (this.night > 0) {
+      // « Le phare » (iteration 73): the lighthouses' beams light the table for real
+      for (let i = 0; i < this.beacons.length && n < this.beamLights.length; i++) {
+        const bc = this.beacons[i], a = this.beaconAngles[i];
+        if (a === undefined) continue;
+        const sp = this.beamLights[n++];
+        const dx = Math.cos(a), dy = Math.sin(a);
+        sp.position.set(bc.x + dx * 0.2, BEACON_TOP, bc.y + dy * 0.2);
+        sp.target.position.set(bc.x + dx * BEACON_REACH * 0.8, 0, bc.y + dy * BEACON_REACH * 0.8);
+        sp.distance = BEACON_REACH + 2;
+        sp.angle = BEACON_HALF * 0.85;
+        sp.color.setHex(0xfff0c8);
+        sp.intensity = 30 * this.night;
+      }
       for (const t of list) {
         if (n >= this.beamLights.length) break;
         const v = this.tanks.get(t.id);
         if (!v?.lantern || !t.alive || !v.lantern.beam.visible) continue;
         const sp = this.beamLights[n++];
+        sp.angle = WATCH_HALF * 1.1;
         const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
         sp.position.set(t.x + dx * 0.2, 0.9, t.y + dy * 0.2);
         const reach = v.lantern.reach;
@@ -5117,6 +5340,7 @@ export class Renderer {
         sp.position.set(t.x + dx * 0.8, 0.85, t.y + dy * 0.8);
         sp.target.position.set(t.x + dx * 5, 0, t.y + dy * 5);
         sp.distance = 7;
+        sp.angle = WATCH_HALF * 1.1;
         sp.color.setHex(0xffe2a0);
         sp.intensity = 24 * this.night;
       }

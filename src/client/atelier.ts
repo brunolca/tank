@@ -208,6 +208,15 @@ function drawCell(g: CanvasRenderingContext2D, px: number, py: number, s: number
     g.fillStyle = '#d9803a'; g.beginPath(); g.moveTo(cx, py + s * 0.04); g.lineTo(cx + s * 0.09, py + s * 0.2); g.lineTo(cx - s * 0.09, py + s * 0.2); g.fill();
     g.strokeStyle = '#9fd0ff'; g.lineWidth = Math.max(1, s * 0.05); g.beginPath(); g.moveTo(px + s * 0.78, py + s * 0.08); g.lineTo(px + s * 0.66, py + s * 0.2); g.lineTo(px + s * 0.76, py + s * 0.22); g.lineTo(px + s * 0.64, py + s * 0.36); g.stroke();
     g.lineWidth = 1;
+  } else if (c === 'Z') {
+    // a lighthouse (iteration 73): a grey rock, the round tower in red and white rings, a yellow beam toward the corner
+    const cx = px + s / 2, cy = py + s / 2;
+    g.fillStyle = 'rgba(255,226,140,0.55)'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(px + s, py + s * 0.02); g.lineTo(px + s, py + s * 0.38); g.closePath(); g.fill();
+    g.fillStyle = '#8c8a86'; g.beginPath(); g.arc(cx, cy, s * 0.4, 0, 7); g.fill();
+    g.fillStyle = '#f4efe6'; g.beginPath(); g.arc(cx, cy, s * 0.28, 0, 7); g.fill();
+    g.strokeStyle = '#d2373a'; g.lineWidth = Math.max(1, s * 0.07); g.beginPath(); g.arc(cx, cy, s * 0.2, 0, 7); g.stroke();
+    g.fillStyle = '#ffd977'; g.beginPath(); g.arc(cx, cy, s * 0.1, 0, 7); g.fill();
+    g.lineWidth = 1;
   } else if (c === 'Y') {
     // a windmill (iteration 63): the round stone tower, its red roof and four cream sails crossed over the cell
     const cx = px + s / 2, cy = py + s / 2;

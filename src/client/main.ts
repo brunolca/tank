@@ -50,6 +50,7 @@ let fps = 60;
 const canvas = $<HTMLCanvasElement>('#game');
 const renderer = new Renderer(canvas);
 renderer.onFogHorn = () => { if (screen === 'game') sfx.foghorn(); }; // a foghorn far away, on foggy tables (iteration 26)
+renderer.onBeamSpot = () => { if (screen === 'game') sfx.beamSpot(); }; // « Le phare » (iteration 73): the beam sweeps over your tank
 const controls = new Controls(canvas, (x, y) => renderer.screenToArena(x, y), $('#mine-btn'));
 hydrateIcons(); // « Les finitions » (iteration 46): the SVG icons of the page
 
@@ -217,7 +218,7 @@ setInterval(() => send({ t: 'ping', c: performance.now() }), 2000);
 
 // ------------------------------------------------------------------ online game state
 
-interface Snap { S?: number[]; U?: number[]; V?: number[]; R?: number[]; k: number; a: number; T: Map<number, NetTank>; B: Map<number, NetBullet>; M: NetMine[]; P: NetBonus[]; F: NetFlag[]; L: number[][]; C?: number[]; O?: number[]; D: Map<number, number[]>; at: number } // D: « L’Illusionniste » (iteration 58), its mirages by id: [owner, x, y, body, turret]
+interface Snap { K?: number[]; S?: number[]; U?: number[]; V?: number[]; R?: number[]; k: number; a: number; T: Map<number, NetTank>; B: Map<number, NetBullet>; M: NetMine[]; P: NetBonus[]; F: NetFlag[]; L: number[][]; C?: number[]; O?: number[]; D: Map<number, number[]>; at: number } // D: « L’Illusionniste » (iteration 58), its mirages by id: [owner, x, y, body, turret]
 
 let online = false;
 let tiles: number[] = [];
@@ -549,6 +550,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (enemies.some((e) => e.kind === 'watcher')) setTimeout(() => toast(msg.night ? 'Le Veilleur balaie la nuit de son faisceau. S’il t’éclaire, l’alarme sonne, tous les ennemis savent où tu es… et sa fusée suit la lumière : sors du faisceau !' : 'Le Veilleur balaie la table de son faisceau. S’il t’éclaire, l’alarme sonne et sa fusée suit la lumière : sors du faisceau ! Hors de sa lumière, il ne voit rien.', 5400), 2200);
   else if (levelBlizzard) setTimeout(() => toast(coopLike(msg.mode) ? 'Blizzard : toutes les quinze secondes, une bourrasque blanchit la table. Plus personne ne voit à plus de trois cases… les ennemis non plus ! Profite-en pour avancer, et tire entre deux bourrasques.' : 'Blizzard : pendant les bourrasques, personne ne voit à plus de trois cases. Glisse-toi dans le dos des autres… mais chaque tir te trahit !', 6000), 2200);
   else if (levelFog !== undefined) setTimeout(() => toast(coopLike(msg.mode) ? 'Brouillard : au cœur de la brume, un tank ne se voit que de près… ou quand il tire. Les ennemis aussi te perdent de vue !' : 'Brouillard : cache-toi dans la brume ! Chaque tir trahit ta position.', 4600), 2200);
+  else if (tiles.includes(Tile.Beacon)) setTimeout(() => toast(coopLike(msg.mode) ? 'Phare : son faisceau balaie la table. S’il te touche, tous les ennemis te voient, même dans la nuit ou la brume… et toi, tu vois ceux qu’il éclaire. Tire dans la tour pour le faire tourner dans l’autre sens !' : 'Phare : son faisceau trahit tous ceux qu’il éclaire. Tire dans la tour pour le faire tourner dans l’autre sens !', 6500), 2200);
   else if (tiles.includes(Tile.Rod) && msg.storm) setTimeout(() => toast('Paratonnerres : la foudre qui tombe à moins de trois cases d’un paratonnerre file sur sa pointe, sans toucher personne. Abrite-toi à son pied… mais gare aux mines posées tout près : le courant les fait sauter !', 5600), 2200);
   else if (tiles.includes(Tile.Bumper)) setTimeout(() => toast(msg.night ? 'Champignons de flipper : un obus qui les touche rebondit, « Boing ! », et repart plus vite. Et chaque coup les allume dans la nuit !' : 'Champignons de flipper : un obus qui touche leur chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sont gratuits : vise en bande !', 5200), 2200);
   else if (tiles.includes(Tile.Mill)) setTimeout(() => toast(levelWind !== undefined ? 'Moulins dans le vent : leurs ailes tournent au-dessus de la table et renvoient les obus qu’elles touchent. Elles traînent dans les accalmies et s’emballent dans les rafales !' : `Moulins : leurs ailes tournent au-dessus de la table et renvoient les obus qu’elles touchent, comme un mur qui tourne. Les tanks, eux, passent dessous.${tiles.includes(Tile.Switch) ? ' Un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.' : ''}`, 5500), 2200);
@@ -768,7 +770,7 @@ function netDecoys(d: unknown): Map<number, number[]> {
   return out;
 }
 function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
-  const s: Snap = { k: msg.k, a: msg.a, T: new Map(msg.T.map((t) => [t[0], t])), B: new Map(msg.B.map((b) => [b[0], b])), M: msg.M, P: msg.P ?? [], F: Array.isArray(msg.F) ? msg.F : [], L: Array.isArray(msg.L) ? msg.L.filter((l) => Array.isArray(l) && l.length >= 7) : [], C: Array.isArray(msg.C) && msg.C.length >= 5 ? msg.C : undefined, O: Array.isArray(msg.O) && msg.O.length >= 4 && msg.O.every(Number.isFinite) ? msg.O : undefined, D: netDecoys(msg.D), R: Array.isArray(msg.R) && msg.R.every(Number.isFinite) ? msg.R : undefined, U: Array.isArray(msg.U) && msg.U.every(Number.isFinite) ? msg.U : undefined, V: Array.isArray(msg.V) && msg.V.every(Number.isFinite) ? msg.V : undefined, S: Array.isArray(msg.S) && msg.S.every(Number.isFinite) ? msg.S : undefined, at: performance.now() };
+  const s: Snap = { k: msg.k, a: msg.a, T: new Map(msg.T.map((t) => [t[0], t])), B: new Map(msg.B.map((b) => [b[0], b])), M: msg.M, P: msg.P ?? [], F: Array.isArray(msg.F) ? msg.F : [], L: Array.isArray(msg.L) ? msg.L.filter((l) => Array.isArray(l) && l.length >= 7) : [], C: Array.isArray(msg.C) && msg.C.length >= 5 ? msg.C : undefined, O: Array.isArray(msg.O) && msg.O.length >= 4 && msg.O.every(Number.isFinite) ? msg.O : undefined, D: netDecoys(msg.D), R: Array.isArray(msg.R) && msg.R.every(Number.isFinite) ? msg.R : undefined, K: Array.isArray(msg.K) && msg.K.every(Number.isFinite) ? msg.K : undefined, U: Array.isArray(msg.U) && msg.U.every(Number.isFinite) ? msg.U : undefined, V: Array.isArray(msg.V) && msg.V.every(Number.isFinite) ? msg.V : undefined, S: Array.isArray(msg.S) && msg.S.every(Number.isFinite) ? msg.S : undefined, at: performance.now() };
   snaps.push(s);
   if (snaps.length > 40) snaps.shift();
   latestK = msg.k;
@@ -1188,6 +1190,8 @@ function onlineFrame(dt: number) {
   }
   // « Les moulins » (iteration 63): the sails turn between two snapshots like the turrets do
   if (a.R) { const rb = b.R ?? a.R; renderer.syncMills(a.R.map((v, i) => lerpAng(v, rb[i] ?? v, u)), dt); }
+  // « Le phare » (iteration 73): the beams turn between two snapshots too
+  if (a.K) { const kb = b.K ?? a.K; renderer.syncBeacons(a.K.map((v, i) => lerpAng(v, kb[i] ?? v, u)), dt); }
   // the Mortier's cannonballs (iteration 34): their time in the air runs on between two snapshots, like everything else
   const lobs: RLob[] = a.L.map((l) => ({ id: l[0], x0: l[1], y0: l[2], x1: l[3], y1: l[4], t: l[5] + u * DT * (b.k - a.k), dur: l[6], k: l[7] }));
   renderer.syncLobs(lobs);
@@ -1453,6 +1457,11 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.bump(e[3], e[4], e[1], e[2]);
       if (Math.random() < 0.55 && currentMode !== 'flipper' && !(attract && attractVs?.flip)) floater(e[1], e[2], 'Boing !', 0xffcf4a); // (« Le flipper »: the points say it already)
       if (audible) sfx.bump();
+      break;
+    case 'beacon': // « Le phare » (iteration 73): a shell turns a lighthouse's lantern round
+      renderer.beaconFlip(e[1], e[2], e[3]);
+      floater(e[1] + 0.5, e[2] + 0.5, 'Clong !', 0xfff0b0);
+      if (audible) sfx.beacon();
       break;
     case 'sail': // « Les moulins » (iteration 63): a sail bats a shell away
       renderer.sailHit(e[1], e[2], e[3]);
@@ -3049,6 +3058,7 @@ function endAttractCrown(g: Game) {
 let attractBall: (AttractBall & { teams: [number, number] }) | undefined;
 let attractBallPrev: [number, number] = [W / 2, H / 2];
 let attractMillPrev: number[] = [];
+let attractBeaconPrev: number[] = []; // « Le phare » (iteration 73)
 
 /** « Le ballon » (iteration 55): two AI rivals against two on a pitch, the ball on the kick-off spot. */
 function startAttractBall(c: AttractBall, arms?: Weapon[]) {
@@ -3339,6 +3349,7 @@ function attractFrame(dt: number) {
     for (const d of g.decoys) attractPrev.set(d.id, { x: d.x, y: d.y, body: d.body, turret: d.turret });
     if (g.ball) attractBallPrev = [g.ball.x, g.ball.y];
     if (g.mills.length) attractMillPrev = g.mills.map((m) => m.a);
+    if (g.beacons.length) attractBeaconPrev = g.beacons.map((b) => b.a);
     g.step(new Map());
     if (attractTally && !g.frozen && !attractEnd) {
       attractTally.ticks++;
@@ -3386,6 +3397,7 @@ function attractFrame(dt: number) {
   if (g.crown) renderer.syncCrown({ x: g.crown.x, y: g.crown.y, holder: g.crown.holder, state: g.crown.state, left: CROWN_RETURN - g.crown.dropT });
   if (g.ball) renderer.syncBall(lerp(attractBallPrev[0], g.ball.x, u), lerp(attractBallPrev[1], g.ball.y, u), dt);
   if (g.mills.length) renderer.syncMills(g.mills.map((m, i) => lerpAng(attractMillPrev[i] ?? m.a, m.a, u)), dt); // « Les moulins » (iteration 63)
+  if (g.beacons.length) renderer.syncBeacons(g.beacons.map((b, i) => lerpAng(attractBeaconPrev[i] ?? b.a, b.a, u)), dt); // « Le phare » (iteration 73)
   const lobs: RLob[] = g.lobs.map((l) => ({ id: l.id, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, t: l.t + u * DT, dur: l.dur, k: l.cracker ? 1 : 0 }));
   renderer.syncLobs(lobs);
   const flour: [number[], number[]] = [g.clouds.flatMap((c) => [c.x, c.y, c.r]), g.sacks.flatMap((k) => [k.id, k.x0, k.y0, k.x1, k.y1, k.t + u * DT, k.dur])]; // « Le Meunier » (iteration 64)
@@ -3968,6 +3980,7 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['@', 'Sables mouvants', 'Un tourbillon de sable : on y roule deux fois moins vite, il t’aspire vers son centre et t’engloutit si tu t’y attardes trois secondes. Traverse sans t’arrêter ! Les mines qu’on y pose disparaissent, les obus passent au-dessus, et les caisses s’y laissent attirer.'],
   ['!', 'Réverbère', 'Il arrête les tanks et les obus. La nuit, sa lumière trahit tous ceux qui s’y tiennent, de près comme de loin. Un obus ou une mine casse son globe : le coin plonge dans le noir… et se rallume au bout de quatorze secondes, après un grésillement.'],
   ['O', 'Champignon', 'Un champignon de flipper. Il arrête les tanks, mais un obus qui touche son chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sur les champignons ne coûtent aucun ricochet : de quoi tirer en bande… ou se faire surprendre.'],
+  ['Z', 'Phare', 'Sa tour arrête les tanks et les obus. Son faisceau tourne au-dessus de la table, par-dessus les murs : tous ceux qu’il balaie sont vus de partout un instant, même la nuit, dans la brume ou la farine. Seul un tunnel t’en cache. Tire dans la tour, « Clong ! », et il tourne dans l’autre sens.'],
   ['T', 'Paratonnerre', 'Il arrête les tanks et les obus. Sous l’orage, toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe de cuivre : personne n’est touché, c’est un abri. Mais le courant court dans le sol et fait sauter les mines posées à son pied… pose-en une, attire un ennemi, et attends l’éclair !', true],
   ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.'],
 ];
@@ -5511,6 +5524,53 @@ if (params.has('demo')) {
           const end = h.r + 0.22 + res.len + 0.2;
           if (Math.floor(h.y + Math.sin(ang) * end) * W + Math.floor(h.x + Math.cos(ang) * end) !== c) continue; // something else in the way
           best = { h, ang, d };
+        }
+      }
+      if (!best) return 0;
+      const keep = best.h.turret;
+      best.h.turret = best.ang;
+      best.h.fireCd = 0;
+      const fired = g.tryFire(best.h);
+      best.h.turret = keep;
+      return fired ? 1 : 0;
+    },
+    /** « Le phare » (iteration 73): every lighthouse's beam jumps to just short of its nearest hero, so that it sweeps over it a moment later (how many). */
+    beamHero() {
+      const g = attract;
+      if (!g || !g.beacons.length) return 0;
+      let n = 0;
+      for (const bc of g.beacons) {
+        let best: Tank | undefined, bd = Infinity;
+        for (const h of g.tanks) {
+          if (!h.alive || h.kind !== 'player') continue;
+          const d = Math.hypot(h.x - bc.x, h.y - bc.y);
+          if (d > 1 && d < 10.5 && d < bd) { bd = d; best = h; }
+        }
+        if (!best) continue;
+        bc.a = Math.atan2(best.y - bc.y, best.x - bc.x) - bc.dir * 0.55;
+        n++;
+      }
+      return n;
+    },
+    /** « Le phare » (iteration 73): the hero with a clear shot at a lighthouse fires into its tower, turning its lantern round (1 if a shell flies). */
+    beaconShot() {
+      const g = attract;
+      if (!g || !g.beacons.length) return 0;
+      let best: { h: Tank; ang: number; d: number } | undefined;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        for (const bc of g.beacons) {
+          const c = bc.cell, d = Math.hypot(bc.x - h.x, bc.y - h.y);
+          if (d > 12 || (best && d >= best.d)) continue;
+          for (const off of [0, 0.25, -0.25]) {
+            const ang = Math.atan2(bc.y + off - h.y, bc.x - off - h.x);
+            const res = g.traceShot(h, ang, 0);
+            if (res.hit) continue;
+            const end = h.r + 0.22 + res.len + 0.2;
+            if (Math.floor(h.y + Math.sin(ang) * end) * W + Math.floor(h.x + Math.cos(ang) * end) !== c) continue; // something else in the way
+            best = { h, ang, d };
+            break;
+          }
         }
       }
       if (!best) return 0;

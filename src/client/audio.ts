@@ -231,6 +231,21 @@ export const sfx = {
     noise(t, 0.03, 1800, 3, 0.12, 'bandpass', 1400);
     noise(t + 0.03, 0.12, 900, 1, 0.05, 'lowpass');
   },
+  /** « Le phare » (iteration 73): a shell on the tower, « Clong ! », a deep bell of iron and the clatter of the lantern turning round. */
+  beacon() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (const [f, g] of [[196, 0.12], [311, 0.07], [523, 0.045], [887, 0.025]] as const) tone(t, 1.1, f, f * 0.995, g, 'sine');
+    noise(t, 0.04, 2400, 2, 0.14, 'bandpass', 1600);
+    for (let i = 0; i < 4; i++) noise(t + 0.12 + i * 0.07, 0.03, 3200, 4, 0.05, 'bandpass');
+  },
+  /** The beam sweeps over your tank: a bright little « ting » (they can see you now). */
+  beamSpot() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.35, 1760, 1760, 0.035, 'sine');
+    tone(t + 0.06, 0.3, 2637, 2637, 0.02, 'sine');
+  },
   /** « Les réverbères » (iteration 62): a shell breaks a lamp's globe, a sharp tinkle of glass and the hiss of the light going out. */
   lampBreak() {
     if (!ctx) return;

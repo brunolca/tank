@@ -20,6 +20,7 @@ import { angDiff, beltStep, floorSpeed, glideStep, onIce, onQuick, onSand, onSno
 import type { GameEvent, Input, NetBonus, NetBullet, NetMine, NetTank, TankInfo } from './protocol';
 import { SCRAP_CARRY, SCRAP_DROP, SCRAP_FALL, SCRAP_GRAB, SCRAP_LOOK, SCRAP_REST, SCRAP_STEPS, type CraneState } from './ferraille';
 import { ART_EVERY, ART_FIRST, ART_HOME, ART_FLIGHT, ART_FLIGHT_PER, ART_LEAD, ART_MAX, ART_MIN, ART_WARN, CRACKER_BLAST, CRACKER_COOL, CRACKER_FLOOR, CRACKER_FLOOR_BLAST, CRACKER_FUSE, CRACKER_STICK, CRACKER_TOUCH, CRACKER_WARN, type ArtState, type CrackerState } from './artificier';
+import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
@@ -77,6 +78,7 @@ export interface Tank {
   crane?: CraneState; // « Le Ferrailleur » (iteration 68)
   art?: ArtState; // « L’Artificier » (iteration 71)
   cracker?: CrackerState; // a lit firecracker of the Artificier on this tank's back (iteration 71)
+  lit?: boolean; // « Le phare » (iteration 73): in a lighthouse's beam this tick
   rescue?: number; // « La relève » (iteration 66): a player's wreck waiting for help, seconds of work done on it
   helped?: boolean; // a teammate stands by that wreck right now
   rescued?: boolean; // put back on its tracks once this mission already (no second time)
@@ -490,6 +492,10 @@ export class Game {
   mirrors = false;
   /** « Les champignons » (iteration 69): the table has pinball bumpers. */
   bumpers = false;
+  /** « Le phare » (iteration 73): the lighthouses of the table, their beams turning over it. */
+  beacons: Beacon[] = [];
+  /** Times a lighthouse's beam caught a tank that was not in it the tick before (the tests read it). */
+  beamCatches = 0;
   /** « Les paratonnerres » (iteration 70): the cells of the table's lightning rods. */
   rods: number[] = [];
   /** Strikes the lightning rods caught so far (the tests read it). */
@@ -537,6 +543,7 @@ export class Game {
     this.tiles.forEach((t, i) => { if (t === Tile.Rod) this.rods.push(i); });
     this.tiles.forEach((t, i) => { if (isLamp(t)) this.lamps.push(i); });
     this.mills = newMills(this.tiles);
+    this.beacons = newBeacons(this.tiles);
   }
 
   addTank(kind: TankKind, team: number, x: number, y: number, color: number, pid?: string, name?: string): Tank {
@@ -723,6 +730,7 @@ export class Game {
     if (this.frost.size || this.tanks.some((t) => t.kind === 'frost')) this.stepFrost(DT);
     if (this.snowy) this.stepSnow(DT);
     if (this.mills.length) this.stepMills(DT);
+    if (this.beacons.length) this.stepBeacons(DT);
     const sdt = DT / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) this.stepBullets(sdt);
     if (this.gates) this.stepGates(DT);
@@ -787,6 +795,49 @@ export class Game {
   /** The angles of the sails, for the snapshot (undefined on a table without a mill: older tabs never see the field). */
   netMills(): number[] | undefined {
     return this.mills.length ? this.mills.map((m) => r2(m.a)) : undefined;
+  }
+
+  // -------------------------------------------------------------- « Le phare » (iteration 73)
+
+  /**
+   * The lanterns turn; whoever a beam sweeps over (out of a tunnel) is given away to the whole table for BEACON_REVEAL
+   * seconds, through the night, the mist, the flour and the squalls (see canSee: it is the muzzle flash's `reveal`).
+   */
+  stepBeacons(dt: number) {
+    for (const bc of this.beacons) {
+      bc.a = wrapAngle(bc.a + bc.dir * BEACON_SPIN * dt);
+      if (bc.cool > 0) bc.cool -= dt;
+    }
+    for (const t of this.tanks) {
+      if (!t.alive || under(t) || this.inTunnel(t)) { t.lit = false; continue; }
+      let lit = false;
+      for (const bc of this.beacons) if (inBeam(bc.a, bc.x, bc.y, t.x, t.y, t.r * 0.6)) { lit = true; break; }
+      if (lit) {
+        if (!t.lit) this.beamCatches++;
+        if (t.reveal < BEACON_REVEAL) t.reveal = BEACON_REVEAL;
+      }
+      t.lit = lit;
+    }
+  }
+
+  /** A shell at (x, y) runs into a lighthouse: its lantern turns the other way (once per BEACON_COOL). */
+  hitBeacon(x: number, y: number, owner: number) {
+    for (const [cx, cy] of [[x - BULLET_R, y - BULLET_R], [x + BULLET_R, y - BULLET_R], [x - BULLET_R, y + BULLET_R], [x + BULLET_R, y + BULLET_R]]) {
+      const fx = Math.floor(cx), fy = Math.floor(cy);
+      if (tileAt(this.tiles, fx, fy) !== Tile.Beacon) continue;
+      const k = this.beacons.findIndex((b) => b.cell === fy * W + fx);
+      const bc = this.beacons[k];
+      if (!bc || bc.cool > 0) return;
+      bc.dir = -bc.dir;
+      bc.cool = BEACON_COOL;
+      this.events.push(['beacon', fx, fy, bc.dir, owner]);
+      return;
+    }
+  }
+
+  /** The angles of the beams, for the snapshot (undefined on a table without a lighthouse: older tabs never see the field). */
+  netBeacons(): number[] | undefined {
+    return this.beacons.length ? this.beacons.map((b) => r2(b.a)) : undefined;
   }
 
   // -------------------------------------------------------------- « Les réverbères » (iteration 62)
@@ -2142,7 +2193,7 @@ export class Game {
       if (cx < 1 || cy < 1 || cx > W - 2 || cy > H - 2) return false;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const tl = this.tiles[(cy + dy) * W + cx + dx];
-        if (tl === Tile.Wall || tl === Tile.Tall || tl === Tile.Hole || tl === Tile.Switch || isLamp(tl) || tl === Tile.Mill || tl === Tile.Bumper || tl === Tile.Rod || isSwitchable(tl) || ((dx || dy) ? false : isPortal(tl) || tl === Tile.Tunnel)) return false;
+        if (tl === Tile.Wall || tl === Tile.Tall || tl === Tile.Hole || tl === Tile.Switch || isLamp(tl) || tl === Tile.Mill || tl === Tile.Bumper || tl === Tile.Rod || tl === Tile.Beacon || isSwitchable(tl) || ((dx || dy) ? false : isPortal(tl) || tl === Tile.Tunnel)) return false;
       }
       return true;
     };
@@ -3789,6 +3840,7 @@ export class Game {
         if (b.mirage && this.mirageStops(nx, b.y)) { this.poofShell(b); continue; } // a mirage flips no switch, knocks down no snowman
         if (this.gates) this.pressSwitch(nx, b.y, b.owner);
         if (this.lamps.length) this.hitLamp(nx, b.y, b.owner);
+        if (this.beacons.length) this.hitBeacon(nx, b.y, b.owner);
         if (this.snowmen && this.hitSnowman(nx, b.y, !!b.heavy)) {
           if (!b.heavy || bulletBlocked(this.tiles, nx, b.y, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
           b.x = nx; // « Gros calibre »: straight through the snow
@@ -3802,6 +3854,7 @@ export class Game {
         if (b.mirage && this.mirageStops(b.x, ny)) { this.poofShell(b); continue; }
         if (this.gates) this.pressSwitch(b.x, ny, b.owner);
         if (this.lamps.length) this.hitLamp(b.x, ny, b.owner);
+        if (this.beacons.length) this.hitBeacon(b.x, ny, b.owner);
         if (this.snowmen && this.hitSnowman(b.x, ny, !!b.heavy)) {
           if (!b.heavy || bulletBlocked(this.tiles, b.x, ny, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
           b.y = ny;

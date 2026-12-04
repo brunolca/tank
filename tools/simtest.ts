@@ -22,6 +22,7 @@ import { PAINT_BURST, PAINT_RESPAWN, PAINT_ROUND, decodePaint, encodePaint, newP
 import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petardArena } from '../src/shared/petard';
 import { FLAG_CRACKER, KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
 import { MILL_SPIN, sailHit } from '../src/shared/moulin';
+import { BEACON_REACH, BEACON_REVEAL, BEACON_SPIN, inBeam } from '../src/shared/phare';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, isSolidBullet } from '../src/shared/constants';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
@@ -956,7 +957,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, 'Z'))],
+    ['caractère inconnu', edit((m) => set(m, 0, 0, 'J'))],
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -5314,7 +5315,8 @@ console.log('total', Date.now() - t0, 'ms');
   if (atelierLevel(am).tiles[8 * W + 12] !== Tile.Rod) fail('l’atelier ne pose pas le paratonnerre');
   // its mission: AI duos clear it under the storm, the rods catch strikes, the tick stays cheap
   let spent = 0, steps = 0, worst = 0, hits = 0, wins = 0;
-  for (const mission of [86, 88]) {
+  const rodGen = [...Array(200).keys()].map((k) => k + 88).find((m) => !isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).tiles.includes(Tile.Rod))!; // (iteration 73: the 88th is now « Le phare »)
+  for (const mission of [86, rodGen]) {
     for (let run = 0; run < 10 && wins < (mission === 86 ? 2 : 3); run++) {
       const l = getMission(mission);
       const s2 = new Game(l.tiles, l.belts);
@@ -5537,4 +5539,118 @@ console.log('total', Date.now() - t0, 'ms');
   if (decided < 5) fail(`trop d’égalités (${decided} manches décidées sur 6)`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`flipper OK (${Math.round(total / 6)} points par manche, ${jackpots} jackpot(s), ${decided}/6 manches décidées, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le phare » (iteration 73): lighthouses. The tower stops tanks and shells; the beam turns, and whoever it sweeps over is
+// seen from the whole table for a moment (night, mist), a shell on the tower turns it round (once per BEACON_COOL); the
+// angles travel in the snapshots; missions 88 and 89, about two night or foggy missions in five from the 91st (never the
+// daily challenge); the workshop knows them; the AI clears their missions and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('PHARE:', m); process.exitCode = 1; };
+  if (!isSolidTank(Tile.Beacon) || !isSolidBullet(Tile.Beacon)) fail('le phare doit arrêter les tanks et les obus');
+  const tiles = new Array(W * H).fill(Tile.Empty);
+  const cell = 8 * W + 11;
+  tiles[cell] = Tile.Beacon;
+  {
+    const g = new Game(tiles);
+    g.night = true;
+    if (g.beacons.length !== 1 || g.netBeacons()?.length !== 1) fail('le phare n’est pas compté');
+    const p = g.addTank('player', 0, 18.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const e = g.addTank('brown', 99, 3.5, 2.5, 0);
+    e.fireCd = 99;
+    g.frozen = false;
+    const bc = g.beacons[0];
+    bc.a = Math.PI; // pointing away from the player
+    g.step(new Map());
+    if (g.canSee(e, p)) fail('la nuit, le joueur loin du faisceau ne devrait pas être vu');
+    bc.a = -0.05; bc.dir = 1; // just short of the player, turning toward it
+    let seen = false;
+    for (let i = 0; i < 8; i++) { p.x = 18.5; p.y = 8.5; g.step(new Map()); if (g.canSee(e, p)) seen = true; }
+    if (!seen) fail('le faisceau ne trahit pas le joueur');
+    if (g.beamCatches < 1) fail('prise du faisceau mal comptée');
+    bc.a = Math.PI; bc.dir = 1;
+    for (let i = 0; i < Math.ceil((BEACON_REVEAL + 0.3) / DT); i++) { p.x = 18.5; p.y = 8.5; bc.a = Math.PI; g.step(new Map()); }
+    if (g.canSee(e, p)) fail('le joueur reste trahi longtemps après le passage du faisceau');
+    // a shell on the tower turns the lantern round, once per BEACON_COOL
+    g.events = [];
+    const dir0 = bc.dir;
+    g.bullets.push({ id: 950, owner: p.id, x: 14.5, y: 8.5, vx: -6.2, vy: 0, bounces: 1, rocket: false, dead: false });
+    for (let i = 0; i < 25 && !g.events.some((ev) => ev[0] === 'beacon'); i++) g.step(new Map());
+    const ev = g.events.find((x) => x[0] === 'beacon');
+    if (!ev || ev[1] !== 11 || ev[2] !== 8 || bc.dir !== -dir0) fail('un obus dans la tour ne fait pas tourner le phare dans l’autre sens');
+    g.bullets.push({ id: 951, owner: p.id, x: 14.5, y: 8.5, vx: -6.2, vy: 0, bounces: 1, rocket: false, dead: false });
+    for (let i = 0; i < 10; i++) g.step(new Map());
+    if (bc.dir !== -dir0) fail('deux retournements du phare coup sur coup');
+    const a0 = bc.a;
+    g.step(new Map());
+    if (Math.abs(Math.atan2(Math.sin(bc.a - a0), Math.cos(bc.a - a0)) - bc.dir * BEACON_SPIN * DT) > 1e-6) fail('le faisceau ne tourne pas à la bonne vitesse');
+  }
+  {
+    // in the fog: the beam shows a tank lost in a bank of mist
+    const g = new Game(tiles);
+    g.fog = 3;
+    const p = g.addTank('player', 0, 18.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const e = g.addTank('brown', 99, 3.5, 2.5, 0);
+    g.frozen = false;
+    g.beacons[0].a = -0.04; g.beacons[0].dir = 1;
+    g.step(new Map());
+    if (p.reveal < BEACON_REVEAL - 2 * DT) fail('le faisceau ne trahit pas le joueur dans la brume');
+    if (!inBeam(0, 11.5, 8.5, 18.5, 8.5) || inBeam(Math.PI / 2, 11.5, 8.5, 18.5, 8.5) || inBeam(0, 11.5, 8.5, 11.5 + BEACON_REACH + 1, 8.5)) fail('inBeam se trompe');
+    void e;
+  }
+  // where they stand
+  const count = (m: number) => getMission(m).tiles.filter((t) => t === Tile.Beacon).length;
+  if (count(88) !== 1 || !getMission(88).night) fail('la 88ᵉ devrait avoir un phare, de nuit');
+  if (count(89) !== 2 || getMission(89).fog === undefined) fail('la 89ᵉ devrait avoir deux phares dans la brume');
+  for (let m = 1; m <= 87; m++) if (count(m)) fail(`phare avant la 88ᵉ mission (${m})`);
+  let gen = 0;
+  for (let m = 90; m <= 400; m++) {
+    if (isBossMission(m) || EXTRA_LEVELS[m]) continue;
+    const l = getMission(m);
+    if (!l.tiles.includes(Tile.Beacon)) continue;
+    gen++;
+    if (m <= 90) fail(`phare dans une mission générée trop tôt (${m})`);
+    if (!l.night && l.fog === undefined) fail(`mission ${m} : phares ni de nuit ni dans la brume`);
+    for (let i = 0; i < W * H; i++) if (l.tiles[i] === Tile.Beacon && l.tiles[W * H - 1 - i] !== Tile.Beacon) fail(`mission ${m} : phares pas symétriques`);
+    for (const en of l.enemies) if (l.tiles[Math.floor(en.y) * W + Math.floor(en.x)] === Tile.Beacon) fail(`mission ${m} : un ennemi sur un phare`);
+    for (const [sx, sy] of l.spawns) if (l.tiles[Math.floor(sy) * W + Math.floor(sx)] === Tile.Beacon) fail(`mission ${m} : un départ sur un phare`);
+  }
+  if (gen < 20) fail(`trop peu de missions générées à phares (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 60; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).tiles.includes(Tile.Beacon)) fail(`phare dans le défi du jour ${day}`);
+  const am = { name: 'Phare', map: blankMap(), night: true };
+  am.map[8] = am.map[8].slice(0, 12) + 'Z' + am.map[8].slice(13);
+  am.map[8] = am.map[8].slice(0, 18) + 'b' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][12] !== 'Z' || !back.night) fail('le phare se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le phare (${why})`); }
+  if (atelierLevel(am).tiles[8 * W + 12] !== Tile.Beacon) fail('l’atelier ne pose pas le phare');
+  // its missions: AI duos clear them, the beams catch tanks, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, catches = 0;
+  const wins: Record<number, number> = { 88: 0, 89: 0 };
+  for (const mission of [88, 89]) {
+    for (let run = 0; run < 10 && wins[mission] < 2; run++) {
+      const l = getMission(mission);
+      const s2 = new Game(l.tiles, l.belts);
+      s2.night = !!l.night;
+      s2.fog = l.fog;
+      for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+      for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+      s2.frozen = false;
+      for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+        const t1 = performance.now();
+        s2.step(new Map());
+        s2.netBeacons();
+        const dt = performance.now() - t1;
+        spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+        s2.events = [];
+      }
+      catches += s2.beamCatches;
+      if (s2.aliveCount(99) === 0) wins[mission]++;
+    }
+    if (!wins[mission]) fail(`l’IA ne vient jamais à bout de la ${mission}ᵉ mission`);
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!catches) fail('le faisceau n’attrape jamais personne pendant les parties');
+  if (process.exitCode !== 1) console.log(`Phare OK (${wins[88]} + ${wins[89]} partie(s) gagnée(s) par l’IA, ${catches} prise(s) du faisceau, ${gen} mission(s) générée(s) à phares, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

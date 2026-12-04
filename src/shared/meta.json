@@ -1,7 +1,7 @@
 {
-  "iteration": 72,
-  "date": "2026-12-03",
-  "title": "Le flipper",
+  "iteration": 73,
+  "date": "2026-12-04",
+  "title": "Le phare",
   "journal": [
     {
       "iteration": 1,
@@ -876,6 +876,19 @@
         "Un champignon est en or, entouré d’un anneau de lumière et d’une couronne d’étoiles : touche-le pour le jackpot, cinq fois plus de points. Puis il s’allume ailleurs.",
         "Un tank touché rapporte 50 points à qui l’a eu, puis revient dans son coin. Au bout d’une minute, « Tilt ! » : le plus gros score gagne la manche, premier à 3.",
         "Les rivaux pilotés par l’ordinateur visent eux aussi le champignon d’or, une table sur trois se joue de nuit comme à la fête foraine, et le mode rejoint le manuel."
+      ]
+    },
+    {
+      "iteration": 73,
+      "date": "2026-12-04",
+      "title": "Le phare",
+      "notes": [
+        "Nouvelle case pour les nuits et les jours de brume : le phare, une tour à rayures rouges et blanches sur son rocher. Il arrête les tanks et les obus comme un mur.",
+        "Sa lanterne tourne et son long faisceau balaie la table par-dessus les murs. Tous ceux qu’il éclaire sont vus de partout pendant un instant, même dans la nuit noire, la brume ou la farine : un petit « ting » te prévient quand c’est ton tour. Seuls les tunnels t’en cachent.",
+        "Mais il éclaire aussi les ennemis ! Tire dans la tour, « Clong ! » : le faisceau repart dans l’autre sens. De quoi l’envoyer sur eux plutôt que sur toi.",
+        "Dans la brume, le faisceau creuse un couloir lumineux à travers les bancs de brouillard.",
+        "Deux nouvelles missions faites main, « Le phare » (la 88ᵉ, de nuit) et « La corne de brume » (la 89ᵉ), puis, à partir de la 91ᵉ, deux missions de nuit ou de brume sur cinq dressent leur paire de phares.",
+        "L’atelier gagne un pinceau « Phare », et le manuel présente la nouvelle case."
       ]
     }
   ]
