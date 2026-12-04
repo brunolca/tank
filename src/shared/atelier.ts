@@ -106,6 +106,8 @@ export const BRUSHES: Brush[] = [
   { ch: 'Q', label: 'Artificier', group: 'tank' },
   // iteration 73: « Le phare » (share code ~I)
   { ch: 'Z', label: 'Phare', group: 'sol' },
+  // iteration 74: « Le Pêcheur » (share code ~J)
+  { ch: 'N', label: 'Pêcheur', group: 'tank' },
 ];
 /** The showcase mission of the videos (and a good first example). */
 export const ATELIER_SAMPLE: AtelierMap = {

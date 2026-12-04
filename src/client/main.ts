@@ -9,6 +9,7 @@ import { FLIP_COLOR, FLIP_HURRY, FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROU
 import { PAINT_HURRY, PAINT_RESPAWN, PAINT_ROUND, PAINT_TARGET, decodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct, paintable } from '../shared/peinture';
 import { PETARD_COLOR, PETARD_SPEED, PETARD_TARGET, PETARD_WARN, newPetard, petardArena } from '../shared/petard';
 import { CRACKER_COLOR } from '../shared/artificier';
+import { FLOAT_COLOR, NET_COLOR, NET_SPEED, NET_TIME, SHELL_NET } from '../shared/peche';
 import { RESCUE_COLOR } from '../shared/releve';
 import { BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballArena, goalOf, newBall } from '../shared/ballon';
 import { MAX_RIVALS, RIVAL_LEVELS, RIVAL_NAMES, isRivalId, makeRival, rivalLevel, rivalMode } from '../shared/rivals';
@@ -248,6 +249,7 @@ let snowCells: number[] = [];
 let frostCells: number[] = [];
 let offset = { x: 0, y: 0 };
 let tunnelHinted = false; // the « hidden in the tunnel » hint shows once per mission
+let netHinted = false; // « Le Pêcheur » (iteration 74): the « caught in the net » hint shows once per page
 let aimAng = 0;
 let localFireCd = 0;
 let mySpec: TankSpec = SPECS.player; // our tank's sheet with its cannon (prediction of speed, ammo, fire rate)
@@ -542,6 +544,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (enemies.some((e) => e.kind === 'fisher')) setTimeout(() => toast('Le Pêcheur : de temps en temps, son canon lance un filet au lieu d’un obus. Pris dedans, tu ne bouges plus et tu ne tires plus pendant un instant… et ses amis visent ! Le filet vole lentement : esquive-le, ou déchire-le d’un obus en plein vol.', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'artificer')) setTimeout(() => toast('L’Artificier : il lance des pétards allumés par-dessus les murs, et le cercle doré te suit ! S’il te tombe dessus, le pétard se colle sur ton dos : fonce dans un ennemi pour le lui refiler avant que la mèche ne soit consumée.', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'scrap')) setTimeout(() => toast('Le Ferrailleur : son électroaimant soulève tes mines avant qu’elles ne sautent, et il vient te les reposer sous le nez ! Mais pendant qu’une mine pend sous l’aimant, un seul obus suffit : elle lui tombe dessus. Pose-lui un appât…', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'miller')) setTimeout(() => toast('Le Meunier : dès qu’un de ses amis est à découvert, il lui lance un sac de farine. Dans le nuage blanc, on ne voit plus personne de loin… sauf au moment où il tire ! Le souffle d’une mine chasse la farine, et rien ne t’empêche de t’y cacher toi aussi.', 6000), 2200);
@@ -1163,14 +1166,14 @@ function onlineFrame(dt: number) {
   const ahead = Math.min(0.15, (performance.now() - latest.at) / 1000 + ping / 2000);
   for (const bl of latest.B.values()) {
     if (bl[6] !== myTankId) continue;
-    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), color: shellColor(bl[6]) });
+    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), color: shellColor(bl[6]) });
   }
   for (const ba of a.B.values()) {
     if (ba[6] === myTankId) continue;
     const bb = b.B.get(ba[0]);
-    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), color: shellColor(ba[6]) }); continue; }
+    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), color: shellColor(ba[6]) }); continue; }
     const bw = jumped(ba[1], ba[2], bb[1], bb[2], u);
-    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), color: shellColor(ba[6]) });
+    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), color: shellColor(ba[6]) });
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
@@ -1227,7 +1230,27 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'shot':
       if (e[5] === myTankId && online) break;
       renderer.muzzle(e[1], e[2], e[3], !!(e[4] & 1), e[5]);
-      if (audible) { if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
+      if (audible) { if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
+      if (e[4] & SHELL_NET) floater(e[1], e[2], 'Hop, le filet !', enemyColor('fisher'));
+      break;
+    case 'net': { // « Le Pêcheur » (iteration 74): [x, y, tankId, pecheurId] caught in a net
+      const me = online && e[3] === myTankId;
+      floater(e[1], e[2] - 0.5, me ? 'Pris dans le filet !' : 'Dans le filet !', FLOAT_COLOR);
+      renderer.bonusBurst(e[1], e[2], NET_COLOR);
+      if (audible) sfx.netted(me);
+      if (me) {
+        controls.rumble(0.6, 220);
+        if (!netHinted) { netHinted = true; toast(`Pris dans le filet du Pêcheur : ${NET_TIME.toLocaleString('fr-FR')} seconde${NET_TIME >= 2 ? 's' : ''} sans bouger ni tirer… et ses amis en profitent ! La prochaine fois, esquive : le filet vole lentement, et un obus le déchire en plein vol.`, 5200); }
+      }
+      break;
+    }
+    case 'unnet':
+      renderer.unnet(e[1], e[2]);
+      floater(e[1], e[2] - 0.5, 'Libre !', NET_COLOR);
+      if (audible) sfx.unnet();
+      break;
+    case 'snag':
+      renderer.snag(e[1], e[2], e[3]);
       break;
     case 'abra': // « L’Illusionniste » (iteration 58) raises its wand
       floater(e[1], e[2], 'Abracadabra !', enemyColor('conjurer'));
@@ -3379,7 +3402,7 @@ function attractFrame(dt: number) {
   updateBoss(tanks, (id) => g.tankById(id)?.hp ?? 0, (id) => g.tankById(id)?.maxHp ?? 0);
   const bullets: RBullet[] = g.bullets.map((b) => {
     const o = g.tankById(b.owner);
-    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, color: o?.kind === 'player' ? o.color : undefined };
+    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, color: o?.kind === 'player' ? o.color : undefined };
   });
   renderer.syncBullets(bullets, dt);
   const mines: RMine[] = g.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, blink: m.fuse >= 0 || (m.seed !== undefined && m.t > m.seed - SEED_BLINK), seed: m.seed !== undefined ? m.t : undefined, remote: !!m.remote }));
@@ -3797,6 +3820,7 @@ const BESTIARY: [TankKind, string][] = [
   ['spectre', 'ses obus traversent le premier mur qu’ils touchent : aucun abri ne tient, alors bouge, et fonce pendant qu’il recharge'],
   ['conjurer', 'd’un coup de baguette, il devient trois : deux mirages aux obus d’étoiles et un seul vrai tank ; ton tank traverse les mirages'],
   ['miller', 'lance des sacs de farine sur ses amis à découvert : dans le nuage, plus personne ne se voit de loin ; une mine chasse la farine'],
+  ['fisher', 'de temps en temps, son canon lance un filet lent au lieu d’un obus : pris dedans, tu restes figé un instant sous le feu de ses amis ; un obus déchire le filet en vol'],
   ['artificer', 'lance des pétards allumés par-dessus les murs ; collé sur ton dos, refile-le en fonçant dans un ennemi avant qu’il n’éclate'],
   ['scrap', 'soulève tes mines avec son électroaimant et te les repose sous le nez ; touché pendant qu’il en porte une, elle lui saute dessus'],
   ['boss', 'boss : salves d’obus tout autour de lui'],
@@ -3878,6 +3902,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'spectre' ? '<path d="M15 31 V20 a9 9 0 0 1 18 0 V31 l-3 -2.5 l-3 2.5 l-3 -2.5 l-3 2.5 l-3 -2.5 Z" fill="#f4fffb" stroke="#2a1d12" stroke-width="1.1" opacity=".92"/><ellipse cx="21" cy="21" rx="1.6" ry="2.4" fill="#1d2b28"/><ellipse cx="27" cy="21" rx="1.6" ry="2.4" fill="#1d2b28"/><circle cx="24" cy="26.5" r="1.4" fill="#1d2b28"/>'
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
+    : kind === 'fisher' ? '<path d="M15 30 L43 6" stroke="#7a5230" stroke-width="2" stroke-linecap="round"/><path d="M43 6 Q45 16 42 22" stroke="#f4f0e6" stroke-width=".9" fill="none"/><circle cx="42" cy="24" r="2.8" fill="#ff6a2e" stroke="#2a1d12" stroke-width=".7"/><path d="M39.3 24 a2.7 2.7 0 0 1 5.4 0 Z" fill="#f6f2ea"/><ellipse cx="22" cy="24" rx="8.5" ry="8" fill="#f2c230" stroke="#2a1d12" stroke-width="1"/><circle cx="22" cy="24" r="4.6" fill="#f2c230" stroke="#c99a1a" stroke-width="1"/><g stroke="#e8d6a2" stroke-width=".9" fill="none" opacity=".9"><path d="M3 34 L13 44 M3 40 L9 46 M3 34 L3 46 M7 34 L7 46 M11 36 L11 46 M3 38 L13 38 M3 42 L13 42"/></g>'
     : kind === 'artificer' ? '<g transform="rotate(-25 10 24)"><rect x="3" y="15" width="4" height="13" rx="1" fill="#e03a2e" stroke="#2a1d12" stroke-width=".8"/><path d="M3 15 L5 11 L7 15 Z" fill="#f6efe0"/><rect x="8" y="16" width="4" height="13" rx="1" fill="#ffc93a" stroke="#2a1d12" stroke-width=".8"/><path d="M8 16 L10 12 L12 16 Z" fill="#f6efe0"/></g><g transform="rotate(30 38 12)"><rect x="35" y="8" width="6" height="12" rx="1.2" fill="#e03a2e" stroke="#2a1d12" stroke-width=".9"/><rect x="35" y="11" width="6" height="1.8" fill="#ffc93a"/><rect x="35" y="16" width="6" height="1.8" fill="#ffc93a"/><path d="M38 8 Q39 5 41 4" stroke="#4a3a2a" stroke-width="1" fill="none"/></g><circle cx="41.5" cy="3.5" r="2.2" fill="#ffd34d"/><circle cx="24" cy="24" r="7.5" fill="none" stroke="#f2c14e" stroke-width="1.6"/>'
     : kind === 'scrap' ? '<path d="M14 14 L6 8" stroke="#4a4f57" stroke-width="2.6" stroke-linecap="round"/><path d="M6 8 V15" stroke="#2a1d12" stroke-width="1"/><rect x="1.5" y="15" width="9" height="3.6" rx="1" fill="#4a4f57" stroke="#c8322e" stroke-width="1.2"/><g transform="translate(6 21.5)"><ellipse rx="3.6" ry="1.8" fill="#f4c542" stroke="#2a1d12" stroke-width=".8"/><circle cy="1.6" r="0.9" fill="#ff3b2f"/></g><circle cx="38" cy="34" r="4" fill="none" stroke="#24252a" stroke-width="2.6"/>'
     : kind === 'miller' ? '<ellipse cx="12" cy="24" rx="6" ry="7" fill="#cfae74" stroke="#2a1d12" stroke-width="1"/><path d="M10 16.5 h4" stroke="#8a6436" stroke-width="2"/><path d="M18 21 a7 6 0 0 1 14 0 Z" fill="#fffdf6" stroke="#2a1d12" stroke-width="1"/><circle cx="40" cy="12" r="4" fill="#fffdf6" opacity=".9"/><circle cx="44" cy="16" r="3.2" fill="#fffdf6" opacity=".9"/><circle cx="37" cy="16.5" r="3" fill="#fffdf6" opacity=".9"/>'
@@ -3911,6 +3936,7 @@ function enemySheet(kind: string) {
   if (kind === 'conjurer') tags.push('Deux mirages', 'Obus d’étoiles');
   if (kind === 'miller') tags.push('Sacs de farine', 'Cache ses amis');
   if (kind === 'scrap') tags.push('Électroaimant', 'Vole tes mines');
+  if (kind === 'fisher') tags.push('Filets lents', 'Te fige sur place');
   if (kind === 'artificer') tags.push('Pétards collants', 'Par-dessus les murs');
   if (kind === 'magus') tags.push('Trois mirages', 'Escamotage');
   if (kind === 'windmill') tags.push('Ailes qui renvoient', 'La moisson', 'Sacs de farine');
@@ -5447,6 +5473,28 @@ if (params.has('demo')) {
         a.art.x = h.x; a.art.y = h.y; a.art.foe = h.id;
         a.art.warn = 0.5;
         n++;
+      }
+      return n;
+    },
+    /**
+     * « Le Pêcheur » (iteration 74): every Pêcheur casts a net now, straight at its nearest hero in a clear line, with a little lead on where that hero is driving.
+     */
+    cast() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const a of g.tanks) {
+        if (!a.alive || !a.fish || a.chill !== undefined) continue;
+        const heroes = g.tanks.filter((t) => t.alive && t.kind === 'player' && t.chill === undefined);
+        if (!heroes.length) break;
+        const dist = (t: { x: number; y: number }) => Math.hypot(t.x - a.x, t.y - a.y);
+        const clear = heroes.filter((h) => g.lineClear(a.x, a.y, h.x, h.y));
+        if (!clear.length) continue; // a net does not bounce: no straight line, no net
+        const h = clear.reduce((p, q) => (dist(p) <= dist(q) ? p : q));
+        const lead = Math.min(0.8, dist(h) / NET_SPEED) * 0.6;
+        a.turret = Math.atan2(h.y + Math.sin(h.body) * lead - a.y, h.x + Math.cos(h.body) * lead - a.x);
+        a.fireCd = 0;
+        if (g.castNet(a)) n++;
       }
       return n;
     },

@@ -20,6 +20,7 @@ import { angDiff, beltStep, floorSpeed, glideStep, onIce, onQuick, onSand, onSno
 import type { GameEvent, Input, NetBonus, NetBullet, NetMine, NetTank, TankInfo } from './protocol';
 import { SCRAP_CARRY, SCRAP_DROP, SCRAP_FALL, SCRAP_GRAB, SCRAP_LOOK, SCRAP_REST, SCRAP_STEPS, type CraneState } from './ferraille';
 import { ART_EVERY, ART_FIRST, ART_HOME, ART_FLIGHT, ART_FLIGHT_PER, ART_LEAD, ART_MAX, ART_MIN, ART_WARN, CRACKER_BLAST, CRACKER_COOL, CRACKER_FLOOR, CRACKER_FLOOR_BLAST, CRACKER_FUSE, CRACKER_STICK, CRACKER_TOUCH, CRACKER_WARN, type ArtState, type CrackerState } from './artificier';
+import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NET, type FishState } from './peche';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
@@ -77,6 +78,8 @@ export interface Tank {
   flour?: FlourState; // « Le Meunier » (iteration 64)
   crane?: CraneState; // « Le Ferrailleur » (iteration 68)
   art?: ArtState; // « L’Artificier » (iteration 71)
+  fish?: FishState; // « Le Pêcheur » (iteration 74)
+  netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
   cracker?: CrackerState; // a lit firecracker of the Artificier on this tank's back (iteration 71)
   lit?: boolean; // « Le phare » (iteration 73): in a lighthouse's beam this tick
   rescue?: number; // « La relève » (iteration 66): a player's wreck waiting for help, seconds of work done on it
@@ -245,6 +248,7 @@ export interface Bullet {
   through?: boolean; // it went into a wall (the slow motion says « À travers le mur ! »)
   batted?: boolean; // « Les moulins » (iteration 63): a sail of a windmill batted it away (the slow motion says so)
   mirage?: boolean; // « L’Illusionniste » (iteration 58): fired by a mirage, it bursts into harmless stars on whatever it hits
+  net?: boolean; // « Le Pêcheur » (iteration 74): a net, it catches the first foe it meets instead of destroying it
 }
 
 /** A lightning strike announced on the floor (storm missions): it falls when t reaches BOLT_WARN. */
@@ -315,7 +319,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -563,6 +567,7 @@ export class Game {
     if (kind === 'watcher') t.watch = { dir: Math.random() < 0.5 ? 1 : -1, flipT: WATCH_FLIP[0] + Math.random() * (WATCH_FLIP[1] - WATCH_FLIP[0]), foe: 0, lock: 0, lost: 0 };
     if (kind === 'mechanic') t.fix = { wreck: 0, t: 0, look: 0.5 };
     if (kind === 'scrap') t.crane = { mine: 0, held: 0, t: 0, look: SCRAP_LOOK };
+    if (kind === 'fisher') t.fish = { cd: NET_FIRST + Math.random() };
     if (kind === 'artificer') t.art = { t: ART_FIRST + Math.random() * 1.2, warn: 0, x, y };
     if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
     if (kind === 'conjurer') t.conj = { t: CONJ_FIRST + Math.random(), warn: 0, lx: x, ly: y };
@@ -664,7 +669,11 @@ export class Game {
       if (t.chill !== undefined) {
         // « Gel »: stuck in its ice cube, no driving, no aiming, no shooting (a belt still carries the cube along)
         t.chill -= DT;
-        if (t.chill <= 0) { t.chill = undefined; this.events.push(['thaw', r2(t.x), r2(t.y), t.id]); }
+        if (t.chill <= 0) {
+          t.chill = undefined;
+          if (t.netted) { t.netted = undefined; this.events.push(['unnet', r2(t.x), r2(t.y), t.id]); } // « Le Pêcheur » (iteration 74): out of the net
+          else this.events.push(['thaw', r2(t.x), r2(t.y), t.id]);
+        }
         else { t.vx = t.vy = 0; this.rideBelt(t); continue; }
       }
       if (t.rail) { this.updateTrain(t); continue; } // « Le Tortillard » (iteration 49): the rails drive it, wagons and all
@@ -676,6 +685,7 @@ export class Game {
       if (t.mag) this.updateMagnet(t);
       if (t.mortar) this.updateMortar(t);
       if (t.flour) this.updateMiller(t);
+      if (t.fish && t.fish.cd > 0) t.fish.cd -= DT; // « Le Pêcheur » (iteration 74): its next net
       if (t.art && this.updateArtificer(t)) { // « L’Artificier » (iteration 71): the lit firecracker raised, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
@@ -1317,7 +1327,7 @@ export class Game {
     p.holder = 0; p.wait = PETARD_RELIGHT; p.bangs++;
     this.events.push(['petard', r2(x), r2(y), t.id, 6, p.last]);
     t.alive = false;
-    t.chill = undefined;
+    t.chill = t.netted = undefined;
     this.events.push(['boom', r2(x), r2(y), t.id]);
     this.events.push(['ko', t.id, p.last, KO_PETARD, 0]);
     const by = p.last ? this.tankById(p.last) : undefined;
@@ -3590,6 +3600,7 @@ export class Game {
 
   tryFire(t: Tank): boolean {
     if (t.fireCd > 0 || this.ownBullets(t) >= t.spec.maxBullets) return false;
+    if (t.fish && t.fish.cd <= 0 && this.netLine(t)) return this.castNet(t); // « Le Pêcheur » (iteration 74): a net this time
     t.fireCd = t.spec.fireCd;
     t.reveal = NIGHT_REVEAL;
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
@@ -3618,6 +3629,65 @@ export class Game {
       }
     }
     if (t.conj) this.decoysFire(t, bounces);
+    return true;
+  }
+
+  // -------------------------------------------------------------- « Le Pêcheur » (iteration 74)
+
+  /**
+   * Does the Pêcheur's barrel point straight at a foe, no wall in between (a net does not bounce)? Otherwise its gun fires
+   * a plain shell (a bank shot, say) and the net waits for a straight line.
+   */
+  netLine(t: Tank): boolean {
+    const segs = castRicochet(this.tiles, t.x, t.y, t.turret, 0, 14);
+    const s = segs[0];
+    if (!s) return false;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || o.chill !== undefined) continue;
+      if (segCircle(s, o.x, o.y, o.r + NET_R) >= 0) return true;
+    }
+    return false;
+  }
+
+  /** Its gun casts a net instead of a shell: slow, straight, it snags on the first wall it meets. */
+  castNet(t: Tank): boolean {
+    t.fireCd = t.spec.fireCd;
+    t.fish!.cd = NET_EVERY;
+    t.reveal = NIGHT_REVEAL;
+    const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
+    const tip = t.r + 0.22;
+    const x = t.x + dx * tip, y = t.y + dy * tip;
+    this.events.push(['shot', r2(x), r2(y), r2(t.turret), SHELL_NET, t.id]);
+    if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) {
+      this.events.push(['snag', r2(x), r2(y), r2(t.turret)]);
+      return true;
+    }
+    this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * NET_SPEED, vy: dy * NET_SPEED, bounces: 0, rocket: false, dead: false, net: true });
+    return true;
+  }
+
+  /**
+   * A net meets the tank o: it flies on past the Pêcheur's own side (false); a foe is caught in it for NET_TIME seconds,
+   * unless a shield tears it (spent) or the foe is still in its grace time. True: the net is spent.
+   */
+  netTank(o: Tank, b: Bullet): boolean {
+    const owner = this.tankById(b.owner);
+    if (o.id === b.owner || (owner && owner.team === o.team)) return false;
+    b.dead = true;
+    if (o.buffs.invuln > 0 || o.boss || o.rail || o.car) { this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]); return true; }
+    if (o.buffs.shield) {
+      o.buffs.shield = false;
+      o.buffs.invuln = 0.5;
+      if (o.ranks && o.ranks[2] >= 3) o.reshield = RESHIELD_SECONDS; // « Bouclier qui revient »
+      this.events.push(['shield', r2(o.x), r2(o.y), o.id]);
+      this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]);
+      return true;
+    }
+    o.chill = Math.max(o.chill ?? 0, NET_TIME);
+    o.netted = true;
+    o.vx = o.vy = 0;
+    if (o.ai) { o.ai.dodgeT = 0; o.ai.path = []; }
+    this.events.push(['net', r2(o.x), r2(o.y), o.id, b.owner]);
     return true;
   }
 
@@ -3838,6 +3908,7 @@ export class Game {
       const nx = b.x + b.vx * dt;
       if (bulletBlocked(this.tiles, nx, b.y, BULLET_R)) {
         if (b.mirage && this.mirageStops(nx, b.y)) { this.poofShell(b); continue; } // a mirage flips no switch, knocks down no snowman
+        if (b.net) { b.dead = true; this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]); continue; } // « Le Pêcheur »: the net snags on the wall
         if (this.gates) this.pressSwitch(nx, b.y, b.owner);
         if (this.lamps.length) this.hitLamp(nx, b.y, b.owner);
         if (this.beacons.length) this.hitBeacon(nx, b.y, b.owner);
@@ -3852,6 +3923,7 @@ export class Game {
       const ny = b.y + b.vy * dt;
       if (bulletBlocked(this.tiles, b.x, ny, BULLET_R)) {
         if (b.mirage && this.mirageStops(b.x, ny)) { this.poofShell(b); continue; }
+        if (b.net) { b.dead = true; this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]); continue; }
         if (this.gates) this.pressSwitch(b.x, ny, b.owner);
         if (this.lamps.length) this.hitLamp(b.x, ny, b.owner);
         if (this.beacons.length) this.hitBeacon(b.x, ny, b.owner);
@@ -3885,9 +3957,10 @@ export class Game {
       if (b.dead) continue;
       for (const t of this.tanks) {
         if (!t.alive || under(t)) continue;
-        const rr = t.r + BULLET_R;
+        const rr = t.r + (b.net ? NET_R : BULLET_R);
         if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < rr * rr) {
           if (b.mirage) { this.poofShell(b); break; } // « L’Illusionniste » (iteration 58): only stars
+          if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
           if ((t.kind === 'rampart' || t.kind === 'train') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
           if (t.mag?.on && b.owner !== t.id) { this.catchShell(t, b); break; } // the Aimant catches it (iteration 27)
           b.dead = true;
@@ -3924,6 +3997,7 @@ export class Game {
     for (const b of this.bullets) {
       if (b.dead) continue;
       for (const m of this.mines) {
+        if (b.net) break; // « Le Pêcheur » (iteration 74): a net flies over the mines
         if (m.dead || (m.seed !== undefined && m.t < SEED_FLIGHT)) continue; // a seed still in the air: the shell flies under it
         if (Math.hypot(m.x - b.x, m.y - b.y) < (m.seed !== undefined ? SEED_R : MINE_R) + BULLET_R) {
           if (b.mirage) { this.poofShell(b); break; } // it sets nothing off
@@ -4226,7 +4300,7 @@ export class Game {
     if (this.petard && t.kind === 'player' && cause !== KO_FALL && cause !== KO_QUICK) { this.petardHit(t, killer, cause, n); return; } // « Le pétard » (iteration 61): only dazed
     if (t.rail) this.derail(t, killer); // first, so the locomotive's own blast is the last one (the replay shows it)
     t.alive = false;
-    t.chill = undefined;
+    t.chill = t.netted = undefined;
     if (t.conj) { t.conj.warn = 0; for (const d of this.decoys) if (d.owner === t.id) this.poofDecoy(d); } // the trick ends with it
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
@@ -4404,7 +4478,7 @@ export class Game {
     const b = t.buffs;
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
-      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN : 0)
+      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) : 0)
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
@@ -4417,6 +4491,7 @@ export class Game {
     for (const o of this.tanks) {
       if (!o.alive || o.team === t.team || under(o)) continue;
       o.chill = Math.max(o.chill ?? 0, o.boss ? FREEZE_BOSS : FREEZE_TIME);
+      o.netted = undefined; // the ice takes over from a net
       if (o.ai) o.ai.dodgeT = 0;
       n++;
     }
@@ -4433,7 +4508,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {

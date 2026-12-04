@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { PETARD_WARN } from '../shared/petard';
 import { CRACKER_COLOR, CRACKER_FUSE, CRACKER_STICK, CRACKER_WARN } from '../shared/artificier';
 import { FLAG_CRACKER } from '../shared/constants';
+import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
@@ -22,7 +23,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; color?: number } // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; color?: number } // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -242,6 +243,9 @@ interface TankView {
   chimney?: THREE.Object3D; // and the locomotive's chimney, where the smoke puffs out
   trainX?: number; // where it was last frame (how far the wheels turned)
   trainY?: number;
+  net?: THREE.Group; // « Le Pêcheur » (iteration 74): the net it is caught in (in the scene, like the ice cube)
+  netT?: number;
+  bob?: THREE.Group; // the Pêcheur's float, bobbing at the end of its line
   ice?: THREE.Group; // « Gel » (iteration 29): the ice cube it is frozen in (in the scene, not the tank: it gives away invisible tanks)
   iceT?: number; // seconds since it froze
   bigSails?: THREE.Group; // « Le Grand Moulin » (iteration 65): its giant sails (in the scene, not the tank: they show above its flour)
@@ -997,6 +1001,80 @@ const scrapGeo = {
   tyre: new THREE.TorusGeometry(0.1, 0.04, 8, 16),
   bolt: new THREE.CylinderGeometry(0.03, 0.03, 0.05, 6),
 };
+// « Le Pêcheur » (iteration 74): a fishing rod on its turret, the line and its orange float; a yellow oilskin hat; and
+// the nets it casts: a disc of rope with cork floats round its rim (in flight, snagged on a wall), a dome over a caught tank
+const fishGeo = {
+  rod: new THREE.CylinderGeometry(0.011, 0.02, 0.86, 6).translate(0, 0.43, 0),
+  reel: new THREE.CylinderGeometry(0.045, 0.045, 0.035, 12),
+  line: new THREE.CylinderGeometry(0.005, 0.005, 1, 4).translate(0, -0.5, 0),
+  float: new THREE.SphereGeometry(0.055, 12, 8),
+  floatTop: new THREE.SphereGeometry(0.056, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+  brim: new THREE.CylinderGeometry(0.21, 0.23, 0.02, 18),
+  crown: new THREE.SphereGeometry(0.13, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  bar: new THREE.BoxGeometry(2, 0.03, 0.03),
+  cork: new THREE.SphereGeometry(0.09, 8, 6),
+};
+const fishRodMat = new THREE.MeshStandardMaterial({ color: 0x7a5230, roughness: 0.7 });
+const fishReelMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.4, metalness: 0.5 });
+const fishLineMat = new THREE.MeshBasicMaterial({ color: 0xf4f0e6 });
+const floatMat = new THREE.MeshStandardMaterial({ color: FLOAT_COLOR, roughness: 0.5, emissive: 0x5a1a00, emissiveIntensity: 0.3 });
+const floatTopMat = new THREE.MeshStandardMaterial({ color: 0xf6f2ea, roughness: 0.6 });
+const oilskinMat = new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: 0.45, metalness: 0.05 });
+const netRopeMat = new THREE.MeshStandardMaterial({ color: NET_COLOR, roughness: 0.9 });
+/** Rope rings and half rings of the nets, by size (a handful of sizes, built once). */
+const ropeRings = new Map<string, THREE.TorusGeometry>();
+function ropeRing(r: number, half = false) {
+  const key = `${r.toFixed(3)}:${half ? 1 : 0}`;
+  let g = ropeRings.get(key);
+  if (!g) { g = new THREE.TorusGeometry(r, 0.022, 5, half ? 18 : 28, half ? Math.PI : Math.PI * 2); ropeRings.set(key, g); }
+  return g;
+}
+/** A flat net of radius r: two rope rings, four crossing ropes, six cork floats round the rim. */
+function buildNetDisc(r: number): THREE.Group {
+  const g = new THREE.Group();
+  for (const k of [1, 0.55]) {
+    const ring = new THREE.Mesh(ropeRing(r * k), netRopeMat);
+    ring.rotation.x = Math.PI / 2;
+    g.add(ring);
+  }
+  for (let i = 0; i < 4; i++) {
+    const bar = new THREE.Mesh(fishGeo.bar, netRopeMat);
+    bar.scale.x = r;
+    bar.rotation.y = (i * Math.PI) / 4;
+    g.add(bar);
+  }
+  for (let i = 0; i < 6; i++) {
+    const c = new THREE.Mesh(fishGeo.cork, floatMat);
+    const a = (i * Math.PI) / 3 + Math.PI / 6;
+    c.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    c.scale.setScalar(r / 0.32);
+    g.add(c);
+  }
+  return g;
+}
+/** The net over a caught tank: a dome of rope (three half rings across, two rings round) and its floats on the floor. */
+function buildNetDome(r: number): THREE.Group {
+  const g = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const arc = new THREE.Mesh(ropeRing(r, true), netRopeMat);
+    arc.rotation.y = (i * Math.PI) / 3;
+    g.add(arc);
+  }
+  for (const [h, k] of [[0.45, 0.89], [0.8, 0.6]]) {
+    const ring = new THREE.Mesh(ropeRing(r * k), netRopeMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = r * h;
+    g.add(ring);
+  }
+  for (let i = 0; i < 6; i++) {
+    const c = new THREE.Mesh(fishGeo.cork, floatMat);
+    const a = (i * Math.PI) / 3;
+    c.position.set(Math.cos(a) * r, 0.06, Math.sin(a) * r);
+    g.add(c);
+  }
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+  return g;
+}
 const craneSteelMat = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.5, metalness: 0.45 });
 const craneYellowMat = new THREE.MeshStandardMaterial({ color: 0xf0b83a, roughness: 0.55, metalness: 0.15 });
 const magnetRimMat = new THREE.MeshStandardMaterial({ color: 0xc8322e, roughness: 0.4, metalness: 0.3 });
@@ -1786,6 +1864,40 @@ function buildTank(info: TankInfo): TankView {
       hull.add(b);
     }
     view.hook = hook;
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'fisher') {
+    // a fishing rod raised over the turret, its reel, the line and the float bobbing at the end; a yellow oilskin hat
+    const rod = new THREE.Group();
+    const pole = new THREE.Mesh(fishGeo.rod, fishRodMat);
+    const reel = new THREE.Mesh(fishGeo.reel, fishReelMat);
+    reel.rotation.x = Math.PI / 2;
+    reel.position.set(0, 0.12, 0.03);
+    rod.add(pole, reel);
+    rod.position.set(-0.14, 0.16, 0.17);
+    rod.rotation.z = -0.75;
+    turret.add(rod);
+    const bob = new THREE.Group();
+    const line = new THREE.Mesh(fishGeo.line, fishLineMat);
+    line.scale.y = 0.42;
+    const fl = new THREE.Group();
+    const low = new THREE.Mesh(fishGeo.float, floatMat);
+    const top = new THREE.Mesh(fishGeo.floatTop, floatTopMat);
+    top.position.y = 0.002;
+    fl.add(low, top);
+    fl.position.y = -0.46;
+    bob.add(line, fl);
+    bob.position.set(0, 0.86, 0);
+    rod.add(bob);
+    view.bob = bob;
+    const hat = new THREE.Group();
+    const brim = new THREE.Mesh(fishGeo.brim, oilskinMat);
+    const crown = new THREE.Mesh(fishGeo.crown, oilskinMat);
+    crown.position.y = 0.01;
+    hat.add(brim, crown);
+    hat.position.set(-0.05, 0.2, 0);
+    hat.rotation.z = 0.12;
+    turret.add(hat);
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'artificer') {
@@ -2729,11 +2841,15 @@ export class Renderer {
     for (const r of this.rescueProps.values()) this.scene.remove(r.g);
     this.rescueProps.clear();
     this.rescueK.clear();
-    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); }
+    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.net) this.scene.remove(t.net); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); }
     this.tanks.clear();
     this.decoyViews.clear();
     for (const b of this.bullets.values()) this.scene.remove(b);
     this.bullets.clear();
+    for (const g of this.netShots.values()) this.scene.remove(g);
+    this.netShots.clear();
+    for (const sn of this.snags) this.scene.remove(sn.g);
+    this.snags = [];
     for (const m of this.mines.values()) { this.scene.remove(m); if (m.userData.ring) this.scene.remove(m.userData.ring); }
     this.mines.clear();
     this.syncLobs([]);
@@ -5037,6 +5153,10 @@ export class Renderer {
       if (v.flourSack) this.tankMiller(v, t, dt, visible);
       if (v.hook) this.tankScrap(v, t, dt, visible);
       if (v.rockets) this.tankArtificer(v, t, visible);
+      if (v.bob) { // « Le Pêcheur » (iteration 74): the float swings at the end of its line
+        v.bob.rotation.z = 0.75 + Math.sin(this.time * 2.2 + t.id) * 0.18;
+        v.bob.rotation.x = Math.sin(this.time * 1.7 + t.id * 2) * 0.15;
+      }
       if (v.wand) this.tankConjurer(v, t, dt, visible);
       if (v.bigSails) this.tankGrandMill(v, t, dt);
       v.root.position.set(t.x, 0, t.y);
@@ -6038,6 +6158,19 @@ export class Renderer {
       if (v.ice) v.ice.visible = false;
       return;
     }
+    // « Le Pêcheur » (iteration 74): caught in a net, not an ice cube
+    const netted = frozen && !!((t.fx ?? 0) & FLAG_NETTED);
+    if (netted && !v.net) { v.net = buildNetDome(0.55); this.scene.add(v.net); }
+    if (v.net) {
+      if (netted) {
+        if (!v.net.visible || v.netT === undefined) { v.netT = 0; v.net.visible = true; v.net.rotation.y = Math.random() * Math.PI; }
+        v.netT += dt;
+        const k = v.scale * (v.netT < 0.18 ? 1.6 - v.netT * 3.3 : 1 + Math.sin(this.time * 14 + t.id) * 0.025); // it drops over the tank, then shakes as it struggles
+        v.net.scale.set(k, k * (v.netT < 0.18 ? 0.6 + v.netT * 2.2 : 1), k);
+        v.net.position.set(t.x, 0, t.y);
+      } else if (v.net.visible) { v.net.visible = false; v.netT = undefined; }
+    }
+    if (netted) { if (v.ice) v.ice.visible = false; return; }
     if (frozen && !v.ice) {
       const g = new THREE.Group();
       const cube = new THREE.Mesh(geo.ice, this.cubeMat);
@@ -6231,9 +6364,61 @@ export class Renderer {
     return m;
   }
 
-  syncBullets(list: RBullet[], dt: number) {
+  // « Le Pêcheur » (iteration 74): nets in flight, and the nets snagged on walls (they shrink away after a while)
+  private netShots = new Map<number, THREE.Group>();
+  private snags: { g: THREE.Group; t: number }[] = [];
+  /** A net snags on a wall (or tears) at (x, y), flying at angle a: it hangs there a moment, then is gone. */
+  snag(x: number, y: number, a: number) {
+    const g = buildNetDisc(0.3);
+    g.position.set(x - Math.cos(a) * 0.08, 0.35, y - Math.sin(a) * 0.08);
+    g.rotation.set(0, -a, Math.PI / 2 - 0.25); // flattened against the wall it hit
+    this.scene.add(g);
+    this.snags.push({ g, t: 0 });
+    for (let i = 0; i < 8; i++) {
+      const b = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 1.2;
+      this.debris.emit({ x, y: 0.4, z: y, vx: Math.cos(b) * sp, vy: 1 + Math.random() * 1.5, vz: Math.sin(b) * sp, life: 0.5, s0: 0.04, s1: 0.02, c0: NET_COLOR, c1: 0xc9b37a, grav: 8, drag: 0.6 });
+    }
+  }
+  /** A tank gets out of its net: bits of rope fly off. */
+  unnet(x: number, y: number) {
+    for (let i = 0; i < 14; i++) {
+      const b = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2;
+      this.debris.emit({ x: x + Math.cos(b) * 0.3, y: 0.4, z: y + Math.sin(b) * 0.3, vx: Math.cos(b) * sp, vy: 1.5 + Math.random() * 2, vz: Math.sin(b) * sp, life: 0.6 + Math.random() * 0.3, s0: 0.05, s1: 0.02, c0: i % 4 ? NET_COLOR : FLOAT_COLOR, c1: 0xc9b37a, grav: 9, drag: 0.5 });
+    }
+  }
+  private syncNets(list: RBullet[], dt: number) {
     const seen = new Set<number>();
     for (const b of list) {
+      if (!b.net) continue;
+      seen.add(b.id);
+      let g = this.netShots.get(b.id);
+      if (!g) {
+        g = buildNetDisc(0.34);
+        g.userData.age = 0;
+        this.scene.add(g);
+        this.netShots.set(b.id, g);
+      }
+      g.userData.age += dt;
+      const k = Math.min(1, 0.35 + g.userData.age * 4); // it opens as it leaves the barrel
+      g.scale.setScalar(k);
+      g.position.set(b.x, 0.5 + Math.sin(g.userData.age * 9) * 0.03, b.y);
+      g.rotation.y += dt * 5;
+      g.rotation.x = Math.sin(g.userData.age * 7) * 0.18;
+    }
+    for (const [id, g] of this.netShots) if (!seen.has(id)) { this.scene.remove(g); this.netShots.delete(id); }
+    for (let i = this.snags.length - 1; i >= 0; i--) {
+      const s = this.snags[i];
+      s.t += dt;
+      if (s.t > 2.6) s.g.scale.setScalar(Math.max(0.01, 1 - (s.t - 2.6) / 0.4));
+      if (s.t > 3) { this.scene.remove(s.g); this.snags.splice(i, 1); }
+    }
+  }
+
+  syncBullets(list: RBullet[], dt: number) {
+    this.syncNets(list, dt);
+    const seen = new Set<number>();
+    for (const b of list) {
+      if (b.net) continue;
       seen.add(b.id);
       let m = this.bullets.get(b.id);
       if (!m) {

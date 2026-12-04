@@ -847,6 +847,30 @@ export const sfx = {
     tone(t, 0.12, 220, 80, 0.12, 'sine');
     for (let i = 0; i < 6; i++) noise(t + 0.12 + i * 0.07 + Math.random() * 0.04, 0.03, 6000, 3, 0.06, 'bandpass');
   },
+  /** « Le Pêcheur » (iteration 74) casts a net: the whirr of a reel, then a soft whoosh as the net opens. */
+  cast() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 9; i++) noise(t + i * 0.025, 0.02, 3200 + i * 120, 5, 0.05, 'bandpass');
+    noise(t + 0.08, 0.4, 900, 0.7, 0.2, 'bandpass', 1600);
+    tone(t + 0.05, 0.3, 300, 520, 0.05, 'sine');
+  },
+  /** A tank is caught in a net: a rope snapping tight and a little « plouf » of the floats. */
+  netted(me: boolean) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.12, 700, 1.2, me ? 0.4 : 0.25, 'lowpass', 200);
+    tone(t, 0.18, 420, 160, me ? 0.18 : 0.1, 'triangle');
+    tone(t + 0.12, 0.2, 620, 980, 0.07, 'sine');
+    tone(t + 0.2, 0.16, 880, 1320, 0.05, 'sine');
+  },
+  /** Out of the net: the rope gives way. */
+  unnet() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.08, 2600, 2, 0.14, 'bandpass', 900);
+    tone(t + 0.04, 0.14, 500, 900, 0.06, 'triangle');
+  },
   /** « L’Artificier » (iteration 71) tosses a lit firecracker: a fizzing wick and a rising whistle as it flies off. */
   toss() {
     if (!ctx) return;

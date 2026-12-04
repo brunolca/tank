@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 88, seconds: 26, beamHeroes: [1.5, 8.5, 16], beaconShots: [5, 12, 20], caption: 'Itération 73 : le phare', sub: 'Son faisceau balaie la nuit : tous ceux qu’il éclaire sont vus de partout' },
-  { mission: 89, seconds: 18, beamHeroes: [1.5, 9], beaconShots: [5.5, 13], caption: 'La corne de brume, 89ᵉ mission', sub: 'Deux phares face à face : leurs faisceaux percent les bancs de brume' },
-  { mission: 96, seconds: 11, beamHeroes: [1.5, 6.5], beaconShots: [4], caption: 'Dans les missions de nuit et de brume', sub: 'Tire dans la tour, « Clong ! » : le faisceau repart dans l’autre sens' },
-  { atelier: 6, atelierMission: 88, seconds: 6, caption: 'Un nouveau pinceau dans l’atelier', sub: 'Dresse ton phare, coche « Nuit », et invite tes amis' },
-  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Le phare rejoint les cases du terrain' },
+  { mission: 91, seconds: 30, casts: [2, 7.5, 13, 18.5, 24], newcomers: [[1.2, ['fisher']]], caption: 'Itération 74 : le Pêcheur', sub: 'De temps en temps, son canon lance un filet au lieu d’un obus' },
+  { mission: 91, seconds: 14, casts: [1.5, 6, 10.5], caption: 'Pris dans le filet ?', sub: 'Plus moyen de bouger ni de tirer un instant… et ses amis en profitent !' },
+  { mission: 93, seconds: 12, casts: [1.5, 6.5], caption: 'Dans les missions générées', sub: 'À partir de la 92ᵉ, un Pêcheur se glisse parmi les ennemis' },
+  { atelier: 7, atelierMission: 91, seconds: 7, caption: 'Le port de pêche, 91ᵉ mission', sub: 'Deux Pêcheurs sur les jetées, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['bestiaire'], 'fisher'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Pêcheur, tank bleu marine au ciré jaune' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -99,6 +99,7 @@ try {
       for (const s of shot.shieldShots ?? []) setTimeout(() => d.shieldShot?.(), s * 1000); // the Rempart's shield (iteration 22)
       for (const s of shot.magnetShots ?? []) setTimeout(() => d.magnetShot?.(), s * 1000); // the Aimant (iteration 27)
       for (const s of shot.goalShots ?? []) setTimeout(() => d.goalShot?.(), s * 1000); // « Le ballon » (iteration 55): a Bleu lines up a shot at the goal
+      for (const s of shot.casts ?? []) setTimeout(() => d.cast?.(), s * 1000); // « Le Pêcheur » (iteration 74): every Pêcheur casts a net at its nearest hero
       for (const s of shot.tosses ?? []) setTimeout(() => d.toss?.(), s * 1000); // « L’Artificier » (iteration 71): every Artificier tosses a firecracker at its nearest hero
       for (const s of shot.scrapBaits ?? []) setTimeout(() => d.scrapBait?.(), s * 1000); // « Le Ferrailleur » (iteration 68): a hero « forgets » a mine on its way
       for (const s of shot.scrapShots ?? []) setTimeout(() => d.scrapShot?.(), s * 1000); // and a hero shoots it while the mine hangs from its magnet

@@ -1,7 +1,7 @@
 {
-  "iteration": 73,
+  "iteration": 74,
   "date": "2026-12-04",
-  "title": "Le phare",
+  "title": "Le Pêcheur",
   "journal": [
     {
       "iteration": 1,
@@ -889,6 +889,18 @@
         "Dans la brume, le faisceau creuse un couloir lumineux à travers les bancs de brouillard.",
         "Deux nouvelles missions faites main, « Le phare » (la 88ᵉ, de nuit) et « La corne de brume » (la 89ᵉ), puis, à partir de la 91ᵉ, deux missions de nuit ou de brume sur cinq dressent leur paire de phares.",
         "L’atelier gagne un pinceau « Phare », et le manuel présente la nouvelle case."
+      ]
+    },
+    {
+      "iteration": 74,
+      "date": "2026-12-04",
+      "title": "Le Pêcheur",
+      "notes": [
+        "Un nouvel ennemi, le Pêcheur : un tank bleu marine au ciré jaune, une canne à pêche sur la tourelle et son flotteur orange au bout du fil.",
+        "De temps en temps, son canon lance un filet au lieu d’un obus. Pris dedans, tu ne bouges plus et tu ne tires plus pendant un instant… et ses amis visent !",
+        "Le filet vole lentement : esquive-le, ou déchire-le d’un obus en plein vol. Il s’accroche au premier mur qu’il touche, passe au-dessus des mines, et ton bouclier le déchire.",
+        "Nouvelle mission faite main, la 91ᵉ : « Le port de pêche », deux Pêcheurs sur les jetées entre les bassins. Dès la 92ᵉ, il se glisse aussi dans les missions générées.",
+        "Le Pêcheur rejoint le bestiaire et les pinceaux de l’atelier, pour tendre tes propres filets."
       ]
     }
   ]

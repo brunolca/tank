@@ -23,6 +23,7 @@ import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petar
 import { FLAG_CRACKER, KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
 import { MILL_SPIN, sailHit } from '../src/shared/moulin';
 import { BEACON_REACH, BEACON_REVEAL, BEACON_SPIN, inBeam } from '../src/shared/phare';
+import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, isSolidBullet } from '../src/shared/constants';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
@@ -5653,4 +5654,171 @@ console.log('total', Date.now() - t0, 'ms');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!catches) fail('le faisceau n’attrape jamais personne pendant les parties');
   if (process.exitCode !== 1) console.log(`Phare OK (${wins[88]} + ${wins[89]} partie(s) gagnée(s) par l’IA, ${catches} prise(s) du faisceau, ${gen} mission(s) générée(s) à phares, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Pêcheur » (iteration 74): every NET_EVERY seconds its gun casts a slow net instead of a shell; a foe caught in it
+// is stuck (no driving, no shooting) for NET_TIME seconds, flagged in the snapshot, then free and unharmed; the net flies
+// past its own side and over the mines, snags on walls, is torn by a shell or a shield; mission 91 has two Pêcheurs, the
+// generated ones from the 92nd, never the daily challenge nor the mole; the workshop knows it; the AI clears its mission
+{
+  const fail = (m: string) => { console.error('PÊCHEUR:', m); process.exitCode = 1; };
+  const open = () => new Array(W * H).fill(Tile.Empty);
+  const still = (i: number, f = 0, mx = 0) => new Map([['p1', { s: i, mx, my: 0, a: Math.PI, f, m: 0 }]]) as Map<string, Input>;
+  /** A Pêcheur at x 14.5 aiming left at a player at x 5.5, its next shot a net. */
+  const setup = (tiles = open()) => {
+    const g = new Game(tiles);
+    const p = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g.addTank('fisher', 99, 14.5, 8.5, 0);
+    f.spec = { ...f.spec, speed: 0, turretSpeed: 0 };
+    f.turret = Math.PI;
+    f.fish!.cd = 0; f.fireCd = 0;
+    g.frozen = false;
+    return { g, p, f };
+  };
+  {
+    // the net flies, catches the player, who cannot drive or shoot, then gets free, unharmed
+    const { g, p, f } = setup();
+    if (!g.tryFire(f)) fail('le Pêcheur ne lance pas son filet');
+    const nb = g.netBullets()[0];
+    if (!nb || !(nb[5] & SHELL_NET) || nb[5] & 1) fail('le filet ne se distingue pas dans l’instantané');
+    if (Math.abs(Math.hypot(nb[3], nb[4]) - NET_SPEED) > 0.05) fail('le filet ne vole pas à sa vitesse');
+    if (f.fish!.cd <= 0) fail('le filet ne se recharge pas');
+    let caught = -1, freed = -1, x0 = 0;
+    for (let i = 0; i < 30 * 6 && freed < 0; i++) {
+      p.buffs.invuln = 0;
+      f.fireCd = 99;
+      g.step(still(i, 1, 1));
+      for (const e of g.events) {
+        if (e[0] === 'shot' && e[5] === p.id && caught >= 0 && freed < 0 && i > caught) fail('le joueur pris dans le filet tire encore');
+        if (e[0] === 'net' && e[3] === p.id) { caught = i; x0 = p.x; }
+        if (e[0] === 'unnet' && e[3] === p.id) freed = i;
+      }
+      g.events = [];
+      if (caught >= 0 && freed < 0 && i > caught) {
+        const fl = g.netTanks().find((t) => t[0] === p.id)![5];
+        if (!(fl & FLAG_NETTED) || !(fl & FLAG_FROZEN)) fail('le joueur pris n’est pas signalé dans l’instantané');
+        if (Math.abs(p.x - x0) > 1e-6) fail('le joueur pris dans le filet roule encore');
+      }
+    }
+    if (caught < 0) fail('le filet n’attrape pas le joueur');
+    if (freed < 0) fail('le joueur ne sort jamais du filet');
+    else if (Math.abs((freed - caught) * DT - NET_TIME) > 0.1) fail(`le filet tient ${((freed - caught) * DT).toFixed(2)} s`);
+    if (!p.alive) fail('le filet a détruit le joueur');
+    if (g.netTanks().find((t) => t[0] === p.id)![5] & (FLAG_NETTED | FLAG_FROZEN)) fail('le joueur libéré reste marqué pris');
+  }
+  {
+    // past a friend of the Pêcheur, over a mine: it catches the player behind them
+    const { g, p, f } = setup();
+    const a = g.addTank('ash', 99, 10.5, 8.5, 0);
+    a.spec = { ...a.spec, speed: 0, maxBullets: 0 };
+    g.mines.push({ id: 9999, owner: 0, team: 0, x: 8, y: 8.5, fuse: -1, t: 0, dead: false } as never);
+    g.tryFire(f);
+    let caught = false;
+    for (let i = 0; i < 30 * 3 && !caught; i++) {
+      p.buffs.invuln = 0; f.fireCd = 99;
+      g.step(still(i));
+      for (const e of g.events) if (e[0] === 'net' && e[3] === p.id) caught = true;
+      g.events = [];
+    }
+    if (!a.alive || a.chill !== undefined) fail('le filet attrape un ami du Pêcheur');
+    if (!caught) fail('le filet ne passe pas son ami pour attraper le joueur');
+    if (g.mines.some((m) => m.id === 9999 && m.dead)) fail('le filet fait sauter une mine');
+  }
+  {
+    // a wall in the way: it snags there, nobody caught
+    const tiles = open();
+    for (let y = 6; y <= 10; y++) tiles[y * W + 10] = Tile.Wall;
+    const { g, p, f } = setup(tiles);
+    g.tryFire(f);
+    if (g.bullets.some((b) => b.net) || f.fish!.cd > 0) fail('le Pêcheur lance son filet dans un mur');
+    g.bullets = [];
+    g.castNet(f);
+    let snag = false, caught = false;
+    for (let i = 0; i < 30 * 3; i++) {
+      p.buffs.invuln = 0; f.fireCd = 99;
+      g.step(still(i));
+      for (const e of g.events) { if (e[0] === 'snag') snag = true; if (e[0] === 'net') caught = true; }
+      g.events = [];
+    }
+    if (!snag || caught) fail('le filet ne s’accroche pas au mur');
+  }
+  {
+    // a shell tears it in flight (both are spent), a shield tears it (spent, nobody caught)
+    const { g, p, f } = setup();
+    g.tryFire(f);
+    p.turret = 0; p.fireCd = 0;
+    g.tryFire(p);
+    let caught = false;
+    for (let i = 0; i < 30 * 3; i++) {
+      p.buffs.invuln = 0; f.fireCd = 99; p.fireCd = 99;
+      g.step(still(i));
+      for (const e of g.events) if (e[0] === 'net') caught = true;
+      g.events = [];
+    }
+    if (caught || !f.alive) fail('l’obus ne déchire pas le filet en plein vol');
+    const s = setup();
+    s.p.buffs.shield = true;
+    s.g.tryFire(s.f);
+    let netted = false;
+    for (let i = 0; i < 30 * 3; i++) {
+      s.f.fireCd = 99;
+      s.g.step(still(i));
+      for (const e of s.g.events) if (e[0] === 'net') netted = true;
+      s.g.events = [];
+    }
+    if (netted || s.p.buffs.shield || !s.p.alive) fail('le bouclier ne déchire pas le filet');
+  }
+  {
+    // caught, the shell of a friend of the Pêcheur still finishes the job; its plain gun fires shells between two nets
+    const { g, p, f } = setup();
+    g.tryFire(f);
+    for (let i = 0; i < 30 * 2 && p.chill === undefined; i++) { p.buffs.invuln = 0; f.fireCd = 99; g.step(still(i)); g.events = []; }
+    if (p.chill === undefined) fail('le joueur n’est pas pris');
+    g.killTank(p, f);
+    if (p.alive || p.netted) fail('un tank pris dans le filet ne tombe pas sous un obus');
+    const s = setup();
+    s.g.tryFire(s.f);
+    s.f.fireCd = 0;
+    s.g.tryFire(s.f);
+    if (s.g.bullets.filter((b) => !b.net).length !== 1) fail('le Pêcheur ne tire pas d’obus entre deux filets');
+    if (killXp('fisher') !== 2) fail('galons du Pêcheur');
+  }
+  // where it shows up
+  for (let mission = 1; mission <= 90; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'fisher')) fail(`Pêcheur avant la 91ᵉ mission (${mission})`);
+  if (getMission(91).enemies.filter((e) => e.kind === 'fisher').length !== 2) fail('le port de pêche n’a pas ses deux Pêcheurs');
+  let gen = 0;
+  for (let mission = 92; mission <= 280; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'fisher')) gen++;
+  if (gen < 5) fail(`trop peu de Pêcheurs dans les missions générées (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'fisher')) fail(`Pêcheur dans le défi du jour ${day}`);
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'fisher')) fail('Pêcheur dans la taupe');
+  const am = { name: 'Port', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 15) + 'N' + am.map[8].slice(16);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][15] !== 'N') fail('le Pêcheur se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le Pêcheur (${why})`); }
+  if (!atelierLevel(am).enemies.some((e) => e.kind === 'fisher')) fail('l’atelier ne pose pas le Pêcheur');
+  // its mission: AI duos clear it, the Pêcheurs cast their nets, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, worst = 0, nets = 0, casts = 0;
+  for (let run = 0; run < 10 && (cleared < 3 || !casts); run++) {
+    const l = getMission(91);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      for (const e of s2.events) { if (e[0] === 'net') nets++; if (e[0] === 'shot' && (e[4] as number) & SHELL_NET) casts++; }
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du port de pêche');
+  if (!casts) fail('le Pêcheur ne lance aucun filet pendant les parties'); // the AI heroes dodge most of them (or shoot them down): catching one is a bonus
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Pêcheur OK (${cleared} partie(s) gagnée(s) par l’IA, ${casts} filet(s) lancé(s), ${nets} prise(s), ${gen} mission(s) générée(s) avec un Pêcheur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

@@ -25,9 +25,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         Z « Le phare » (iteration 73): a lighthouse; its tower stops tanks and shells, its beam turns over the table and
 //           gives away whoever it sweeps, through night and mist; a shell on the tower turns it round (see phare.ts)
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher',
 };
 
 export interface LevelDef {
@@ -716,6 +716,31 @@ export const EXTRA_LEVELS: Record<number, LevelDef> = {
       '.......##.........y...',
       '.............o........',
       '.............o.....g..',
+      '......................',
+    ],
+  },
+  // iteration 74: « Le Pêcheur ». A little fishing harbour: the sea (holes) along the bottom and in two basins, wooden
+  // jetties out into it, crates of fish (cork) on the quays. Two Pêcheurs cast their nets from the jetties; whoever gets
+  // caught is stuck for a moment under the guns of their friends. Dodge the nets (they are slow), or shoot them down
+  91: {
+    name: 'Le port de pêche',
+    map: [
+      '......................',
+      '..1.......o.......N...',
+      '..........o...........',
+      '..2...##.....##....a..',
+      '......#.......#.......',
+      '...........o.....o....',
+      '..o...___.....___..y..',
+      '..o...___.....___.....',
+      '.........#...#.....p..',
+      '..o...___.....___.....',
+      '..o...___.....___..a..',
+      '...........o.....o....',
+      '......#.......#.......',
+      '..___.##.....##..___..',
+      '..___....o........N...',
+      '..___....o.......___..',
       '......................',
     ],
   },
@@ -2310,6 +2335,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 87 && enemies.length >= 3) {
       const ra = rng(mission * 8209 + 131);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'green') && ra() < 0.14) { e.kind = 'artificer'; break; }
+    }
+    // the Pêcheur (iteration 74) casts nets from the 92nd: one more stream, at most one of them, in place of a plain tank
+    if (opt.seed === undefined && mission > 91 && enemies.length >= 3) {
+      const rf = rng(mission * 8363 + 137);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'thief' || e.kind === 'mason') && rf() < 0.2) { e.kind = 'fisher'; break; }
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {

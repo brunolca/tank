@@ -108,6 +108,7 @@ export type TankKind =
   | 'miller'
   | 'scrap'
   | 'artificer'
+  | 'fisher'
   | 'magus'
   | 'windmill'
   | 'train'
@@ -190,6 +191,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 71: « L’Artificier », a fireworks tank: it tosses lit firecrackers over the walls onto its foes' backs; the
   // carrier has a few seconds to hand it over by bumping into another tank (see artificier.ts). A plain slow gun besides.
   artificer: { speed: 1.7, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.4, turretSpeed: 2.1, mines: 0, skill: 1, reaction: 0.6, aimError: 0.09, label: 'Artificier' },
+  // iteration 74: « Le Pêcheur », a fisherman's tank with a rod on its turret: every few seconds its gun casts a slow net
+  // instead of a shell; a foe caught in it is stuck for a moment, and its friends do the rest (see peche.ts)
+  fisher: { speed: 1.6, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.5, turretSpeed: 2.3, mines: 0, skill: 1, reaction: 0.5, aimError: 0.06, label: 'Pêcheur' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
   // drive it, never the AI (speed 0 here: nothing pushes it about either).
@@ -248,6 +252,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   miller: 0xf0e2c0,
   scrap: 0xc8662d,
   artificer: 0xd0207f,
+  fisher: 0x1f4e8c,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
   train: 0x2f7a4d,

@@ -55,7 +55,7 @@ export interface Input {
 // 64 boss charging a volley (or the Foreur spinning up), 128 boss enraged, 256 enemy has spotted a foe (night), 512 the Foreur is under the table, 16384 « Gros calibre », 32768 frozen (iteration 29). hp only for tanks with several hit points.
 // iteration 21, tables with ice only: then [.., hp or null, vx, vy], the speed the tank slides at.
 export type NetTank = [number, number, number, number, number, number, (number | null)?, number?, number?];
-// bullet: [id, x, y, vx, vy, rocket, ownerTankId]  rocket is a bit field: 1 rocket, 2 « Gros calibre » (iteration 29), 4 a ghost shell of the « Passe-muraille » not yet through its wall (iteration 52)
+// bullet: [id, x, y, vx, vy, rocket, ownerTankId]  rocket is a bit field: 1 rocket, 2 « Gros calibre » (iteration 29), 4 a ghost shell of the « Passe-muraille » not yet through its wall (iteration 52), 8 a net of the Pêcheur (iteration 74)
 export type NetBullet = [number, number, number, number, number, number, number];
 // mine: [id, x, y, blinking]
 export type NetMine = [number, number, number, number] | [number, number, number, number, number] | [number, number, number, number, number, number] | [number, number, number, number, number, number, number]; // 7th (iteration 52): 1 for a remote mine of the « Détonateur » // 6th (iteration 44): the tank that laid it, for player mines only (the 5th is then 0) // 5th: a seed of the Semeur (iteration 25), 1 + its age in tenths of a second
@@ -128,6 +128,9 @@ export type GameEvent =
   | ['catch', number, number, number, number] // x y tankId held: the Aimant's magnet catches a shell (iteration 27; older clients ignore it)
   | ['freeze', number, number, number, number] // x y tankId frozen: someone grabbed the « Gel » crate, n foes freeze (iteration 29; older clients ignore it)
   | ['thaw', number, number, number] // x y tankId: its ice cube melts (iteration 29)
+  | ['net', number, number, number, number] // x y tankId pecheurId: « Le Pêcheur » (iteration 74), that tank is caught in a net (FLAG_NETTED; older tabs see an ice cube)
+  | ['unnet', number, number, number] // x y tankId: it gets out of the net (older tabs ignore it)
+  | ['snag', number, number, number] // x y angle: a net snags on a wall (or is torn) and drops there (older tabs ignore it)
   | ['unload', number, number, number, number] // x y tankId shells: the Aimant throws back the shells it caught (iteration 27; older clients ignore it)
   | ['emote', number, number, number, number] // x y tankId line: « Les bulles » (iteration 30), a quick-chat bubble (index in EMOTES) above that tank; older clients ignore it
   | ['hunt', number, number, number, number, number] // x y tankId points total: « La chasse aux caisses » (iteration 37), a crate picked up (points 1 or 3), dropped by a destroyed tank (-1), or the golden crate drops (tankId 0)
