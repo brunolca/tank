@@ -359,6 +359,12 @@ body.demo #boss-bar { top: 18px; }
 #boss-bar.windmill #boss-fill { background: repeating-linear-gradient(90deg, #f2e6c6 0 14px, #d2483c 14px 28px); box-shadow: 0 0 12px rgba(242, 230, 198, 0.55); }
 #boss-bar.trawler .boss-top b { color: #c9f0ec; } /* « Le Chalutier » (iteration 75): its teal hull, a red waterline and the white crest of a wave */
 #boss-bar.trawler #boss-fill { background: linear-gradient(180deg, #f4efe2 0 22%, #1f7f7a 22% 78%, #d33a2c 78%); box-shadow: 0 0 12px rgba(31, 127, 122, 0.6); }
+/* « Le siège » (iteration 76): the fort's bar, in wood and its red roofs; it shakes when the fort is about to fall */
+#boss-bar.fort .boss-top b { color: #f3d6a4; }
+#boss-bar.fort .boss-top b::before { content: '🏰 '; }
+#boss-bar.fort #boss-fill { background: repeating-linear-gradient(90deg, #e2b57a 0 18px, #c99a5b 18px 22px); box-shadow: 0 0 12px rgba(226, 181, 122, 0.55); }
+#boss-bar.fort.rage #boss-fill { background: repeating-linear-gradient(90deg, #ff9a6e 0 18px, #d2483c 18px 22px); }
+#boss-bar.fort.fallen { opacity: 0.6; }
 #boss-bar.bombard .boss-top b { color: #d2b0ff; }
 #boss-bar.bombard .boss-top b::before { content: '💣 '; }
 #boss-bar.bombard #boss-fill { background: linear-gradient(180deg, #d9bcff, #6b3fa0); box-shadow: 0 0 12px rgba(180, 130, 255, 0.55); }
@@ -1793,3 +1799,9 @@ svg.ico { width: 1em; height: 1em; vertical-align: -0.14em; flex: none; overflow
 @keyframes wheel-out { to { opacity: 0; transform: scale(0.85); } }
 body.wheel-open #reticle { opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) { #emote-wheel *, #emote-wheel { animation: none !important; transition: none !important; } }
+
+/* « Le siège » (iteration 76): the waves held, under the results */
+.siege-res { margin: 14px 0 0; text-align: center; font-weight: 700; color: var(--muted); }
+.siege-res b { font-size: 26px; color: #f3d6a4; margin-right: 4px; }
+.siege-res span { display: block; margin-top: 4px; color: #ffb43d; }
+#banner.siege .b-kicker { color: #f3d6a4; }

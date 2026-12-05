@@ -1,3 +1,4 @@
+import { FORT_GRACE, SIEGE_RESPAWN } from './siege';
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
@@ -534,6 +535,8 @@ export class Game {
   onRevive?: ReviveCb;
   /** « La relève » (iteration 66): destroyed player tanks leave a wreck their teammates can put back on its tracks. */
   rescue = false;
+  /** « Le siège » (iteration 76): destroyed players come back beside the fort; the fort shrugs off its own side's fire. */
+  siege = false;
   /** A wreck is back on its tracks (the tank, the teammate who did most of it). */
   onRescue?: ReviveCb;
 
@@ -596,7 +599,7 @@ export class Game {
       this.ice = true;
       if (!this.belts.length) this.belts = new Array(W * H).fill(0);
     }
-    if (kind !== 'player') this.enableAI(t);
+    if (kind !== 'player' && kind !== 'fort') this.enableAI(t); // « Le siège » (iteration 76): the fort has no brain
     this.tanks.push(t);
     return t;
   }
@@ -772,6 +775,7 @@ export class Game {
     if (this.petard) this.stepPetard(DT);
     if (this.paint) this.stepPaint(DT);
     if (this.flip) this.stepFlip(DT);
+    if (this.siege) this.ctfRespawn(DT, SIEGE_RESPAWN); // « Le siège » (iteration 76): back beside the fort
   }
 
   // -------------------------------------------------------------- « Les moulins » (iteration 63)
@@ -1753,7 +1757,7 @@ export class Game {
   /** Destroyed tanks come back at their starting spot a few seconds later, briefly untouchable. */
   private ctfRespawn(dt: number, delay = CTF_RESPAWN) {
     for (const t of this.tanks) {
-      if (t.kind !== 'player' || t.team < 1 || t.team > 4) continue; // two teams for the flags, one per tank in a hunt
+      if (t.kind !== 'player' || ((t.team < 1 || t.team > 4) && !this.siege)) continue; // two teams for the flags, one per tank in a hunt (and everyone in « Le siège »)
       if (!this.ctfHome.has(t.id)) this.ctfHome.set(t.id, [t.x, t.y]);
       if (t.alive) continue;
       const left = (this.ctfBack.get(t.id) ?? delay) - dt;
@@ -4084,6 +4088,7 @@ export class Game {
         const rr = t.r + (b.net ? NET_R : BULLET_R);
         if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < rr * rr) {
           if (b.mirage) { this.poofShell(b); break; } // « L’Illusionniste » (iteration 58): only stars
+          if (t.kind === 'fort' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Le siège »: a friendly shell thuds into the palisade
           if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
           if ((t.kind === 'rampart' || t.kind === 'train') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
           if (t.mag?.on && b.owner !== t.id) { this.catchShell(t, b); break; } // the Aimant catches it (iteration 27)
@@ -4404,10 +4409,11 @@ export class Game {
   /** cause and n (« Le ralenti », iteration 32): what did it (KO_*) and, for a shell, the walls it bounced off first. */
   killTank(t: Tank, killer: Tank | undefined, cause = KO_SHELL, n = 0) {
     if (!t.alive || t.buffs.invuln > 0 || under(t)) return;
+    if (t.kind === 'fort' && (!killer || killer.team === t.team)) return; // « Le siège » (iteration 76): only the enemies hurt the fort
     if (t.hp > 1) {
       // tough tanks (the boss) soak up hits, with a short grace so one blast counts once
       t.hp--;
-      t.buffs.invuln = 0.25;
+      t.buffs.invuln = t.kind === 'fort' ? FORT_GRACE : 0.25; // « Le siège »: a burst of shells counts once on the fort
       this.events.push(['hurt', r2(t.x), r2(t.y), t.id, t.hp, t.maxHp]);
       if (t.boss && t.hp <= t.maxHp / 2) this.enrage(t);
       if (t.kind === 'steel') this.strip(t);
@@ -4429,7 +4435,7 @@ export class Game {
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
       t.diedAt = this.tick;
-      t.fixable = cause !== KO_FALL && cause !== KO_QUICK && !t.patched && !t.boss && !t.rail && !t.car && t.kind !== 'wagon';
+      t.fixable = cause !== KO_FALL && cause !== KO_QUICK && !t.patched && !t.boss && !t.rail && !t.car && t.kind !== 'wagon' && t.kind !== 'fort';
     } else if (this.rescue && !t.rescued && cause !== KO_FALL && cause !== KO_QUICK) {
       // « La relève » (iteration 66): its wreck stays, a teammate can put it back on its tracks
       t.diedAt = this.tick;

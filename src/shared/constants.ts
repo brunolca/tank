@@ -17,6 +17,8 @@ export const MAGUS_R = 0.6;
 export const WINDMILL_R = 0.66;
 /** « Le Chalutier » (iteration 75): the ninth boss, a trawler dragging its net (see chalut.ts). */
 export const TRAWLER_R = 0.64;
+/** « Le siège » (iteration 76): the toy fort the players defend, in the middle of the table. */
+export const FORT_R = 0.95;
 export const WAGON_R = 0.46;
 export const BULLET_R = 0.09;
 export const MINE_R = 0.22;
@@ -115,7 +117,8 @@ export type TankKind =
   | 'windmill'
   | 'trawler'
   | 'train'
-  | 'wagon';
+  | 'wagon'
+  | 'fort';
 
 export interface TankSpec {
   speed: number;
@@ -213,6 +216,8 @@ export const SPECS: Record<TankKind, TankSpec> = {
   train: { speed: 0, maxBullets: 0, bounces: 0, rocket: false, fireCd: 9, turretSpeed: 0, mines: 0, skill: 0, reaction: 0.5, aimError: 0.1, hp: 8, size: TRAIN_R, label: 'Tortillard' },
   // its wagons: a little cannon on a flat car, hooked behind the locomotive (one hit each)
   wagon: { speed: 0, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.7, turretSpeed: 1.7, mines: 0, skill: 1, reaction: 0.6, aimError: 0.09, size: WAGON_R, label: 'Wagon' },
+  // iteration 76: « Le siège », the wooden fort the players defend; it never drives nor fires, the room sets its hit points
+  fort: { speed: 0, maxBullets: 0, bounces: 0, rocket: false, fireCd: 99, turretSpeed: 0, mines: 0, skill: 0, reaction: 1, aimError: 0, hp: 12, size: FORT_R, label: 'Le fort' },
 };
 
 /** The steel tank once its armour is blown off: lighter, faster, angrier. */
@@ -264,6 +269,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   trawler: 0x1f7f7a,
   train: 0x2f7a4d,
   wagon: 0xd9a63a,
+  fort: 0xc99a5b,
 };
 
 /** Hull radius of a tank kind (the boss is much bigger than everyone else). */

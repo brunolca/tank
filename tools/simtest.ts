@@ -1,3 +1,4 @@
+import { SIEGE_FORT_HP, SIEGE_MAX_FOES, SIEGE_REPAIR, SIEGE_RESPAWN, SIEGE_TABLES, fortMaxHp, isSiegeBossWave, isSiegeNight, siegeLevel, siegeWave } from '../src/shared/siege';
 import { RESCUE_COOL, RESCUE_TIME } from '../src/shared/releve';
 import type { Input } from '../src/shared/protocol';
 import { TallyCount, cleanTally, parSeconds, shotBudget, starCount } from '../src/shared/bilan';
@@ -5964,4 +5965,103 @@ console.log('total', Date.now() - t0, 'ms');
   if (cleared === 0) fail('l’IA ne vient jamais à bout du Chalutier');
   if (!horns) fail('pas de coup de filet pendant les parties');
   if (process.exitCode !== 1) console.log(`Chalutier OK (${cleared} partie(s) gagnée(s) par l’IA, ${horns} coup(s) de filet, ${caught} prise(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Le siège » (iteration 76): waves of enemies from the edges of the table against a wooden fort in the middle. The fort
+// never moves nor fires, only the enemies hurt it (one hit point a hit), a friendly shell thuds into it; destroyed players
+// come back beside it; the waves grow, a boss every fifth one, the table changes after it, the third of every five is at
+// night; the tables are sound; the AI holds a few waves, and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('SIÈGE :', m); process.exitCode = 1; };
+  for (let wave = 1; wave <= 40; wave++) {
+    const l = siegeLevel(wave);
+    const kinds = siegeWave(wave);
+    if (l.enemies.length !== kinds.length || !kinds.length || kinds.length > SIEGE_MAX_FOES) fail(`vague ${wave} : ${kinds.length} ennemis`);
+    if (l.spawns.length !== 4) fail(`vague ${wave} : ${l.spawns.length} départs au lieu de 4`);
+    if (isSiegeBossWave(wave) !== kinds.some((k) => isBossKind(k)) || (isSiegeBossWave(wave) && !isBossKind(kinds[0]))) fail(`vague ${wave} : boss mal placé`);
+    if (!!l.night !== isSiegeNight(wave)) fail(`vague ${wave} : nuit mal placée`);
+    for (const e of [...l.enemies, ...l.spawns.map(([x, y]) => ({ x, y }))]) if (l.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`vague ${wave} : un tank dans un mur`);
+    for (const e of l.enemies) if (Math.hypot(e.x - l.fort[0], e.y - l.fort[1]) < 6) fail(`vague ${wave} : un ennemi part trop près du fort`);
+    for (let y = 7; y <= 9; y++) for (let x = 10; x <= 11; x++) if (l.tiles[y * W + x] !== Tile.Empty) fail(`vague ${wave} : la place du fort n’est pas libre`);
+    for (let i = 0; i < l.enemies.length; i++) for (let j = i + 1; j < l.enemies.length; j++) if (Math.hypot(l.enemies[i].x - l.enemies[j].x, l.enemies[i].y - l.enemies[j].y) < 0.9) fail(`vague ${wave} : deux ennemis l’un sur l’autre`);
+  }
+  if (siegeLevel(1).name === siegeLevel(6).name || siegeLevel(1).name !== siegeLevel(5).name || siegeLevel(1).name !== siegeLevel(1 + 5 * SIEGE_TABLES).name) fail('les tables ne changent pas après chaque boss');
+  if (siegeWave(12).length <= siegeWave(1).length) fail('les vagues ne grossissent pas');
+  if (fortMaxHp(1) !== SIEGE_FORT_HP || fortMaxHp(3) <= fortMaxHp(1)) fail('les PV du fort ne suivent pas la foule');
+  // the fort: still, only the enemies hurt it
+  {
+    const l = siegeLevel(1);
+    const g = new Game(l.tiles, l.belts);
+    g.siege = true;
+    const f = g.addTank('fort', 0, l.fort[0], l.fort[1], 0);
+    g.setHp(f, 6);
+    const p = g.addTank('player', 0, l.spawns[0][0], l.spawns[0][1], 0x3d7bff, 'p1', 'P');
+    const e = g.addTank('ash', 99, 3.5, 8.5, 0);
+    e.ai = undefined;
+    g.frozen = false;
+    if (f.ai) fail('le fort a un cerveau');
+    g.killTank(f, p);
+    if (f.hp !== 6) fail('un joueur abîme le fort');
+    g.killTank(f, e);
+    if (f.hp !== 5) fail('un ennemi n’abîme pas le fort');
+    f.buffs.invuln = 0;
+    // a player's shell straight into it: it pops
+    p.x = f.x - 2; p.y = f.y; p.turret = 0; p.fireCd = 0;
+    g.tryFire(p);
+    for (let i = 0; i < 30 && g.bullets.length; i++) { g.step(new Map()); g.events = []; }
+    if (f.hp !== 5 || !f.alive || g.bullets.length) fail('un obus ami traverse ou abîme le fort');
+    // an enemy shell takes a hit point
+    f.buffs.invuln = 0;
+    e.x = f.x + 2.5; e.y = f.y; e.turret = Math.PI; e.fireCd = 0;
+    g.tryFire(e);
+    for (let i = 0; i < 30 && g.bullets.length; i++) { g.step(new Map()); g.events = []; }
+    if (f.hp !== 4) fail(`un obus ennemi n’abîme pas le fort (${f.hp})`);
+    // pushed by nobody
+    const fx = f.x, fy = f.y;
+    p.x = f.x - 1; p.y = f.y;
+    for (let i = 0; i < 10; i++) { g.step(new Map([['p1', { s: i, mx: 1, my: 0, a: 0, f: 0, m: 0 }]])); g.events = []; }
+    if (f.x !== fx || f.y !== fy) fail('le fort bouge');
+    // a destroyed player comes back beside it
+    p.buffs.invuln = 0; p.buffs.shield = false;
+    g.killTank(p, e);
+    let back = false;
+    for (let i = 0; i < 30 * (SIEGE_RESPAWN + 1) && !back; i++) { g.step(new Map()); back = p.alive; g.events = []; }
+    if (!back) fail('le joueur détruit ne revient pas');
+    else if (Math.hypot(p.x - f.x, p.y - f.y) > 6) fail('le joueur revient loin du fort');
+    // and the fort falls at its last hit point
+    f.hp = 1; f.buffs.invuln = 0;
+    g.killTank(f, e);
+    if (f.alive) fail('le fort ne tombe pas');
+  }
+  // AI fights: two AI heroes defend the fort against a few waves, cheaply
+  let held = 0, fell = 0, spent = 0, steps = 0, hurt = 0;
+  for (let run = 0; run < 3; run++) {
+    let hp = fortMaxHp(2);
+    for (let wave = 1 + run * 3; wave <= 3 + run * 3; wave++) {
+      const l = siegeLevel(wave);
+      const g = new Game(l.tiles, l.belts);
+      g.siege = true; g.night = !!l.night;
+      const f = g.addTank('fort', 0, l.fort[0], l.fort[1], 0);
+      g.setHp(f, hp, fortMaxHp(2));
+      for (const [sx, sy] of l.spawns.slice(0, 2)) { const pl = g.addTank('player', 0, sx, sy, 0x3d7bff); g.enableAI(pl, { skill: 2, turretSpeed: 5 }); }
+      for (const en of l.enemies) g.addTank(en.kind, 99, en.x, en.y, 0);
+      g.frozen = false;
+      for (let i = 0; i < 30 * 150 && g.aliveCount(99) > 0 && f.alive; i++) {
+        const t1 = performance.now();
+        g.step(new Map());
+        g.netTanks(); g.netBullets();
+        spent += performance.now() - t1; steps++;
+        for (const e of g.events) if (e[0] === 'hurt' && e[3] === f.id) hurt++;
+        g.events = [];
+      }
+      if (!f.alive) { fell++; break; }
+      if (g.aliveCount(99) === 0) held++;
+      hp = Math.min(f.maxHp, f.hp + SIEGE_REPAIR);
+    }
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!held) fail('l’IA ne repousse jamais une vague');
+  if (!hurt) fail('les ennemis ne s’en prennent jamais au fort');
+  if (process.exitCode !== 1) console.log(`Siège OK (${held} vague(s) repoussée(s) par l’IA, ${fell} fort(s) tombé(s), ${hurt} coup(s) sur le fort, ${per.toFixed(3)} ms/tick)`);
 }

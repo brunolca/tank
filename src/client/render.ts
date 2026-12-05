@@ -189,6 +189,8 @@ interface FlagView {
 
 interface TankView {
   info: TankInfo;
+  /** « Le siège » (iteration 76): the fort's four tower roofs (they fall off as it takes hits), its flag, the last hit points shown. */
+  fort?: { roofs: THREE.Object3D[]; flag: THREE.Object3D; shown: number };
   /** « Les sables mouvants » (iteration 59): seconds sunk into the quicksand, as the server counts them. */
   sink?: number;
   root: THREE.Group;
@@ -825,6 +827,24 @@ const grandGeo = {
   cloth: new THREE.BoxGeometry(GRAND_MILL_R - GRAND_MILL_HUB - 0.12, 0.016, 0.46),
   ring: new THREE.RingGeometry(GRAND_MILL_R - 0.04, GRAND_MILL_R + 0.02, 96),
 };
+// « Le siège » (iteration 76): a wooden toy fort, in tank-local units (the hull is scaled up to FORT_R)
+const fortGeo = {
+  rock: new RoundedBoxGeometry(0.72, 0.05, 0.72, 2, 0.022),
+  wall: new THREE.BoxGeometry(0.5, 0.14, 0.5),
+  merlon: new THREE.BoxGeometry(0.055, 0.05, 0.055),
+  tower: new THREE.CylinderGeometry(0.078, 0.088, 0.25, 12),
+  roof: new THREE.ConeGeometry(0.1, 0.21, 12),
+  keep: new THREE.BoxGeometry(0.2, 0.15, 0.2),
+  keepRoof: new THREE.ConeGeometry(0.16, 0.13, 4),
+  door: new THREE.BoxGeometry(0.02, 0.09, 0.09),
+  pole: new THREE.CylinderGeometry(0.007, 0.007, 0.2, 6),
+  flag: new THREE.BoxGeometry(0.11, 0.06, 0.006).translate(0.055, 0, 0),
+};
+const fortWood = new THREE.MeshStandardMaterial({ color: 0xd9ae72, roughness: 0.8 });
+const fortDark = new THREE.MeshStandardMaterial({ color: 0x8c6239, roughness: 0.85 });
+const fortStone = new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 0.95 });
+const fortRoof = new THREE.MeshStandardMaterial({ color: 0xd2483c, roughness: 0.6 });
+const fortFlag = new THREE.MeshStandardMaterial({ color: 0xffb43d, roughness: 0.6, side: THREE.DoubleSide });
 const millWall = new THREE.MeshStandardMaterial({ color: 0xe6dac0, roughness: 0.92 });
 const millRoof = new THREE.MeshStandardMaterial({ color: 0xb8473a, roughness: 0.7 });
 const millWood = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: 0.8 });
@@ -2301,6 +2321,53 @@ function buildTank(info: TankInfo): TankView {
     sails.position.y = GRAND_SAIL_Y;
     view.bigSails = sails;
     view.bigKick = 0;
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'fort') {
+    // « Le siège » (iteration 76): no tank at all, a wooden fort on its rock: a palisade with battlements, four towers
+    // with red pointed roofs, a keep in the middle and its orange pennant
+    for (const o of hull.children) o.visible = false;
+    turret.visible = false;
+    const fort = new THREE.Group();
+    fort.scale.y = 0.78;
+    const rock = new THREE.Mesh(fortGeo.rock, fortStone);
+    rock.position.y = 0.025;
+    const wall = new THREE.Mesh(fortGeo.wall, fortWood);
+    wall.position.y = 0.12;
+    fort.add(rock, wall);
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      for (const u of [-0.12, -0.04, 0.04, 0.12]) {
+        const m = new THREE.Mesh(fortGeo.merlon, fortWood);
+        m.position.set(ca * 0.225 - sa * u, 0.215, sa * 0.225 + ca * u);
+        fort.add(m);
+      }
+    }
+    const door = new THREE.Mesh(fortGeo.door, fortDark);
+    door.position.set(0.252, 0.095, 0);
+    fort.add(door);
+    const roofs: THREE.Object3D[] = [];
+    for (const [x, z] of [[0.25, 0.25], [-0.25, 0.25], [-0.25, -0.25], [0.25, -0.25]]) {
+      const tw = new THREE.Mesh(fortGeo.tower, fortWood);
+      tw.position.set(x, 0.175, z);
+      const rf = new THREE.Mesh(fortGeo.roof, fortRoof);
+      rf.position.set(x, 0.4, z);
+      fort.add(tw, rf);
+      roofs.push(rf);
+    }
+    const keep = new THREE.Mesh(fortGeo.keep, fortDark);
+    keep.position.y = 0.26;
+    const kr = new THREE.Mesh(fortGeo.keepRoof, fortRoof);
+    kr.rotation.y = Math.PI / 4;
+    kr.position.y = 0.4;
+    const pole = new THREE.Mesh(fortGeo.pole, fortDark);
+    pole.position.y = 0.55;
+    const flag = new THREE.Mesh(fortGeo.flag, fortFlag);
+    flag.position.set(0, 0.62, 0);
+    fort.add(keep, kr, pole, flag);
+    hull.add(fort);
+    view.fort = { roofs, flag, shown: info.hp ?? 0 };
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (armorGroup) {
@@ -5368,6 +5435,7 @@ export class Renderer {
       if (v.wand) this.tankConjurer(v, t, dt, visible);
       if (v.bigSails) this.tankGrandMill(v, t, dt);
       if (v.trawl) this.tankTrawler(v, t, dt, visible);
+      if (v.fort) this.tankFort(v, t, dt);
       v.root.position.set(t.x, 0, t.y);
       if (this.quickCells.size) this.tankSink(v, t, dt, visible);
       v.hull.rotation.y = -t.body;
@@ -5458,6 +5526,31 @@ export class Renderer {
     this.headlights(list);
     this.watchLights(list);
     this.syncCrackers(list);
+  }
+
+  // -------------------------------------------------------------- « Le siège » (iteration 76)
+
+  /** The fort's pennant flutters; a tower roof flies off for every quarter of its hit points lost (and comes back once mended). */
+  private tankFort(v: TankView, t: RTank, dt: number) {
+    const f = v.fort!;
+    f.flag.rotation.y = Math.sin(this.time * 3.1 + t.id) * 0.35;
+    f.flag.rotation.z = Math.sin(this.time * 5.3) * 0.08;
+    const max = v.info.hp ?? 0;
+    const hp = t.hp ?? max;
+    if (!max) return;
+    const lost = Math.min(f.roofs.length, Math.floor((1 - hp / max) * 4 + 0.001));
+    f.roofs.forEach((r, i) => {
+      const on = i >= lost;
+      if (r.visible && !on) {
+        // the roof goes flying, in splinters of red wood
+        const wp = new THREE.Vector3();
+        r.getWorldPosition(wp);
+        for (let k = 0; k < 10; k++) this.smoke.emit({ x: wp.x, y: wp.y, z: wp.z, vx: (Math.random() - 0.5) * 2.4, vy: 1.2 + Math.random() * 1.4, vz: (Math.random() - 0.5) * 2.4, life: 0.8, s0: 0.07, s1: 0.03, c0: 0xd2483c, c1: 0x8c6239, drag: 1.2 });
+      }
+      r.visible = on;
+    });
+    f.shown = hp;
+    void dt;
   }
 
   // -------------------------------------------------------------- « L’Artificier » (iteration 71)

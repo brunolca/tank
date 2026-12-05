@@ -16,7 +16,7 @@ import type { NetFlag } from './drapeau';
 // 'peinture' (« La peinture »: cover the most of the floor in your colour) came with iteration 67, the same way.
 // 'ballon' (« Le ballon »: a match, Bleus against Rouges, with a ball and two goals) came with iteration 55, the same way.
 // 'flipper' (« Le flipper »: score on the bumpers, the golden one is the jackpot) came with iteration 72, the same way.
-export type Mode = 'coop' | 'versus' | 'daily' | 'taupe' | 'atelier' | 'drapeau' | 'rush' | 'caisses' | 'couronne' | 'ballon' | 'petard' | 'peinture' | 'flipper';
+export type Mode = 'coop' | 'versus' | 'daily' | 'taupe' | 'atelier' | 'drapeau' | 'rush' | 'caisses' | 'couronne' | 'ballon' | 'petard' | 'peinture' | 'flipper' | 'siege'; // « Le siège » (iteration 76)
 export type Phase = 'lobby' | 'intro' | 'playing' | 'cleared' | 'failed' | 'roundEnd' | 'council' | 'gameover';
 
 export interface PlayerInfo {
@@ -188,6 +188,7 @@ export interface Results {
   taupe?: TaupeResult & { cleared: number; stages: number };
   rush?: { state: RushState; cleared: number; board?: BoardDay }; // « La ronde des boss » (iteration 28): the weekly board
   atelier?: { name: string; won: boolean }; // workshop mission (iteration 14)
+  siege?: { held: number; boss: number }; // « Le siège » (iteration 76): waves pushed back before the fort fell, bosses among them
   drapeau?: { teams: [number, number]; winner: number }; // « Drapeaux » (iteration 24): rounds won by each team, the winning team (1 or 2); « Le ballon » (iteration 55) too, in goals
   // ff: teammates destroyed (coop-like modes, iteration 8)
   // g: galons earned in the coop campaign (iteration 19)
@@ -219,6 +220,7 @@ export type ServerMsg =
       bases?: number[]; // « Drapeaux » (iteration 24): x1 y1 x2 y2, the bases of the Bleus (team 1) and the Rouges (team 2)
       crown?: number[]; // « La couronne » (iteration 50): x y of the crown's cushion
       ball?: 1; // « Le ballon » (iteration 55): there is a ball and two goals on the table
+      fort?: number; // « Le siège » (iteration 76): the fort's hit points at the start of the wave (its maximum is in its TankInfo)
       rail?: number[]; // « Le Tortillard » (iteration 49): the loop of rails, flat closed [x, y…] (older tabs see the train glide on bare floor)
     }
   | {

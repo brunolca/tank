@@ -1,7 +1,7 @@
 {
-  "iteration": 75,
+  "iteration": 76,
   "date": "2026-12-05",
-  "title": "Le Chalutier",
+  "title": "Le siège",
   "journal": [
     {
       "iteration": 1,
@@ -913,6 +913,19 @@
         "Quand sa corne sonne, « Tuuut ! », il s’arrête et lance une gerbe de trois filets droit devant (cinq quand il se met en colère). Écarte-toi, ou déchire-les d’un obus.",
         "Il tient la 90ᵉ mission, puis une centaine sur deux (190ᵉ, 290ᵉ…) ; la nuit, à la 190ᵉ, il chasse autour d’un phare dont le faisceau trahit tout le monde.",
         "Le Semeur garde ses champs à la 40ᵉ, à la 140ᵉ (dans le vent), à la 240ᵉ… et le Chalutier rejoint le bestiaire, avec sa barre de vie aux couleurs de sa coque."
+      ]
+    },
+    {
+      "iteration": 76,
+      "date": "2026-12-05",
+      "title": "Le siège",
+      "notes": [
+        "Un nouveau mode coop, « Le siège » : un fort en bois se dresse au milieu de la table, et des vagues de tanks ennemis arrivent par les bords pour l’assiéger.",
+        "Chaque obus ennemi qui touche le fort lui coûte un point de vie, et ses toits rouges s’envolent un à un. S’il tombe, la partie est finie… Toi, tu reviens près du fort quelques secondes après avoir sauté, et tes obus ne lui font rien.",
+        "Chaque vague repoussée répare un peu le fort. Les vagues grossissent, une sur cinq se joue de nuit, et toutes les cinq vagues un boss mène l’assaut avant que la table ne change.",
+        "De 1 à 4 joueurs, avec des coéquipiers pilotés par l’ordinateur si tu es seul. Ton record de vagues est gardé, et un roulement de tambours annonce chaque vague.",
+        "Le manuel présente le nouveau mode, et le fond de l’accueil montre parfois un siège.",
+        "En partie en ligne, les jetons des ennemis restants, en haut de l’écran, reprennent leurs couleurs : ils étaient tous noirs."
       ]
     }
   ]

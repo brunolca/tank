@@ -11,6 +11,7 @@ import { PETARD_COLOR, PETARD_SPEED, PETARD_TARGET, PETARD_WARN, newPetard, peta
 import { CRACKER_COLOR } from '../shared/artificier';
 import { FLOAT_COLOR, NET_COLOR, NET_SPEED, NET_TIME, SHELL_NET } from '../shared/peche';
 import { RESCUE_COLOR } from '../shared/releve';
+import { FORT_COLOR, SIEGE_BEST_KEY, SIEGE_REPAIR, SIEGE_RESPAWN, fortMaxHp, isSiegeBossWave, isSiegeNight, siegeLevel, siegeWave } from '../shared/siege';
 import { BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballArena, goalOf, newBall } from '../shared/ballon';
 import { MAX_RIVALS, RIVAL_LEVELS, RIVAL_NAMES, isRivalId, makeRival, rivalLevel, rivalMode } from '../shared/rivals';
 import META from '../shared/meta.json';
@@ -469,6 +470,8 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
     ? `<b>Mission ${msg.mission}</b><span>${escapeHtml(msg.name)}</span>`
     : msg.mode === 'atelier'
     ? `<b>Atelier</b><span>${escapeHtml(msg.name)}</span>`
+    : msg.mode === 'siege'
+    ? `<b>Vague ${msg.mission}</b><span>Le siège · ${escapeHtml(msg.name)}</span>`
     : msg.mode === 'drapeau'
     ? `<b>Manche ${msg.mission}</b><span>Drapeaux · premier à ${CTF_TARGET}</span>`
     : msg.mode === 'caisses'
@@ -508,6 +511,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
         : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight), cls: 'boss rush' })
       : msg.mode === 'taupe' ? { kicker: 'La taupe · étape', big: `${msg.mission}/${TAUPE_STAGES}`, sub: '', cls: 'mole' }
       : msg.mode === 'atelier' ? { kicker: 'Atelier · mission maison', big: '', sub: `${ATELIER_LIVES} vies pour en venir à bout`, cls: 'atelier' }
+      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
       : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight), cls: 'boss' }
       : { kicker: 'Mission', big: String(msg.mission), sub: '', cls: '' };
     hideBanner();
@@ -539,6 +543,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
     banner(`Manche ${msg.mission}${wx}`, 'Versus', 'Le dernier tank debout gagne la manche', `intro${wxCls}`);
   }
   if (myTankId < 0) toast('Partie en cours : tu rejoindras à la prochaine manche.', 4000);
+  else if (msg.mode === 'siege' && msg.mission === 1) setTimeout(() => toast('Le siège : les ennemis arrivent par les bords de la table et foncent sur le fort. Chaque obus qui le touche lui coûte un point de vie, et s’il tombe, c’est fini ! Toi, tu reviens près du fort quelques secondes après avoir sauté. Tes obus ne lui font rien.', 6400), 2200);
   else if (trawlFight) setTimeout(() => toast('Le Chalutier : il traîne son grand chalut derrière lui, et quand il passe tout près, le filet te ramasse au passage. Ne reste pas dans son sillage ! Quand sa corne sonne, « Tuuut ! », il lance une gerbe de filets droit devant : écarte-toi, ou déchire-les d’un obus.', 6400), 2200);
   else if (millFight) setTimeout(() => toast('Le Grand Moulin : ses quatre grandes ailes renvoient tes obus, « Tac ! ». Vise entre deux ailes, quand elles passent : seule la tour compte. Quand ses ailes grincent, il lâche un obus du bout de chacune. Et ses sacs de farine, abats-les en plein vol !', 6400), 2200);
   else if (magusFight) setTimeout(() => toast('Le Grand Illusionniste : d’un coup de baguette, il devient quatre. Un seul est vrai ! Chaque fois que tu le touches, il échange sa place avec un mirage : regarde bien où il réapparaît. Ton tank traverse les mirages…', 6000), 2200);
@@ -642,6 +647,37 @@ function openSheet(v: SheetView, mission?: number) {
   showSheet(v, briefArt, kindLabel, sheetSfx);
 }
 
+// ------------------------------------------------------------------ « Le siège » (iteration 76)
+
+/** The most waves this browser ever held in « Le siège ». */
+function siegeBest(): number {
+  try { return Math.max(0, Number(localStorage.getItem(SIEGE_BEST_KEY)) | 0); } catch { return 0; }
+}
+/** A game of « Le siège » is over: keep the record, and say how it compares (a line of the banner and the results). */
+function siegeRecordLine(held: number): string {
+  const best = siegeBest();
+  if (held > best) {
+    try { localStorage.setItem(SIEGE_BEST_KEY, String(held)); } catch {}
+    return best ? `Nouveau record ! (l’ancien : ${best} vague${best > 1 ? 's' : ''})` : held ? 'Ton premier record !' : '';
+  }
+  return best ? `Ton record : ${best} vague${best > 1 ? 's' : ''}` : '';
+}
+/** The record line of the last game of « Le siège » (set when the fort falls, so the results can say « Nouveau record ! »). */
+let siegeLine = '';
+/** « Le siège » (iteration 76): under the table of the results, the waves held and the record. */
+function siegeResultHtml(sg: { held: number; boss: number }): string {
+  const held = Math.max(0, sg.held | 0), boss = Math.max(0, sg.boss | 0);
+  const line = siegeLine || siegeRecordLine(held);
+  siegeLine = '';
+  return `<p class="siege-res"><b>${held}</b> vague${held > 1 ? 's' : ''} repoussée${held > 1 ? 's' : ''}${boss ? `, dont ${boss} menée${boss > 1 ? 's' : ''} par un boss` : ''}.${line ? ` <span>${escapeHtml(line)}</span>` : ''}</p>`;
+}
+/** The fort's state at the start of a wave (the briefing). */
+function siegeFortLine(tanks: TankInfo[], hp: unknown): string {
+  const max = tanks.find((t) => t.kind === 'fort')?.hp;
+  const n = typeof hp === 'number' && Number.isFinite(hp) ? Math.round(hp) : max;
+  return max && n ? `Défends le fort ! ${n < max ? `Il lui reste ${n} / ${max} points de vie.` : `Il est tout neuf : ${max} points de vie.`}` : 'Défends le fort !';
+}
+
 /** One line on how to beat the boss of the table (the intro banner of a boss fight). */
 function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false) {
   return trawl ? 'Son chalut traîne derrière lui et ramasse qui passe dans son sillage. À sa corne, gare à la gerbe de filets !'
@@ -682,11 +718,12 @@ function onPhase(msg: Extract<ServerMsg, { t: 'phase' }>) {
   }
   if (council) { council = undefined; $('#council').hidden = true; }
   if (prev === msg.phase && msg.phase === 'playing') return;
-  if (prev === 'playing' && (msg.phase === 'cleared' || msg.phase === 'failed' || (msg.phase === 'roundEnd' && currentMode !== 'caisses' && currentMode !== 'couronne' && currentMode !== 'ballon' && currentMode !== 'peinture' && currentMode !== 'flipper'))) queueReel(); // (the film has no ball in it: no replay of a goal)
+  if (prev === 'playing' && ((msg.phase === 'cleared' && currentMode !== 'siege') || msg.phase === 'failed' || (msg.phase === 'roundEnd' && currentMode !== 'caisses' && currentMode !== 'couronne' && currentMode !== 'ballon' && currentMode !== 'peinture' && currentMode !== 'flipper'))) queueReel(); // (the film has no ball in it: no replay of a goal)
   else if (msg.phase !== 'cleared' && msg.phase !== 'failed' && msg.phase !== 'roundEnd') stopReel();
   switch (msg.phase) {
     case 'intro':
-      sfx.jingle('start');
+      if (currentMode === 'siege') sfx.siegeDrums(bossFight); // « Le siège » (iteration 76): the drums of the next wave
+      else sfx.jingle('start');
       break;
     case 'playing':
       hideBanner();
@@ -709,6 +746,12 @@ function onPhase(msg: Extract<ServerMsg, { t: 'phase' }>) {
         c = [last ? 'La ronde est bouclée !' : `Boss ${r.stage}/${r.stages} vaincu !`, last ? 'Les quatre boss sont tombés… et le duo aussi !' : `${cap(who.join(' et '))} ${who.length > 1 ? 'sont tombés' : 'est tombé'}`,
           `${split !== undefined ? `En ${formatTicks(split)} · ` : ''}chrono : ${formatTicks(r.ticks)}${!last && r.stage + 1 >= r.stages ? ' · Prochain : le bouquet final !' : ''}`];
       } else if (currentMode === 'atelier') c = ['Bravo !', 'Mission réussie', currentLevelName];
+      else if (currentMode === 'siege') { // « Le siège » (iteration 76): a breather, the fort mended a little, the next wave announced
+        const next = msg.mission + 1;
+        c = [`Vague ${msg.mission} repoussée !`, 'Le fort tient bon', `Le fort se répare : +${SIEGE_REPAIR} · ${isSiegeBossWave(next) ? `vague ${next} : un boss arrive !` : isSiegeNight(next) ? `vague ${next} : la nuit tombe…` : `vague ${next} : ${siegeWave(next).length} tanks à l’horizon`}`];
+        banner(c[0], c[1], c[2], 'good siege');
+        break;
+      }
       else c = ['Bravo !', 'Mission réussie', msg.mission % 5 === 0 ? 'Vie bonus à la prochaine mission !' : ''];
       // « Le bilan » (iteration 45): the sheet of the mission, when the room sends its count (older rooms: the banner)
       if (tally) {
@@ -721,6 +764,12 @@ function onPhase(msg: Extract<ServerMsg, { t: 'phase' }>) {
     case 'failed':
       setMusicIntensity(0);
       sfx.jingle('fail');
+      if (currentMode === 'siege') { // « Le siège » (iteration 76): the fort has fallen
+        const held = msg.mission - 1;
+        siegeLine = siegeRecordLine(held);
+        banner('Le fort est tombé !', held ? `${held} vague${held > 1 ? 's' : ''} repoussée${held > 1 ? 's' : ''}` : 'Dès la première vague…', siegeLine, 'bad siege');
+        break;
+      }
       banner('Aïe…', 'Mission échouée', msg.lives > 0 ? `Vies restantes : ${msg.lives}` : 'Plus de vies', 'bad');
       break;
     case 'roundEnd':
@@ -918,7 +967,7 @@ function predictStep(x: number, y: number, body: number, vx: number, vy: number,
 
 /** AI teammates in the coop campaign (iteration 20): in the lobby list, they are the players with a level. */
 function hasMates() {
-  return online && currentMode === 'coop' && lobbyPlayers.some((p) => p.bot !== undefined);
+  return online && (currentMode === 'coop' || currentMode === 'siege') && lobbyPlayers.some((p) => p.bot !== undefined);
 }
 
 /** « Suis-moi ! »: the AI teammates come to my tank for a few seconds (the room answers with a 'rally' event). */
@@ -1047,7 +1096,7 @@ function updateReticleOnline(latest: Snap) {
       const ti = infos.get(t[0]);
       if (!ti || !(t[5] & 1)) continue;
       const mine = t[0] === myTankId;
-      others.push({ id: t[0], x: mine ? pred.x : t[1], y: mine ? pred.y : t[2], r: tankRadius(ti.kind), foe: ti.team !== info.team });
+      others.push({ id: t[0], x: mine ? pred.x : t[1], y: mine ? pred.y : t[2], r: tankRadius(ti.kind), foe: ti.team !== info.team || ti.kind === 'fort' }); // (« Le siège »: the fort only stops the shell, no warning)
     }
     friend = friendlyAim(pred.x, pred.y, aimAng, mySpec.bounces, myTankId, others);
   }
@@ -1070,7 +1119,8 @@ function updateTeamOnline(a: Snap) {
     const info = infos.get(t[0]);
     if (!info) continue;
     const alive = !!(t[5] & 1);
-    if (info.team === 99) { if (alive) enemies.push({ color: info.color, boss: isBossKind(info.kind) }); }
+    if (info.team === 99) { if (alive) enemies.push({ color: enemyColor(info.kind), // (the room sends no colour for enemies: the tokens were all black)
+      boss: isBossKind(info.kind) }); }
     else if (info.kind === 'player') mates.push({ id: info.id, name: info.name ?? '?', color: info.color, alive, me: info.id === myTankId, bot: isRivalId(info.pid) });
   }
   renderEnemyTokens($('#hud-enemies'), enemies);
@@ -1291,7 +1341,14 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (online && audible && currentMode === 'peinture' && e[3] === myTankId) toast(`Touché ! Retour dans ton coin dans ${PAINT_RESPAWN_TXT} secondes… pendant ce temps, ta couleur recule.`, 2600);
       if (online && audible && currentMode === 'flipper' && e[3] === myTankId) toast(`Touché ! Retour dans ton coin dans ${FLIP_RESPAWN_TXT} secondes… et ${FLIP_KILL} points pour qui t’a eu.`, 2400);
       if (online && audible && currentMode === 'ballon' && e[3] === myTankId) toast(`Touché ! Retour sur ton terrain dans ${BALL_RESPAWN_TXT} secondes…`, 2400);
-      if (isBossKind(renderer.tankKind(e[3]) ?? '')) {
+      if (online && audible && currentMode === 'siege' && e[3] === myTankId) toast(`Touché ! Retour près du fort dans ${SIEGE_RESPAWN} secondes… tiens bon !`, 2400);
+      if (renderer.tankKind(e[3]) === 'fort') {
+        // « Le siège » (iteration 76): the fort falls in a chain of blasts, its planks fly
+        renderer.explosion(e[1], e[2], true, FORT_COLOR);
+        for (let i = 1; i <= 4; i++) setTimeout(() => renderer.explosion(e[1] + (Math.random() - 0.5) * 1.8, e[2] + (Math.random() - 0.5) * 1.8, false, i % 2 ? 0xd2483c : FORT_COLOR), i * 200);
+        floater(e[1], e[2] - 0.6, 'Le fort est tombé !', 0xff8a5c);
+        if (audible || attract) { sfx.boom(true); setTimeout(() => sfx.boom(true), 300); setTimeout(() => sfx.horn(true), 600); }
+      } else if (isBossKind(renderer.tankKind(e[3]) ?? '')) {
         // the boss goes down in a chain of blasts
         const kind = renderer.tankKind(e[3])!;
         renderer.explosion(e[1], e[2], true, renderer.tankColor(e[3]));
@@ -1723,6 +1780,14 @@ function handleEvent(e: GameEvent, audible: boolean) {
         if (audible) sfx.clang();
         break;
       }
+      if (renderer.tankKind(e[3]) === 'fort') {
+        // « Le siège » (iteration 76): a hit on the fort, and a warning when it is about to fall
+        renderer.hurt(e[3], e[1], e[2]);
+        floater(e[1], e[2] - 0.6, `Le fort : ${e[4]} / ${e[5]}`, 0xff8a5c);
+        if (audible || attract) sfx.fortHit(e[4] / e[5]);
+        if (online && e[4] === Math.ceil(e[5] / 4)) toast('Le fort vacille ! Encore quelques coups et il tombe : chasse les ennemis qui le serrent de près.', 3200);
+        break;
+      }
       renderer.hurt(e[3], e[1], e[2]);
       floater(e[1], e[2], `${e[4]} / ${e[5]}`, enemyColor(renderer.tankKind(e[3]) ?? 'boss'));
       if (audible) sfx.bossHit();
@@ -1734,7 +1799,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
       const color = TEAM_COLORS[team - 1] ?? 0xffffff;
       if (what === 4) {
         // a destroyed tank is back at its base (or its corner, in a hunt)
-        renderer.bonusBurst(x, y, currentMode === 'caisses' || currentMode === 'couronne' || currentMode === 'peinture' || attractHunt || attractCrown || (attractOpts.versus && attractVs?.paint) ? renderer.tankColor(who) ?? color : color);
+        renderer.bonusBurst(x, y, currentMode === 'siege' || attractOpts.siege || currentMode === 'caisses' || currentMode === 'couronne' || currentMode === 'peinture' || attractHunt || attractCrown || (attractOpts.versus && attractVs?.paint) ? renderer.tankColor(who) ?? color : color);
         if (online && who === myTankId) floaterOnMe('De retour !');
         break;
       }
@@ -1847,7 +1912,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.hurt(e[3], e[1], e[2]);
       floater(e[1], e[2], 'En colère !', 0xff3b2f);
       if (audible) sfx.rage();
-      $('#boss-bar').classList.add('rage');
+      if (!$('#boss-bar').classList.contains('fort')) $('#boss-bar').classList.add('rage'); // (« Le siège »: the bar is the fort's)
       break;
   }
 }
@@ -1905,10 +1970,26 @@ function updateBoss(tanks: RTank[], hpOf: (id: number) => number, maxOf: (id: nu
     if (seen && !alerted.has(t.id) && online && performance.now() - lastAlert > 400) { sfx.alert(); lastAlert = performance.now(); }
     if (seen) alerted.add(t.id); else alerted.delete(t.id);
   }
-  if (!boss || screen !== 'game') {
-    if (bossKey) { bar.hidden = true; bar.classList.remove('rage'); bossKey = ''; }
+  // « Le siège » (iteration 76): the bar follows the fort, not the boss (whose hits still show as floaters)
+  const fort = tanks.find((t) => renderer.tankKind(t.id) === 'fort');
+  if (fort && screen === 'game') {
+    const max = maxOf(fort.id), hp = fort.alive ? Math.min(max, hpOf(fort.id)) : 0;
+    const key = `fort:${hp}/${max}`;
+    if (key === bossKey) return;
+    bossKey = key;
+    bar.hidden = false;
+    bar.className = `fort${hp <= max / 4 ? ' rage' : ''}`;
+    bar.classList.toggle('fallen', hp <= 0);
+    $('#boss-name').textContent = 'Le fort';
+    $('#boss-hp').textContent = `${hp} / ${max}`;
+    $('#boss-fill').style.width = `${max ? (100 * hp) / max : 0}%`;
     return;
   }
+  if (!boss || screen !== 'game') {
+    if (bossKey) { bar.hidden = true; bar.className = ''; bossKey = ''; }
+    return;
+  }
+  bar.classList.remove('fort', 'fallen');
   let hp = 0, max = 0;
   for (const b of bosses) { hp += hpOf(b.id); max += maxOf(b.id); }
   const key = `${bosses.map((b) => b.id).join('+')}:${hp}/${max}`;
@@ -2290,8 +2371,9 @@ function renderGalons() {
 function renderHud() {
   renderGalons();
   const livesEl = $('#hud-lives');
-  livesEl.innerHTML = coopLike(currentMode) ? `<span class="tank-ico"></span> × ${lives}` : '';
-  livesEl.title = coopLike(currentMode) ? `${lives} vie${lives > 1 ? 's' : ''} pour toute l’équipe` : '';
+  const lived = coopLike(currentMode) && currentMode !== 'siege'; // (« Le siège »: no lives, only the fort counts)
+  livesEl.innerHTML = lived ? `<span class="tank-ico"></span> × ${lives}` : '';
+  livesEl.title = lived ? `${lives} vie${lives > 1 ? 's' : ''} pour toute l’équipe` : '';
   const myColor = infos.get(myTankId)?.color;
   if (myColor !== undefined) $('#hud').style.setProperty('--me', hex(myColor));
   renderRole();
@@ -2390,7 +2472,7 @@ function renderLobby() {
     if (p.bot !== undefined) {
       // a versus rival (iteration 17) or a coop teammate (iteration 20): the host changes its level with a click, or sends it home
       const lvl = RIVAL_LEVELS[rivalLevel(p.bot)];
-      const who = lobbyMode === 'coop' ? 'ce coéquipier' : 'ce rival';
+      const who = lobbyMode === 'coop' || lobbyMode === 'siege' ? 'ce coéquipier' : 'ce rival';
       return `<li style="--c:${hex(p.color)}" class="rival"><i></i><span>${escapeHtml(p.name)} <em>(IA)</em></span>${teamTag(p)}<b class="wpn">${WEAPON_INFO[w].label}</b>`
         + `<button class="rival-lvl lv${rivalLevel(p.bot)}" data-rival-lvl="${escapeHtml(p.id)}" ${isHost ? '' : 'disabled'} title="${lvl.desc}${isHost ? ' (clique pour changer)' : ''}">${lvl.label}</button>`
         + (isHost ? `<button class="rival-del" data-rival-del="${escapeHtml(p.id)}" title="Retirer ${who}" aria-label="Retirer ${who}">×</button>` : '') + '</li>';
@@ -2399,7 +2481,7 @@ function renderLobby() {
   }).join('');
   const rivalBox = $('#rival-select');
   rivalBox.hidden = !rivalMode(lobbyMode) || !isHost;
-  const mates = lobbyMode === 'coop';
+  const mates = lobbyMode === 'coop' || lobbyMode === 'siege'; // « Le siège » (iteration 76): teammates too
   rivalBox.querySelector('.kicker')!.textContent = mates ? 'Coéquipiers' : 'Rivaux';
   $('#btn-rival').textContent = mates ? '+ Ajouter un coéquipier (IA)' : '+ Ajouter un rival (IA)';
   const full = lobbyPlayers.filter((p) => p.connected).length >= 4 || lobbyPlayers.filter((p) => p.bot !== undefined).length >= MAX_RIVALS;
@@ -2428,6 +2510,8 @@ function renderLobby() {
     ? (lobbyAtelier
       ? `Atelier : « ${lobbyAtelier.name} », une mission dessinée par l’hôte, à jouer en coop avec ${ATELIER_LIVES} vies.${lobbyAtelier.night ? ' De nuit.' : ''}${lobbyAtelier.storm ? ' Sous l’orage.' : ''}${lobbyAtelier.wind ? ' Dans le vent.' : ''}${lobbyAtelier.fog ? ' Dans le brouillard.' : ''}`
       : 'Atelier : l’hôte dessine sa propre mission (murs, liège, trous, tunnels, portails, ennemis et même un boss), puis vous la jouez en coop.')
+    : lobbyMode === 'siege'
+    ? `Le siège : en coop, un fort en bois au milieu de la table, et des vagues de tanks ennemis qui arrivent par les bords pour l’assiéger. Chaque obus qui le touche lui coûte un point de vie (${fortMaxHp(1)} au départ, plus quand vous êtes nombreux) ; s’il tombe, la partie est finie. Toi, tu reviens près du fort ${SIEGE_RESPAWN} secondes après avoir sauté, et tes obus ne lui font rien. Chaque vague repoussée le répare un peu ; toutes les 5 vagues, un boss mène l’assaut et la table change. Combien de vagues tiendrez-vous ?${siegeBest() ? ` Ton record : ${siegeBest()} vague${siegeBest() > 1 ? 's' : ''}.` : ''} Pas assez de monde ? Ajoute des coéquipiers pilotés par l’ordinateur.`
     : lobbyMode === 'coop'
     ? `Campagne coopérative : ${LEVELS.length + Object.keys(EXTRA_LEVELS).length} missions faites main, mêlées aux missions générées à l’infini, avec un boss toutes les 10 missions. Vies partagées, +1 vie toutes les 5 missions. Des caisses bonus tombent pendant les missions. Pas assez de monde ? Ajoute jusqu’à 3 coéquipiers pilotés par l’ordinateur.`
     : lobbyMode === 'drapeau'
@@ -2689,7 +2773,7 @@ function starsResultHtml(campaign: boolean) {
 }
 
 function showResults(r: Results) {
-  const kinds = Object.keys(SPECS).filter((k) => k !== 'player') as (keyof typeof SPECS)[];
+  const kinds = Object.keys(SPECS).filter((k) => k !== 'player' && k !== 'fort') as (keyof typeof SPECS)[];
   const title = r.daily
     ? (r.daily.cleared >= r.daily.state.stages ? 'Défi du jour relevé !' : `Défi du jour · ${r.daily.cleared}/${r.daily.state.stages} étapes`)
     : r.rush ? (r.rush.cleared >= r.rush.state.stages ? 'La ronde des boss est bouclée !' : `Ronde des boss · ${r.rush.cleared}/${r.rush.state.stages} boss`)
@@ -2702,6 +2786,7 @@ function showResults(r: Results) {
     : r.mode === 'petard' ? `${r.players[0]?.name ?? ''} n’a jamais sauté !`
     : r.mode === 'peinture' ? `${r.players[0]?.name ?? ''} repeint la table à sa couleur !`
     : r.mode === 'flipper' ? `${r.players[0]?.name ?? ''} fait sauter la banque du flipper !`
+    : r.siege ? (r.siege.held ? `Le fort a tenu ${r.siege.held} vague${r.siege.held > 1 ? 's' : ''} !` : 'Le fort est tombé dès la première vague…')
     : r.mode === 'coop' ? `Partie terminée · Mission ${r.mission}` : `${r.players[0]?.name ?? ''} remporte le versus !`;
   const ctf = !!r.drapeau;
   const hunt = r.mode === 'caisses';
@@ -2725,7 +2810,7 @@ function showResults(r: Results) {
           }${ff ? `<td>${p.ff || '·'}</td>` : ''}${gal ? `<td>${p.g ?? '·'}</td>` : ''}${ctf ? `<td>${p.caps || '·'}</td>` : ''}${hunt ? `<td>${p.crates || '·'}</td>` : ''}${reign ? `<td>${p.crown ? `${p.crown} s` : '·'}</td>` : ''}${hot ? `<td>${p.passes || '·'}</td>` : ''}${daub ? `<td>${p.paint ? `${p.paint} %` : '·'}</td>` : ''}${pin ? `<td>${p.flip ? flipFmt(p.flip) : '·'}</td>` : ''}<td>${p.deaths}</td><td><b>${p.score}</b></td></tr>`;
         })
         .join('')}</tbody>
-    </table>${coop && runStars.missions ? starsResultHtml(r.mode === 'coop') : ''}${r.daily ? dailyResultHtml(r.daily) : ''}${r.rush ? rushResultHtml(r.rush) : ''}${r.taupe ? taupeResultHtml(r.taupe, r.players) : ''}`;
+    </table>${coop && runStars.missions ? starsResultHtml(r.mode === 'coop') : ''}${r.daily ? dailyResultHtml(r.daily) : ''}${r.rush ? rushResultHtml(r.rush) : ''}${r.taupe ? taupeResultHtml(r.taupe, r.players) : ''}${r.siege ? siegeResultHtml(r.siege) : ''}`;
   runStars = { stars: 0, missions: 0 };
   const over = online && phase === 'gameover';
   $('#btn-results-ok').textContent = over ? 'Retour au salon' : 'Continuer';
@@ -2755,7 +2840,9 @@ interface AttractHunt { round: number; levels?: number[]; scores?: number[]; cha
 interface AttractCrown { round: number; levels?: number[]; scores?: number[]; chain?: boolean; seconds?: number; head?: number } // seconds: how long the round lasts at most (videos); head: seconds of reign every rival starts with
 /** « Le ballon » (iteration 55): two AI rivals against two, a ball and two goals, for the videos and the home-screen background. */
 interface AttractBall { round: number; levels?: number[]; teams?: [number, number]; chain?: boolean; seconds?: number } // seconds: how long the round lasts at most (videos)
-interface AttractOpts { ballon?: AttractBall; couronne?: AttractCrown; caisses?: AttractHunt; drapeau?: AttractFlags; versus?: AttractVersus; atelier?: AtelierMap; mission?: number; heroes?: boolean; rich?: boolean; bossHp?: number; night?: boolean; storm?: boolean; daily?: { day: number; stage: number }; rush?: { week: number; stage: number }; arms?: Weapon[]; taupe?: { seed: number; stage: number }; ranks?: Ranks }
+/** « Le siège » (iteration 76): AI heroes defend the fort against a wave (and, chained, the next ones), for the videos and the home-screen background. */
+interface AttractSiege { wave: number; hp?: number; chain?: boolean; boss?: number; n?: number } // hp: the fort's hit points at the start; boss: the boss's hit points (videos); n: how many heroes
+interface AttractOpts { siege?: AttractSiege; ballon?: AttractBall; couronne?: AttractCrown; caisses?: AttractHunt; drapeau?: AttractFlags; versus?: AttractVersus; atelier?: AtelierMap; mission?: number; heroes?: boolean; rich?: boolean; bossHp?: number; night?: boolean; storm?: boolean; daily?: { day: number; stage: number }; rush?: { week: number; stage: number }; arms?: Weapon[]; taupe?: { seed: number; stage: number }; ranks?: Ranks }
 let attractOpts: AttractOpts = {};
 
 function attractMission() {
@@ -2779,12 +2866,13 @@ function startAttract(opts: AttractOpts = attractOpts) {
   renderer.setPaint(false);
   attractOpts = opts;
   // now and then, the home-screen background is a versus of AI rivals (iteration 17)
-  if (!opts.versus && !opts.drapeau && !opts.caisses && !opts.couronne && !opts.ballon && !opts.heroes && opts.mission === undefined && !opts.atelier && !opts.daily && !opts.taupe && !opts.rush) {
+  if (!opts.siege && !opts.versus && !opts.drapeau && !opts.caisses && !opts.couronne && !opts.ballon && !opts.heroes && opts.mission === undefined && !opts.atelier && !opts.daily && !opts.taupe && !opts.rush) {
     const r = Math.random();
     if (r < 0.1) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2] }); return; }
     if (r < 0.2) { startAttractFlags({ round: Math.floor(Math.random() * 12), levels: [1, 2, 2, 1] }); return; } // and, from iteration 24, a flag round
     if (r < 0.3) { startAttractHunt({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2] }); return; } // and, from iteration 37, a crate hunt
     if (r < 0.4) { startAttractCrown({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2] }); return; } // and, from iteration 50, a fight over the crown
+    if (r < 0.8 && r >= 0.74) { startAttract({ siege: { wave: 1 + Math.floor(Math.random() * 9), chain: true }, heroes: true, arms: VS_ARMS }); return; } // and, from iteration 76, a siege
     if (r < 0.74 && r >= 0.66) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], flip: true }); return; } // and, from iteration 72, a pinball round
     if (r < 0.66 && r >= 0.58) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], paint: true }); return; } // and, from iteration 67, a paint round
     if (r < 0.58 && r >= 0.5) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], petard: true }); return; } // and, from iteration 61, a firecracker
@@ -2801,7 +2889,9 @@ function startAttract(opts: AttractOpts = attractOpts) {
   if (opts.drapeau) { attractHunt = undefined; startAttractFlags(opts.drapeau, opts.arms); return; }
   attractCtf = undefined;
   if (document.body.classList.contains('vs-demo')) { document.body.classList.remove('vs-demo'); $('#hud').hidden = true; }
-  const lvl: ParsedLevel = opts.atelier ? atelierLevel(opts.atelier) : opts.taupe ? taupeLevel(opts.taupe.seed, opts.taupe.stage) : opts.daily ? dailyLevel(opts.daily.day, opts.daily.stage) : opts.rush ? rushLevel(opts.rush.week, opts.rush.stage) : getMission(opts.mission ?? attractMission()); // now and then, the Maçon's building site or the tunnels
+  const sl = opts.siege ? siegeLevel(opts.siege.wave) : undefined; // « Le siège » (iteration 76)
+  if (sl && opts.siege?.n) sl.spawns = sl.spawns.slice(0, Math.max(1, opts.siege.n));
+  const lvl: ParsedLevel = sl ? sl : opts.atelier ? atelierLevel(opts.atelier) : opts.taupe ? taupeLevel(opts.taupe.seed, opts.taupe.stage) : opts.daily ? dailyLevel(opts.daily.day, opts.daily.stage) : opts.rush ? rushLevel(opts.rush.week, opts.rush.stage) : getMission(opts.mission ?? attractMission()); // now and then, the Maçon's building site or the tunnels
   const g = new Game(lvl.tiles, lvl.belts);
   g.setRail(lvl.rail); // « Le Tortillard » (iteration 49)
   g.bonusOn = true;
@@ -2829,9 +2919,17 @@ function startAttract(opts: AttractOpts = attractOpts) {
     const left = ['pink', 'violet', 'ash'] as const;
     lvl.spawns.forEach(([x, y], i) => g.addTank(left[i % left.length], 1, x, y, 0));
   }
+  if (sl && opts.siege) {
+    // « Le siège »: the fort in the middle, as tough as online for this many heroes
+    const max = fortMaxHp(g.tanks.filter((t) => t.kind === 'player').length);
+    const f = g.addTank('fort', 1, sl.fort[0], sl.fort[1], 0);
+    g.setHp(f, Math.min(max, opts.siege.hp ?? max), max);
+    g.siege = true;
+  }
   lvl.enemies.forEach((e) => {
     const t = g.addTank(e.kind === 'white' && !opts.heroes ? 'ash' : e.kind, 2, e.x, e.y, 0);
-    if (opts.bossHp && t.maxHp > 1) g.setHp(t, opts.bossHp, t.maxHp);
+    if (opts.siege?.boss && t.boss) g.setHp(t, opts.siege.boss, opts.siege.boss);
+    else if (opts.bossHp && t.maxHp > 1) g.setHp(t, opts.bossHp, t.maxHp);
     else if (opts.rush && opts.rush.stage >= RUSH_STAGES && t.boss) g.setHp(t, RUSH_DUO_HP, RUSH_DUO_HP); // the finale's lighter bosses
   });
   // friendly fire between heroes: the same « Tir ami ! » as online
@@ -2840,11 +2938,23 @@ function startAttract(opts: AttractOpts = attractOpts) {
     if (attractTally && !attractEnd) { if (v.team === 2) attractTally.kill(v.kind); else if (v.kind === 'player') attractTally.falls++; } // « Le bilan » (iteration 45)
   };
   // « La relève » (iteration 66): the heroes pick each other up, as online
-  g.rescue = !!opts.heroes && !opts.daily && !opts.rush && !opts.taupe;
+  g.rescue = !!opts.heroes && !opts.daily && !opts.rush && !opts.taupe && !opts.siege;
   g.onRescue = () => { if (attractTally && !attractEnd) attractTally.up++; };
   g.frozen = false;
   attract = g;
-  if (demoBilan && opts.heroes) {
+  if (demoBilan && opts.siege) {
+    // « Le siège » in the videos: the briefing of the wave, as online (no sheet between waves)
+    const foes = g.tanks.filter((t) => t.team === 2);
+    const boss = foes.some((t) => !!t.boss);
+    const f = g.tanks.find((t) => t.kind === 'fort');
+    attractName = lvl.name;
+    g.frozen = true;
+    attractBriefUntil = performance.now() + 2600;
+    showBrief({ kicker: boss ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(opts.siege.wave), name: lvl.name,
+      sub: boss ? 'Un boss mène l’assaut !' : f && f.hp < f.maxHp ? `Défends le fort ! Il lui reste ${f.hp} / ${f.maxHp} points de vie.` : `Défends le fort ! Il est tout neuf : ${f?.maxHp ?? 0} points de vie.`,
+      wx: weatherWords(g.night, g.storm), kinds: kindCounts(foes.map((t) => t.kind)), total: foes.length, cls: `siege${boss ? ' boss' : ''}${g.night ? ' night' : ''}` }, briefArt, kindLabel);
+    sfx.siegeDrums(boss);
+  } else if (demoBilan && opts.heroes) {
     // « Le bilan » (iteration 45), in the videos: the briefing over a frozen table, then the count of the mission
     const foes = g.tanks.filter((t) => t.team === 2);
     const heroes = g.tanks.filter((t) => t.team === 1).length;
@@ -3337,11 +3447,11 @@ function updateDemoHud(g: Game, tanks: RTank[], dt: number) {
   if (!me) return;
   $('#hud').hidden = false;
   const lvl = attractOpts.mission;
-  const ticket = `<b>Mission ${lvl ?? 1}</b><span>${escapeHtml(getMission(lvl ?? 1).name)}</span>`;
+  const ticket = attractOpts.siege ? `<b>Vague ${attractOpts.siege.wave}</b><span>Le siège · ${escapeHtml(attractName || siegeLevel(attractOpts.siege.wave).name)}</span>` : `<b>Mission ${lvl ?? 1}</b><span>${escapeHtml(getMission(lvl ?? 1).name)}</span>`;
   const mission = $('#hud-mission');
   if (mission.innerHTML !== ticket) mission.innerHTML = ticket;
   $('#hud').style.setProperty('--me', hex(me.color));
-  const lives = `<span class="tank-ico"></span> × 3`;
+  const lives = attractOpts.siege ? '' : `<span class="tank-ico"></span> × 3`;
   if ($('#hud-lives').innerHTML !== lives) $('#hud-lives').innerHTML = lives;
   $('#hud-galons').hidden = true;
   $('#hud-rally').hidden = heroes.length < 2;
@@ -3370,7 +3480,7 @@ function updateDemoHud(g: Game, tanks: RTank[], dt: number) {
   reticle.update({
     x: demoAim.x, y: demoAim.y, max: me.spec.maxBullets, ready: Math.max(0, me.spec.maxBullets - out), mines: me.spec.mines, minesLeft: Math.max(0, me.spec.mines - mines),
     reload: me.spec.fireCd > 0 ? Math.max(0, Math.min(1, me.fireCd / me.spec.fireCd)) : 0, off: false, color: me.color,
-    friend: demoFriend > performance.now() || friendlyAim(me.x, me.y, rt.turret, me.spec.bounces, me.id, g.tanks.filter((t) => t.alive).map((t) => ({ id: t.id, x: t.x, y: t.y, r: t.r, foe: t.team !== me.team }))),
+    friend: demoFriend > performance.now() || friendlyAim(me.x, me.y, rt.turret, me.spec.bounces, me.id, g.tanks.filter((t) => t.alive).map((t) => ({ id: t.id, x: t.x, y: t.y, r: t.r, foe: t.team !== me.team || t.kind === 'fort' }))),
   });
 }
 
@@ -3490,6 +3600,29 @@ function attractFrame(dt: number) {
       if (vs.chain && Math.max(...vs.scores) < 5) startAttract({ versus: { ...vs, round: vs.round + 1, scores: vs.scores }, arms: attractOpts.arms });
       else { attractOpts = {}; startAttract({}); }
     }
+  } else if (attractOpts.siege) {
+    // « Le siège » (iteration 76): the wave pushed back, the fort mended, the next one (in the videos and on the home screen)
+    const c = attractOpts.siege;
+    const f = g.tanks.find((t) => t.kind === 'fort');
+    if (!attractEnd && !g.frozen && (!f?.alive || g.aliveCount(2) === 0 || g.tick > TICK_RATE * 150)) {
+      attractEnd = g.tick + TICK_RATE * (f?.alive ? 2.6 : 4);
+      const shown = document.body.classList.contains('demo') && screen === 'game'; // (not over the home screen)
+      if (f?.alive && !g.aliveCount(2)) {
+        g.cheer(1);
+        if (!shown) { /* the home screen: no banner */ } else {
+        sfx.jingle('clear');
+        const next = c.wave + 1;
+        banner(`Vague ${c.wave} repoussée !`, 'Le fort tient bon', `Le fort se répare : +${SIEGE_REPAIR} · ${isSiegeBossWave(next) ? `vague ${next} : un boss arrive !` : isSiegeNight(next) ? `vague ${next} : la nuit tombe…` : `vague ${next} : ${siegeWave(next).length} tanks à l’horizon`}`, 'good siege');
+        }
+      } else if (!f?.alive && shown) banner('Le fort est tombé !', `${c.wave - 1} vague${c.wave > 2 ? 's' : ''} repoussée${c.wave > 2 ? 's' : ''}`, '', 'bad siege');
+    }
+    if (attractEnd && g.tick > attractEnd) {
+      attract = undefined;
+      if (document.body.classList.contains('demo') && screen === 'game') hideBanner();
+      if (c.chain && f?.alive && !g.aliveCount(2)) startAttract({ ...attractOpts, siege: { ...c, wave: c.wave + 1, hp: f.hp + SIEGE_REPAIR, boss: undefined } });
+      else if (c.chain && f?.alive) startAttract({ ...attractOpts, siege: { ...c, hp: f.hp, boss: undefined } }); // (out of time: the same wave again)
+      else { attractOpts = {}; startAttract({}); }
+    }
   } else {
     if (!attractEnd && (g.aliveCount(1) === 0 || g.aliveCount(2) === 0 || g.tick > TICK_RATE * 90)) {
       attractEnd = g.tick + TICK_RATE * 2.5;
@@ -3501,8 +3634,8 @@ function attractFrame(dt: number) {
     }
     if (attractEnd && g.tick > attractEnd) { attract = undefined; startAttract(); }
   }
-  if (!ended && attractEnd && attract === g && !attractOpts.couronne && !attractOpts.ballon && !(attractOpts.versus && (attractVs?.paint || attractVs?.flip))) queueReel(); // a crown round does not end on a shot: no replay (nor a goal: the film has no ball)
-  attractState = { tick: g.tick, heroes: g.aliveCount(1), enemies: g.aliveCount(2), mission: attractOpts.mission, flags: g.flags?.map((f) => f.state), teams: attractCtf?.teams, replays };
+  if (!ended && attractEnd && attract === g && !attractOpts.siege && !attractOpts.couronne && !attractOpts.ballon && !(attractOpts.versus && (attractVs?.paint || attractVs?.flip))) queueReel(); // a crown round does not end on a shot: no replay (nor a goal: the film has no ball)
+  attractState = { tick: g.tick, heroes: g.aliveCount(1), enemies: g.aliveCount(2), mission: attractOpts.mission, wave: attractOpts.siege?.wave, fort: g.tanks.find((t) => t.kind === 'fort')?.hp, flags: g.flags?.map((f) => f.state), teams: attractCtf?.teams, replays };
 }
 
 // ------------------------------------------------------------------ « Le ralenti » (iteration 32)
@@ -3965,6 +4098,7 @@ const MODES: [string, string, string, string][] = [
   ['tank', 'Campagne coop', '1 à 4', 'Des missions faites main puis générées à l’infini, un boss toutes les 10 missions, des vies partagées. Chaque mission réussie rapporte jusqu’à trois étoiles : personne ne tombe, sous le chrono, sans gaspiller ses obus. Des coéquipiers pilotés par l’ordinateur complètent l’équipe. Un coéquipier tombe ? Reste près de son épave pour le relever (une fois par mission).'],
   ['calendar', 'Défi du jour', '1 à 4', `${DAILY_STAGES} missions, les mêmes pour tout le monde aujourd’hui, avec une consigne qui change chaque jour. Le chrono fait le classement.`],
   ['crown', 'Ronde des boss', '1 à 4', 'Les boss l’un après l’autre, puis deux à la fois. L’ordre change chaque lundi : le meilleur chrono de la semaine gagne.'],
+  ['fort', 'Le siège', '1 à 4', `Un fort en bois au milieu de la table, et des vagues de tanks qui arrivent par les bords pour l’assiéger. Tu reviens près du fort quelques secondes après avoir sauté, mais s’il tombe, c’est fini. Un boss toutes les 5 vagues : combien en tiendrez-vous ?`],
   ['swords', 'Versus', '2 à 4', 'Chacun pour soi : le dernier tank debout marque un point, premier à 5 manches. Seul ? Ajoute des rivaux pilotés par l’ordinateur.'],
   ['flag', 'Drapeaux', '2 à 4', `Les Bleus contre les Rouges : prends le drapeau d’en face et rapporte-le chez toi. Première équipe à ${CTF_TARGET} manches.`],
   ['ball', 'Le ballon', '2 à 4', `Les Bleus contre les Rouges, un ballon de plage et deux buts : pousse-le à coups d’obus, de chenilles ou de mines. Première équipe à ${BALL_TARGET} buts.`],
@@ -4383,6 +4517,27 @@ if (params.has('demo')) {
   const demo = {
     meta: META,
     /** `night`: force the mission into the dark (true) or daylight (false); its own setting when omitted. Same for `storm`. */
+    /** « Le siège » (iteration 76): AI heroes defend the fort against wave `wave` (and the next ones when `chain`); hp: the fort's hit points; boss: the boss's. */
+    siege(wave = 1, arms?: Weapon[], hp?: number, chain = true, boss?: number, n?: number) {
+      attract = undefined;
+      hideBanner(); // (the « Vague repoussée ! » of a previous shot)
+      startAttract({ siege: { wave: Math.max(1, Math.floor(wave)), hp, chain, boss, n }, heroes: true, arms: arms?.filter(isWeapon) });
+      return attractOpts.siege?.wave;
+    },
+    /** « Le siège » (iteration 76): every enemy with a clear line to the fort fires at it at once (for the videos). Returns how many fired. */
+    fortShot() {
+      const g = attract;
+      const f = g?.tanks.find((t) => t.kind === 'fort' && t.alive);
+      if (!g || !f) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || t.team === f.team || t.kind === 'fort' || !t.spec.maxBullets || !g.lineClear(t.x, t.y, f.x, f.y)) continue;
+        t.turret = Math.atan2(f.y - t.y, f.x - t.x);
+        t.fireCd = 0;
+        if (g.tryFire(t)) n++;
+      }
+      return n;
+    },
     play(mission: number, heroes = true, rich = false, bossHp?: number, night?: boolean, arms?: Weapon[], storm?: boolean, ranks?: number[]) {
       attract = undefined;
       startAttract({ mission, heroes, rich, bossHp, night, arms: arms?.filter(isWeapon), storm, ranks: ranks ? cleanRanks(ranks) : undefined });
@@ -4599,7 +4754,7 @@ if (params.has('demo')) {
       const me: PlayerInfo = { id: pid, name: myName, color: PLAYER_COLORS[0], host: true, connected: true, score: 0, weapon: myWeapon };
       const bots: PlayerInfo[] = [0, 1, 2].map((i) => ({ id: `ia:${i + 1}`, name: RIVAL_NAMES[i * 3], color: PLAYER_COLORS[i + 1], host: false, connected: true, score: 0, weapon: VS_ARMS[i], bot: i }));
       lobbyPlayers = [me];
-      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' || mode === 'peinture' || mode === 'flipper' ? mode : 'versus';
+      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' || mode === 'peinture' || mode === 'flipper' || mode === 'siege' ? mode : 'versus';
       roomCode = 'SOLO7';
       phase = 'lobby';
       renderLobby();
@@ -4797,7 +4952,7 @@ if (params.has('demo')) {
         const page = $('#manual-page');
         // the bestiary jumps to the newest card (« Le Tortillard », iteration 49), the terrain page rolls down to the weather
         if (t === 'bestiaire') later(() => page.querySelector(`[data-k="${focusKind}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900);
-        else if (t === 'modes') later(() => [...page.querySelectorAll('.modes li')].find((li) => /flipper/i.test(li.textContent ?? ''))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // the newest mode (« Le flipper », iteration 72)
+        else if (t === 'modes') later(() => [...page.querySelectorAll('.modes li')].find((li) => /siège/i.test(li.textContent ?? ''))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // the newest mode (« Le siège », iteration 76)
         else if (t === 'terrain') {
           // the newest cell (« Les ponts-levis », iteration 48) comes into view; without one, the page rolls down to the weather
           const fresh = page.querySelector('li.new');

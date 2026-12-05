@@ -11,6 +11,7 @@ import { SHEET_EXTRA, TallyCount, parSeconds, shotBudget } from '../shared/bilan
 import { MAX_RIVALS, RIVAL_LEVELS, RIVAL_NAMES, RIVAL_PREFIX, isRivalId, makeRival, randomWeapon, rivalMode } from '../shared/rivals';
 import { canBuy, canBuyAny, killXp, startGalons, TRAINING_SECONDS, XP_CLEAR, XP_PER_GALON, type Progress } from '../shared/skills';
 import { HUNT_CRATES, HUNT_ROUND, HUNT_TARGET, huntArena, huntLeader, newHunt } from '../shared/caisses';
+import { SIEGE_BREAK, SIEGE_REPAIR, fortMaxHp, isSiegeBossWave, siegeLevel } from '../shared/siege';
 import { CROWN_HOLD, CROWN_ROUND, CROWN_TARGET, crownArena, crownLeader, newCrown } from '../shared/couronne';
 import { PETARD_TARGET, newPetard, petardArena } from '../shared/petard';
 import { FLIP_ROUND, FLIP_TARGET, flipArena, flipFmt, flipLeader, newFlip } from '../shared/flipper';
@@ -106,6 +107,9 @@ export class Room extends DurableObject<Env> {
   private flipped = new Map<string, number>(); // « Le flipper » (iteration 72): the best score each entrant made in a round
   private painted = new Map<string, number>(); // « La peinture » (iteration 67): the best share of the floor each entrant covered in a round (%)
   private passes = new Map<string, number>(); // « Le pétard » (iteration 61): firecrackers each entrant handed over, all rounds
+  private fortHp: number | undefined; // « Le siège » (iteration 76): the fort's hit points carried from one wave to the next
+  private siegeHeld = 0; // « Le siège »: waves pushed back
+  private siegeBoss = 0; // « Le siège »: bosses among them
   private reigns = new Map<string, number>(); // « La couronne » (iteration 50): seconds each entrant wore the crown, all rounds
   private bases?: [number, number][]; // « Drapeaux »: the bases of the round
   private roundWin = 0; // « Drapeaux »: the team that took the last round
@@ -244,7 +248,7 @@ export class Room extends DurableObject<Env> {
         }
         break;
       case 'mode':
-        if (p.pid === this.hostId() && this.phase === 'lobby' && (msg.mode === 'coop' || msg.mode === 'versus' || msg.mode === 'daily' || msg.mode === 'taupe' || msg.mode === 'atelier' || msg.mode === 'drapeau' || msg.mode === 'rush' || msg.mode === 'caisses' || msg.mode === 'couronne' || msg.mode === 'ballon' || msg.mode === 'petard' || msg.mode === 'peinture' || msg.mode === 'flipper')) {
+        if (p.pid === this.hostId() && this.phase === 'lobby' && (msg.mode === 'coop' || msg.mode === 'versus' || msg.mode === 'daily' || msg.mode === 'taupe' || msg.mode === 'atelier' || msg.mode === 'drapeau' || msg.mode === 'rush' || msg.mode === 'caisses' || msg.mode === 'couronne' || msg.mode === 'ballon' || msg.mode === 'petard' || msg.mode === 'peinture' || msg.mode === 'flipper' || msg.mode === 'siege')) {
           this.mode = msg.mode;
           if (!rivalMode(this.mode)) this.rivals = [];
           await this.ctx.storage.put('mode', this.mode);
@@ -273,7 +277,7 @@ export class Room extends DurableObject<Env> {
         break;
       case 'order': {
         // « Suis-moi ! » (iteration 20): the AI teammates come to the caller's tank (once a second at most)
-        if (this.mode !== 'coop' || this.phase !== 'playing' || !this.game) break;
+        if ((this.mode !== 'coop' && this.mode !== 'siege') || this.phase !== 'playing' || !this.game) break;
         const now = Date.now();
         if (now - (this.lastOrder.get(p.pid) ?? 0) < 1000) break;
         this.lastOrder.set(p.pid, now);
@@ -425,7 +429,7 @@ export class Room extends DurableObject<Env> {
     this.training.clear();
     for (const r of this.rivals) { r.score = 0; r.kills = {}; r.deaths = 0; }
     this.mission = this.mode === 'coop' ? this.from : 1;
-    this.lives = this.mode === 'daily' ? DAILY_LIVES : this.mode === 'rush' ? RUSH_LIVES : this.mode === 'taupe' ? TAUPE_LIVES : this.mode === 'atelier' ? ATELIER_LIVES : 3;
+    this.lives = this.mode === 'daily' ? DAILY_LIVES : this.mode === 'rush' ? RUSH_LIVES : this.mode === 'taupe' ? TAUPE_LIVES : this.mode === 'atelier' ? ATELIER_LIVES : this.mode === 'siege' ? 1 : 3; // « Le siège » (iteration 76): only the fort counts
     this.atelierWon = false;
     this.mole = this.mode === 'taupe' ? active[Math.floor(Math.random() * active.length)].pid : undefined;
     this.taupeSeed = (Math.random() * 2 ** 31) >>> 0;
@@ -440,6 +444,8 @@ export class Room extends DurableObject<Env> {
     this.passes.clear();
     this.painted.clear();
     this.flipped.clear();
+    this.fortHp = undefined;
+    this.siegeHeld = this.siegeBoss = 0;
     this.day = dayNumber();
     this.week = weekNumber(this.day);
     this.splits = [];
@@ -475,6 +481,7 @@ export class Room extends DurableObject<Env> {
       : this.mode === 'petard' ? petardArena(this.arenaBase + this.round)
       : this.mode === 'peinture' ? paintArena(this.arenaBase + this.round)
       : this.mode === 'flipper' ? flipArena(this.arenaBase + this.round)
+      : this.mode === 'siege' ? siegeLevel(this.mission)
       : versusArena(this.arenaBase + this.round);
     this.bases = this.mode === 'drapeau' ? (this.level as ReturnType<typeof ctfArena>).bases : undefined;
     this.council = undefined;
@@ -525,6 +532,14 @@ export class Room extends DurableObject<Env> {
       }
       this.enemyIndexByTank.set(t.id, idx);
     });
+    if (this.mode === 'siege') {
+      // « Le siège » (iteration 76): the fort in the middle, as tough as the crowd defending it, with what it kept of the last wave
+      const [fx, fy] = (this.level as ReturnType<typeof siegeLevel>).fort;
+      const fort = game.addTank('fort', 0, fx, fy, 0);
+      const max = fortMaxHp(participants.length + rivals.length);
+      game.setHp(fort, Math.min(max, this.fortHp ?? max), max);
+      game.siege = true;
+    }
     game.bonusOn = true;
     game.night = !!this.level.night;
     game.storm = !!this.level.storm;
@@ -567,7 +582,7 @@ export class Room extends DurableObject<Env> {
       const idx = this.enemyIndexByTank.get(t.id);
       if (idx !== undefined) this.killedEnemies.delete(idx);
     };
-    if (pvp(this.mode)) this.tally = undefined;
+    if (pvp(this.mode) || this.mode === 'siege') this.tally = undefined; // « Le siège »: the waves follow each other, no sheet
     else if (!this.tally || this.tally.mission !== this.mission) {
       // a new mission (not a retry): its par time and its shell budget, from the tanks as they stand now
       const foes = game.tanks.filter((t) => t.team === 99);
@@ -618,6 +633,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 64) tanks = tanks.map((t) => (t.kind === 'miller' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 75 draw the Chalutier as a Colosse (its nets fly as shells, a caught tank sits in an ice cube)
     if (!att?.v || att.v < 75) tanks = tanks.map((t) => (t.kind === 'trawler' ? { ...t, kind: 'boss' } : t));
+    // tabs older than iteration 76 draw the fort of « Le siège » as a brown tank (it never moves either)
+    if (!att?.v || att.v < 76) tanks = tanks.map((t) => (t.kind === 'fort' ? { ...t, kind: 'brown' } : t));
     // tabs older than iteration 65 draw the Grand Moulin as a Colosse (its sails, appended to the windmills' angles, are ignored)
     if (!att?.v || att.v < 65) tanks = tanks.map((t) => (t.kind === 'windmill' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 60 draw the Grand Illusionniste as a Colosse (its mirages, copies of it, too)
@@ -645,6 +662,7 @@ export class Room extends DurableObject<Env> {
       crown: this.game.crown ? [this.game.crown.hx, this.game.crown.hy] : undefined,
       ball: this.game.ball ? 1 : undefined,
       rail: this.level.rail,
+      fort: this.game.tanks.find((t) => t.kind === 'fort')?.hp,
     });
     if (this.mode === 'taupe') {
       this.send(ws, { t: 'role', mole: !!att && att.pid === this.mole });
@@ -706,6 +724,7 @@ export class Room extends DurableObject<Env> {
 
   /** A mission cleared: everyone in it gets a little experience, then those with galons to spend get time to choose. */
   private clearedTraining(): number {
+    if (this.mode === 'siege') return SIEGE_BREAK; // « Le siège » (iteration 76): a breather, then the next wave
     if (this.mode !== 'coop') return END_PAUSE + SHEET_EXTRA; // « Le bilan » (iteration 45): time to read the sheet
     for (const p of this.players.values()) if (p.inGame) this.addXp(p, XP_CLEAR);
     this.training.clear();
@@ -840,7 +859,8 @@ export class Room extends DurableObject<Env> {
       ? { ...this.taupeEnd, cleared: this.taupeEnd.why === 'missions' ? TAUPE_STAGES : this.mission - 1, stages: TAUPE_STAGES }
       : undefined;
     const atelier = this.mode === 'atelier' && this.atelier ? { name: this.atelier.name, won: this.atelierWon } : undefined;
-    return { mode: this.mode, mission: teamPlay(this.mode) || this.mode === 'caisses' || this.mode === 'couronne' || this.mode === 'peinture' || this.mode === 'flipper' ? this.round + 1 : this.mission, players, winner: pvp(this.mode) ? players[0]?.id : undefined, daily, rush, taupe, atelier, drapeau };
+    const siege = this.mode === 'siege' ? { held: this.siegeHeld, boss: this.siegeBoss } : undefined;
+    return { siege, mode: this.mode, mission: teamPlay(this.mode) || this.mode === 'caisses' || this.mode === 'couronne' || this.mode === 'peinture' || this.mode === 'flipper' ? this.round + 1 : this.mission, players, winner: pvp(this.mode) ? players[0]?.id : undefined, daily, rush, taupe, atelier, drapeau };
   }
 
   private tick() {
@@ -916,7 +936,7 @@ export class Room extends DurableObject<Env> {
             if (this.lives <= 0) this.finishTaupe('taupe', 'vies');
             else this.startCouncil('failed');
           } else if (this.lives <= 0 && (this.mode === 'daily' || this.mode === 'rush')) void this.finishDaily();
-          else if (this.lives <= 0) { this.setPhase('gameover', 8); this.broadcastPhase(); }
+          else if (this.lives <= 0) { this.setPhase('gameover', this.mode === 'siege' ? 12 : 8); this.broadcastPhase(); }
           else this.loadStage();
         }
         break;
@@ -998,18 +1018,30 @@ export class Room extends DurableObject<Env> {
     if (this.mode !== 'versus' && this.mode !== 'petard') {
       const playersAlive = game.aliveCount(0);
       const enemiesAlive = game.aliveCount(99);
-      if (enemiesAlive === 0) {
+      const fort = this.mode === 'siege' ? game.tanks.find((t) => t.kind === 'fort') : undefined;
+      if (fort && !fort.alive) {
+        // « Le siège » (iteration 76): the fort has fallen, the game is over
+        this.fortHp = 0;
+        this.lives = 0;
+        this.setPhase('failed', END_PAUSE);
+        this.broadcastPhase();
+      } else if (enemiesAlive === 0) {
         // wait for the last shells (nobody may fire any more), but never forever
         if (this.settle < 0) this.settle = 0;
         this.settle += DT;
         game.storm = false; // the sky calms down once the mission is won (strikes already announced still fall)
         if ((game.bullets.length === 0 && game.lobs.length === 0) || this.settle >= SETTLE_MAX) {
           if (this.mode === 'rush') this.splits.push(this.runTicks - this.splits.reduce((n, v) => n + v, 0)); // time spent on this boss, retries included
+          if (fort) { // « Le siège »: one more wave held, and the fort mended a little for the next
+            this.siegeHeld++;
+            if (isSiegeBossWave(this.mission)) this.siegeBoss++;
+            this.fortHp = Math.min(fort.maxHp, fort.hp + SIEGE_REPAIR);
+          }
           this.setPhase('cleared', this.clearedTraining());
           game.cheer(0); // the AI teammates celebrate (iteration 30)
           this.broadcastPhase();
         } else if (this.lastEnemyCount !== 0) this.broadcastPhase();
-      } else if (playersAlive === 0) {
+      } else if (playersAlive === 0 && !fort) { // (« Le siège »: the players come back, only the fort counts)
         for (const t of game.tanks) {
           const idx = this.enemyIndexByTank.get(t.id);
           if (idx !== undefined && t.alive && t.maxHp > 1) this.enemyHp.set(idx, t.hp);

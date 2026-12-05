@@ -26,6 +26,7 @@ const P: Record<string, string> = {
   flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
   ball: '<circle cx="12" cy="12" r="9"/><path d="M12 3c-3.5 3-3.5 15 0 18M12 3c3.5 3 3.5 15 0 18M3.6 9h16.8"/>',
   mask: '<path d="M3 8c3-2 15-2 18 0 0 5-2 9-5 9-2 0-2.5-2-4-2s-2 2-4 2c-3 0-5-4-5-9z"/><path d="M7 11c1-1 2.5-1 3.5 0M13.5 11c1-1 2.5-1 3.5 0"/>',
+  fort: '<path d="M4 21V8h3v2h2V8h2v2h2V8h2v2h2V8h3v13z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4M12 8V3l3 1.2L12 5.4"/>', // « Le siège » (iteration 76)
   hammer: '<path d="M14 6l4 4M12.5 7.5l-8.6 8.6a2 2 0 0 0 2.9 2.9l8.6-8.6"/><path d="M11 6l3-3 3 1 4 4-2 2-2-1-2 2"/>',
   // the weathers
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',

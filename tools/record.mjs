@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 90, seconds: 30, bossHp: 30, hauls: [3, 11.5, 20, 27], sweeps: [6.5, 15.5, 23.5], newcomers: [[1.2, ['trawler']]], caption: 'Itération 75 : le Chalutier', sub: 'Neuvième boss : il traîne son grand chalut derrière lui' },
-  { mission: 90, seconds: 12, bossHp: 30, sweeps: [0.8, 6.5], hauls: [4, 10], caption: 'Gare à son sillage !', sub: 'Le chalut ramasse qui passe derrière lui, et sa corne annonce une gerbe de filets' },
-  { mission: 190, seconds: 14, bossHp: 20, hauls: [2.5, 9], sweeps: [5.5], caption: 'Le Chalutier de nuit', sub: 'À la 190ᵉ, autour d’un phare dont le faisceau trahit tout le monde' },
-  { mission: 90, seconds: 9, bossHp: 3, hits: [2.5, 4, 5.5], caption: 'Coulé !', sub: 'Ses flotteurs volent dans une grande gerbe d’écume' },
-  { manual: [7, ['bestiaire'], 'trawler'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Chalutier rejoint les boss, à la 90ᵉ mission puis toutes les cent' },
+  { siege: [1, undefined, undefined, 2], bilan: true, seconds: 28, hud: true, arms: ['canon', 'ricochet'], fortShots: [11, 17], caption: 'Itération 76 : le siège', sub: 'Un nouveau mode coop : défendez le fort en bois contre des vagues de tanks' },
+  { siege: [7, 20, undefined, 2], seconds: 15, hud: true, arms: ['canon', 'fusee'], fortShots: [4, 8, 11], caption: 'Les vagues grossissent', sub: 'Chaque obus ennemi coûte un point de vie au fort, et ses toits s’envolent' },
+  { siege: [10, 22, 6, 3], bilan: true, seconds: 16, hud: true, arms: ['canon', 'ricochet', 'sapeur'], fortShots: [8], caption: 'Toutes les cinq vagues, un boss', sub: 'Le Bombardier mène l’assaut… et la table change après lui' },
+  { siege: [8, 5, undefined, 2], seconds: 12, hud: true, arms: ['canon'], fortShots: [3, 5, 7], caption: 'La nuit tombe sur le fort', sub: 'Et s’il tombe, la partie est finie : combien de vagues tiendrez-vous ?' },
+  { manual: [6, ['modes']], seconds: 6, caption: 'Au manuel', sub: 'Le siège rejoint les modes, de 1 à 4 joueurs, avec des coéquipiers IA' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -76,6 +76,7 @@ try {
       else if (shot.daily) d.daily(shot.daily[0], shot.daily[1]);
       else if (shot.rushResults) d.rushResults(shot.rushResults * 1000); // « La ronde des boss » (iteration 28): the results
       else if (shot.rush) d.rush(shot.rush, shot.arms, shot.rushWeek === undefined ? undefined : 2940 + shot.rushWeek); // a stage (2940 % 6 = 0: rushWeek picks the duo)
+      else if (shot.siege) d.siege(shot.siege[0], shot.arms, shot.siege[1], true, shot.siege[2], shot.siege[3]); // « Le siège » (iteration 76): a wave, then the next ones
       else if (shot.taupe) { if (!shot.keep) d.taupe(shot.taupe, 8, shot.arms); } // keep: the stage goes on behind
       else d.play(shot.mission, true, !!shot.rich, shot.bossHp, shot.night, shot.arms, shot.storm, shot.ranks);
       d.hud?.(!!shot.hud); // « Le réticule » (iteration 44): the coop HUD and the reticle of the first hero over the demo
@@ -99,6 +100,7 @@ try {
       for (const s of shot.shieldShots ?? []) setTimeout(() => d.shieldShot?.(), s * 1000); // the Rempart's shield (iteration 22)
       for (const s of shot.magnetShots ?? []) setTimeout(() => d.magnetShot?.(), s * 1000); // the Aimant (iteration 27)
       for (const s of shot.goalShots ?? []) setTimeout(() => d.goalShot?.(), s * 1000); // « Le ballon » (iteration 55): a Bleu lines up a shot at the goal
+      for (const s of shot.fortShots ?? []) setTimeout(() => d.fortShot?.(), s * 1000); // « Le siège » (iteration 76): every enemy in sight of the fort fires at it
       for (const s of shot.hauls ?? []) setTimeout(() => d.haul?.(), s * 1000); // « Le Chalutier » (iteration 75): its horn, then a fan of nets
       for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
       for (const s of shot.casts ?? []) setTimeout(() => d.cast?.(), s * 1000); // « Le Pêcheur » (iteration 74): every Pêcheur casts a net at its nearest hero

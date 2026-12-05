@@ -538,6 +538,27 @@ export const sfx = {
     noise(t + 0.95, 0.5, 5000, 0.8, 0.12, 'highpass');
     for (let i = 0; i < 3; i++) noise(t + 1.0 + i * 0.22, 0.09, 700, 1.2, 0.22, 'lowpass', 120);
   },
+  /**
+   * « Le siège » (iteration 76): a shell thuds into the fort's wooden palisade, a creak of beams behind it; the lower its
+   * hit points (left: 0 to 1), the deeper and longer the creak.
+   */
+  fortHit(left: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const k = Math.max(0, Math.min(1, left));
+    noise(t, 0.16, 520, 1.1, 0.42, 'lowpass', 90);
+    tone(t, 0.14, 190, 70, 0.22, 'triangle');
+    tone(t + 0.05, 0.35 + (1 - k) * 0.35, 260 - (1 - k) * 90, 180 - (1 - k) * 70, 0.05 + (1 - k) * 0.05, 'sawtooth');
+    if (k <= 0.25) noise(t + 0.12, 0.3, 300, 0.8, 0.2, 'lowpass', 60); // the beams groan: it is about to fall
+  },
+  /** « Le siège »: the drums of a new wave, three beats and a call of the bugle (deeper for a boss's wave). */
+  siegeDrums(boss = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [0, 0.22, 0.44].forEach((d, i) => { tone(t + d, 0.22, boss ? 80 : 110, 50, 0.3 - i * 0.04, 'sine'); noise(t + d, 0.1, 900, 1, 0.18, 'lowpass', 120); });
+    const base = boss ? 196 : 262;
+    [[0.7, 1], [0.92, 1.25], [1.14, 1.5]].forEach(([d, r]) => tone(t + d, 0.26, base * r, base * r * 0.995, 0.08, 'square'));
+  },
   /** Rising whine while the boss charges its ring of shells. */
   bossCharge() {
     if (!ctx) return;
