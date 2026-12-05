@@ -21,6 +21,7 @@ import type { GameEvent, Input, NetBonus, NetBullet, NetMine, NetTank, TankInfo 
 import { SCRAP_CARRY, SCRAP_DROP, SCRAP_FALL, SCRAP_GRAB, SCRAP_LOOK, SCRAP_REST, SCRAP_STEPS, type CraneState } from './ferraille';
 import { ART_EVERY, ART_FIRST, ART_HOME, ART_FLIGHT, ART_FLIGHT_PER, ART_LEAD, ART_MAX, ART_MIN, ART_WARN, CRACKER_BLAST, CRACKER_COOL, CRACKER_FLOOR, CRACKER_FLOOR_BLAST, CRACKER_FUSE, CRACKER_STICK, CRACKER_TOUCH, CRACKER_WARN, type ArtState, type CrackerState } from './artificier';
 import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NET, type FishState } from './peche';
+import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
@@ -80,6 +81,8 @@ export interface Tank {
   art?: ArtState; // « L’Artificier » (iteration 71)
   fish?: FishState; // « Le Pêcheur » (iteration 74)
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
+  trawl?: TrawlState; // « Le Chalutier » (iteration 75): the far end of its trawl, its sweeps
+  slip?: number; // seconds before the Chalutier's trawl can catch this tank again
   cracker?: CrackerState; // a lit firecracker of the Artificier on this tank's back (iteration 71)
   lit?: boolean; // « Le phare » (iteration 73): in a lighthouse's beam this tick
   rescue?: number; // « La relève » (iteration 66): a player's wreck waiting for help, seconds of work done on it
@@ -510,6 +513,8 @@ export class Game {
   lampOut = new Map<number, number>();
   /** « Les moulins » (iteration 63): the windmills of the table, their sails turning above it. */
   mills: Mill[] = [];
+  /** « Le Chalutier » (iteration 75): how many trawlers came onto this table (their trawls are stepped while any lives). */
+  trawlers = 0;
   /** How fast their sails turn this tick (radians per second, the gust of the moment when it is windy). */
   millSpin = 0;
   /** How many times the switches were flipped (even: the red gates stand, as at the start). */
@@ -559,7 +564,7 @@ export class Game {
       buffs: { shield: false, bounce: 0, turbo: 0, fan: 0, invuln: 0 },
       r: spec.size ?? TANK_R, hp: spec.hp ?? 1, maxHp: spec.hp ?? 1, reveal: 0, alert: false, vx: 0, vy: 0,
     };
-    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
+    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
     if (kind === 'mason') t.build = { t: MASON_FIRST + Math.random(), cells: [] };
     if (kind === 'magnet') t.mag = { on: false, t: 1.2 + Math.random() * 1.6, held: 0 };
     if (kind === 'mortar') t.mortar = { t: MORTAR_FIRST + Math.random() * 1.2, warn: 0, x: x, y: y };
@@ -576,6 +581,13 @@ export class Game {
       // « Le Grand Moulin » (iteration 65): its giant sails ride on it like a windmill's, and it throws sacks of flour
       t.flour = { t: FLOUR_FIRST + 2 + Math.random(), warn: 0, x, y, ally: 0 };
       this.mills.push(grandMill(t.id, x, y));
+    }
+    if (kind === 'trawler') {
+      // « Le Chalutier » (iteration 75): its trawl starts stretched out behind it
+      const [sx, sy] = trawlStern(x, y, t.body, t.r);
+      const [tx, ty] = trawlTail(sx, sy, sx - Math.cos(t.body), sy - Math.sin(t.body), t.body, W, H);
+      t.trawl = { tx, ty, sweepT: SWEEP_EVERY * 0.6, run: 0 };
+      this.trawlers++;
     }
     if (kind === 'train') this.putOnRail(t);
     if (kind === 'wagon') this.hookWagon(t);
@@ -655,6 +667,7 @@ export class Game {
       if (bf.ghost) bf.ghost = bf.ghost > DT ? bf.ghost - DT : undefined;
       if (bf.remote) bf.remote = bf.remote > DT ? bf.remote - DT : undefined;
       if (bf.invuln > 0) bf.invuln -= DT;
+      if (t.slip) t.slip = t.slip > DT ? t.slip - DT : undefined;
       if (t.reveal > 0) t.reveal -= DT;
       if (t.reshield !== undefined && !bf.shield) {
         t.reshield -= DT;
@@ -734,6 +747,7 @@ export class Game {
       }
     }
     this.separateTanks();
+    if (this.trawlers) this.stepTrawls();
     if (this.rescue) this.stepRescue(DT);
     if (this.quick) this.stepQuick(DT);
     if (this.decoys.length) this.stepDecoys(DT);
@@ -1994,17 +2008,32 @@ export class Game {
     if (t.kind === 'magus') return; // « Le Grand Illusionniste » (iteration 60): no volleys, its tricks are its weapon (updateConjurer)
     if (t.kind === 'train') return; // the Tortillard off its rails (no rails on this table): no volleys, just a tough target
     const bs = t.boss!;
-    const thunder = t.kind === 'thunder', sower = t.kind === 'sower', bombard = t.kind === 'bombard';
+    const thunder = t.kind === 'thunder', sower = t.kind === 'sower', bombard = t.kind === 'bombard', trawler = t.kind === 'trawler';
     if (bs.warn > 0) {
       bs.warn -= DT;
       if (bombard) t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 5 * DT); // its big barrel swings toward the row
-      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else this.bossVolley(t); }
+      if (trawler) { // « Le Chalutier » (iteration 75): its derrick swings toward the foe it picked while the horn sounds
+        const f = this.nearestFoe(t);
+        if (f) { bs.tx = f.x; bs.ty = f.y; }
+        t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 4 * DT);
+      }
+      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else this.bossVolley(t); }
       return;
     }
+    if (trawler) this.trawlSweep(t);
     bs.volleyT -= DT;
     if (bs.volleyT <= 0) {
       // the Grondeur only raises its rod when someone is out there to strike
       if (thunder && !this.tanks.some((o) => o.alive && o.team !== t.team && !under(o))) { bs.volleyT = 0.5; return; }
+      if (trawler) {
+        // the Chalutier casts at a foe it can see; the horn sounds, it stops its run and holds still
+        const f = this.nearestFoe(t);
+        if (!f) { bs.volleyT = 0.5; return; }
+        bs.tx = r2(f.x); bs.ty = r2(f.y);
+        const tr = t.trawl!;
+        if (tr.run > 0 && t.ai) { tr.run = 0; t.ai.goal = undefined; t.ai.path = []; t.ai.pathT = 0; }
+        this.events.push(['horn', r2(t.x), r2(t.y), t.id]);
+      }
       if (bombard) {
         // the Bombardier picks its foe now (night, fog and tunnels hide them as usual) and aims while it charges
         const f = this.barrageFoe(t);
@@ -2012,8 +2041,8 @@ export class Game {
         bs.tx = r2(f.x); bs.ty = r2(f.y);
       }
       const mill = t.kind === 'windmill';
-      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : BOSS_VOLLEY_WARN;
-      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
+      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : BOSS_VOLLEY_WARN;
+      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
     }
   }
 
@@ -2073,6 +2102,101 @@ export class Game {
       }
     }
     if (n) this.events.push(['call', r2(t.x), r2(t.y), t.id, n]);
+  }
+
+  // -------------------------------------------------------------- « Le Chalutier » (iteration 75)
+
+  /** « Le coup de filet »: a fan of Pêcheur nets from its derrick, toward the foe it picked. Returns the nets cast. */
+  trawlCast(t: Tank): number {
+    const n = TRAWL_NETS[t.boss!.rage ? 1 : 0];
+    const tip = t.r + 0.22;
+    let cast = 0;
+    for (let i = 0; i < n; i++) {
+      const a = t.turret + (i - (n - 1) / 2) * TRAWL_FAN, dx = Math.cos(a), dy = Math.sin(a);
+      const x = t.x + dx * tip, y = t.y + dy * tip;
+      if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) {
+        this.events.push(['snag', r2(x), r2(y), r2(a)]);
+        continue;
+      }
+      if (!cast) this.events.push(['shot', r2(x), r2(y), r2(a), SHELL_NET, t.id]); // one splash of the derrick for the whole fan
+      this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * NET_SPEED, vy: dy * NET_SPEED, bounces: 0, rocket: false, dead: false, net: true });
+      cast++;
+    }
+    t.reveal = NIGHT_REVEAL;
+    t.fireCd = Math.max(t.fireCd, 0.6);
+    return cast;
+  }
+
+  /**
+   * Between two casts it sweeps: now and then it picks a spot right past the nearest foe it can see and drives there,
+   * so that its trawl swings over that foe. A run ends on the spot, after SWEEP_MAX seconds, or when the horn sounds.
+   */
+  trawlSweep(t: Tank) {
+    const tr = t.trawl!, ai = t.ai;
+    if (!ai) return;
+    if (tr.run > 0) {
+      tr.run -= DT;
+      const g = ai.goal;
+      const there = g !== undefined && Math.hypot((g % W) + 0.5 - t.x, Math.floor(g / W) + 0.5 - t.y) < 0.75;
+      if (tr.run <= 0 || g === undefined || there) {
+        tr.run = 0;
+        if (g !== undefined) { ai.goal = undefined; ai.path = []; ai.pathT = 0; }
+        tr.sweepT = SWEEP_EVERY * (0.7 + Math.random() * 0.6);
+      }
+      return;
+    }
+    tr.sweepT -= DT;
+    if (tr.sweepT > 0) return;
+    tr.sweepT = 0.8; // nobody to sweep, or no room: try again in a moment
+    const foe = this.nearestFoe(t);
+    if (!foe) return;
+    const base = Math.atan2(foe.y - t.y, foe.x - t.x);
+    const free = (cx: number, cy: number) => cx >= 1 && cy >= 1 && cx < W - 1 && cy < H - 1 && this.tiles[cy * W + cx] === Tile.Empty;
+    for (const past of [SWEEP_PAST, SWEEP_PAST * 0.6, 1.1]) {
+      for (const side of [0, 0.55, -0.55]) {
+        const x = foe.x + Math.cos(base + side) * past, y = foe.y + Math.sin(base + side) * past;
+        const cx = Math.floor(x), cy = Math.floor(y);
+        // its big hull needs the cells round the spot clear too
+        if (!free(cx, cy) || !free(cx + 1, cy) || !free(cx - 1, cy) || !free(cx, cy + 1) || !free(cx, cy - 1)) continue;
+        ai.goal = cy * W + cx; ai.path = []; ai.pathT = 0;
+        tr.run = SWEEP_MAX;
+        return;
+      }
+    }
+  }
+
+  /** The trawls follow their trawlers like ropes, and catch the foes they sweep over (stepped after the tanks moved). */
+  stepTrawls() {
+    for (const t of this.tanks) {
+      if (!t.alive || !t.trawl) continue;
+      const tr = t.trawl;
+      const [sx, sy] = trawlStern(t.x, t.y, t.body, t.r);
+      [tr.tx, tr.ty] = trawlTail(sx, sy, tr.tx, tr.ty, t.body, W, H);
+      for (const o of this.tanks) {
+        if (!o.alive || o.team === t.team || under(o) || o.chill !== undefined || o.slip || o.boss || o.rail || o.car) continue;
+        if (o.buffs.invuln > 0 || this.inTunnel(o)) continue;
+        if (trawlDist(sx, sy, tr.tx, tr.ty, o.x, o.y) > o.r + TRAWL_HALF) continue;
+        this.trawlTank(t, o);
+      }
+    }
+  }
+
+  /** The trawl sweeps over the foe o: a shield tears it (spent), otherwise o is caught in it for TRAWL_TIME seconds. */
+  trawlTank(t: Tank, o: Tank) {
+    o.slip = TRAWL_TIME + TRAWL_SLIP;
+    if (o.buffs.shield) {
+      o.buffs.shield = false;
+      o.buffs.invuln = 0.5;
+      if (o.ranks && o.ranks[2] >= 3) o.reshield = RESHIELD_SECONDS; // « Bouclier qui revient »
+      this.events.push(['shield', r2(o.x), r2(o.y), o.id]);
+      this.events.push(['snag', r2(o.x), r2(o.y), r2(t.body)]);
+      return;
+    }
+    o.chill = TRAWL_TIME;
+    o.netted = true;
+    o.vx = o.vy = 0;
+    if (o.ai) { o.ai.dodgeT = 0; o.ai.path = []; }
+    this.events.push(['net', r2(o.x), r2(o.y), o.id, t.id, 1]);
   }
 
   /** A ring of shells all around the hull, rotated a little more each time. */
@@ -4617,7 +4741,7 @@ export class Game {
     }
     ai.seenX = foe.x; ai.seenY = foe.y; ai.seenT = 5;
     // the boss holds still (and holds its fire) while its volley charges
-    if (t.boss && t.boss.warn > 0) { if (t.kind !== 'bombard') t.turret += DT * 2.5; return; }
+    if (t.boss && t.boss.warn > 0) { if (t.kind !== 'bombard' && t.kind !== 'trawler') t.turret += DT * 2.5; return; }
     if (t.mortar && t.mortar.warn > 0) return; // the Mortier holds still while it aims (updateMortar turns its barrel)
     if (t.flour && t.flour.warn > 0) return; // and the Meunier while it raises its sack (iteration 64)
 
@@ -4727,7 +4851,7 @@ export class Game {
   /** Night, nobody in sight: sweep the turret and creep toward the last sighting, or prowl around. */
   private aiProwl(t: Tank) {
     const ai = t.ai!;
-    if (t.boss && t.boss.warn > 0) { if (t.kind !== 'bombard') t.turret += DT * 2.5; return; }
+    if (t.boss && t.boss.warn > 0) { if (t.kind !== 'bombard' && t.kind !== 'trawler') t.turret += DT * 2.5; return; }
     ai.locked = false;
     ai.aimValid = false;
     ai.seenT -= DT;

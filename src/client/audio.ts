@@ -855,6 +855,16 @@ export const sfx = {
     noise(t + 0.08, 0.4, 900, 0.7, 0.2, 'bandpass', 1600);
     tone(t + 0.05, 0.3, 300, 520, 0.05, 'sine');
   },
+  /** « Le Chalutier » (iteration 75) sounds its horn, a low ship's toot (and a long sad one when it goes down). */
+  horn(sad = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const len = sad ? 1.4 : 0.85;
+    tone(t, len, sad ? 150 : 132, sad ? 92 : 130, 0.12, 'sawtooth');
+    tone(t, len, sad ? 151.5 : 133.5, sad ? 93 : 131, 0.07, 'square');
+    tone(t, len, 66, sad ? 46 : 65, 0.16, 'triangle');
+    noise(t, len * 0.9, 380, 0.8, 0.07, 'lowpass');
+  },
   /** A tank is caught in a net: a rope snapping tight and a little « plouf » of the floats. */
   netted(me: boolean) {
     if (!ctx) return;

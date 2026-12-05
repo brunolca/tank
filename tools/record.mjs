@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 91, seconds: 30, casts: [2, 7.5, 13, 18.5, 24], newcomers: [[1.2, ['fisher']]], caption: 'Itération 74 : le Pêcheur', sub: 'De temps en temps, son canon lance un filet au lieu d’un obus' },
-  { mission: 91, seconds: 14, casts: [1.5, 6, 10.5], caption: 'Pris dans le filet ?', sub: 'Plus moyen de bouger ni de tirer un instant… et ses amis en profitent !' },
-  { mission: 93, seconds: 12, casts: [1.5, 6.5], caption: 'Dans les missions générées', sub: 'À partir de la 92ᵉ, un Pêcheur se glisse parmi les ennemis' },
-  { atelier: 7, atelierMission: 91, seconds: 7, caption: 'Le port de pêche, 91ᵉ mission', sub: 'Deux Pêcheurs sur les jetées, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['bestiaire'], 'fisher'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Pêcheur, tank bleu marine au ciré jaune' },
+  { mission: 90, seconds: 30, bossHp: 30, hauls: [3, 11.5, 20, 27], sweeps: [6.5, 15.5, 23.5], newcomers: [[1.2, ['trawler']]], caption: 'Itération 75 : le Chalutier', sub: 'Neuvième boss : il traîne son grand chalut derrière lui' },
+  { mission: 90, seconds: 12, bossHp: 30, sweeps: [0.8, 6.5], hauls: [4, 10], caption: 'Gare à son sillage !', sub: 'Le chalut ramasse qui passe derrière lui, et sa corne annonce une gerbe de filets' },
+  { mission: 190, seconds: 14, bossHp: 20, hauls: [2.5, 9], sweeps: [5.5], caption: 'Le Chalutier de nuit', sub: 'À la 190ᵉ, autour d’un phare dont le faisceau trahit tout le monde' },
+  { mission: 90, seconds: 9, bossHp: 3, hits: [2.5, 4, 5.5], caption: 'Coulé !', sub: 'Ses flotteurs volent dans une grande gerbe d’écume' },
+  { manual: [7, ['bestiaire'], 'trawler'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Chalutier rejoint les boss, à la 90ᵉ mission puis toutes les cent' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -99,6 +99,8 @@ try {
       for (const s of shot.shieldShots ?? []) setTimeout(() => d.shieldShot?.(), s * 1000); // the Rempart's shield (iteration 22)
       for (const s of shot.magnetShots ?? []) setTimeout(() => d.magnetShot?.(), s * 1000); // the Aimant (iteration 27)
       for (const s of shot.goalShots ?? []) setTimeout(() => d.goalShot?.(), s * 1000); // « Le ballon » (iteration 55): a Bleu lines up a shot at the goal
+      for (const s of shot.hauls ?? []) setTimeout(() => d.haul?.(), s * 1000); // « Le Chalutier » (iteration 75): its horn, then a fan of nets
+      for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
       for (const s of shot.casts ?? []) setTimeout(() => d.cast?.(), s * 1000); // « Le Pêcheur » (iteration 74): every Pêcheur casts a net at its nearest hero
       for (const s of shot.tosses ?? []) setTimeout(() => d.toss?.(), s * 1000); // « L’Artificier » (iteration 71): every Artificier tosses a firecracker at its nearest hero
       for (const s of shot.scrapBaits ?? []) setTimeout(() => d.scrapBait?.(), s * 1000); // « Le Ferrailleur » (iteration 68): a hero « forgets » a mine on its way

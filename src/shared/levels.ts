@@ -2879,19 +2879,46 @@ const GRAND_MILL_ARENA: string[] = [
   '......................',
 ];
 
-export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill';
+/**
+ * « Le Chalutier » (iteration 75): its fishing ground, two basins of open sea (pits), breakwaters and crates of fish
+ * (cork), with room to sweep; it starts on the right, its trawl behind it. At night (190, 390…) a lighthouse stands in
+ * the middle of row 8, its beam giving away whoever it sweeps.
+ */
+const TRAWLER_ARENA: string[] = [
+  '......................',
+  '.1....................',
+  '......................',
+  '....o.......____......',
+  '....o.......____......',
+  '......................',
+  '.........#...o........',
+  '.........#...o........',
+  '......................',
+  '.........#...o........',
+  '.........#...o........',
+  '......................',
+  '....o.......____......',
+  '....o.......____......',
+  '......................',
+  '.2....................',
+  '......................',
+];
+
+export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill' | 'trawler';
 /**
  * Which boss holds a boss mission, in turn: the Colosse (10, 110, 210…), the Foreur (20, 120, 220…), the Grondeur
  * (30, 80, 130…), the Semeur (40, 90, 140…), since iteration 35 the Bombardier (50, 100, 150…) and, since
  * iteration 49, the Tortillard, which took over every other Colosse (60, 160, 260…), and since iteration 60 the
  * Grand Illusionniste, which took over every other Foreur (70, 170, 270…), and since iteration 65 the Grand Moulin,
- * which took over every other Grondeur (80, 180, 280…).
+ * which took over every other Grondeur (80, 180, 280…), and since iteration 75 the Chalutier, which took over every
+ * other Semeur (90, 190, 290…).
  */
 export function bossOf(mission: number): BossKind {
   const k = Math.round(mission / 10) % 5;
   if (k === 1 && Math.floor(mission / 50) % 2 === 1) return 'train';
   if (k === 2 && Math.floor(mission / 50) % 2 === 1) return 'magus';
   if (k === 3 && Math.floor(mission / 50) % 2 === 1) return 'windmill';
+  if (k === 4 && Math.floor(mission / 50) % 2 === 1) return 'trawler';
   return k === 2 ? 'drill' : k === 3 ? 'thunder' : k === 4 ? 'sower' : k === 0 ? 'bombard' : 'boss';
 }
 
@@ -2936,6 +2963,17 @@ export function bossLevel(mission: number, who: BossKind = bossOf(mission)): Par
     lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
     return lvl;
   }
+  if (who === 'trawler') {
+    // by day on its fishing ground (90, 290…), at night every other time (190, 390…), round a lighthouse
+    const night = cycle % 4 === 3;
+    const map = night ? TRAWLER_ARENA.map((row, y) => (y === 8 ? row.slice(0, 11) + BEACON_CHAR + row.slice(12) : row)) : TRAWLER_ARENA;
+    const lvl = parseLevel({ name: `${night ? 'Le Chalutier de nuit' : 'Le Chalutier'} · ${mission}`, map });
+    lvl.night = night;
+    lvl.enemies.push({ kind: 'trawler', x: 16.5, y: 8.5 });
+    const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
+    lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
+    return lvl;
+  }
   if (who === 'bombard') {
     const lvl = parseLevel({ name: `Le Bombardier · ${mission}`, map: BOMBARD_ARENAS[Math.max(0, cycle - 1) % BOMBARD_ARENAS.length] });
     const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
@@ -2945,11 +2983,11 @@ export function bossLevel(mission: number, who: BossKind = bossOf(mission)): Par
     return lvl;
   }
   if (who === 'sower') {
-    const lvl = parseLevel({ name: `Le Semeur · ${mission}`, map: SOWER_ARENAS[cycle % SOWER_ARENAS.length] });
+    const lvl = parseLevel({ name: `Le Semeur · ${mission}`, map: SOWER_ARENAS[(cycle >> 1) % SOWER_ARENAS.length] }); // 40, 240… then 140, 340… (the Chalutier holds the odd cycles)
     const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
     lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
-    // every other field is sown in the wind, from the second time round (90, 190…; it blows down the table)
-    if (cycle % 2 === 1) { lvl.wind = Math.PI / 2; lvl.name = `Le Semeur dans le vent · ${mission}`; }
+    // every other field is sown in the wind (140, 340…; it blows down the table; since iteration 75 the Chalutier holds 90, 190…)
+    if (cycle % 4 === 2) { lvl.wind = Math.PI / 2; lvl.name = `Le Semeur dans le vent · ${mission}`; }
     return lvl;
   }
   if (who === 'thunder') {

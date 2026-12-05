@@ -357,6 +357,8 @@ body.demo #boss-bar { top: 18px; }
 #boss-bar.magus #boss-fill { background: linear-gradient(90deg, #c9a7f2, #ffd34d 50%, #6b46c1); box-shadow: 0 0 12px rgba(201, 167, 242, 0.6); }
 #boss-bar.windmill .boss-top b { color: #ffd9c4; } /* « Le Grand Moulin » (iteration 65): checkered like its sails */
 #boss-bar.windmill #boss-fill { background: repeating-linear-gradient(90deg, #f2e6c6 0 14px, #d2483c 14px 28px); box-shadow: 0 0 12px rgba(242, 230, 198, 0.55); }
+#boss-bar.trawler .boss-top b { color: #c9f0ec; } /* « Le Chalutier » (iteration 75): its teal hull, a red waterline and the white crest of a wave */
+#boss-bar.trawler #boss-fill { background: linear-gradient(180deg, #f4efe2 0 22%, #1f7f7a 22% 78%, #d33a2c 78%); box-shadow: 0 0 12px rgba(31, 127, 122, 0.6); }
 #boss-bar.bombard .boss-top b { color: #d2b0ff; }
 #boss-bar.bombard .boss-top b::before { content: '💣 '; }
 #boss-bar.bombard #boss-fill { background: linear-gradient(180deg, #d9bcff, #6b3fa0); box-shadow: 0 0 12px rgba(180, 130, 255, 0.55); }

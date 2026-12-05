@@ -1,7 +1,7 @@
 {
-  "iteration": 74,
-  "date": "2026-12-04",
-  "title": "Le Pêcheur",
+  "iteration": 75,
+  "date": "2026-12-05",
+  "title": "Le Chalutier",
   "journal": [
     {
       "iteration": 1,
@@ -901,6 +901,18 @@
         "Le filet vole lentement : esquive-le, ou déchire-le d’un obus en plein vol. Il s’accroche au premier mur qu’il touche, passe au-dessus des mines, et ton bouclier le déchire.",
         "Nouvelle mission faite main, la 91ᵉ : « Le port de pêche », deux Pêcheurs sur les jetées entre les bassins. Dès la 92ᵉ, il se glisse aussi dans les missions générées.",
         "Le Pêcheur rejoint le bestiaire et les pinceaux de l’atelier, pour tendre tes propres filets."
+      ]
+    },
+    {
+      "iteration": 75,
+      "date": "2026-12-05",
+      "title": "Le Chalutier",
+      "notes": [
+        "Un neuvième boss, le Chalutier : un chalutier-jouet bleu-vert sur chenilles, avec sa timonerie blanche, sa cheminée rouge et un portique jaune à l’arrière.",
+        "Il traîne derrière lui un grand chalut qui balaie le sol et suit chacun de ses virages. S’il passe tout près, son filet te ramasse au passage : un instant sans bouger ni tirer !",
+        "Quand sa corne sonne, « Tuuut ! », il s’arrête et lance une gerbe de trois filets droit devant (cinq quand il se met en colère). Écarte-toi, ou déchire-les d’un obus.",
+        "Il tient la 90ᵉ mission, puis une centaine sur deux (190ᵉ, 290ᵉ…) ; la nuit, à la 190ᵉ, il chasse autour d’un phare dont le faisceau trahit tout le monde.",
+        "Le Semeur garde ses champs à la 40ᵉ, à la 140ᵉ (dans le vent), à la 240ᵉ… et le Chalutier rejoint le bestiaire, avec sa barre de vie aux couleurs de sa coque."
       ]
     }
   ]

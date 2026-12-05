@@ -616,6 +616,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 71) tanks = tanks.map((t) => (t.kind === 'artificer' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 64 draw the Meunier as a plain grey tank (they never see its flour)
     if (!att?.v || att.v < 64) tanks = tanks.map((t) => (t.kind === 'miller' ? { ...t, kind: 'ash' } : t));
+    // tabs older than iteration 75 draw the Chalutier as a Colosse (its nets fly as shells, a caught tank sits in an ice cube)
+    if (!att?.v || att.v < 75) tanks = tanks.map((t) => (t.kind === 'trawler' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 65 draw the Grand Moulin as a Colosse (its sails, appended to the windmills' angles, are ignored)
     if (!att?.v || att.v < 65) tanks = tanks.map((t) => (t.kind === 'windmill' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 60 draw the Grand Illusionniste as a Colosse (its mirages, copies of it, too)

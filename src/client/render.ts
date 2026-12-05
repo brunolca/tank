@@ -4,6 +4,7 @@ import { PETARD_WARN } from '../shared/petard';
 import { CRACKER_COLOR, CRACKER_FUSE, CRACKER_STICK, CRACKER_WARN } from '../shared/artificier';
 import { FLAG_CRACKER } from '../shared/constants';
 import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
+import { DERRICK_COLOR, FUNNEL_COLOR, TRAWL_LEN, TRAWL_MOUTH, WHEELHOUSE_COLOR, trawlStern, trawlTail } from '../shared/chalut';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
@@ -250,6 +251,8 @@ interface TankView {
   iceT?: number; // seconds since it froze
   bigSails?: THREE.Group; // « Le Grand Moulin » (iteration 65): its giant sails (in the scene, not the tank: they show above its flour)
   bigKick?: number; // they shudder when they bat a shell away
+  trawl?: TrawlView; // « Le Chalutier » (iteration 75): its trawl (in the scene, behind it)
+  funnel?: THREE.Object3D; // and its funnel, where the smoke puffs out
 }
 
 /**
@@ -1074,6 +1077,104 @@ function buildNetDome(r: number): THREE.Group {
   }
   g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
   return g;
+}
+// « Le Chalutier » (iteration 75): a boat hull with a red waterline and a white rail, a white wheelhouse with a red
+// funnel, a yellow gantry at the stern; and its trawl (in the scene): two warps from the gantry to a bag of net on the floor
+function boatShape(k: number) {
+  const sh = new THREE.Shape();
+  sh.moveTo(-0.42 * k, -0.29 * k);
+  sh.lineTo(0.2 * k, -0.29 * k);
+  sh.quadraticCurveTo(0.42 * k, -0.2 * k, 0.48 * k, 0);
+  sh.quadraticCurveTo(0.42 * k, 0.2 * k, 0.2 * k, 0.29 * k);
+  sh.lineTo(-0.42 * k, 0.29 * k);
+  sh.closePath();
+  return sh;
+}
+/** The white rail along the gunwale: the outline of the deck only (seen from above, the hull shows through). */
+function railShape() {
+  const sh = boatShape(1.04);
+  sh.holes.push(new THREE.Path(boatShape(0.9).getPoints(24).reverse()));
+  return sh;
+}
+const boatGeo = (k: number, depth: number, shape = boatShape(k)) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.01, bevelSegments: 2, curveSegments: 10 }).rotateX(-Math.PI / 2);
+const NET_BAG = TRAWL_LEN * (1 - TRAWL_MOUTH);
+const trawlGeo = {
+  hull: boatGeo(1, 0.2),
+  rail: boatGeo(1.04, 0.05, railShape()),
+  keel: boatGeo(1.03, 0.05),
+  house: new RoundedBoxGeometry(0.25, 0.2, 0.34, 2, 0.03),
+  roof: new RoundedBoxGeometry(0.29, 0.035, 0.38, 2, 0.012),
+  pane: new THREE.BoxGeometry(0.012, 0.07, 0.08),
+  funnel: new THREE.CylinderGeometry(0.055, 0.065, 0.17, 14),
+  funnelTop: new THREE.CylinderGeometry(0.058, 0.058, 0.035, 14),
+  mount: new THREE.CylinderGeometry(0.11, 0.13, 0.07, 18),
+  post: new THREE.CylinderGeometry(0.018, 0.022, 0.3, 8),
+  beam: new THREE.CylinderGeometry(0.018, 0.018, 0.44, 8),
+  warp: new THREE.CylinderGeometry(0.018, 0.018, 1, 5).translate(0, 0.5, 0),
+  bag: new THREE.ConeGeometry(0.42, NET_BAG, 10, 5, true).rotateZ(-Math.PI / 2).translate(NET_BAG / 2, 0, 0),
+  cod: new THREE.SphereGeometry(0.1, 10, 8),
+  float: new THREE.SphereGeometry(0.085, 10, 8),
+  shadow: new THREE.PlaneGeometry(NET_BAG, 0.8).rotateX(-Math.PI / 2).translate(NET_BAG / 2, 0, 0),
+};
+const houseMat = new THREE.MeshStandardMaterial({ color: WHEELHOUSE_COLOR, roughness: 0.5 });
+const funnelMat = new THREE.MeshStandardMaterial({ color: FUNNEL_COLOR, roughness: 0.45 });
+const derrickMat = new THREE.MeshStandardMaterial({ color: DERRICK_COLOR, roughness: 0.5, metalness: 0.15 });
+const paneMat = new THREE.MeshStandardMaterial({ color: 0x23364a, roughness: 0.2, metalness: 0.3 });
+// a dark green net and tarred ropes: they must show on the cream paper of the table
+const TRAWL_NET = 0x1e4d4a;
+const bagMat = new THREE.MeshBasicMaterial({ color: TRAWL_NET, wireframe: true, transparent: true, opacity: 0.95 });
+const bagFill = new THREE.MeshStandardMaterial({ color: 0x2c6b66, transparent: true, opacity: 0.38, roughness: 1, depthWrite: false, side: THREE.DoubleSide });
+const warpMat = new THREE.MeshStandardMaterial({ color: 0x5a3f28, roughness: 0.9 });
+const bagShadow = new THREE.MeshBasicMaterial({ color: 0x3a2a18, transparent: true, opacity: 0.16, depthWrite: false });
+/** The trawl of a Chalutier, in the scene: two warps and the bag of net that follows them along the floor. */
+interface TrawlView {
+  group: THREE.Group;
+  bag: THREE.Group;
+  warps: THREE.Mesh[];
+  tx: number;
+  ty: number;
+  set: boolean;
+  puff: number;
+}
+function buildTrawl(): TrawlView {
+  const group = new THREE.Group();
+  const bag = new THREE.Group();
+  const net = new THREE.Mesh(trawlGeo.bag, bagMat);
+  const fill = new THREE.Mesh(trawlGeo.bag, bagFill);
+  net.scale.set(1, 0.42, 1);
+  fill.scale.set(1, 0.42, 1);
+  net.position.y = fill.position.y = 0.12;
+  const cod = new THREE.Mesh(trawlGeo.cod, warpMat);
+  cod.position.set(NET_BAG, 0.1, 0);
+  const shade = new THREE.Mesh(trawlGeo.shadow, bagShadow);
+  shade.position.y = 0.02;
+  shade.renderOrder = 1;
+  bag.add(shade, fill, net, cod);
+  for (let i = 0; i < 5; i++) {
+    const f = new THREE.Mesh(trawlGeo.float, floatMat);
+    f.position.set(0.02, 0.27, (i - 2) * 0.17);
+    f.castShadow = true;
+    bag.add(f);
+  }
+  const ring = new THREE.Mesh(ropeRing(0.42), warpMat);
+  ring.rotation.y = Math.PI / 2;
+  ring.scale.set(1, 0.42, 1);
+  ring.position.y = 0.12;
+  bag.add(ring);
+  group.add(bag);
+  const warps = [0, 1].map(() => { const w = new THREE.Mesh(trawlGeo.warp, warpMat); w.castShadow = true; group.add(w); return w; });
+  return { group, bag, warps, tx: 0, ty: 0, set: false, puff: 0 };
+}
+const UP = new THREE.Vector3(0, 1, 0);
+const tmpA = new THREE.Vector3();
+const tmpB = new THREE.Vector3();
+/** Stretch a unit rope (along +y from its foot) between two points. */
+function stretch(m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) {
+  tmpB.subVectors(b, a);
+  const len = tmpB.length() || 1e-3;
+  m.position.copy(a);
+  m.quaternion.setFromUnitVectors(UP, tmpB.multiplyScalar(1 / len));
+  m.scale.set(1, len, 1);
 }
 const craneSteelMat = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.5, metalness: 0.45 });
 const craneYellowMat = new THREE.MeshStandardMaterial({ color: 0xf0b83a, roughness: 0.55, metalness: 0.15 });
@@ -2115,6 +2216,52 @@ function buildTank(info: TankInfo): TankView {
     }
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
+  if (info.kind === 'trawler') {
+    // « Le Chalutier » (iteration 75): a boat on its tracks, a small deck gun for a turret, the wheelhouse behind it
+    body.visible = false;
+    dome.visible = cap.visible = false;
+    const boat = new THREE.Mesh(trawlGeo.hull, bodyMat);
+    boat.position.y = 0.14;
+    const keel = new THREE.Mesh(trawlGeo.keel, funnelMat);
+    keel.position.y = 0.12;
+    const rail = new THREE.Mesh(trawlGeo.rail, houseMat);
+    rail.position.y = 0.34;
+    const house = new THREE.Mesh(trawlGeo.house, houseMat);
+    house.position.set(-0.27, 0.47, 0);
+    const roof = new THREE.Mesh(trawlGeo.roof, topMat);
+    roof.position.set(-0.27, 0.585, 0);
+    hull.add(boat, keel, rail, house, roof);
+    for (const z of [-0.1, 0, 0.1]) {
+      const pane = new THREE.Mesh(trawlGeo.pane, paneMat);
+      pane.position.set(-0.14, 0.5, z);
+      hull.add(pane);
+    }
+    const funnel = new THREE.Group();
+    const fu = new THREE.Mesh(trawlGeo.funnel, funnelMat);
+    const ft = new THREE.Mesh(trawlGeo.funnelTop, treadMat);
+    ft.position.y = 0.095;
+    funnel.add(fu, ft);
+    funnel.position.set(-0.32, 0.69, 0);
+    funnel.rotation.z = 0.12;
+    hull.add(funnel);
+    view.funnel = funnel;
+    for (const z of [-0.21, 0.21]) {
+      const post = new THREE.Mesh(trawlGeo.post, derrickMat);
+      post.position.set(-0.45, 0.49, z);
+      post.rotation.z = -0.25;
+      hull.add(post);
+    }
+    const beam = new THREE.Mesh(trawlGeo.beam, derrickMat);
+    beam.rotation.x = Math.PI / 2;
+    beam.position.set(-0.49, 0.63, 0);
+    hull.add(beam);
+    const mount = new THREE.Mesh(trawlGeo.mount, topMat);
+    mount.position.y = 0.02;
+    turret.add(mount);
+    barrel.position.y = muzzle.position.y = 0.06;
+    view.trawl = buildTrawl();
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
   if (info.kind === 'windmill') {
     // « Le Grand Moulin » (iteration 65): its turret is a stone tower with a red roof (it turns to aim, like a mill's cap),
     // the barrel peeking out at its foot; its giant sails are a group of their own (see syncTanks)
@@ -2841,7 +2988,7 @@ export class Renderer {
     for (const r of this.rescueProps.values()) this.scene.remove(r.g);
     this.rescueProps.clear();
     this.rescueK.clear();
-    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.net) this.scene.remove(t.net); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); }
+    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.net) this.scene.remove(t.net); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); if (t.trawl) this.scene.remove(t.trawl.group); }
     this.tanks.clear();
     this.decoyViews.clear();
     for (const b of this.bullets.values()) this.scene.remove(b);
@@ -2916,6 +3063,7 @@ export class Renderer {
       this.scene.add(v.root);
       if (v.lantern) this.scene.add(v.lantern.beam);
       if (v.bigSails) this.scene.add(v.bigSails);
+      if (v.trawl) this.scene.add(v.trawl.group);
     }
   }
 
@@ -4436,6 +4584,65 @@ export class Renderer {
     }
   }
 
+  /**
+   * « Le Chalutier » (iteration 75): its trawl follows it like a rope (the same rule as the simulation's, from the drawn
+   * positions), the warps run from its gantry down to the mouth of the net, the bag ripples; its funnel smokes, harder
+   * while its horn sounds.
+   */
+  private tankTrawler(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const tw = v.trawl!;
+    const [sx, sy] = trawlStern(t.x, t.y, t.body, v.scale * TANK_R);
+    if (!tw.set) { [tw.tx, tw.ty] = trawlTail(sx, sy, sx - Math.cos(t.body), sy - Math.sin(t.body), t.body, W, H); tw.set = true; }
+    [tw.tx, tw.ty] = trawlTail(sx, sy, tw.tx, tw.ty, t.body, W, H);
+    tw.group.visible = visible;
+    if (!visible) return;
+    const a = Math.atan2(tw.ty - sy, tw.tx - sx);
+    const mx = sx + (tw.tx - sx) * TRAWL_MOUTH, my = sy + (tw.ty - sy) * TRAWL_MOUTH;
+    tw.bag.position.set(mx, 0, my);
+    tw.bag.rotation.set(0, -a, Math.sin(this.time * 3 + t.id) * 0.03);
+    const wob = 1 + Math.sin(this.time * 4.2 + t.id) * 0.04;
+    tw.bag.scale.set(1, wob, 1 / wob);
+    // the warps: from the two ends of the gantry down to the two ends of the mouth
+    const k = v.scale, cb = Math.cos(t.body), sb = Math.sin(t.body), ca = Math.cos(a), sa = Math.sin(a);
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1;
+      tmpA.set(t.x - cb * 0.5 * k - sb * side * 0.2 * k, 0.64 * k, t.y - sb * 0.5 * k + cb * side * 0.2 * k);
+      const end = new THREE.Vector3(mx - sa * side * 0.4, 0.14, my + ca * side * 0.4);
+      stretch(tw.warps[i], tmpA, end);
+    }
+    const charging = !!((t.fx ?? 0) & FLAG_CHARGING);
+    tw.puff -= dt;
+    if (tw.puff <= 0 && v.funnel) {
+      tw.puff = charging ? 0.07 : 0.45 + Math.random() * 0.3;
+      v.funnel.getWorldPosition(tmpA);
+      this.smoke.emit({ x: tmpA.x, y: tmpA.y + 0.15, z: tmpA.z, vx: (Math.random() - 0.5) * 0.2, vy: charging ? 1.2 : 0.6, vz: (Math.random() - 0.5) * 0.2, life: charging ? 0.9 : 1.2, s0: 0.08, s1: charging ? 0.32 : 0.22, c0: charging ? 0xffffff : 0xd8d8d8, c1: 0x8a8a8a, drag: 1.5 });
+    }
+    if (v.funnel) v.funnel.scale.y = charging ? 1 + Math.abs(Math.sin(this.time * 22)) * 0.18 : 1;
+  }
+
+  /** « Le Chalutier » (iteration 75) sounds its horn: a ring of sound round it, its funnel puffs hard. */
+  horn(id: number) {
+    const v = this.tanks.get(id);
+    if (!v || !v.funnel || !v.root.visible) return;
+    v.funnel.getWorldPosition(tmpA);
+    for (let i = 0; i < 8; i++) this.smoke.emit({ x: tmpA.x, y: tmpA.y + 0.15, z: tmpA.z, vx: (Math.random() - 0.5) * 0.6, vy: 1.4 + Math.random(), vz: (Math.random() - 0.5) * 0.6, life: 1.1, s0: 0.12, s1: 0.4, c0: 0xffffff, c1: 0x9a9a9a, drag: 1.4 });
+    const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(v.root.position.x, 0.08, v.root.position.z);
+    this.scene.add(ring);
+    this.shocks.push({ mesh: ring, t: 0, max: 0.7, size: 2.6 });
+  }
+
+  /** « Le Chalutier » (iteration 75) goes down: a great splash of spray, its floats and bits of net fly off. */
+  trawlerFall(x: number, y: number) {
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.8;
+      const kind = i % 5;
+      this.debris.emit({ x, y: 0.4, z: y, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * sp, life: 0.8 + Math.random() * 0.6, s0: kind === 0 ? 0.1 : 0.06, s1: 0.03, c0: kind === 0 ? FLOAT_COLOR : kind === 1 ? NET_COLOR : kind === 2 ? WHEELHOUSE_COLOR : 0xbfe6f2, c1: kind === 0 ? 0xc0451c : 0x7fb8cc, grav: 7, drag: 0.5 });
+    }
+    for (let i = 0; i < 10; i++) this.smoke.emit({ x: x + (Math.random() - 0.5), y: 0.3, z: y + (Math.random() - 0.5), vx: 0, vy: 0.8, vz: 0, life: 1.2, s0: 0.2, s1: 0.6, c0: 0xffffff, c1: 0xbfe6f2, drag: 2 });
+  }
+
   /** « Le Grand Moulin » (iteration 65) falls: its sails fly apart in splinters and a great cloud of flour bursts out. */
   millFall(x: number, y: number) {
     this.flourBurst(x, y, false);
@@ -5138,6 +5345,7 @@ export class Renderer {
       if (v.lantern) this.tankWatcher(v, t, dt);
       if (!t.alive) {
         if (v.bigSails) v.bigSails.visible = false;
+        if (v.trawl) v.trawl.group.visible = false;
         if (v.wasAlive) this.deathMark(t.x, t.y, v.info);
         v.wasAlive = false;
         this.wreckUnderRepair(v, t);
@@ -5159,6 +5367,7 @@ export class Renderer {
       }
       if (v.wand) this.tankConjurer(v, t, dt, visible);
       if (v.bigSails) this.tankGrandMill(v, t, dt);
+      if (v.trawl) this.tankTrawler(v, t, dt, visible);
       v.root.position.set(t.x, 0, t.y);
       if (this.quickCells.size) this.tankSink(v, t, dt, visible);
       v.hull.rotation.y = -t.body;

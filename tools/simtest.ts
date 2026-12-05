@@ -24,6 +24,7 @@ import { FLAG_CRACKER, KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/cons
 import { MILL_SPIN, sailHit } from '../src/shared/moulin';
 import { BEACON_REACH, BEACON_REVEAL, BEACON_SPIN, inBeam } from '../src/shared/phare';
 import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche';
+import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, isSolidBullet } from '../src/shared/constants';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
@@ -668,7 +669,7 @@ console.log('total', Date.now() - t0, 'ms');
 // the Foreur (iteration 11): the boss of even tens; it digs, burrows toward a foe, shakes the ground, then bursts out
 {
   const fail = (m: string) => { console.error('FOREUR:', m); process.exitCode = 1; };
-  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'sower'], [100, 'bombard'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'boss'], [220, 'drill']] as const) {
+  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'bombard'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'boss'], [220, 'drill']] as const) {
     if (!getMission(mission).enemies.some((e) => e.kind === kind)) fail(`la mission ${mission} devrait opposer ${kind}`);
   }
   if (getMission(20).night || getMission(120).night || getMission(20).storm) fail('le Foreur se bat de jour, sans orage');
@@ -1686,12 +1687,12 @@ console.log('total', Date.now() - t0, 'ms');
 // the Semeur (iteration 25): the fourth boss sows giant seeds; ripe ones spare it, a shot one hurts it and is the shooter's
 {
   const fail = (m: string) => { console.error('SEMEUR : ' + m); process.exitCode = 1; };
-  for (const m of [40, 90, 140, 190]) {
+  for (const m of [40, 140, 240, 340]) {
     const lvl = getMission(m);
     if (lvl.enemies.filter((e) => e.kind === 'sower').length !== 1 || lvl.night || lvl.storm) fail(`la mission ${m} devrait opposer le Semeur, de jour`);
     for (const e of lvl.enemies) if (lvl.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un ennemi part dans un mur`);
   }
-  if (getMission(40).wind !== undefined || getMission(90).wind === undefined || getMission(140).wind !== undefined) fail('un Semeur sur deux se bat dans le vent, à partir du 90ᵉ');
+  if (getMission(40).wind !== undefined || getMission(140).wind === undefined || getMission(240).wind !== undefined) fail('un Semeur sur deux se bat dans le vent, à partir du 140ᵉ');
   // it sows: seeds fly out, one in front of the player, none on a wall, none under itself
   const g = new Game(new Array(W * H).fill(Tile.Empty));
   const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
@@ -5821,4 +5822,146 @@ console.log('total', Date.now() - t0, 'ms');
   if (!casts) fail('le Pêcheur ne lance aucun filet pendant les parties'); // the AI heroes dodge most of them (or shoot them down): catching one is a bonus
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Pêcheur OK (${cleared} partie(s) gagnée(s) par l’IA, ${casts} filet(s) lancé(s), ${nets} prise(s), ${gen} mission(s) générée(s) avec un Pêcheur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Chalutier » (iteration 75): the ninth boss drags its trawl behind it (a foe it sweeps over is caught a moment,
+// then slips away), sounds its horn and casts a fan of nets; it holds 90, 190…, by night every other time
+{
+  const fail = (m: string) => { console.error('CHALUTIER :', m); process.exitCode = 1; };
+  const open = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (!isBossKind('trawler') || killXp('trawler') !== 8 || SPECS.trawler.hp !== 8) fail('le Chalutier devrait être un boss à 8 PV');
+  if (RUSH_BOSSES.includes('trawler' as never) || RUSH_DUOS.some((d) => d.includes('trawler' as never))) fail('la ronde des boss a changé en cours de semaine');
+  for (const m of [90, 190, 290, 390]) {
+    const l = getMission(m);
+    if (bossOf(m) !== 'trawler' || l.enemies.filter((e) => e.kind === 'trawler').length !== 1 || l.enemies.length !== 3) fail(`la mission ${m} devrait opposer le Chalutier et deux escortes`);
+    for (const e of l.enemies) if (l.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un tank dans un mur`);
+    if (l.night !== (m % 200 === 190)) fail(`mission ${m} : la nuit, c’est un passage sur deux`);
+    if (l.night && !l.tiles.includes(Tile.Beacon)) fail(`mission ${m} : pas de phare la nuit`);
+  }
+  for (const m of [40, 140, 240]) if (bossOf(m) !== 'sower') fail(`le Semeur a perdu la mission ${m}`);
+  for (let m = 10; m <= 80; m += 10) if (getMission(m).enemies.some((e) => e.kind === 'trawler')) fail(`Chalutier trop tôt (${m})`);
+  for (let day = SEVEN_TWISTS_FROM; day < SEVEN_TWISTS_FROM + 40; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'trawler')) fail('Chalutier dans le défi du jour');
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'trawler')) fail('Chalutier dans la taupe');
+  // the trawl: a rope behind the stern, it swings round when the boat turns
+  {
+    const g = new Game(open());
+    const c = g.addTank('trawler', 99, 12.5, 8.5, 0);
+    c.ai = undefined; c.boss!.volleyT = 99;
+    g.frozen = false;
+    const tr = c.trawl!;
+    if (!tr || Math.abs(Math.hypot(tr.tx - c.x, tr.ty - c.y) - (TRAWL_LEN + c.r * 0.85)) > 0.05 || tr.tx < c.x) fail('le chalut ne part pas tendu derrière lui');
+    c.body = 0; c.x = 12.5;
+    for (let i = 0; i < 20; i++) { c.x -= 0.05; g.step(new Map()); g.events = []; } // it backs up: the trawl is pushed… and stays a rope
+    const [sx, sy] = trawlStern(c.x, c.y, c.body, c.r);
+    if (Math.abs(Math.hypot(tr.tx - sx, tr.ty - sy) - TRAWL_LEN) > 0.05) fail('le chalut ne garde pas sa longueur');
+    c.body = Math.PI / 2;
+    for (let i = 0; i < 40; i++) { c.y += 0.04; g.step(new Map()); g.events = []; }
+    if (tr.ty > c.y - 1) fail('le chalut ne suit pas quand il tourne');
+  }
+  // a foe on the net is caught for TRAWL_TIME, then slips away; a shield tears the net; a friend passes
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    const q = g.addTank('player', 0, 3.5, 13.5, 0xff4040, 'p2', 'Q');
+    const c = g.addTank('trawler', 99, 12.5, 8.5, 0);
+    const e = g.addTank('ash', 99, 18.5, 2.5, 0);
+    c.ai = undefined; e.ai = undefined; c.boss!.volleyT = 99; c.body = 0;
+    g.frozen = false;
+    g.step(new Map()); g.events = [];
+    const tr = c.trawl!;
+    const [sx, sy] = trawlStern(c.x, c.y, c.body, c.r);
+    const mx = sx + (tr.tx - sx) * 0.75, my = sy + (tr.ty - sy) * 0.75;
+    p.x = mx; p.y = my + 0.3; p.buffs.invuln = 0;
+    let caught = false;
+    for (let i = 0; i < 3; i++) { g.step(new Map()); for (const ev of g.events) if (ev[0] === 'net' && ev[3] === p.id && ev[4] === c.id) caught = true; g.events = []; }
+    if (!caught || !p.netted || p.chill === undefined) fail('le chalut n’attrape pas le joueur qui est dessus');
+    if (!(g.netTanks().find((n) => n[0] === p.id)![5] & FLAG_NETTED)) fail('le joueur pris dans le chalut n’a pas le drapeau du filet');
+    let free = false;
+    for (let i = 0; i < 30 * 2 && !free; i++) { g.step(new Map()); free = g.events.some((ev) => ev[0] === 'unnet' && ev[3] === p.id); g.events = []; }
+    if (!free || p.netted) fail('le joueur ne sort jamais du chalut');
+    g.step(new Map()); g.events = [];
+    if (p.netted) fail('le chalut reprend aussitôt le joueur qui vient d’en sortir');
+    // the shield tears it
+    q.buffs.invuln = 0; q.buffs.shield = true; q.x = mx; q.y = my - 0.3;
+    g.step(new Map());
+    if (q.netted || q.buffs.shield) fail('le bouclier ne déchire pas le chalut');
+    g.events = [];
+    // its own side passes
+    e.x = mx; e.y = my;
+    g.step(new Map()); g.events = [];
+    if (e.netted) fail('le chalut attrape un tank de son camp');
+    // only the net catches, not the ropes near the stern
+    const far = g.addTank('player', 0, 3.5, 8.5, 0x40ff40, 'p3', 'R');
+    far.buffs.invuln = 0;
+    far.x = sx + (tr.tx - sx) * 0.1; far.y = sy + (tr.ty - sy) * 0.1 - 0.75;
+    g.step(new Map()); g.events = [];
+    if (far.netted) fail('les cordes près de la poupe attrapent aussi');
+  }
+  // « le coup de filet »: the horn, then a fan of nets toward the foe; five once enraged
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.buffs.invuln = 99;
+    const c = g.addTank('trawler', 99, 14.5, 8.5, 0);
+    c.ai = undefined; c.trawl!.sweepT = 99; c.boss!.volleyT = 0.05;
+    g.frozen = false;
+    let horn = 0, nets = 0;
+    for (let i = 0; i < 30 * 2; i++) {
+      g.step(new Map());
+      for (const ev of g.events) if (ev[0] === 'horn') horn++;
+      g.events = [];
+      nets = Math.max(nets, g.bullets.filter((b) => b.net && b.owner === c.id).length);
+    }
+    if (horn !== 1) fail(`${horn} coup(s) de corne au lieu d’un`);
+    if (nets !== TRAWL_NETS[0]) fail(`${nets} filet(s) lancé(s) au lieu de ${TRAWL_NETS[0]}`);
+    g.bullets = [];
+    c.hp = 4; c.buffs.invuln = 0;
+    g.killTank(c, p);
+    if (!c.boss!.rage) fail('pas de colère à mi-vie');
+    c.turret = Math.PI;
+    if (g.trawlCast(c) !== TRAWL_NETS[1]) fail('en colère, le coup de filet ne s’élargit pas');
+  }
+  // the sweep: it sets off for a spot past its foe
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 6.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.buffs.invuln = 99;
+    const c = g.addTank('trawler', 99, 15.5, 8.5, 0);
+    c.boss!.volleyT = 99; c.trawl!.sweepT = 0.01;
+    g.frozen = false;
+    g.step(new Map()); g.events = [];
+    const goal = c.ai!.goal;
+    if (goal === undefined || c.trawl!.run <= 0) fail('il ne part pas balayer');
+    else if ((goal % W) + 0.5 > p.x) fail('il ne vise pas un point au-delà de sa cible');
+  }
+  // its fights: AI duos beat it, it casts and sweeps, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, horns = 0, caught = 0;
+  for (let run = 0; run < 12 && cleared < 1; run++) {
+    const l = getMission(run % 2 ? 190 : 90);
+    l.enemies = l.enemies.filter((e) => e.kind === 'trawler');
+    const s2 = new Game(l.tiles, l.belts);
+    s2.night = !!l.night;
+    for (const [sx, sy] of l.spawns.slice(0, 2)) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) { const t = s2.addTank(en.kind, 99, en.x, en.y, 0); s2.setHp(t, 11); }
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netTanks(); s2.netBullets();
+      spent += performance.now() - t1; steps++;
+      for (const e of s2.events) { if (e[0] === 'horn') horns++; if (e[0] === 'net') caught++; }
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (cleared === 0) fail('l’IA ne vient jamais à bout du Chalutier');
+  if (!horns) fail('pas de coup de filet pendant les parties');
+  if (process.exitCode !== 1) console.log(`Chalutier OK (${cleared} partie(s) gagnée(s) par l’IA, ${horns} coup(s) de filet, ${caught} prise(s), ${per.toFixed(3)} ms/tick)`);
 }
