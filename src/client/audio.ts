@@ -551,6 +551,27 @@ export const sfx = {
     tone(t + 0.05, 0.35 + (1 - k) * 0.35, 260 - (1 - k) * 90, 180 - (1 - k) * 70, 0.05 + (1 - k) * 0.05, 'sawtooth');
     if (k <= 0.25) noise(t + 0.12, 0.3, 300, 0.8, 0.2, 'lowpass', 60); // the beams groan: it is about to fall
   },
+  /** « Les renforts » (iteration 78): a plank picked up, a wooden « clack » that climbs with the pile (k: 1 to 3). */
+  plank(k = 1) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.05, 2400, 3, 0.16, 'bandpass');
+    tone(t, 0.09, 420 + k * 120, 300 + k * 90, 0.14, 'triangle');
+  },
+  /** A turret rises: three hammer blows, then a bright little fanfare. */
+  raise() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    [0, 0.13, 0.26].forEach((d) => { noise(t + d, 0.06, 1800, 2.5, 0.22, 'bandpass'); tone(t + d, 0.08, 300, 160, 0.16, 'triangle'); });
+    [[0.42, 523], [0.54, 659], [0.66, 784]].forEach(([d, f]) => tone(t + d, 0.2, f, f, 0.08, 'square'));
+  },
+  /** The planks mend the fort: a saw, then a knock. */
+  mend() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 3; i++) noise(t + i * 0.11, 0.09, 3000 - i * 400, 4, 0.12, 'bandpass');
+    tone(t + 0.36, 0.12, 260, 140, 0.18, 'triangle');
+  },
   /** « Le siège »: the drums of a new wave, three beats and a call of the bugle (deeper for a boss's wave). */
   siegeDrums(boss = false) {
     if (!ctx) return;

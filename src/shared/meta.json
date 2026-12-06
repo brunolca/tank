@@ -1,7 +1,7 @@
 {
-  "iteration": 77,
+  "iteration": 78,
   "date": "2026-12-06",
-  "title": "Le Quilleur",
+  "title": "Les renforts",
   "journal": [
     {
       "iteration": 1,
@@ -938,6 +938,18 @@
         "Tes obus s’écrasent dessus (« Tonk ! ») : écarte-toi plutôt de sa ligne. Une mine la fend en deux, un obus de « Gros calibre » aussi.",
         "Nouvelle mission faite main, la 92ᵉ : « Le bowling », deux Quilleurs au bout de longues pistes. Ensuite, un Quilleur se glisse parfois dans les missions générées et dans les vagues du siège.",
         "Le Quilleur rejoint le bestiaire du manuel et les pinceaux de l’atelier."
+      ]
+    },
+    {
+      "iteration": 78,
+      "date": "2026-12-06",
+      "title": "Les renforts",
+      "notes": [
+        "Dans « Le siège », chaque ennemi abattu lâche une planche de bois sur la table (un boss en lâche trois). Roule dessus pour la ramasser, avant qu’elle ne pourrisse !",
+        "Trois planches, et l’équipe bâtit une tourelle en bois sur l’un des quatre chantiers autour du fort : une tour crénelée, avec un petit canon qui vise et tire tout seul sur les assaillants.",
+        "Une tourelle encaisse trois coups ennemis, tes obus ne lui font rien et les siens ne te touchent jamais. Tombée, son chantier attend de nouvelles planches.",
+        "Quand les quatre tourelles sont debout, les planches réparent le fort. Les tourelles et la pile de planches passent d’une vague à l’autre.",
+        "La barre du fort compte les planches de la pile, chaque chantier montre celles déjà posées, et les coéquipiers pilotés par l’ordinateur vont chercher les planches tout près d’eux."
       ]
     }
   ]

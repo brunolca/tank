@@ -11,7 +11,7 @@ import { SHEET_EXTRA, TallyCount, parSeconds, shotBudget } from '../shared/bilan
 import { MAX_RIVALS, RIVAL_LEVELS, RIVAL_NAMES, RIVAL_PREFIX, isRivalId, makeRival, randomWeapon, rivalMode } from '../shared/rivals';
 import { canBuy, canBuyAny, killXp, startGalons, TRAINING_SECONDS, XP_CLEAR, XP_PER_GALON, type Progress } from '../shared/skills';
 import { HUNT_CRATES, HUNT_ROUND, HUNT_TARGET, huntArena, huntLeader, newHunt } from '../shared/caisses';
-import { SIEGE_BREAK, SIEGE_REPAIR, fortMaxHp, isSiegeBossWave, siegeLevel } from '../shared/siege';
+import { SIEGE_BREAK, SIEGE_REPAIR, fortMaxHp, isSiegeBossWave, settleWorks, siegeLevel, turretSites } from '../shared/siege';
 import { CROWN_HOLD, CROWN_ROUND, CROWN_TARGET, crownArena, crownLeader, newCrown } from '../shared/couronne';
 import { PETARD_TARGET, newPetard, petardArena } from '../shared/petard';
 import { FLIP_ROUND, FLIP_TARGET, flipArena, flipFmt, flipLeader, newFlip } from '../shared/flipper';
@@ -110,6 +110,8 @@ export class Room extends DurableObject<Env> {
   private fortHp: number | undefined; // « Le siège » (iteration 76): the fort's hit points carried from one wave to the next
   private siegeHeld = 0; // « Le siège »: waves pushed back
   private siegeBoss = 0; // « Le siège »: bosses among them
+  private siegeUp: boolean[] = []; // « Les renforts » (iteration 78): the turrets standing around the fort, carried from one wave to the next
+  private siegePile = 0; // « Les renforts »: planks in the team's pile
   private reigns = new Map<string, number>(); // « La couronne » (iteration 50): seconds each entrant wore the crown, all rounds
   private bases?: [number, number][]; // « Drapeaux »: the bases of the round
   private roundWin = 0; // « Drapeaux »: the team that took the last round
@@ -446,6 +448,8 @@ export class Room extends DurableObject<Env> {
     this.flipped.clear();
     this.fortHp = undefined;
     this.siegeHeld = this.siegeBoss = 0;
+    this.siegeUp = [];
+    this.siegePile = 0;
     this.day = dayNumber();
     this.week = weekNumber(this.day);
     this.splits = [];
@@ -539,6 +543,7 @@ export class Room extends DurableObject<Env> {
       const max = fortMaxHp(participants.length + rivals.length);
       game.setHp(fort, Math.min(max, this.fortHp ?? max), max);
       game.siege = true;
+      game.siegeWorks(turretSites(game.tiles, [fx, fy], [...spawns, ...used]), this.siegeUp, this.siegePile); // « Les renforts » (iteration 78)
     }
     game.bonusOn = true;
     game.night = !!this.level.night;
@@ -637,6 +642,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 75) tanks = tanks.map((t) => (t.kind === 'trawler' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 76 draw the fort of « Le siège » as a brown tank (it never moves either)
     if (!att?.v || att.v < 76) tanks = tanks.map((t) => (t.kind === 'fort' ? { ...t, kind: 'brown' } : t));
+    // tabs older than iteration 78 draw the turrets of « Les renforts » as brown tanks (they never move either)
+    if (!att?.v || att.v < 78) tanks = tanks.map((t) => (t.kind === 'turret' ? { ...t, kind: 'brown' } : t));
     // tabs older than iteration 65 draw the Grand Moulin as a Colosse (its sails, appended to the windmills' angles, are ignored)
     if (!att?.v || att.v < 65) tanks = tanks.map((t) => (t.kind === 'windmill' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 60 draw the Grand Illusionniste as a Colosse (its mirages, copies of it, too)
@@ -896,10 +903,10 @@ export class Room extends DurableObject<Env> {
     }
     game.step(inputs);
 
-    const T = game.netTanks(), B = game.netBullets(), M = game.netMines(), P = game.netBonuses(), F = game.netFlags(), I = game.netFrost(), L = game.netLobs(), H = game.netHunt(), N = game.netSnow(), C = game.netCrown(), O = game.netBall(), Q = game.netPetard(), G = game.netPaint(game.tick % 30 === 0), R = game.netMills(), K = game.netBeacons(), Z = game.netFlip(), U = game.netClouds(), V = game.netSacks(), S = game.netRescues(), D = game.netDecoys(), E = game.events;
+    const T = game.netTanks(), B = game.netBullets(), M = game.netMines(), P = game.netBonuses(), F = game.netFlags(), I = game.netFrost(), L = game.netLobs(), H = game.netHunt(), N = game.netSnow(), C = game.netCrown(), O = game.netBall(), Q = game.netPetard(), G = game.netPaint(game.tick % 30 === 0), R = game.netMills(), K = game.netBeacons(), Wp = game.netPlanks(), Z = game.netFlip(), U = game.netClouds(), V = game.netSacks(), S = game.netRescues(), D = game.netDecoys(), E = game.events;
     game.events = [];
     for (const p of this.players.values()) {
-      if (p.ws) this.send(p.ws, { t: 'snap', k: game.tick, a: p.ack, T, B, M, E, P, F, I, L, H, N, C, O, D, Q, R, U, V, S, G, Z, K });
+      if (p.ws) this.send(p.ws, { t: 'snap', k: game.tick, a: p.ack, T, B, M, E, P, F, I, L, H, N, C, O, D, Q, R, U, V, S, G, Z, K, W: Wp });
     }
 
     this.phaseTimer -= DT;
@@ -1038,6 +1045,9 @@ export class Room extends DurableObject<Env> {
             this.siegeHeld++;
             if (isSiegeBossWave(this.mission)) this.siegeBoss++;
             this.fortHp = Math.min(fort.maxHp, fort.hp + SIEGE_REPAIR);
+            const works = settleWorks(game.turretsUp(), game.plankStock, game.planks.length); // « Les renforts » (iteration 78)
+            this.siegeUp = works.up;
+            this.siegePile = works.pile;
           }
           this.setPhase('cleared', this.clearedTraining());
           game.cheer(0); // the AI teammates celebrate (iteration 30)

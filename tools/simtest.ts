@@ -1,4 +1,4 @@
-import { SIEGE_FORT_HP, SIEGE_MAX_FOES, SIEGE_REPAIR, SIEGE_RESPAWN, SIEGE_TABLES, fortMaxHp, isSiegeBossWave, isSiegeNight, siegeLevel, siegeWave } from '../src/shared/siege';
+import { FORT_MEND, PLANK_BOSS, PLANKS_PER_TURRET, SIEGE_FORT_HP, SIEGE_MAX_FOES, SIEGE_REPAIR, SIEGE_RESPAWN, SIEGE_TABLES, fortMaxHp, isSiegeBossWave, isSiegeNight, settleWorks, siegeLevel, siegeWave, turretSites } from '../src/shared/siege';
 import { RESCUE_COOL, RESCUE_TIME } from '../src/shared/releve';
 import type { GameEvent, Input } from '../src/shared/protocol';
 import { TallyCount, cleanTally, parSeconds, shotBudget, starCount } from '../src/shared/bilan';
@@ -6035,9 +6035,10 @@ console.log('total', Date.now() - t0, 'ms');
     if (f.alive) fail('le fort ne tombe pas');
   }
   // AI fights: two AI heroes defend the fort against a few waves, cheaply
-  let held = 0, fell = 0, spent = 0, steps = 0, hurt = 0;
+  let held = 0, fell = 0, spent = 0, steps = 0, hurt = 0, picked = 0, raised = 0;
   for (let run = 0; run < 3; run++) {
     let hp = fortMaxHp(2);
+    let works = { up: [] as boolean[], pile: 0 };
     for (let wave = 1 + run * 3; wave <= 3 + run * 3; wave++) {
       const l = siegeLevel(wave);
       const g = new Game(l.tiles, l.belts);
@@ -6046,16 +6047,18 @@ console.log('total', Date.now() - t0, 'ms');
       g.setHp(f, hp, fortMaxHp(2));
       for (const [sx, sy] of l.spawns.slice(0, 2)) { const pl = g.addTank('player', 0, sx, sy, 0x3d7bff); g.enableAI(pl, { skill: 2, turretSpeed: 5 }); }
       for (const en of l.enemies) g.addTank(en.kind, 99, en.x, en.y, 0);
+      g.siegeWorks(turretSites(g.tiles, l.fort, l.spawns), works.up, works.pile); // « Les renforts » (iteration 78)
       g.frozen = false;
       for (let i = 0; i < 30 * 150 && g.aliveCount(99) > 0 && f.alive; i++) {
         const t1 = performance.now();
         g.step(new Map());
         g.netTanks(); g.netBullets();
         spent += performance.now() - t1; steps++;
-        for (const e of g.events) if (e[0] === 'hurt' && e[3] === f.id) hurt++;
+        for (const e of g.events) if (e[0] === 'hurt' && e[3] === f.id) hurt++; else if (e[0] === 'plank' && e[5] === 0) picked++; else if (e[0] === 'plank' && e[5] === 1) raised++;
         g.events = [];
       }
       if (!f.alive) { fell++; break; }
+      works = settleWorks(g.turretsUp(), g.plankStock, g.planks.length);
       if (g.aliveCount(99) === 0) held++;
       hp = Math.min(f.maxHp, f.hp + SIEGE_REPAIR);
     }
@@ -6064,7 +6067,119 @@ console.log('total', Date.now() - t0, 'ms');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!held) fail('l’IA ne repousse jamais une vague');
   if (!hurt) fail('les ennemis ne s’en prennent jamais au fort');
-  if (process.exitCode !== 1) console.log(`Siège OK (${held} vague(s) repoussée(s) par l’IA, ${fell} fort(s) tombé(s), ${hurt} coup(s) sur le fort, ${per.toFixed(3)} ms/tick)`);
+  if (!picked) fail('les coéquipiers IA ne ramassent jamais de planche');
+  if (process.exitCode !== 1) console.log(`Siège OK (${held} vague(s) repoussée(s) par l’IA, ${fell} fort(s) tombé(s), ${hurt} coup(s) sur le fort, ${per.toFixed(3)} ms/tick, ${picked} planche(s) ramassée(s), ${raised} tourelle(s) bâtie(s))`);
+}
+
+// « Les renforts » (iteration 78): in « Le siège », a fallen enemy drops a plank (a boss PLANK_BOSS); a defender picks it
+// up; PLANKS_PER_TURRET planks raise a turret on the nearest free building site around the fort; a turret aims and fires on
+// its own at the enemies, its friends' shells thud into it, its shells never hurt a defender, three enemy hits bring it down
+// (its site waits for new planks); all four up, a pile mends the fort; planks rot; the end of a wave settles the works
+{
+  const fail = (m: string) => { console.error('RENFORTS :', m); process.exitCode = 1; };
+  for (let wave = 1; wave <= 15; wave++) {
+    const l = siegeLevel(wave);
+    const sites = turretSites(l.tiles, l.fort, l.spawns);
+    if (sites.length !== 4) fail(`vague ${wave} : ${sites.length} chantiers`);
+    for (const [x, y] of sites) {
+      if (l.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.Empty) fail(`vague ${wave} : un chantier sur un mur`);
+      if (Math.hypot(x - l.fort[0], y - l.fort[1]) < 1.6 || Math.hypot(x - l.fort[0], y - l.fort[1]) > 5) fail(`vague ${wave} : un chantier mal placé (${x}, ${y})`);
+      for (const [sx, sy] of l.spawns) if (Math.hypot(sx - x, sy - y) < 0.9) fail(`vague ${wave} : un chantier sur la place d’un joueur`);
+    }
+  }
+  const l = siegeLevel(1);
+  const g = new Game(l.tiles, l.belts);
+  g.siege = true;
+  const f = g.addTank('fort', 0, l.fort[0], l.fort[1], 0);
+  g.setHp(f, 10, 20);
+  const p = g.addTank('player', 0, l.spawns[0][0], l.spawns[0][1], 0x3d7bff, 'p1', 'P');
+  g.siegeWorks(turretSites(g.tiles, l.fort, l.spawns), [true], 0);
+  const sites = g.siteIds.map((id) => g.tankById(id)!);
+  if (sites.length !== 4 || !sites[0].alive || sites.slice(1).some((t) => t.alive)) fail('les chantiers ne partent pas comme demandé');
+  if (sites.some((t) => t.kind !== 'turret' || t.team !== f.team || t.spec.speed !== 0 || !t.ai)) fail('une tourelle mal faite');
+  g.frozen = false;
+  // an enemy falls: a plank where it stood
+  const e = g.addTank('ash', 99, 3.5, 3.5, 0);
+  e.ai = undefined;
+  g.killTank(e, p);
+  if (g.planks.length !== 1 || Math.hypot(g.planks[0].x - 3.5, g.planks[0].y - 3.5) > 0.01) fail('pas de planche là où l’ennemi tombe');
+  // a boss drops a stack
+  const b = g.addTank('boss', 99, 16.5, 3.5, 0);
+  b.ai = undefined; b.hp = 1;
+  g.killTank(b, p);
+  if (g.planks.length !== 1 + PLANK_BOSS) fail(`un boss lâche ${g.planks.length - 1} planche(s)`);
+  // a defender rolls over the first: the pile grows
+  const turret1 = sites[0];
+  p.x = 3.5; p.y = 3.5;
+  g.step(new Map()); g.events = [];
+  if (g.plankStock !== 1 || g.planks.length !== PLANK_BOSS) fail(`la planche n’est pas ramassée (${g.plankStock})`);
+  // the boss's stack: the pile is full, a turret rises on a free site
+  let rose: number | undefined;
+  for (const k of g.planks.slice(0, 2)) { p.x = k.x; p.y = k.y; g.step(new Map()); for (const ev of g.events) if (ev[0] === 'plank' && ev[5] === 1) rose = ev[3]; g.events = []; }
+  if (rose === undefined || !g.tankById(rose)?.alive || rose === turret1.id) fail('la pile pleine ne bâtit pas de tourelle');
+  if (g.plankStock !== 0) fail(`la pile ne se vide pas (${g.plankStock})`);
+  // planks rot away
+  g.planks.push({ id: 999, x: 20.5, y: 15.5, t: 0.02 });
+  g.step(new Map()); g.events = [];
+  if (g.planks.some((k) => k.id === 999)) fail('une planche ne pourrit pas');
+  // the turret: friends' shells thud into it, enemy hits bring it down in two
+  const t = g.tankById(rose!)!;
+  t.buffs.invuln = 0;
+  g.killTank(t, p);
+  if (t.hp !== t.maxHp || t.maxHp !== 3) fail('un défenseur abîme la tourelle');
+  const foe = g.addTank('ash', 99, 1.5, 1.5, 0);
+  foe.ai = undefined;
+  g.killTank(t, foe);
+  if (t.hp !== 2) fail('un ennemi n’abîme pas la tourelle');
+  g.killTank(t, foe);
+  if (t.hp !== 2) fail('une rafale compte plusieurs fois sur la tourelle');
+  t.buffs.invuln = 0;
+  g.killTank(t, foe);
+  t.buffs.invuln = 0;
+  g.killTank(t, foe);
+  if (t.alive) fail('la tourelle ne tombe pas au troisième coup');
+  if (t.fixable) fail('le Mécano pourrait relever une tourelle');
+  // a turret's shell never hurts a defender
+  {
+    const t0 = turret1;
+    p.x = t0.x + 1.6; p.y = t0.y; p.buffs.shield = false; p.buffs.invuln = 0;
+    t0.turret = 0; t0.fireCd = 0;
+    g.tryFire(t0);
+    for (let i = 0; i < 30 && g.bullets.length; i++) { g.step(new Map()); g.events = []; }
+    if (!p.alive) fail('l’obus d’une tourelle détruit un défenseur');
+  }
+  // a turret fights on its own: an enemy in the open in front of it goes down
+  {
+    const l2 = siegeLevel(1);
+    const g2 = new Game(l2.tiles, l2.belts);
+    g2.siege = true;
+    const f2 = g2.addTank('fort', 0, l2.fort[0], l2.fort[1], 0);
+    g2.setHp(f2, 20);
+    g2.siegeWorks(turretSites(g2.tiles, l2.fort, l2.spawns), [true, true, true, true], 0);
+    const en = g2.addTank('brown', 99, 1.5, 0.5, 0);
+    en.spec = { ...en.spec, maxBullets: 0 };
+    g2.frozen = false;
+    for (let i = 0; i < 30 * 30 && en.alive; i++) { g2.step(new Map()); g2.events = []; }
+    if (en.alive) fail('les tourelles ne tirent jamais sur un ennemi');
+  }
+  // all four standing: a full pile mends the fort
+  {
+    const g3 = new Game(l.tiles, l.belts);
+    g3.siege = true;
+    const f3 = g3.addTank('fort', 0, l.fort[0], l.fort[1], 0);
+    g3.setHp(f3, 10, 20);
+    const p3 = g3.addTank('player', 0, l.spawns[0][0], l.spawns[0][1], 0x3d7bff, 'p1', 'P');
+    g3.siegeWorks(turretSites(g3.tiles, l.fort, l.spawns), [true, true, true, true], PLANKS_PER_TURRET - 1);
+    g3.frozen = false;
+    g3.planks.push({ id: 1, x: p3.x, y: p3.y, t: 5 });
+    g3.step(new Map());
+    if (f3.hp !== 10 + FORT_MEND || g3.plankStock !== 0) fail(`la pile ne répare pas le fort (${f3.hp}, ${g3.plankStock})`);
+  }
+  // the end of a wave: the planks left lying join the pile, a full pile raises the next turret
+  const st = settleWorks([true, false, false, false], 2, 4);
+  if (st.up.join() !== 'true,true,true,false' || st.pile !== 0) fail(`le bilan de vague est faux (${st.up.join()} ${st.pile})`);
+  if (settleWorks([true, true, true, true], 2, 9).pile !== PLANKS_PER_TURRET - 1) fail('la pile déborde');
+  if (process.exitCode !== 1) console.log('Renforts OK');
 }
 
 // « Le Quilleur » (iteration 77): every BOWL_EVERY seconds its gun rolls a bowling ball instead of a shell: slow, it

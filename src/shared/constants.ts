@@ -119,7 +119,8 @@ export type TankKind =
   | 'trawler'
   | 'train'
   | 'wagon'
-  | 'fort';
+  | 'fort'
+  | 'turret';
 
 export interface TankSpec {
   speed: number;
@@ -222,6 +223,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   wagon: { speed: 0, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.7, turretSpeed: 1.7, mines: 0, skill: 1, reaction: 0.6, aimError: 0.09, size: WAGON_R, label: 'Wagon' },
   // iteration 76: « Le siège », the wooden fort the players defend; it never drives nor fires, the room sets its hit points
   fort: { speed: 0, maxBullets: 0, bounces: 0, rocket: false, fireCd: 99, turretSpeed: 0, mines: 0, skill: 0, reaction: 1, aimError: 0, hp: 12, size: FORT_R, label: 'Le fort' },
+  // iteration 78: « Les renforts », a wooden turret the defenders of « Le siège » raise with the planks of the fallen
+  // enemies; it never drives, aims on its own (its friends' shells thud into it); three enemy hits bring it down
+  turret: { speed: 0, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.1, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.35, aimError: 0.05, hp: 3, size: 0.46, label: 'Tourelle' },
 };
 
 /** The steel tank once its armour is blown off: lighter, faster, angrier. */
@@ -275,6 +279,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   train: 0x2f7a4d,
   wagon: 0xd9a63a,
   fort: 0xc99a5b,
+  turret: 0x9a6a3c,
 };
 
 /** Hull radius of a tank kind (the boss is much bigger than everyone else). */

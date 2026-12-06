@@ -325,6 +325,25 @@ try {
   if (co.phase === 'playing' && !co.rallies) fail('la touche T n’a pas appelé le coéquipier (« Suis-moi ! »)');
   await mate.context().close();
 
+  // « Le siège » with « Les renforts » (iteration 78): alone with an AI teammate, the fort, its four building sites, the pile of planks
+  const fort = await page('siège', server.url + '/');
+  await sleep(1500);
+  await fort.click('#btn-create');
+  await fort.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await fort.click('#mode-select button[data-mode="siege"]');
+  await fort.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  await fort.click('#btn-rival');
+  await sleep(800);
+  await fort.click('#btn-start');
+  await sleep(6000); // the drums, then the first wave
+  const sg = await state(fort);
+  if (!sg.online || sg.myTankId < 0) fail(`siège : pas en partie (écran ${sg.screen}, phase ${sg.phase})`);
+  if (!sg.siege?.fort || sg.siege.sites !== 4) fail(`siège : pas de fort ou pas quatre chantiers (${JSON.stringify(sg.siege)})`);
+  if (sg.phase === 'playing' && (sg.siege?.pile ?? -1) < 0) fail('siège : la pile de planches n’arrive pas avec les instantanés');
+  if (sg.phase === 'playing' && !/planches/.test(sg.siege?.bar ?? '')) fail(`siège : la barre du fort ne compte pas les planches (${sg.siege?.bar})`);
+  await fort.context().close();
+
   // « La ronde des boss » (iteration 28): from the home card, the first boss of the week, its health bar and the clock
   const rush = await page('ronde', server.url + '/');
   await sleep(1500);
@@ -359,5 +378,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, ballon, coop avec un coéquipier, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
 process.exit(0);

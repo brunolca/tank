@@ -192,6 +192,8 @@ interface TankView {
   info: TankInfo;
   /** « Le siège » (iteration 76): the fort's four tower roofs (they fall off as it takes hits), its flag, the last hit points shown. */
   fort?: { roofs: THREE.Object3D[]; flag: THREE.Object3D; shown: number };
+  /** « Les renforts » (iteration 78): a turret's building site, shown while it is not standing (its planks in userData.planks). */
+  site?: THREE.Group;
   /** « Les sables mouvants » (iteration 59): seconds sunk into the quicksand, as the server counts them. */
   sink?: number;
   root: THREE.Group;
@@ -846,6 +848,27 @@ const fortDark = new THREE.MeshStandardMaterial({ color: 0x8c6239, roughness: 0.
 const fortStone = new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 0.95 });
 const fortRoof = new THREE.MeshStandardMaterial({ color: 0xd2483c, roughness: 0.6 });
 const fortFlag = new THREE.MeshStandardMaterial({ color: 0xffb43d, roughness: 0.6, side: THREE.DoubleSide });
+// « Les renforts » (iteration 78): a wooden turret on its stone footing (tank-local units, scaled up to its radius), its
+// building site (a chalk ring and the planks still missing), and the planks the fallen enemies leave on the table
+const turretGeo = {
+  foot: new RoundedBoxGeometry(0.66, 0.06, 0.66, 2, 0.025),
+  tower: new THREE.CylinderGeometry(0.25, 0.29, 0.3, 8),
+  band: new THREE.CylinderGeometry(0.265, 0.27, 0.07, 8),
+  merlon: new THREE.BoxGeometry(0.07, 0.06, 0.07),
+  drum: new THREE.CylinderGeometry(0.15, 0.16, 0.09, 10),
+};
+const plankGeo = new RoundedBoxGeometry(0.46, 0.05, 0.13, 1, 0.015);
+const siteGeo = {
+  ring: new THREE.RingGeometry(0.5, 0.56, 40),
+  stake: new THREE.CylinderGeometry(0.018, 0.018, 0.34, 6),
+  pennant: new THREE.BoxGeometry(0.12, 0.07, 0.006).translate(0.06, 0, 0),
+};
+const turretWood = new THREE.MeshStandardMaterial({ color: 0xa8743f, roughness: 0.8 });
+const turretPennant = new THREE.MeshStandardMaterial({ color: 0xffb43d, roughness: 0.6, side: THREE.DoubleSide });
+const plankMat = new THREE.MeshStandardMaterial({ color: 0xdcae6e, roughness: 0.8 });
+const plankGhostMat = new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: 0.22, depthWrite: false });
+const siteRingMat = new THREE.MeshBasicMaterial({ color: 0xffb43d, transparent: true, opacity: 0.55, depthWrite: false });
+const plankHaloMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.35, depthWrite: false });
 const millWall = new THREE.MeshStandardMaterial({ color: 0xe6dac0, roughness: 0.92 });
 const millRoof = new THREE.MeshStandardMaterial({ color: 0xb8473a, roughness: 0.7 });
 const millWood = new THREE.MeshStandardMaterial({ color: 0x7a5232, roughness: 0.8 });
@@ -2384,6 +2407,56 @@ function buildTank(info: TankInfo): TankView {
     view.bigKick = 0;
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
+  if (info.kind === 'turret') {
+    // « Les renforts » (iteration 78): no tracks, a wooden tower on its stone footing, a red band and battlements, with a
+    // little cannon on a drum that turns on top
+    for (const o of hull.children) o.visible = false;
+    const foot = new THREE.Mesh(turretGeo.foot, fortStone);
+    foot.position.y = 0.03;
+    const tower = new THREE.Mesh(turretGeo.tower, turretWood);
+    tower.position.y = 0.2;
+    const band = new THREE.Mesh(turretGeo.band, fortRoof);
+    band.position.y = 0.29;
+    const pole = new THREE.Mesh(siteGeo.stake, fortDark);
+    pole.position.set(-0.2, 0.5, -0.2);
+    const flag = new THREE.Mesh(siteGeo.pennant, turretPennant);
+    flag.position.set(-0.2, 0.62, -0.2);
+    hull.add(foot, tower, band, pole, flag);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+      const m = new THREE.Mesh(turretGeo.merlon, fortWood);
+      m.position.set(Math.cos(a) * 0.24, 0.37, Math.sin(a) * 0.24);
+      m.rotation.y = -a;
+      hull.add(m);
+    }
+    dome.geometry = turretGeo.drum;
+    dome.material = fortDark;
+    cap.visible = false;
+    const site = new THREE.Group();
+    const ring = new THREE.Mesh(siteGeo.ring, siteRingMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.03;
+    ring.renderOrder = 1;
+    site.add(ring);
+    const planks: THREE.Mesh[] = [];
+    for (let i = 0; i < 3; i++) {
+      const pl = new THREE.Mesh(plankGeo, plankGhostMat);
+      pl.position.set(0, 0.035 + i * 0.055, 0);
+      pl.rotation.y = i * 0.9 + 0.3;
+      site.add(pl);
+      planks.push(pl);
+    }
+    const stake = new THREE.Mesh(siteGeo.stake, fortDark);
+    stake.position.set(0.42, 0.17, -0.2);
+    const pennant = new THREE.Mesh(siteGeo.pennant, fortRoof);
+    pennant.position.set(0.42, 0.3, -0.2);
+    site.add(stake, pennant);
+    site.userData.planks = planks;
+    site.userData.pennant = pennant;
+    site.visible = false;
+    view.site = site;
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
   if (info.kind === 'fort') {
     // « Le siège » (iteration 76): no tank at all, a wooden fort on its rock: a palisade with battlements, four towers
     // with red pointed roofs, a keep in the middle and its orange pennant
@@ -3116,7 +3189,7 @@ export class Renderer {
     for (const r of this.rescueProps.values()) this.scene.remove(r.g);
     this.rescueProps.clear();
     this.rescueK.clear();
-    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.net) this.scene.remove(t.net); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); if (t.trawl) this.scene.remove(t.trawl.group); }
+    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.net) this.scene.remove(t.net); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); if (t.trawl) this.scene.remove(t.trawl.group); if (t.site) this.scene.remove(t.site); }
     this.tanks.clear();
     this.decoyViews.clear();
     for (const b of this.bullets.values()) this.scene.remove(b);
@@ -3194,6 +3267,7 @@ export class Renderer {
       if (v.lantern) this.scene.add(v.lantern.beam);
       if (v.bigSails) this.scene.add(v.bigSails);
       if (v.trawl) this.scene.add(v.trawl.group);
+      if (v.site) this.scene.add(v.site);
     }
   }
 
@@ -5473,6 +5547,7 @@ export class Renderer {
       v.root.visible = visible;
       this.tankIce(v, t, dt);
       if (v.lantern) this.tankWatcher(v, t, dt);
+      if (v.site) this.turretSite(v, t);
       if (!t.alive) {
         if (v.bigSails) v.bigSails.visible = false;
         if (v.trawl) v.trawl.group.visible = false;
@@ -5589,6 +5664,70 @@ export class Renderer {
     this.headlights(list);
     this.watchLights(list);
     this.syncCrackers(list);
+  }
+
+  // -------------------------------------------------------------- « Les renforts » (iteration 78)
+
+  /** Planks in the team's pile (shown on every building site) and planks a turret takes. */
+  private plankPile = 0;
+  private plankViews = new Map<number, { g: THREE.Group; seed: number }>();
+
+  /** A turret's building site shows while the turret is not standing: a chalk ring, the pile so far, a little pennant. */
+  private turretSite(v: TankView, t: RTank) {
+    const site = v.site!;
+    site.visible = !t.alive;
+    if (t.alive) return;
+    site.position.set(t.x, 0, t.y);
+    const planks = site.userData.planks as THREE.Mesh[];
+    planks.forEach((p, i) => { p.material = i < this.plankPile ? plankMat : plankGhostMat; p.castShadow = i < this.plankPile; });
+    (site.userData.pennant as THREE.Object3D).rotation.y = Math.sin(this.time * 3 + t.id) * 0.4;
+    site.children[0].scale.setScalar(1 + Math.sin(this.time * 2.4) * 0.04);
+  }
+
+  /** The planks lying on the table, flat [id, x, y, tenths left…], and the team's pile (from the snapshots). */
+  syncPlanks(flat: number[] | undefined, pile: number, need: number, blinkTenths: number) {
+    this.plankPile = pile;
+    void need;
+    const seen = new Set<number>();
+    if (flat) for (let i = 0; i + 3 < flat.length; i += 4) {
+      const id = flat[i], x = flat[i + 1], y = flat[i + 2], left = flat[i + 3];
+      seen.add(id);
+      let p = this.plankViews.get(id);
+      if (!p) {
+        const g = new THREE.Group();
+        const halo = new THREE.Mesh(siteGeo.ring, plankHaloMat);
+        halo.rotation.x = -Math.PI / 2;
+        halo.scale.setScalar(0.62);
+        halo.position.y = 0.025;
+        halo.renderOrder = 1;
+        const a = new THREE.Mesh(plankGeo, plankMat);
+        a.position.y = 0.05;
+        a.castShadow = true;
+        const b = new THREE.Mesh(plankGeo, plankMat);
+        b.position.set(0.02, 0.1, 0.03);
+        b.rotation.y = 0.5;
+        b.castShadow = true;
+        g.add(halo, a, b);
+        g.rotation.y = id * 1.7;
+        this.scene.add(g);
+        p = { g, seed: id * 0.37 };
+        this.plankViews.set(id, p);
+        for (let k = 0; k < 8; k++) this.smoke.emit({ x, y: 0.2, z: y, vx: (Math.random() - 0.5) * 1.2, vy: 0.5 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 1.2, life: 0.5, s0: 0.05, s1: 0.02, c0: 0xdcae6e, c1: 0x8c6239, drag: 1.5 });
+      }
+      p.g.position.set(x, 0, y);
+      p.g.children[1].position.y = 0.05 + Math.max(0, Math.sin(this.time * 4 + p.seed)) * 0.03;
+      p.g.visible = left > blinkTenths || Math.floor(this.time * 6) % 2 === 0;
+    }
+    for (const [id, p] of this.plankViews) if (!seen.has(id)) { this.scene.remove(p.g); this.plankViews.delete(id); }
+  }
+
+  /** A turret rises from its site: a puff of sawdust, wood chips flying, a ring of light. */
+  raiseBurst(x: number, y: number) {
+    for (let k = 0; k < 22; k++) {
+      const a = Math.random() * Math.PI * 2, s = 0.6 + Math.random() * 1.8;
+      this.smoke.emit({ x, y: 0.2, z: y, vx: Math.cos(a) * s, vy: 0.8 + Math.random() * 1.6, vz: Math.sin(a) * s, life: 0.7, s0: 0.06, s1: 0.02, c0: 0xdcae6e, c1: 0x8c6239, drag: 1.4 });
+    }
+    this.bonusBurst(x, y, 0xffd27a);
   }
 
   // -------------------------------------------------------------- « Le siège » (iteration 76)

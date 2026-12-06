@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 92, seconds: 30, bowls: [2.5, 8.5, 14.5, 20.5, 26], newcomers: [[1.2, ['bowler']]], caption: 'Itération 77 : le Quilleur', sub: 'De temps en temps, son canon fait rouler une grosse boule de bois' },
-  { mission: 92, seconds: 14, bowls: [1.5, 6.5, 11], caption: 'Strike !', sub: 'La boule rebondit sur les murs et renverse tous ceux qu’elle croise' },
-  { mission: 105, seconds: 12, bowls: [1.5, 6.5], caption: 'Dans les missions générées', sub: 'À partir de la 93ᵉ, un Quilleur se glisse parmi les ennemis' },
-  { atelier: 7, atelierMission: 92, seconds: 7, caption: 'Le bowling, 92ᵉ mission', sub: 'Deux Quilleurs au bout des pistes, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['bestiaire'], 'bowler'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Quilleur, tank corail à la quille rayée' },
+  { siege: [6, undefined, undefined, 2, 0, 2], bilan: true, seconds: 30, hud: true, arms: ['canon', 'ricochet'], caption: 'Itération 78 : les renforts', sub: 'Chaque ennemi abattu lâche une planche : trois planches, une tourelle !' },
+  { siege: [9, 22, undefined, 2, 3, 1], seconds: 16, hud: true, arms: ['canon', 'fusee'], fortShots: [9], caption: 'Les tourelles tirent toutes seules', sub: 'Quatre chantiers autour du fort, et trois coups pour abattre une tourelle' },
+  { siege: [10, 14, 5, 3, 4, 2], bilan: true, seconds: 15, hud: true, arms: ['canon', 'ricochet', 'sapeur'], caption: 'Un boss lâche trois planches', sub: 'Et quand les quatre tourelles sont debout, les planches réparent le fort' },
+  { manual: [6, ['modes']], seconds: 6, caption: 'Au manuel', sub: 'Le siège présente ses renforts' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -76,7 +75,7 @@ try {
       else if (shot.daily) d.daily(shot.daily[0], shot.daily[1]);
       else if (shot.rushResults) d.rushResults(shot.rushResults * 1000); // « La ronde des boss » (iteration 28): the results
       else if (shot.rush) d.rush(shot.rush, shot.arms, shot.rushWeek === undefined ? undefined : 2940 + shot.rushWeek); // a stage (2940 % 6 = 0: rushWeek picks the duo)
-      else if (shot.siege) d.siege(shot.siege[0], shot.arms, shot.siege[1], true, shot.siege[2], shot.siege[3]); // « Le siège » (iteration 76): a wave, then the next ones
+      else if (shot.siege) d.siege(shot.siege[0], shot.arms, shot.siege[1], true, shot.siege[2], shot.siege[3], shot.siege[4], shot.siege[5]); // « Le siège » (iteration 76): a wave, then the next ones (« Les renforts », iteration 78: turrets standing, planks in the pile)
       else if (shot.taupe) { if (!shot.keep) d.taupe(shot.taupe, 8, shot.arms); } // keep: the stage goes on behind
       else d.play(shot.mission, true, !!shot.rich, shot.bossHp, shot.night, shot.arms, shot.storm, shot.ranks);
       d.hud?.(!!shot.hud); // « Le réticule » (iteration 44): the coop HUD and the reticle of the first hero over the demo

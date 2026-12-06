@@ -1,4 +1,4 @@
-import { FORT_GRACE, SIEGE_RESPAWN } from './siege';
+import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH, PLANKS_PER_TURRET, SIEGE_RESPAWN, type Plank } from './siege';
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
@@ -541,6 +541,12 @@ export class Game {
   rescue = false;
   /** « Le siège » (iteration 76): destroyed players come back beside the fort; the fort shrugs off its own side's fire. */
   siege = false;
+  /** « Les renforts » (iteration 78): the planks lying on the table, the team's pile, the turrets' tank ids (one per building site). */
+  planks: Plank[] = [];
+  plankStock = 0;
+  siteIds: number[] = [];
+  private plankId = 1;
+  private plankGoals = new Map<number, number>(); // AI defender tank id -> the cell of the plank it drives to
   /** A wreck is back on its tracks (the tank, the teammate who did most of it). */
   onRescue?: ReviveCb;
 
@@ -604,7 +610,7 @@ export class Game {
       this.ice = true;
       if (!this.belts.length) this.belts = new Array(W * H).fill(0);
     }
-    if (kind !== 'player' && kind !== 'fort') this.enableAI(t); // « Le siège » (iteration 76): the fort has no brain
+    if (kind !== 'player' && kind !== 'fort') this.enableAI(t); // « Le siège » (iteration 76): the fort has no brain (its turrets, iteration 78, aim on their own)
     this.tanks.push(t);
     return t;
   }
@@ -782,6 +788,137 @@ export class Game {
     if (this.paint) this.stepPaint(DT);
     if (this.flip) this.stepFlip(DT);
     if (this.siege) this.ctfRespawn(DT, SIEGE_RESPAWN); // « Le siège » (iteration 76): back beside the fort
+    if (this.siege && this.siteIds.length) this.stepPlanks(DT); // « Les renforts » (iteration 78)
+  }
+
+  // -------------------------------------------------------------- « Les renforts » (iteration 78)
+
+  /**
+   * The building sites around the fort: one turret per site, standing (up) or not yet raised (a dead tank, drawn as a
+   * building site), and the team's pile of planks. Call once the fort is on the table.
+   */
+  siegeWorks(sites: [number, number][], up: boolean[], stock = 0) {
+    const fort = this.tanks.find((t) => t.kind === 'fort');
+    if (!fort) return;
+    this.siteIds = sites.map(([x, y], i) => {
+      const t = this.addTank('turret', fort.team, x, y, 0);
+      t.body = t.turret = Math.atan2(y - fort.y, x - fort.x);
+      if (t.ai) t.ai.aim = t.ai.wanderAim = t.turret;
+      if (!up[i]) t.alive = false;
+      t.fireCd = 1 + i * 0.3;
+      return t.id;
+    });
+    this.plankStock = Math.max(0, Math.min(PLANKS_PER_TURRET - 1, Math.floor(stock)));
+  }
+
+  /** Which turrets stand (in site order). */
+  turretsUp(): boolean[] {
+    return this.siteIds.map((id) => !!this.tankById(id)?.alive);
+  }
+
+  /** An enemy falls: a plank drops where it stood (a boss drops a stack, scattered round it). */
+  private dropPlanks(t: Tank) {
+    if (!this.siteIds.length || t.kind === 'turret' || t.kind === 'fort' || t.kind === 'wagon') return;
+    const fort = this.tanks.find((o) => o.kind === 'fort');
+    if (!fort || t.team === fort.team || under(t)) return;
+    const n = t.boss ? PLANK_BOSS : 1;
+    for (let i = 0; i < n; i++) {
+      let x = t.x, y = t.y;
+      if (n > 1) {
+        const a = (i / n) * Math.PI * 2 + t.id;
+        const px = t.x + Math.cos(a) * 0.9, py = t.y + Math.sin(a) * 0.9;
+        const cx = Math.floor(px), cy = Math.floor(py);
+        if (cx >= 0 && cy >= 0 && cx < W && cy < H && this.tiles[cy * W + cx] === Tile.Empty) { x = px; y = py; }
+      }
+      const p: Plank = { id: this.plankId++, x: r2(x), y: r2(y), t: PLANK_LIFE };
+      this.planks.push(p);
+      this.events.push(['plank', p.x, p.y, t.id, this.plankStock, 3]);
+    }
+  }
+
+  /** The planks rot away, the defenders pick them up, and a full pile raises a turret (or mends the fort). */
+  private stepPlanks(dt: number) {
+    const fort = this.tanks.find((o) => o.kind === 'fort');
+    if (!fort) return;
+    for (const p of this.planks) {
+      p.t -= dt;
+      if (p.t <= 0) { this.events.push(['plank', p.x, p.y, 0, this.plankStock, 4]); continue; }
+      for (const t of this.tanks) {
+        if (!t.alive || t.kind !== 'player' || t.team !== fort.team || under(t)) continue;
+        if ((t.x - p.x) ** 2 + (t.y - p.y) ** 2 > PLANK_REACH * PLANK_REACH) continue;
+        p.t = 0;
+        this.plankStock++;
+        this.events.push(['plank', p.x, p.y, t.id, this.plankStock, 0]);
+        if (this.plankStock >= PLANKS_PER_TURRET) this.raiseTurret(fort, t);
+        break;
+      }
+    }
+    this.planks = this.planks.filter((p) => p.t > 0);
+    this.plankBrains(fort);
+  }
+
+  /** A full pile: a turret rises on the free site nearest to the carrier, or (all four standing) the fort is mended. */
+  private raiseTurret(fort: Tank, by: Tank) {
+    let site: Tank | undefined, bd = Infinity;
+    for (const id of this.siteIds) {
+      const s = this.tankById(id);
+      if (!s || s.alive) continue;
+      // a site with a tank parked on it waits for the next pile
+      if (this.tanks.some((o) => o.alive && o !== s && Math.hypot(o.x - s.x, o.y - s.y) < o.r + s.r)) continue;
+      const d = Math.hypot(s.x - by.x, s.y - by.y);
+      if (d < bd) { bd = d; site = s; }
+    }
+    if (site) {
+      this.plankStock -= PLANKS_PER_TURRET;
+      site.alive = true;
+      site.hp = site.maxHp;
+      site.buffs.invuln = 0.6;
+      site.fireCd = 0.8;
+      site.chill = site.netted = site.cracker = undefined;
+      this.events.push(['plank', r2(site.x), r2(site.y), site.id, this.plankStock, 1]);
+      return;
+    }
+    if (fort.hp < fort.maxHp && fort.alive) {
+      this.plankStock -= PLANKS_PER_TURRET;
+      fort.hp = Math.min(fort.maxHp, fort.hp + FORT_MEND);
+      this.events.push(['plank', r2(fort.x), r2(fort.y), fort.id, this.plankStock, 2]);
+      return;
+    }
+    this.plankStock = PLANKS_PER_TURRET - 1; // nothing to do with it yet: the pile waits, full but one
+  }
+
+  /** AI defenders drive over the planks lying near them (one plank each), fighting on the way. */
+  private plankBrains(fort: Tank) {
+    const taken = new Set<number>();
+    for (const t of this.tanks) {
+      if (!t.ai || t.kind !== 'player' || t.team !== fort.team) continue;
+      const had = this.plankGoals.get(t.id);
+      let cell: number | undefined, bd = PLANK_LOOK;
+      if (t.alive && !t.follow) {
+        for (const p of this.planks) {
+          const c = Math.floor(p.y) * W + Math.floor(p.x);
+          if (taken.has(c)) continue;
+          const d = Math.hypot(p.x - t.x, p.y - t.y);
+          if (d < bd) { bd = d; cell = c; }
+        }
+      }
+      if (cell !== undefined) {
+        taken.add(cell);
+        this.plankGoals.set(t.id, cell);
+        if (t.ai.goal !== cell) { t.ai.goal = cell; t.ai.path = []; t.ai.pathT = 0; }
+      } else if (had !== undefined) {
+        this.plankGoals.delete(t.id);
+        if (t.ai.goal === had) { t.ai.goal = undefined; t.ai.path = []; t.ai.pathT = 0; }
+      }
+    }
+  }
+
+  /** The planks for the snapshots: [pile, planks needed, then id, x, y, tenths left…] (undefined: no building sites). */
+  netPlanks(): number[] | undefined {
+    if (!this.siteIds.length) return undefined;
+    const out = [this.plankStock, PLANKS_PER_TURRET];
+    for (const p of this.planks) out.push(p.id, p.x, p.y, Math.ceil(p.t * 10));
+    return out;
   }
 
   // -------------------------------------------------------------- « Les moulins » (iteration 63)
@@ -4145,6 +4282,8 @@ export class Game {
         if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < rr * rr) {
           if (b.bowl) { this.bowlTank(t, b); continue; } // « Le Quilleur » (iteration 77): strike! and it rolls on
           if (b.mirage) { this.poofShell(b); break; } // « L’Illusionniste » (iteration 58): only stars
+          if (t.kind === 'turret' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Les renforts » (iteration 78): a friendly shell thuds into the turret's planks
+          if (this.siege && b.owner !== t.id && this.tankById(b.owner)?.kind === 'turret' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // and a turret's shell never hurts a defender
           if (t.kind === 'fort' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Le siège »: a friendly shell thuds into the palisade
           if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
           if ((t.kind === 'rampart' || t.kind === 'train') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
@@ -4476,11 +4615,11 @@ export class Game {
   /** cause and n (« Le ralenti », iteration 32): what did it (KO_*) and, for a shell, the walls it bounced off first. */
   killTank(t: Tank, killer: Tank | undefined, cause = KO_SHELL, n = 0) {
     if (!t.alive || t.buffs.invuln > 0 || under(t)) return;
-    if (t.kind === 'fort' && (!killer || killer.team === t.team)) return; // « Le siège » (iteration 76): only the enemies hurt the fort
+    if ((t.kind === 'fort' || t.kind === 'turret') && (!killer || killer.team === t.team)) return; // « Le siège » (iteration 76): only the enemies hurt the fort (and its turrets, iteration 78)
     if (t.hp > 1) {
       // tough tanks (the boss) soak up hits, with a short grace so one blast counts once
       t.hp--;
-      t.buffs.invuln = t.kind === 'fort' ? FORT_GRACE : 0.25; // « Le siège »: a burst of shells counts once on the fort
+      t.buffs.invuln = t.kind === 'fort' || t.kind === 'turret' ? FORT_GRACE : 0.25; // « Le siège »: a burst of shells counts once on the fort
       this.events.push(['hurt', r2(t.x), r2(t.y), t.id, t.hp, t.maxHp]);
       if (t.boss && t.hp <= t.maxHp / 2) this.enrage(t);
       if (t.kind === 'steel') this.strip(t);
@@ -4502,7 +4641,7 @@ export class Game {
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
       t.diedAt = this.tick;
-      t.fixable = cause !== KO_FALL && cause !== KO_QUICK && !t.patched && !t.boss && !t.rail && !t.car && t.kind !== 'wagon' && t.kind !== 'fort';
+      t.fixable = cause !== KO_FALL && cause !== KO_QUICK && !t.patched && !t.boss && !t.rail && !t.car && t.kind !== 'wagon' && t.kind !== 'fort' && t.kind !== 'turret';
     } else if (this.rescue && !t.rescued && cause !== KO_FALL && cause !== KO_QUICK) {
       // « La relève » (iteration 66): its wreck stays, a teammate can put it back on its tracks
       t.diedAt = this.tick;
@@ -4512,6 +4651,7 @@ export class Game {
     this.events.push(['boom', r2(t.x), r2(t.y), t.id]);
     this.events.push(['ko', t.id, killer?.id ?? 0, cause, n]);
     if (t.loot && this.bonusOn) this.dropLoot(t, t.loot);
+    if (this.siege) this.dropPlanks(t); // « Les renforts » (iteration 78)
     if (t.crane) this.scrapFall(t, killer);
     if (t.cracker) { this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 7, 0, 0]); t.cracker = undefined; } // « L’Artificier »: gone with its carrier
     if (this.hunt && t.kind === 'player') this.huntDrop(t);

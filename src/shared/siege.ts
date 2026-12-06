@@ -168,3 +168,52 @@ export function siegeLevel(wave: number): ParsedLevel & { fort: [number, number]
 
 /** The fort's hit points for a crowd of tanks (players and AI teammates). */
 export const fortMaxHp = (tanks: number) => SIEGE_FORT_HP + SIEGE_FORT_HP_PER * Math.max(0, tanks - 1);
+
+// ------------------------------------------------------------------ « Les renforts » (iteration 78)
+// Every enemy tank destroyed in « Le siège » drops a wooden plank (a boss drops a whole stack). A defender who rolls over
+// one carries it to the team's pile; every PLANKS_PER_TURRET planks, the team raises a wooden turret on one of the four
+// building sites around the fort. A turret aims and fires on its own (one shell, one bounce), takes three enemy hits, and
+// its friends' shells thud into it harmlessly. When all four stand, the planks mend the fort instead. Turrets still
+// standing and planks in the pile carry over to the next wave (a turret comes back mended).
+
+/** Planks needed to raise a turret (or, once all four stand, to mend the fort by FORT_MEND). */
+export const PLANKS_PER_TURRET = 3;
+/** Hit points a full pile of planks gives back to the fort once all four turrets stand. */
+export const FORT_MEND = 2;
+/** Seconds a dropped plank lies on the table before it rots away (it blinks during the last PLANK_BLINK). */
+export const PLANK_LIFE = 14;
+export const PLANK_BLINK = 3;
+/** How close a defender rolls to pick up a plank. */
+export const PLANK_REACH = 0.7;
+/** Planks dropped by a boss. */
+export const PLANK_BOSS = 3;
+/** AI defenders go for planks within this many tiles (straight line). */
+export const PLANK_LOOK = 7;
+/** The four building sites, around the fort (offsets from its centre, then the nearest free cell). */
+const SITES: [number, number][] = [[-3, -2], [3, -2], [-3, 2], [3, 2]];
+
+/** The building sites of the turrets around a fort, clear of the players' spots (cell centres). */
+export function turretSites(tiles: number[], fort: [number, number], avoid: [number, number][] = []): [number, number][] {
+  const used: [number, number][] = [...avoid, fort];
+  const out: [number, number][] = [];
+  for (const [dx, dy] of SITES) {
+    const p = nearestFree(tiles, Math.floor(fort[0] + dx), Math.floor(fort[1] + dy), used);
+    used.push(p);
+    out.push(p);
+  }
+  return out;
+}
+
+/** A plank lying on the table (« Les renforts »). */
+export interface Plank { id: number; x: number; y: number; t: number }
+
+/**
+ * The end of a wave: the planks still lying on the table join the pile, and a full pile raises the turrets still to
+ * build (in site order) before the next wave. Returns the turrets standing and what is left in the pile.
+ */
+export function settleWorks(up: boolean[], pile: number, lying: number): { up: boolean[]; pile: number } {
+  const out = up.slice();
+  let n = Math.max(0, pile) + Math.max(0, lying);
+  for (let i = 0; i < out.length && n >= PLANKS_PER_TURRET; i++) if (!out[i]) { out[i] = true; n -= PLANKS_PER_TURRET; }
+  return { up: out, pile: Math.min(PLANKS_PER_TURRET - 1, n) };
+}
