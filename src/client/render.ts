@@ -4,6 +4,7 @@ import { PETARD_WARN } from '../shared/petard';
 import { CRACKER_COLOR, CRACKER_FUSE, CRACKER_STICK, CRACKER_WARN } from '../shared/artificier';
 import { FLAG_CRACKER } from '../shared/constants';
 import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
+import { BOWL_COLOR, BOWL_R, PIN_RED } from '../shared/quille';
 import { DERRICK_COLOR, FUNNEL_COLOR, TRAWL_LEN, TRAWL_MOUTH, WHEELHOUSE_COLOR, trawlStern, trawlTail } from '../shared/chalut';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
@@ -24,7 +25,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; color?: number } // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; color?: number } // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -1024,6 +1025,43 @@ const scrapGeo = {
   tyre: new THREE.TorusGeometry(0.1, 0.04, 8, 16),
   bolt: new THREE.CylinderGeometry(0.03, 0.03, 0.05, 6),
 };
+// « Le Quilleur » (iteration 77): a white skittle with two red stripes on its turret, two spare balls on a rack on its
+// back deck, and the big walnut bowling balls it rolls (three finger holes, so the roll shows)
+function skittleGeo(h: number) {
+  const pts: THREE.Vector2[] = [];
+  const prof: [number, number][] = [[0, 0], [0.32, 0], [0.42, 0.12], [0.46, 0.3], [0.38, 0.5], [0.2, 0.64], [0.17, 0.72], [0.22, 0.84], [0.2, 0.94], [0.1, 1], [0, 1]];
+  for (const [r, y] of prof) pts.push(new THREE.Vector2(r * h * 0.42, y * h));
+  return new THREE.LatheGeometry(pts, 14);
+}
+const bowlGeo = {
+  pin: skittleGeo(0.34),
+  stripe: new THREE.CylinderGeometry(0.068, 0.07, 0.018, 14),
+  ball: new THREE.SphereGeometry(BOWL_R, 22, 16),
+  spare: new THREE.SphereGeometry(0.085, 14, 10),
+  hole: new THREE.CircleGeometry(0.045, 10),
+  rack: new THREE.BoxGeometry(0.16, 0.05, 0.3),
+};
+const pinMat = new THREE.MeshStandardMaterial({ color: 0xfbf7ee, roughness: 0.35 });
+const pinRedMat = new THREE.MeshStandardMaterial({ color: PIN_RED, roughness: 0.4 });
+const ballMat = new THREE.MeshStandardMaterial({ color: BOWL_COLOR, roughness: 0.28, metalness: 0.05 });
+const holeMat = new THREE.MeshBasicMaterial({ color: 0x1a110a, side: THREE.DoubleSide });
+/** A bowling ball: the sphere and its three finger holes (the group turns as it rolls). */
+function buildBall(scale = 1) {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(bowlGeo.ball, ballMat);
+  b.castShadow = true;
+  g.add(b);
+  for (const [a, e] of [[0, 0.55], [0.42, 0.78], [-0.42, 0.78]] as [number, number][]) {
+    const h = new THREE.Mesh(bowlGeo.hole, holeMat);
+    const n = new THREE.Vector3(Math.sin(e) * Math.cos(a), Math.cos(e), Math.sin(e) * Math.sin(a));
+    h.position.copy(n.clone().multiplyScalar(BOWL_R + 0.002));
+    h.lookAt(n.clone().multiplyScalar(2));
+    g.add(h);
+  }
+  g.scale.setScalar(scale);
+  return g;
+}
+
 // « Le Pêcheur » (iteration 74): a fishing rod on its turret, the line and its orange float; a yellow oilskin hat; and
 // the nets it casts: a disc of rope with cork floats round its rim (in flight, snagged on a wall), a dome over a caught tank
 const fishGeo = {
@@ -2019,6 +2057,29 @@ function buildTank(info: TankInfo): TankView {
     hat.position.set(-0.05, 0.2, 0);
     hat.rotation.z = 0.12;
     turret.add(hat);
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'bowler') {
+    // a white skittle with two red stripes standing on the turret, and two spare balls on a rack on the back deck
+    const pin = new THREE.Group();
+    pin.add(new THREE.Mesh(bowlGeo.pin, pinMat));
+    for (const y of [0.215, 0.245]) {
+      const st = new THREE.Mesh(bowlGeo.stripe, pinRedMat);
+      st.position.y = y;
+      st.scale.setScalar(y > 0.23 ? 0.92 : 1);
+      pin.add(st);
+    }
+    pin.position.set(-0.08, 0.17, 0);
+    turret.add(pin);
+    const rack = new THREE.Mesh(bowlGeo.rack, rackMat);
+    rack.position.set(-0.3, 0.36, 0);
+    hull.add(rack);
+    for (const z of [-0.08, 0.08]) {
+      const sp = buildBall(0.085 / BOWL_R);
+      sp.position.set(-0.3, 0.46, z);
+      sp.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      hull.add(sp);
+    }
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'artificer') {
@@ -3062,6 +3123,8 @@ export class Renderer {
     this.bullets.clear();
     for (const g of this.netShots.values()) this.scene.remove(g);
     this.netShots.clear();
+    for (const v of this.balls.values()) this.scene.remove(v.g);
+    this.balls.clear();
     for (const sn of this.snags) this.scene.remove(sn.g);
     this.snags = [];
     for (const m of this.mines.values()) { this.scene.remove(m); if (m.userData.ring) this.scene.remove(m.userData.ring); }
@@ -6716,11 +6779,68 @@ export class Renderer {
     }
   }
 
-  syncBullets(list: RBullet[], dt: number) {
-    this.syncNets(list, dt);
+  // « Le Quilleur » (iteration 77): the bowling balls rolling over the table
+  private balls = new Map<number, { g: THREE.Group; x: number; y: number }>();
+  private syncBalls(list: RBullet[]) {
     const seen = new Set<number>();
     for (const b of list) {
-      if (b.net) continue;
+      if (!b.bowl) continue;
+      seen.add(b.id);
+      let v = this.balls.get(b.id);
+      if (!v) {
+        const g = buildBall();
+        g.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+        this.scene.add(g);
+        v = { g, x: b.x, y: b.y };
+        this.balls.set(b.id, v);
+      }
+      const dx = b.x - v.x, dy = b.y - v.y, d = Math.hypot(dx, dy);
+      if (d > 1e-4 && d < 1.5) {
+        // roll: turn about the floor axis across its way, by the distance over the radius
+        const axis = new THREE.Vector3(dy / d, 0, -dx / d);
+        v.g.rotateOnWorldAxis(axis, -d / BOWL_R);
+        if (Math.random() < d * 6) this.smoke.emit({ x: b.x - dx / d * BOWL_R, y: 0.05, z: b.y - dy / d * BOWL_R, vy: 0.15, life: 0.5, s0: 0.08, s1: 0.2, c0: 0xd9c39a, c1: 0xefe3c8, drag: 2 });
+      }
+      v.x = b.x; v.y = b.y;
+      v.g.position.set(b.x, BOWL_R, b.y);
+    }
+    for (const [id, v] of this.balls) if (!seen.has(id)) { this.scene.remove(v.g); this.balls.delete(id); }
+  }
+  /** A ball rolls into a tank: white and red skittle chips fly, a ring on the floor. */
+  skittles(x: number, y: number) {
+    for (let i = 0; i < 22; i++) {
+      const b = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 2.5;
+      this.debris.emit({ x, y: 0.4, z: y, vx: Math.cos(b) * sp, vy: 2 + Math.random() * 3, vz: Math.sin(b) * sp, life: 0.7 + Math.random() * 0.4, s0: 0.08, s1: 0.04, c0: i % 3 ? 0xfbf7ee : PIN_RED, c1: 0xe8e0d0, grav: 9, drag: 0.4 });
+    }
+    const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: PIN_RED, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.06, y);
+    this.scene.add(ring);
+    this.shocks.push({ mesh: ring, t: 0, max: 0.35, size: 1.1 });
+    this.shake = Math.max(this.shake, 0.08);
+  }
+  /** A ball stops and rolls apart: chunks of walnut. */
+  splitBall(x: number, y: number) {
+    for (let i = 0; i < 16; i++) {
+      const b = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 1.8;
+      this.debris.emit({ x, y: BOWL_R, z: y, vx: Math.cos(b) * sp, vy: 1 + Math.random() * 2, vz: Math.sin(b) * sp, life: 0.6 + Math.random() * 0.4, s0: 0.09, s1: 0.05, c0: BOWL_COLOR, c1: 0x3a2414, grav: 9, drag: 0.5 });
+    }
+    this.smoke.emit({ x, y: 0.15, z: y, vy: 0.3, life: 0.8, s0: 0.25, s1: 0.5, c0: 0xd9c39a, c1: 0xefe3c8, drag: 2 });
+  }
+  /** A shell is spent on a ball: a little spark. */
+  tonk(x: number, y: number) {
+    for (let i = 0; i < 8; i++) {
+      const b = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 1.5;
+      this.glow.emit({ x, y: 0.35, z: y, vx: Math.cos(b) * sp, vy: 0.8 + Math.random(), vz: Math.sin(b) * sp, life: 0.25, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: 0xffc060, drag: 3 });
+    }
+  }
+
+  syncBullets(list: RBullet[], dt: number) {
+    this.syncNets(list, dt);
+    this.syncBalls(list);
+    const seen = new Set<number>();
+    for (const b of list) {
+      if (b.net || b.bowl) continue;
       seen.add(b.id);
       let m = this.bullets.get(b.id);
       if (!m) {

@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { siege: [1, undefined, undefined, 2], bilan: true, seconds: 28, hud: true, arms: ['canon', 'ricochet'], fortShots: [11, 17], caption: 'Itération 76 : le siège', sub: 'Un nouveau mode coop : défendez le fort en bois contre des vagues de tanks' },
-  { siege: [7, 20, undefined, 2], seconds: 15, hud: true, arms: ['canon', 'fusee'], fortShots: [4, 8, 11], caption: 'Les vagues grossissent', sub: 'Chaque obus ennemi coûte un point de vie au fort, et ses toits s’envolent' },
-  { siege: [10, 22, 6, 3], bilan: true, seconds: 16, hud: true, arms: ['canon', 'ricochet', 'sapeur'], fortShots: [8], caption: 'Toutes les cinq vagues, un boss', sub: 'Le Bombardier mène l’assaut… et la table change après lui' },
-  { siege: [8, 5, undefined, 2], seconds: 12, hud: true, arms: ['canon'], fortShots: [3, 5, 7], caption: 'La nuit tombe sur le fort', sub: 'Et s’il tombe, la partie est finie : combien de vagues tiendrez-vous ?' },
-  { manual: [6, ['modes']], seconds: 6, caption: 'Au manuel', sub: 'Le siège rejoint les modes, de 1 à 4 joueurs, avec des coéquipiers IA' },
+  { mission: 92, seconds: 30, bowls: [2.5, 8.5, 14.5, 20.5, 26], newcomers: [[1.2, ['bowler']]], caption: 'Itération 77 : le Quilleur', sub: 'De temps en temps, son canon fait rouler une grosse boule de bois' },
+  { mission: 92, seconds: 14, bowls: [1.5, 6.5, 11], caption: 'Strike !', sub: 'La boule rebondit sur les murs et renverse tous ceux qu’elle croise' },
+  { mission: 105, seconds: 12, bowls: [1.5, 6.5], caption: 'Dans les missions générées', sub: 'À partir de la 93ᵉ, un Quilleur se glisse parmi les ennemis' },
+  { atelier: 7, atelierMission: 92, seconds: 7, caption: 'Le bowling, 92ᵉ mission', sub: 'Deux Quilleurs au bout des pistes, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['bestiaire'], 'bowler'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Quilleur, tank corail à la quille rayée' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -103,6 +103,7 @@ try {
       for (const s of shot.fortShots ?? []) setTimeout(() => d.fortShot?.(), s * 1000); // « Le siège » (iteration 76): every enemy in sight of the fort fires at it
       for (const s of shot.hauls ?? []) setTimeout(() => d.haul?.(), s * 1000); // « Le Chalutier » (iteration 75): its horn, then a fan of nets
       for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
+      for (const s of shot.bowls ?? []) setTimeout(() => d.bowl?.(), s * 1000); // « Le Quilleur » (iteration 77): every Quilleur rolls a ball at its nearest hero
       for (const s of shot.casts ?? []) setTimeout(() => d.cast?.(), s * 1000); // « Le Pêcheur » (iteration 74): every Pêcheur casts a net at its nearest hero
       for (const s of shot.tosses ?? []) setTimeout(() => d.toss?.(), s * 1000); // « L’Artificier » (iteration 71): every Artificier tosses a firecracker at its nearest hero
       for (const s of shot.scrapBaits ?? []) setTimeout(() => d.scrapBait?.(), s * 1000); // « Le Ferrailleur » (iteration 68): a hero « forgets » a mine on its way

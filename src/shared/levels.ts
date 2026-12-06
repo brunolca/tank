@@ -25,9 +25,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         Z « Le phare » (iteration 73): a lighthouse; its tower stops tanks and shells, its beam turns over the table and
 //           gives away whoever it sweeps, through night and mist; a shell on the tower turns it round (see phare.ts)
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler',
 };
 
 export interface LevelDef {
@@ -716,6 +716,31 @@ export const EXTRA_LEVELS: Record<number, LevelDef> = {
       '.......##.........y...',
       '.............o........',
       '.............o.....g..',
+      '......................',
+    ],
+  },
+  // iteration 77: « Le Quilleur ». A bowling alley: long lanes between wooden gutters (walls), rows of skittles (cork) at
+  // the far end, a return rack in the middle. Two Quilleurs roll their big balls down the lanes; a ball bounces off the
+  // gutters and knocks down whoever is in its way. Side-step it (it is slow), and never wait at the end of a lane
+  92: {
+    name: 'Le bowling',
+    map: [
+      '......................',
+      '..1..................K',
+      '.......############...',
+      '..2...................',
+      '......................',
+      '.......####..####...o.',
+      '..o......a....a....oo.',
+      '..o.................o.',
+      '.......#..##..#.......',
+      '..o.................o.',
+      '..o......y....p....oo.',
+      '.......####..####...o.',
+      '......................',
+      '......................',
+      '.......############...',
+      '.....................K',
       '......................',
     ],
   },
@@ -2340,6 +2365,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 91 && enemies.length >= 3) {
       const rf = rng(mission * 8363 + 137);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'thief' || e.kind === 'mason') && rf() < 0.2) { e.kind = 'fisher'; break; }
+    }
+    // the Quilleur (iteration 77) rolls bowling balls from the 93rd: one more stream, at most one of them, in place of a plain tank
+    if (opt.seed === undefined && mission > 92 && enemies.length >= 3) {
+      const rq = rng(mission * 8501 + 139);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'green' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'thief' || e.kind === 'mason') && rq() < 0.2) { e.kind = 'bowler'; break; }
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {

@@ -1,7 +1,7 @@
 {
-  "iteration": 76,
-  "date": "2026-12-05",
-  "title": "Le siège",
+  "iteration": 77,
+  "date": "2026-12-06",
+  "title": "Le Quilleur",
   "journal": [
     {
       "iteration": 1,
@@ -926,6 +926,18 @@
         "De 1 à 4 joueurs, avec des coéquipiers pilotés par l’ordinateur si tu es seul. Ton record de vagues est gardé, et un roulement de tambours annonce chaque vague.",
         "Le manuel présente le nouveau mode, et le fond de l’accueil montre parfois un siège.",
         "En partie en ligne, les jetons des ennemis restants, en haut de l’écran, reprennent leurs couleurs : ils étaient tous noirs."
+      ]
+    },
+    {
+      "iteration": 77,
+      "date": "2026-12-06",
+      "title": "Le Quilleur",
+      "notes": [
+        "Un nouvel ennemi, le Quilleur : un tank corail coiffé d’une quille rayée, avec deux boules de rechange sur le dos. De temps en temps, son canon fait rouler une grosse boule de bois au lieu d’un obus.",
+        "La boule est lente, mais rien ne l’arrête : elle rebondit trois fois sur les murs et renverse tous ceux qui se trouvent sur son chemin, l’un après l’autre. « Doublé ! », « Strike ! »",
+        "Tes obus s’écrasent dessus (« Tonk ! ») : écarte-toi plutôt de sa ligne. Une mine la fend en deux, un obus de « Gros calibre » aussi.",
+        "Nouvelle mission faite main, la 92ᵉ : « Le bowling », deux Quilleurs au bout de longues pistes. Ensuite, un Quilleur se glisse parfois dans les missions générées et dans les vagues du siège.",
+        "Le Quilleur rejoint le bestiaire du manuel et les pinceaux de l’atelier."
       ]
     }
   ]

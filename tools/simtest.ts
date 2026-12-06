@@ -1,6 +1,6 @@
 import { SIEGE_FORT_HP, SIEGE_MAX_FOES, SIEGE_REPAIR, SIEGE_RESPAWN, SIEGE_TABLES, fortMaxHp, isSiegeBossWave, isSiegeNight, siegeLevel, siegeWave } from '../src/shared/siege';
 import { RESCUE_COOL, RESCUE_TIME } from '../src/shared/releve';
-import type { Input } from '../src/shared/protocol';
+import type { GameEvent, Input } from '../src/shared/protocol';
 import { TallyCount, cleanTally, parSeconds, shotBudget, starCount } from '../src/shared/bilan';
 import { RUSH_BOSSES, RUSH_DUO_HP, RUSH_DUO_HP_PER_PLAYER, RUSH_DUOS, RUSH_STAGES, rushDuo, rushLevel, rushOrder, rushStageBosses, weekNumber, weekStart } from '../src/shared/rush';
 import { ATELIER_SAMPLE, atelierLevel, blankMap, checkAtelier, cleanName, decodeAtelier, encodeAtelier } from '../src/shared/atelier';
@@ -9,7 +9,7 @@ import { applyTwist, DAILY_STAGES, DAILY_TWISTS, EIGHT_TWISTS_FROM, SEVEN_TWISTS
 import { EXTRA_LEVELS, VERSUS_ARENAS, bossOf, getMission, isBossMission, LEVELS, parseLevel, versusArena } from '../src/shared/levels';
 import { floorSpeed, onQuick } from '../src/shared/physics';
 import { KO_QUICK, QUICK, QUICK_MINE, QUICK_SINK, QUICK_SLOW, TANK_R } from '../src/shared/constants';
-import { Game, driveStep, slideDrive } from '../src/shared/sim';
+import { Game, driveStep, slideDrive, type Tank } from '../src/shared/sim';
 import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
 import { beltStep, castRicochet, castWindy, tunnelAxis } from '../src/shared/physics';
 import { WIND_ACC, gustAt, windAt } from '../src/shared/wind';
@@ -25,8 +25,9 @@ import { FLAG_CRACKER, KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/cons
 import { MILL_SPIN, sailHit } from '../src/shared/moulin';
 import { BEACON_REACH, BEACON_REVEAL, BEACON_SPIN, inBeam } from '../src/shared/phare';
 import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche';
+import { BOWL_BOUNCES, BOWL_EVERY, BOWL_SPEED, SHELL_BOWL } from '../src/shared/quille';
 import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
-import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, isSolidBullet } from '../src/shared/constants';
+import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, isSolidBullet } from '../src/shared/constants';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
@@ -526,7 +527,7 @@ console.log('total', Date.now() - t0, 'ms');
   const fail = (m: string) => { console.error('ORAGE:', m); process.exitCode = 1; };
   if (!getMission(16).storm) fail('« Tempête » (16) devrait se jouer sous l’orage');
   const storms: number[] = [];
-  for (let mission = 1; mission <= 100; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 100th since iteration 59: the handmade missions fill the 50s and 60s
+  for (let mission = 1; mission <= 110; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 100th since iteration 59: the handmade missions fill the 50s and 60s (the 110th since iteration 77: « Le bowling » took the stormy 92nd)
   if (storms.length < 8) fail(`trop peu de missions d’orage (${storms.length})`);
   if (storms.some((m) => m < 21 && m !== 16)) fail('orage avant la 21ᵉ mission');
   if (![0, 1, 2, 3, 4, 5, 6, 7].some((r) => versusArena(r).storm)) fail('aucune manche versus sous l’orage');
@@ -6064,4 +6065,135 @@ console.log('total', Date.now() - t0, 'ms');
   if (!held) fail('l’IA ne repousse jamais une vague');
   if (!hurt) fail('les ennemis ne s’en prennent jamais au fort');
   if (process.exitCode !== 1) console.log(`Siège OK (${held} vague(s) repoussée(s) par l’IA, ${fell} fort(s) tombé(s), ${hurt} coup(s) sur le fort, ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Le Quilleur » (iteration 77): every BOWL_EVERY seconds its gun rolls a bowling ball instead of a shell: slow, it
+// bounces BOWL_BOUNCES times off the walls and knocks down every foe in its way, one after the other, rolling past its own
+// side; a shell is spent on it (a heavy one splits it), a mine stops it; mission 92 has two Quilleurs, the generated ones
+// from the 93rd, never the daily challenge nor the mole; the workshop knows it; the AI clears its mission
+{
+  const fail = (m: string) => { console.error('QUILLEUR :', m); process.exitCode = 1; };
+  const open = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const idle = () => new Map() as Map<string, Input>;
+  /** A Quilleur at x 16.5 aiming left down row 8, its next shot a ball. */
+  const setup = (tiles = open()) => {
+    const g = new Game(tiles);
+    const q = g.addTank('bowler', 99, 16.5, 8.5, 0);
+    q.spec = { ...q.spec, speed: 0, turretSpeed: 0 };
+    q.turret = Math.PI;
+    q.bowl!.cd = 0; q.fireCd = 0;
+    g.frozen = false;
+    return { g, q };
+  };
+  const run = (g: Game, q: Tank, secs: number, each?: () => void) => {
+    const ev: GameEvent[] = [];
+    for (let i = 0; i < 30 * secs; i++) { q.fireCd = 99; each?.(); g.step(idle()); ev.push(...g.events); g.events = []; }
+    return ev;
+  };
+  {
+    // the ball rolls, knocks down two players one after the other, rolls past a friend, then its bounces run out
+    const { g, q } = setup();
+    const a = g.addTank('player', 0, 11.5, 8.5, 0x3d7bff);
+    const b = g.addTank('player', 0, 7.5, 8.5, 0xff3d3d);
+    const f = g.addTank('ash', 99, 13.5, 8.5, 0);
+    f.spec = { ...f.spec, speed: 0, maxBullets: 0 };
+    a.spec = b.spec = { ...a.spec, speed: 0, maxBullets: 0 };
+    a.buffs.invuln = b.buffs.invuln = 0;
+    if (!g.tryFire(q)) fail('le Quilleur ne lance pas sa boule');
+    const nb = g.netBullets()[0];
+    if (!nb || !(nb[5] & SHELL_BOWL)) fail('la boule ne se distingue pas dans l’instantané');
+    else if (Math.abs(Math.hypot(nb[3], nb[4]) - BOWL_SPEED) > 0.05) fail('la boule ne roule pas à sa vitesse');
+    if (q.bowl!.cd < BOWL_EVERY - 0.01) fail('la boule ne se recharge pas');
+    let minX = 99, back = 0;
+    const ev = run(g, q, 30, () => { const ball = g.bullets.find((o) => o.bowl); if (ball) { if (ball.x < minX) minX = ball.x; else back = Math.max(back, ball.x - minX); } });
+    if (minX > 1.6 || back < 4) fail(`la boule ne repart pas du mur (au plus près ${minX.toFixed(2)}, puis ${back.toFixed(2)} cases)`);
+    if (a.alive || b.alive) fail('la boule ne renverse pas les deux joueurs à la suite');
+    if (!f.alive) fail('la boule renverse un ami du Quilleur');
+    const strikes = ev.filter((e) => e[0] === 'strike');
+    if (strikes.length !== 2 || strikes[1][4] !== 2) fail(`la boule ne compte pas ses quilles (${JSON.stringify(strikes)})`);
+    if (!ev.some((e) => e[0] === 'ko' && e[3] === KO_BOWL)) fail('le ralenti ne sait pas que c’est la boule');
+    const bounces = ev.filter((e) => e[0] === 'bounce').length;
+    if (bounces !== BOWL_BOUNCES || !ev.some((e) => e[0] === 'split')) fail(`la boule ne s’arrête pas au bout de ses rebonds (${bounces})`);
+    if (g.bullets.length) fail('la boule roule encore');
+    if (killXp('bowler') !== 2) fail('galons du Quilleur');
+  }
+  {
+    // a shell is spent on it (the ball rolls on and still knocks the player down), a heavy shell splits it
+    const { g, q } = setup();
+    const p = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff);
+    p.spec = { ...p.spec, speed: 0 };
+    p.buffs.invuln = 0;
+    g.tryFire(q);
+    p.turret = 0; p.fireCd = 0;
+    g.tryFire(p);
+    const ev = run(g, q, 5, () => { p.fireCd = 99; });
+    if (!ev.some((e) => e[0] === 'tonk')) fail('l’obus ne s’écrase pas sur la boule');
+    if (p.alive) fail('la boule s’arrête sur un obus');
+    const s = setup();
+    const h = s.g.addTank('player', 0, 5.5, 8.5, 0x3d7bff);
+    h.spec = { ...h.spec, speed: 0 };
+    h.buffs.invuln = 0; h.buffs.heavy = 30;
+    s.g.tryFire(s.q);
+    h.turret = 0; h.fireCd = 0;
+    s.g.tryFire(h);
+    const ev2 = run(s.g, s.q, 5, () => { h.fireCd = 99; h.buffs.invuln = 0; });
+    if (!ev2.some((e) => e[0] === 'split') || !h.alive) fail('le gros calibre ne fend pas la boule');
+    if (s.q.alive) fail('le gros calibre ne passe pas après avoir fendu la boule');
+  }
+  {
+    // a mine on its way: it goes off, the ball is lost in it; a wall at the muzzle: a plain shell instead, the ball waits
+    const { g, q } = setup();
+    g.mines.push({ id: 9999, owner: 0, team: 0, x: 10, y: 8.5, fuse: -1, t: 0, dead: false } as never);
+    g.tryFire(q);
+    const ev = run(g, q, 4);
+    if (!ev.some((e) => e[0] === 'split') || !g.mines.every((m) => m.id !== 9999 || m.dead)) fail('la boule ne fait pas sauter la mine');
+    const tiles = open();
+    tiles[8 * W + 15] = Tile.Wall;
+    const s = setup(tiles);
+    s.g.tryFire(s.q);
+    if (s.g.bullets.some((b) => b.bowl) || s.q.bowl!.cd > 0) fail('le Quilleur lance sa boule dans un mur');
+  }
+  // where it shows up
+  for (let mission = 1; mission <= 91; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'bowler')) fail(`Quilleur avant la 92ᵉ mission (${mission})`);
+  if (getMission(92).enemies.filter((e) => e.kind === 'bowler').length !== 2) fail('le bowling n’a pas ses deux Quilleurs');
+  let gen = 0;
+  for (let mission = 93; mission <= 280; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'bowler')) gen++;
+  if (gen < 5) fail(`trop peu de Quilleurs dans les missions générées (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'bowler')) fail(`Quilleur dans le défi du jour ${day}`);
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'bowler')) fail('Quilleur dans la taupe');
+  const am = { name: 'Bowling', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 15) + 'K' + am.map[8].slice(16);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][15] !== 'K') fail('le Quilleur se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le Quilleur (${why})`); }
+  if (!atelierLevel(am).enemies.some((e) => e.kind === 'bowler')) fail('l’atelier ne pose pas le Quilleur');
+  // its mission: AI duos clear it, the Quilleurs roll their balls, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, worst = 0, balls = 0, strikes = 0;
+  for (let r = 0; r < 10 && (cleared < 3 || !balls); r++) {
+    const l = getMission(92);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      for (const e of s2.events) { if (e[0] === 'strike') strikes++; if (e[0] === 'shot' && (e[4] as number) & SHELL_BOWL) balls++; }
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du bowling');
+  if (!balls) fail('le Quilleur ne lance aucune boule pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Quilleur OK (${cleared} partie(s) gagnée(s) par l’IA, ${balls} boule(s), ${strikes} quille(s), ${gen} mission(s) générée(s) avec un Quilleur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

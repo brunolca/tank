@@ -113,6 +113,7 @@ export type TankKind =
   | 'scrap'
   | 'artificer'
   | 'fisher'
+  | 'bowler'
   | 'magus'
   | 'windmill'
   | 'trawler'
@@ -200,6 +201,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 74: « Le Pêcheur », a fisherman's tank with a rod on its turret: every few seconds its gun casts a slow net
   // instead of a shell; a foe caught in it is stuck for a moment, and its friends do the rest (see peche.ts)
   fisher: { speed: 1.6, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.5, turretSpeed: 2.3, mines: 0, skill: 1, reaction: 0.5, aimError: 0.06, label: 'Pêcheur' },
+  // iteration 77: « Le Quilleur », a bowling tank with a skittle on its turret: every few seconds its gun rolls a big
+  // wooden ball instead of a shell; slow, it bounces off the walls and knocks down every foe in its way (see quille.ts)
+  bowler: { speed: 1.5, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.7, turretSpeed: 2.2, mines: 0, skill: 1, reaction: 0.55, aimError: 0.07, label: 'Quilleur' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
   // drive it, never the AI (speed 0 here: nothing pushes it about either).
@@ -264,6 +268,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   scrap: 0xc8662d,
   artificer: 0xd0207f,
   fisher: 0x1f4e8c,
+  bowler: 0xef5b45,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
   trawler: 0x1f7f7a,
@@ -731,6 +736,7 @@ export const KO_GHOST = 9; // « Passe-muraille » (iteration 52): a shell that 
 export const KO_MIRROR = 10; // « Les miroirs » (iteration 57): a shell turned by a mirror (older tabs read a plain shell)
 export const KO_PETARD = 12; // « Le pétard » (iteration 61): the firecracker went off on its back (older tabs read a plain shell)
 export const KO_MILL = 13; // « Les moulins » (iteration 63): a shell batted away by a windmill's sail (older tabs read a plain shell)
+export const KO_BOWL = 15; // « Le Quilleur » (iteration 77): knocked down by its bowling ball (older tabs read a plain shell)
 export const KO_BUMP = 14; // « Les champignons » (iteration 69): a shell kicked back by a bumper (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)
 

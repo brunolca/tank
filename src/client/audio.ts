@@ -868,6 +868,43 @@ export const sfx = {
     tone(t, 0.12, 220, 80, 0.12, 'sine');
     for (let i = 0; i < 6; i++) noise(t + 0.12 + i * 0.07 + Math.random() * 0.04, 0.03, 6000, 3, 0.06, 'bandpass');
   },
+  /** « Le Quilleur » (iteration 77) rolls a ball: a heavy wooden thud on the floor, then the long rumble of the ball rolling away. */
+  bowl() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.16, 140, 60, 0.3, 'sine');
+    noise(t, 0.08, 500, 1, 0.25, 'lowpass', 150);
+    noise(t + 0.05, 1.1, 180, 0.8, 0.22, 'lowpass', 90);
+    for (let i = 0; i < 6; i++) tone(t + 0.1 + i * 0.16, 0.1, 75 + (i % 2) * 8, 60, 0.07, 'triangle');
+  },
+  /** The ball rolls into a tank: the clatter of wooden skittles, louder and longer for a double and a strike. */
+  strike(n: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const k = n >= 3 ? 12 : n === 2 ? 9 : 6;
+    noise(t, 0.1, 900, 1, 0.3, 'lowpass', 300);
+    for (let i = 0; i < k; i++) {
+      const at = t + 0.02 + i * 0.035 + Math.random() * 0.04;
+      tone(at, 0.07, 900 + Math.random() * 700, 500, 0.06, 'square');
+      noise(at, 0.04, 2400 + Math.random() * 1500, 4, 0.08, 'bandpass');
+    }
+    if (n >= 2) { tone(t + 0.45, 0.14, 660, 660, 0.06, 'triangle'); tone(t + 0.58, 0.22, 990, 990, 0.06, 'triangle'); }
+  },
+  /** A ball stops and rolls apart: two hollow knocks of wood. */
+  split() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.12, 220, 110, 0.18, 'triangle');
+    tone(t + 0.1, 0.14, 180, 90, 0.14, 'triangle');
+    noise(t, 0.2, 800, 1, 0.14, 'lowpass', 200);
+  },
+  /** A shell is spent on a ball: a dull « tonk ». */
+  tonk() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.1, 320, 180, 0.16, 'sine');
+    noise(t, 0.05, 1500, 2, 0.1, 'bandpass');
+  },
   /** « Le Pêcheur » (iteration 74) casts a net: the whirr of a reel, then a soft whoosh as the net opens. */
   cast() {
     if (!ctx) return;

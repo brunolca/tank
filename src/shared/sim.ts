@@ -2,7 +2,7 @@ import { FORT_GRACE, SIEGE_RESPAWN } from './siege';
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -24,6 +24,7 @@ import { ART_EVERY, ART_FIRST, ART_HOME, ART_FLIGHT, ART_FLIGHT_PER, ART_LEAD, A
 import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NET, type FishState } from './peche';
 import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
+import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
@@ -81,6 +82,7 @@ export interface Tank {
   crane?: CraneState; // « Le Ferrailleur » (iteration 68)
   art?: ArtState; // « L’Artificier » (iteration 71)
   fish?: FishState; // « Le Pêcheur » (iteration 74)
+  bowl?: BowlState; // « Le Quilleur » (iteration 77)
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
   trawl?: TrawlState; // « Le Chalutier » (iteration 75): the far end of its trawl, its sweeps
   slip?: number; // seconds before the Chalutier's trawl can catch this tank again
@@ -253,6 +255,8 @@ export interface Bullet {
   batted?: boolean; // « Les moulins » (iteration 63): a sail of a windmill batted it away (the slow motion says so)
   mirage?: boolean; // « L’Illusionniste » (iteration 58): fired by a mirage, it bursts into harmless stars on whatever it hits
   net?: boolean; // « Le Pêcheur » (iteration 74): a net, it catches the first foe it meets instead of destroying it
+  bowl?: boolean; // « Le Quilleur » (iteration 77): a bowling ball, wide and slow, it knocks down every foe in its way
+  struck?: number[]; // the tanks that ball already knocked into (each one counts once)
 }
 
 /** A lightning strike announced on the floor (storm missions): it falls when t reaches BOLT_WARN. */
@@ -323,7 +327,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -576,6 +580,7 @@ export class Game {
     if (kind === 'mechanic') t.fix = { wreck: 0, t: 0, look: 0.5 };
     if (kind === 'scrap') t.crane = { mine: 0, held: 0, t: 0, look: SCRAP_LOOK };
     if (kind === 'fisher') t.fish = { cd: NET_FIRST + Math.random() };
+    if (kind === 'bowler') t.bowl = { cd: BOWL_FIRST + Math.random() };
     if (kind === 'artificer') t.art = { t: ART_FIRST + Math.random() * 1.2, warn: 0, x, y };
     if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
     if (kind === 'conjurer') t.conj = { t: CONJ_FIRST + Math.random(), warn: 0, lx: x, ly: y };
@@ -702,6 +707,7 @@ export class Game {
       if (t.mortar) this.updateMortar(t);
       if (t.flour) this.updateMiller(t);
       if (t.fish && t.fish.cd > 0) t.fish.cd -= DT; // « Le Pêcheur » (iteration 74): its next net
+      if (t.bowl && t.bowl.cd > 0) t.bowl.cd -= DT; // « Le Quilleur » (iteration 77): its next ball
       if (t.art && this.updateArtificer(t)) { // « L’Artificier » (iteration 71): the lit firecracker raised, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
@@ -3729,6 +3735,7 @@ export class Game {
   tryFire(t: Tank): boolean {
     if (t.fireCd > 0 || this.ownBullets(t) >= t.spec.maxBullets) return false;
     if (t.fish && t.fish.cd <= 0 && this.netLine(t)) return this.castNet(t); // « Le Pêcheur » (iteration 74): a net this time
+    if (t.bowl && t.bowl.cd <= 0 && this.rollBall(t)) return true; // « Le Quilleur » (iteration 77): a bowling ball this time
     t.fireCd = t.spec.fireCd;
     t.reveal = NIGHT_REVEAL;
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
@@ -3817,6 +3824,40 @@ export class Game {
     if (o.ai) { o.ai.dodgeT = 0; o.ai.path = []; }
     this.events.push(['net', r2(o.x), r2(o.y), o.id, b.owner]);
     return true;
+  }
+
+  // -------------------------------------------------------------- « Le Quilleur » (iteration 77)
+
+  /** Its gun rolls a bowling ball instead of a shell (false, and a plain shell, when the ball has no room to leave the barrel). */
+  rollBall(t: Tank): boolean {
+    const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
+    const tip = t.r + BOWL_R + 0.04;
+    const x = t.x + dx * tip, y = t.y + dy * tip;
+    if (bulletBlocked(this.tiles, x, y, BOWL_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.7, t.y + dy * t.r * 0.7, BOWL_R)) return false;
+    t.fireCd = t.spec.fireCd;
+    t.bowl!.cd = BOWL_EVERY;
+    t.reveal = NIGHT_REVEAL;
+    this.events.push(['shot', r2(x), r2(y), r2(t.turret), SHELL_BOWL, t.id]);
+    this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * BOWL_SPEED, vy: dy * BOWL_SPEED, bounces: BOWL_BOUNCES, rocket: false, dead: false, bowl: true, struck: [] });
+    return true;
+  }
+
+  /** The ball rolls into the tank o: its own side lets it past; a foe is knocked down (once), and the ball rolls on. */
+  bowlTank(o: Tank, b: Bullet) {
+    const owner = this.tankById(b.owner);
+    if (o.id === b.owner || (owner && owner.team === o.team)) return;
+    const hit = (b.struck ??= []);
+    if (hit.includes(o.id)) return;
+    hit.push(o.id);
+    const was = o.alive;
+    this.killTank(o, owner, KO_BOWL, b.hits ?? 0);
+    this.events.push(['strike', r2(o.x), r2(o.y), o.id, was && !o.alive ? hit.length : 0]);
+  }
+
+  /** The ball stops and rolls apart (out of bounces, split by a heavy shell, or caught in a mine's blast). */
+  splitBall(b: Bullet) {
+    b.dead = true;
+    this.events.push(['split', r2(b.x), r2(b.y)]);
   }
 
   tryMine(t: Tank): boolean {
@@ -4029,45 +4070,60 @@ export class Game {
     if (magnets) this.magnetPull(dt);
     for (const b of this.bullets) {
       if (b.dead) continue;
-      if (windy) [b.vx, b.vy] = bend(b.vx, b.vy, gx, gy, dt); // the wind bends it, never speeds it up
+      if (windy && !b.bowl) [b.vx, b.vy] = bend(b.vx, b.vy, gx, gy, dt); // the wind bends it, never speeds it up (not the heavy bowling ball)
       let bounced = false;
       const ox = b.x, oy = b.y;
       if (b.ghost && this.ghostStep(b, dt)) continue; // « Passe-muraille » (iteration 52): through the wall, not off it
       const nx = b.x + b.vx * dt;
-      if (bulletBlocked(this.tiles, nx, b.y, BULLET_R)) {
-        if (b.mirage && this.mirageStops(nx, b.y)) { this.poofShell(b); continue; } // a mirage flips no switch, knocks down no snowman
-        if (b.net) { b.dead = true; this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]); continue; } // « Le Pêcheur »: the net snags on the wall
-        if (this.gates) this.pressSwitch(nx, b.y, b.owner);
-        if (this.lamps.length) this.hitLamp(nx, b.y, b.owner);
-        if (this.beacons.length) this.hitBeacon(nx, b.y, b.owner);
-        if (this.snowmen && this.hitSnowman(nx, b.y, !!b.heavy)) {
-          if (!b.heavy || bulletBlocked(this.tiles, nx, b.y, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
-          b.x = nx; // « Gros calibre »: straight through the snow
-        } else if (b.cork && this.breakCork(nx, b.y)) {
-          if (!b.heavy) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
-          if (!bulletBlocked(this.tiles, nx, b.y, BULLET_R)) b.x = nx; else { b.vx = -b.vx; bounced = true; } // « Gros calibre »: straight through
-        } else { b.vx = -b.vx; bounced = true; }
+      const R = b.bowl ? BOWL_R : BULLET_R;
+      if (bulletBlocked(this.tiles, nx, b.y, R)) {
+        if (b.bowl) { // « Le Quilleur » (iteration 77): the ball bounces off whatever stands there (it presses switches and rings lamps, like a shell)
+          if (this.gates) this.pressSwitch(nx, b.y, b.owner);
+          if (this.lamps.length) this.hitLamp(nx, b.y, b.owner);
+          if (this.beacons.length) this.hitBeacon(nx, b.y, b.owner);
+          b.vx = -b.vx; bounced = true;
+        } else {
+          if (b.mirage && this.mirageStops(nx, b.y)) { this.poofShell(b); continue; } // a mirage flips no switch, knocks down no snowman
+          if (b.net) { b.dead = true; this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]); continue; } // « Le Pêcheur »: the net snags on the wall
+          if (this.gates) this.pressSwitch(nx, b.y, b.owner);
+          if (this.lamps.length) this.hitLamp(nx, b.y, b.owner);
+          if (this.beacons.length) this.hitBeacon(nx, b.y, b.owner);
+          if (this.snowmen && this.hitSnowman(nx, b.y, !!b.heavy)) {
+            if (!b.heavy || bulletBlocked(this.tiles, nx, b.y, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
+            b.x = nx; // « Gros calibre »: straight through the snow
+          } else if (b.cork && this.breakCork(nx, b.y)) {
+            if (!b.heavy) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
+            if (!bulletBlocked(this.tiles, nx, b.y, BULLET_R)) b.x = nx; else { b.vx = -b.vx; bounced = true; } // « Gros calibre »: straight through
+          } else { b.vx = -b.vx; bounced = true; }
+        }
       } else b.x = nx;
       const ny = b.y + b.vy * dt;
-      if (bulletBlocked(this.tiles, b.x, ny, BULLET_R)) {
-        if (b.mirage && this.mirageStops(b.x, ny)) { this.poofShell(b); continue; }
-        if (b.net) { b.dead = true; this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]); continue; }
-        if (this.gates) this.pressSwitch(b.x, ny, b.owner);
-        if (this.lamps.length) this.hitLamp(b.x, ny, b.owner);
-        if (this.beacons.length) this.hitBeacon(b.x, ny, b.owner);
-        if (this.snowmen && this.hitSnowman(b.x, ny, !!b.heavy)) {
-          if (!b.heavy || bulletBlocked(this.tiles, b.x, ny, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
-          b.y = ny;
-        } else if (b.cork && this.breakCork(b.x, ny)) {
-          if (!b.heavy) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
-          if (!bulletBlocked(this.tiles, b.x, ny, BULLET_R)) b.y = ny; else { b.vy = -b.vy; bounced = true; }
-        } else { b.vy = -b.vy; bounced = true; }
+      if (bulletBlocked(this.tiles, b.x, ny, R)) {
+        if (b.bowl) {
+          if (this.gates) this.pressSwitch(b.x, ny, b.owner);
+          if (this.lamps.length) this.hitLamp(b.x, ny, b.owner);
+          if (this.beacons.length) this.hitBeacon(b.x, ny, b.owner);
+          b.vy = -b.vy; bounced = true;
+        } else {
+          if (b.mirage && this.mirageStops(b.x, ny)) { this.poofShell(b); continue; }
+          if (b.net) { b.dead = true; this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]); continue; }
+          if (this.gates) this.pressSwitch(b.x, ny, b.owner);
+          if (this.lamps.length) this.hitLamp(b.x, ny, b.owner);
+          if (this.beacons.length) this.hitBeacon(b.x, ny, b.owner);
+          if (this.snowmen && this.hitSnowman(b.x, ny, !!b.heavy)) {
+            if (!b.heavy || bulletBlocked(this.tiles, b.x, ny, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
+            b.y = ny;
+          } else if (b.cork && this.breakCork(b.x, ny)) {
+            if (!b.heavy) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
+            if (!bulletBlocked(this.tiles, b.x, ny, BULLET_R)) b.y = ny; else { b.vy = -b.vy; bounced = true; }
+          } else { b.vy = -b.vy; bounced = true; }
+        }
       } else b.y = ny;
       if (bounced) {
         b.bounces--;
         b.hits = (b.hits ?? 0) + 1;
         if (this.paint) this.paintShell(b); // « La peinture » (iteration 67): a blot of its colour on the wall's foot
-        if (b.bounces < 0) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
+        if (b.bounces < 0) { if (b.bowl) this.splitBall(b); else { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); } continue; }
         this.events.push(['bounce', r2(b.x), r2(b.y)]);
       }
       if (this.mirrors) { this.mirrorStep(b, ox, oy); if (b.dead) continue; }
@@ -4085,8 +4141,9 @@ export class Game {
       if (b.dead) continue;
       for (const t of this.tanks) {
         if (!t.alive || under(t)) continue;
-        const rr = t.r + (b.net ? NET_R : BULLET_R);
+        const rr = t.r + (b.net ? NET_R : b.bowl ? BOWL_R : BULLET_R);
         if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < rr * rr) {
+          if (b.bowl) { this.bowlTank(t, b); continue; } // « Le Quilleur » (iteration 77): strike! and it rolls on
           if (b.mirage) { this.poofShell(b); break; } // « L’Illusionniste » (iteration 58): only stars
           if (t.kind === 'fort' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Le siège »: a friendly shell thuds into the palisade
           if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
@@ -4106,8 +4163,17 @@ export class Game {
       for (let j = i + 1; j < this.bullets.length; j++) {
         const b = this.bullets[j];
         if (b.dead || (a.volley && a.volley === b.volley)) continue;
-        const rr = BULLET_R * 2 + 0.06;
+        const rr = (a.bowl ? BOWL_R : BULLET_R) + (b.bowl ? BOWL_R : BULLET_R) + 0.06;
         if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < rr * rr) {
+          if (a.bowl || b.bowl) { // « Le Quilleur » (iteration 77): a shell is spent on the ball, which rolls on; a heavy one splits it
+            if (a.bowl && b.bowl) { this.splitBall(a); this.splitBall(b); break; }
+            const ball = a.bowl ? a : b, sh = a.bowl ? b : a;
+            if (sh.mirage) this.poofShell(sh);
+            else if (sh.heavy) this.splitBall(ball);
+            else { sh.dead = true; this.events.push(['tonk', r2(sh.x), r2(sh.y)]); }
+            if (a.dead) break;
+            continue;
+          }
           // « Gros calibre »: a heavy shell smashes a lighter one and flies on (two heavy ones still cancel out)
           if (a.mirage || b.mirage) { // a shell of stars bursts, a real one flies on
             if (a.mirage) this.poofShell(a);
@@ -4128,8 +4194,9 @@ export class Game {
       for (const m of this.mines) {
         if (b.net) break; // « Le Pêcheur » (iteration 74): a net flies over the mines
         if (m.dead || (m.seed !== undefined && m.t < SEED_FLIGHT)) continue; // a seed still in the air: the shell flies under it
-        if (Math.hypot(m.x - b.x, m.y - b.y) < (m.seed !== undefined ? SEED_R : MINE_R) + BULLET_R) {
+        if (Math.hypot(m.x - b.x, m.y - b.y) < (m.seed !== undefined ? SEED_R : MINE_R) + (b.bowl ? BOWL_R : BULLET_R)) {
           if (b.mirage) { this.poofShell(b); break; } // it sets nothing off
+          if (b.bowl) this.splitBall(b); // « Le Quilleur »: the ball is lost in the blast
           b.dead = true;
           m.by = b.owner;
           this.explodeMine(m);
@@ -4638,7 +4705,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {

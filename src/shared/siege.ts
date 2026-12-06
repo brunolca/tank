@@ -112,7 +112,7 @@ const TIERS: [number, TankKind[]][] = [
   [4, ['pink', 'steel']],
   [6, ['hopper', 'violet']],
   [9, ['mortar', 'black', 'steel']],
-  [12, ['fisher', 'artificer', 'rampart']],
+  [12, ['fisher', 'artificer', 'rampart', 'bowler']],
   [16, ['magnet', 'scrap', 'white']],
 ];
 const BOSSES: TankKind[] = ['boss', 'bombard', 'sower', 'trawler'];
