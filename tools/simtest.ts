@@ -28,6 +28,8 @@ import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_SPEED, SHELL_BOWL } from '../src/shared/quille';
 import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
 import { DOMINO_RESET } from '../src/shared/domino';
+import { SHELL_YOYO, YOYO_REACH, YOYO_SPEED } from '../src/shared/yoyo';
+import { KO_YOYO } from '../src/shared/constants';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO, isSolidBullet } from '../src/shared/constants';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
@@ -6437,4 +6439,131 @@ console.log('total', Date.now() - t0, 'ms');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!falls) fail('aucun domino ne tombe pendant les parties');
   if (process.exitCode !== 1) console.log(`Dominos OK (${wins[93]} + ${wins[94]} + ${wins[domGen]} partie(s) gagnée(s) par l’IA, ${falls} domino(s) tombé(s), ${gen} mission(s) générée(s) à dominos, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Yo-yo » (iteration 80): its gun throws a yo-yo on a string, never a shell: it flies straight out YOYO_REACH tiles
+// (or to the first wall, the first foe), then comes back to the barrel along the same line, hitting foes on both legs,
+// never its own tank; meanwhile the tank holds still; a shell cuts the string; it drops if its tank is knocked out;
+// mission 95 has three, the generated ones from the 96th, never the daily challenge nor the mole; the workshop knows it
+{
+  const fail = (m: string) => { console.error('YO-YO :', m); process.exitCode = 1; };
+  const open = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const idle = () => new Map() as Map<string, Input>;
+  const setup = (tiles = open()) => {
+    const g = new Game(tiles);
+    const q = g.addTank('yoyo', 99, 16.5, 8.5, 0);
+    q.spec = { ...q.spec, turretSpeed: 0 };
+    q.turret = Math.PI;
+    q.fireCd = 0;
+    g.frozen = false;
+    return { g, q };
+  };
+  const run = (g: Game, q: Tank, secs: number, each?: () => void) => {
+    const ev: GameEvent[] = [];
+    for (let i = 0; i < 30 * secs; i++) { q.fireCd = 99; each?.(); g.step(idle()); ev.push(...g.events); g.events = []; }
+    return ev;
+  };
+  {
+    // out to its full reach, then back into the barrel; it never bounced, the tank held still
+    const { g, q } = setup();
+    if (!g.tryFire(q)) fail('le Yo-yo ne lance pas son yo-yo');
+    const nb = g.netBullets()[0];
+    if (!nb || !(nb[5] & SHELL_YOYO)) fail('le yo-yo ne se distingue pas dans l’instantané');
+    else if (Math.abs(Math.hypot(nb[3], nb[4]) - YOYO_SPEED) > 0.05) fail('le yo-yo ne vole pas à sa vitesse');
+    if (g.tryFire(q)) fail('le Yo-yo lance un deuxième yo-yo');
+    let minX = 99;
+    const x0 = q.x, y0 = q.y;
+    const ev = run(g, q, 5, () => { const y = g.bullets.find((o) => o.yoyo); if (y) minX = Math.min(minX, y.x); });
+    if (Math.abs(16.5 - minX - YOYO_REACH) > 0.8) fail(`le yo-yo ne va pas au bout de sa ficelle (${(16.5 - minX).toFixed(2)} cases)`);
+    if (!ev.some((e) => e[0] === 'yoyo' && e[4] === 0) || !ev.some((e) => e[0] === 'yoyo' && e[4] === 1)) fail('le yo-yo ne fait pas l’aller-retour');
+    if (g.bullets.length) fail('le yo-yo ne rentre pas');
+    if (Math.hypot(q.x - x0, q.y - y0) > 0.05) fail('le Yo-yo bouge pendant que son yo-yo est parti');
+    if (!q.alive) fail('le yo-yo touche son propre tank');
+    if (killXp('yoyo') !== 2) fail('galons du Yo-yo');
+  }
+  {
+    // a player in its way is hit on the way out; another behind a wall... and one that steps in on the way back
+    const { g, q } = setup();
+    const a = g.addTank('player', 0, 12.5, 8.5, 0x3d7bff);
+    a.spec = { ...a.spec, speed: 0, maxBullets: 0 };
+    a.buffs.invuln = 0;
+    g.tryFire(q);
+    let hitBack = false, stepped = false;
+    const b = g.addTank('player', 0, 13.5, 5.5, 0xff3d3d);
+    b.spec = { ...b.spec, speed: 0, maxBullets: 0 };
+    b.buffs.invuln = 0;
+    const ev = run(g, q, 4, () => { const y = g.bullets.find((o) => o.yoyo); if (y?.yoyo?.back && !stepped) { stepped = true; b.y = 8.5; } if (y?.yoyo?.back) hitBack = true; });
+    if (a.alive) fail('le yo-yo ne touche pas à l’aller');
+    if (!hitBack || b.alive) fail('le yo-yo ne touche pas au retour');
+    const kos = ev.filter((e) => e[0] === 'ko' && e[3] === KO_YOYO);
+    if (kos.length !== 2) fail(`le ralenti ne sait pas que c’est le yo-yo (${kos.length})`);
+  }
+  {
+    // a wall: it turns round there; a shell cuts the string; its tank knocked out: the yo-yo drops
+    const tiles = open();
+    tiles[8 * W + 12] = Tile.Wall;
+    const { g, q } = setup(tiles);
+    g.tryFire(q);
+    let minX = 99;
+    run(g, q, 3, () => { const y = g.bullets.find((o) => o.yoyo); if (y) minX = Math.min(minX, y.x); });
+    if (minX < 12.9 || g.bullets.length) fail(`le yo-yo traverse le mur ou ne revient pas (${minX.toFixed(2)})`);
+    const s = setup();
+    const p = s.g.addTank('player', 0, 3.5, 8.5, 0x3d7bff);
+    p.spec = { ...p.spec, speed: 0 };
+    p.buffs.invuln = 0;
+    s.g.tryFire(s.q);
+    p.turret = 0; p.fireCd = 0;
+    s.g.tryFire(p);
+    run(s.g, s.q, 3, () => { p.fireCd = 99; });
+    if (!p.alive || !s.q.alive || s.g.bullets.length) fail('l’obus ne coupe pas la ficelle');
+    const k = setup();
+    k.g.tryFire(k.q);
+    run(k.g, k.q, 0.3);
+    k.g.killTank(k.q, undefined);
+    run(k.g, k.q, 0.2);
+    if (k.g.bullets.some((b) => b.yoyo)) fail('le yo-yo vole encore sans son tank');
+  }
+  // where it shows up
+  for (let mission = 1; mission <= 94; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'yoyo')) fail(`Yo-yo avant la 95ᵉ mission (${mission})`);
+  if (getMission(95).enemies.filter((e) => e.kind === 'yoyo').length !== 3) fail('« Aller-retour » n’a pas ses trois Yo-yos');
+  let gen = 0;
+  for (let mission = 96; mission <= 290; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'yoyo')) gen++;
+  if (gen < 5) fail(`trop peu de Yo-yos dans les missions générées (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'yoyo')) fail(`Yo-yo dans le défi du jour ${day}`);
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'yoyo')) fail('Yo-yo dans la taupe');
+  const am = { name: 'Ficelle', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 15) + 'U' + am.map[8].slice(16);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][15] !== 'U') fail('le Yo-yo se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le Yo-yo (${why})`); }
+  if (!atelierLevel(am).enemies.some((e) => e.kind === 'yoyo')) fail('l’atelier ne pose pas le Yo-yo');
+  // its mission: AI duos clear it, the Yo-yos throw, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, worst = 0, throws = 0, kos = 0;
+  for (let r = 0; r < 10 && (cleared < 3 || !throws); r++) {
+    const l = getMission(95);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      for (const e of s2.events) { if (e[0] === 'ko' && e[3] === KO_YOYO) kos++; if (e[0] === 'shot' && (e[4] as number) & SHELL_YOYO) throws++; }
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout d’« Aller-retour »');
+  if (!throws) fail('le Yo-yo ne lance jamais son yo-yo pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Yo-yo OK (${cleared} partie(s) gagnée(s) par l’IA, ${throws} lancer(s), ${kos} touché(s), ${gen} mission(s) générée(s) avec un Yo-yo, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

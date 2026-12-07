@@ -5,6 +5,7 @@ import { CRACKER_COLOR, CRACKER_FUSE, CRACKER_STICK, CRACKER_WARN } from '../sha
 import { FLAG_CRACKER } from '../shared/constants';
 import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
 import { BOWL_COLOR, BOWL_R, PIN_RED } from '../shared/quille';
+import { YOYO_R, YOYO_RED, YOYO_STRING } from '../shared/yoyo';
 import { DERRICK_COLOR, FUNNEL_COLOR, TRAWL_LEN, TRAWL_MOUTH, WHEELHOUSE_COLOR, trawlStern, trawlTail } from '../shared/chalut';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
@@ -26,7 +27,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; color?: number } // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; owner?: number; color?: number } // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -220,6 +221,7 @@ interface TankView {
   mound?: THREE.Group; // the Foreur under the table: a moving bump of earth
   crane?: THREE.Group; // the Maçon (iteration 12): its crane swings when it lays a block
   sack?: THREE.Group; // the Pilleur (iteration 15): its loot sack swells with each crate it steals
+  yoyo?: THREE.Object3D; // « Le Yo-yo » (iteration 80): the yo-yo hanging at its muzzle (hidden while it is out on its string)
   key?: THREE.Group; // a versus rival (iteration 17): its wind-up key
   cloud?: THREE.Group; // the Grondeur (iteration 18): its own little storm cloud, floating above
   rodBall?: THREE.MeshStandardMaterial; // and the ball of its lightning rod, which glows as it calls
@@ -1098,6 +1100,37 @@ const bowlGeo = {
   rack: new THREE.BoxGeometry(0.16, 0.05, 0.3),
 };
 const pinMat = new THREE.MeshStandardMaterial({ color: 0xfbf7ee, roughness: 0.35 });
+// « Le Yo-yo » (iteration 80): a big red lacquered yo-yo (two discs on an axle, a cream star on each face) and its string
+const yoyoGeo = {
+  half: new THREE.CylinderGeometry(YOYO_R * 1.15, YOYO_R * 0.9, 0.055, 22).rotateX(Math.PI / 2),
+  face: new THREE.CircleGeometry(YOYO_R * 0.42, 5),
+  axle: new THREE.CylinderGeometry(0.025, 0.025, 0.04, 8).rotateX(Math.PI / 2),
+  string: new THREE.CylinderGeometry(0.012, 0.012, 1, 5).translate(0, 0.5, 0),
+  spool: new THREE.CylinderGeometry(0.07, 0.07, 0.12, 14),
+};
+const yoyoMat = new THREE.MeshStandardMaterial({ color: YOYO_RED, roughness: 0.25, metalness: 0.05 });
+const yoyoFaceMat = new THREE.MeshStandardMaterial({ color: YOYO_STRING, roughness: 0.4, side: THREE.DoubleSide });
+const yoyoStringMat = new THREE.MeshBasicMaterial({ color: YOYO_STRING });
+/** A yo-yo: its two discs turn together in the child group named 'spin' (about the local z axle). */
+function buildYoyo(scale = 1) {
+  const g = new THREE.Group();
+  const spin = new THREE.Group();
+  spin.name = 'spin';
+  for (const z of [-1, 1]) {
+    const h = new THREE.Mesh(yoyoGeo.half, yoyoMat);
+    h.position.z = z * 0.04;
+    h.scale.z = z;
+    const f = new THREE.Mesh(yoyoGeo.face, yoyoFaceMat);
+    f.position.z = z * 0.069;
+    if (z < 0) f.rotation.y = Math.PI;
+    spin.add(h, f);
+  }
+  spin.add(new THREE.Mesh(yoyoGeo.axle, yoyoFaceMat));
+  g.add(spin);
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+  g.scale.setScalar(scale);
+  return g;
+}
 const pinRedMat = new THREE.MeshStandardMaterial({ color: PIN_RED, roughness: 0.4 });
 const ballMat = new THREE.MeshStandardMaterial({ color: BOWL_COLOR, roughness: 0.28, metalness: 0.05 });
 const holeMat = new THREE.MeshBasicMaterial({ color: 0x1a110a, side: THREE.DoubleSide });
@@ -2113,6 +2146,18 @@ function buildTank(info: TankInfo): TankView {
     hat.position.set(-0.05, 0.2, 0);
     hat.rotation.z = 0.12;
     turret.add(hat);
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'yoyo') {
+    // « Le Yo-yo » (iteration 80): its yo-yo hangs just past the muzzle, and a spool of string sits on the back deck
+    const yo = buildYoyo(0.8);
+    yo.position.set(0.68, 0.02, 0);
+    turret.add(yo);
+    view.yoyo = yo;
+    const spool = new THREE.Mesh(yoyoGeo.spool, yoyoFaceMat);
+    spool.rotation.x = Math.PI / 2;
+    spool.position.set(-0.3, 0.42, 0);
+    hull.add(spool);
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'bowler') {
@@ -7107,12 +7152,68 @@ export class Renderer {
     }
   }
 
+  // « Le Yo-yo » (iteration 80): the yo-yos out on their strings
+  private yoyos = new Map<number, { g: THREE.Group; line: THREE.Mesh }>();
+  private yoyoOwners = new Set<number>();
+  private syncYoyos(list: RBullet[], dt: number) {
+    const seen = new Set<number>();
+    const owners = new Set<number>();
+    for (const b of list) {
+      if (!b.yoyo) continue;
+      seen.add(b.id);
+      let v = this.yoyos.get(b.id);
+      if (!v) {
+        const g = buildYoyo(1.3);
+        g.rotation.x = -Math.PI / 2 + 0.35; // its face up toward the camera (a slight tilt): from above a yo-yo seen edge-on is a thin line
+        const line = new THREE.Mesh(yoyoGeo.string, yoyoStringMat);
+        this.scene.add(g, line);
+        v = { g, line };
+        this.yoyos.set(b.id, v);
+      }
+      v.g.position.set(b.x, 0.42, b.y);
+      const spin = v.g.getObjectByName('spin');
+      if (spin) spin.rotation.z -= dt * 26;
+      const tank = b.owner !== undefined ? this.tanks.get(b.owner) : undefined;
+      if (tank && tank.root.visible) {
+        owners.add(b.owner!);
+        const tp = tank.root.position;
+        let dx = b.x - tp.x, dz = b.y - tp.z;
+        const d = Math.hypot(dx, dz) || 1;
+        dx /= d; dz /= d;
+        const from = new THREE.Vector3(tp.x + dx * 0.55 * tank.scale, 0.46, tp.z + dz * 0.55 * tank.scale);
+        const dir = new THREE.Vector3(b.x, 0.42, b.y).sub(from);
+        const len = dir.length();
+        v.line.visible = len > 0.05;
+        v.line.position.copy(from);
+        v.line.scale.set(1, Math.max(0.01, len), 1);
+        v.line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      } else v.line.visible = false;
+    }
+    for (const [id, v] of this.yoyos) if (!seen.has(id)) { this.scene.remove(v.g, v.line); this.yoyos.delete(id); }
+    // the yo-yo at the muzzle shows only when it is home
+    if (owners.size || this.yoyoOwners.size) {
+      for (const id of new Set([...owners, ...this.yoyoOwners])) {
+        const tv = this.tanks.get(id);
+        if (tv?.yoyo) tv.yoyo.visible = !owners.has(id);
+      }
+    }
+    this.yoyoOwners = owners;
+  }
+  /** A yo-yo turns round at the end of its string: a little puff and a few cream sparks. */
+  yoyoTurn(x: number, y: number) {
+    for (let i = 0; i < 7; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 1.2;
+      this.glow.emit({ x, y: 0.42, z: y, vx: Math.cos(a) * sp, vy: 0.5 + Math.random(), vz: Math.sin(a) * sp, life: 0.3, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: YOYO_RED, drag: 3 });
+    }
+  }
+
   syncBullets(list: RBullet[], dt: number) {
     this.syncNets(list, dt);
     this.syncBalls(list);
+    this.syncYoyos(list, dt);
     const seen = new Set<number>();
     for (const b of list) {
-      if (b.net || b.bowl) continue;
+      if (b.net || b.bowl || b.yoyo) continue;
       seen.add(b.id);
       let m = this.bullets.get(b.id);
       if (!m) {

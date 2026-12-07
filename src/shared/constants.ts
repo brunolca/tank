@@ -120,6 +120,7 @@ export type TankKind =
   | 'artificer'
   | 'fisher'
   | 'bowler'
+  | 'yoyo'
   | 'magus'
   | 'windmill'
   | 'trawler'
@@ -211,6 +212,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 77: « Le Quilleur », a bowling tank with a skittle on its turret: every few seconds its gun rolls a big
   // wooden ball instead of a shell; slow, it bounces off the walls and knocks down every foe in its way (see quille.ts)
   bowler: { speed: 1.5, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.7, turretSpeed: 2.2, mines: 0, skill: 1, reaction: 0.55, aimError: 0.07, label: 'Quilleur' },
+  // iteration 80: « Le Yo-yo », a lemon-yellow tank whose gun throws a big red yo-yo on its string instead of a shell: it
+  // flies straight out, comes back the same way and hits whoever stands in its way, twice over; it holds still meanwhile (yoyo.ts)
+  yoyo: { speed: 1.8, maxBullets: 1, bounces: 0, rocket: false, fireCd: 0.9, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.45, aimError: 0.05, label: 'Yo-yo' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
   // drive it, never the AI (speed 0 here: nothing pushes it about either).
@@ -279,6 +283,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   artificer: 0xd0207f,
   fisher: 0x1f4e8c,
   bowler: 0xef5b45,
+  yoyo: 0xf2e641,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
   trawler: 0x1f7f7a,
@@ -749,6 +754,7 @@ export const KO_PETARD = 12; // « Le pétard » (iteration 61): the firecracker
 export const KO_MILL = 13; // « Les moulins » (iteration 63): a shell batted away by a windmill's sail (older tabs read a plain shell)
 export const KO_BOWL = 15; // « Le Quilleur » (iteration 77): knocked down by its bowling ball (older tabs read a plain shell)
 export const KO_BUMP = 14; // « Les champignons » (iteration 69): a shell kicked back by a bumper (older tabs read a plain shell)
+export const KO_YOYO = 17; // « Le Yo-yo » (iteration 80): struck by its yo-yo, on the way out or back (n: 1 on the way back; older tabs read a plain shell)
 export const KO_DOMINO = 16; // « Les dominos » (iteration 79): crushed by the last domino of a chain (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)
 

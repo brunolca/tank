@@ -2,7 +2,7 @@ import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH,
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -25,6 +25,7 @@ import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NE
 import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
+import { SHELL_YOYO, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
@@ -258,6 +259,7 @@ export interface Bullet {
   net?: boolean; // « Le Pêcheur » (iteration 74): a net, it catches the first foe it meets instead of destroying it
   bowl?: boolean; // « Le Quilleur » (iteration 77): a bowling ball, wide and slow, it knocks down every foe in its way
   struck?: number[]; // the tanks that ball already knocked into (each one counts once)
+  yoyo?: YoyoState; // « Le Yo-yo » (iteration 80): a yo-yo on its string, out and back
 }
 
 /** A lightning strike announced on the floor (storm missions): it falls when t reaches BOLT_WARN. */
@@ -328,7 +330,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -727,6 +729,11 @@ export class Game {
         continue;
       }
       if (t.hop && this.updateHop(t)) continue; // crouching on its springs, or just leapt (iteration 41)
+      if (t.kind === 'yoyo' && this.yoyoHold(t)) { // « Le Yo-yo » (iteration 80): its yo-yo is out, it holds still and follows the string
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
       t.slid = false;
       if (t.watch) { // « Le Veilleur » (iteration 47): its beam does all its thinking, it never drives
         this.updateWatch(t);
@@ -3833,7 +3840,7 @@ export class Game {
       if (!t.alive || !t.mag?.on) continue;
       const [p0, p1] = MAGNET_PULL;
       for (const b of this.bullets) {
-        if (b.dead || b.owner === t.id) continue;
+        if (b.dead || b.owner === t.id || b.yoyo) continue; // a yo-yo is on its string (iteration 80)
         const dx = t.x - b.x, dy = t.y - b.y;
         const d2 = dx * dx + dy * dy;
         if (d2 > MAGNET_R * MAGNET_R) continue;
@@ -3961,6 +3968,7 @@ export class Game {
     if (t.fireCd > 0 || this.ownBullets(t) >= t.spec.maxBullets) return false;
     if (t.fish && t.fish.cd <= 0 && this.netLine(t)) return this.castNet(t); // « Le Pêcheur » (iteration 74): a net this time
     if (t.bowl && t.bowl.cd <= 0 && this.rollBall(t)) return true; // « Le Quilleur » (iteration 77): a bowling ball this time
+    if (t.kind === 'yoyo') return this.throwYoyo(t); // « Le Yo-yo » (iteration 80): never a shell, always its yo-yo
     t.fireCd = t.spec.fireCd;
     t.reveal = NIGHT_REVEAL;
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
@@ -4049,6 +4057,88 @@ export class Game {
     if (o.ai) { o.ai.dodgeT = 0; o.ai.path = []; }
     this.events.push(['net', r2(o.x), r2(o.y), o.id, b.owner]);
     return true;
+  }
+
+  // -------------------------------------------------------------- « Le Yo-yo » (iteration 80)
+
+  /** Its gun throws the yo-yo straight ahead (on the string: no bounce). True even when the barrel is against a wall (the yo-yo bumps and drops). */
+  throwYoyo(t: Tank): boolean {
+    t.fireCd = t.spec.fireCd;
+    t.reveal = NIGHT_REVEAL;
+    const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
+    const tip = t.r + YOYO_R + 0.03;
+    const x = t.x + dx * tip, y = t.y + dy * tip;
+    this.events.push(['shot', r2(x), r2(y), r2(t.turret), SHELL_YOYO, t.id]);
+    if (bulletBlocked(this.tiles, x, y, YOYO_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, YOYO_R)) {
+      this.events.push(['pop', r2(x), r2(y)]);
+      return true;
+    }
+    this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * YOYO_SPEED, vy: dy * YOYO_SPEED, bounces: 0, rocket: false, dead: false, yoyo: { back: false, out: 0, life: YOYO_LIFE, hit: [] } });
+    return true;
+  }
+
+  /** Its yo-yo is out: it holds still, the turret following the string (false when the yo-yo is home). */
+  yoyoHold(t: Tank): boolean {
+    const b = this.bullets.find((o) => o.yoyo && o.owner === t.id && !o.dead);
+    if (!b) return false;
+    t.turret = rotateToward(t.turret, Math.atan2(b.y - t.y, b.x - t.x), t.spec.turretSpeed * 2 * DT);
+    return true;
+  }
+
+  /** The string pulls the yo-yo back toward its tank (the same line it flew out on, as long as the tank held still). */
+  turnYoyo(b: Bullet) {
+    const st = b.yoyo!;
+    if (st.back) return;
+    st.back = true;
+    b.vx = -b.vx; b.vy = -b.vy;
+    this.events.push(['yoyo', r2(b.x), r2(b.y), b.owner, 0]);
+  }
+
+  /** The yo-yo moves out, or back toward its tank (it does not bounce, nothing bends its way: it is on a string). */
+  yoyoStep(b: Bullet, dt: number) {
+    const st = b.yoyo!;
+    const o = this.tankById(b.owner);
+    st.life -= dt;
+    if (!o || !o.alive || st.life <= 0) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); return; } // the string is cut: it drops
+    if (st.back) {
+      const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy);
+      if (d < o.r + YOYO_R + 0.05) { b.dead = true; this.events.push(['yoyo', r2(b.x), r2(b.y), b.owner, 1]); return; } // home: caught in the barrel
+      b.vx = (dx / d) * YOYO_SPEED; b.vy = (dy / d) * YOYO_SPEED;
+    }
+    const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
+    if (bulletBlocked(this.tiles, nx, ny, YOYO_R)) {
+      if (st.back) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); return; } // something rose across its way home: the string snaps
+      // it knocks on whatever it meets (switches, lamps, the lighthouse, dominoes, snowmen), like a shell, and comes back
+      const axis: 0 | 1 = bulletBlocked(this.tiles, nx, b.y, YOYO_R) ? 0 : 1;
+      const hx = axis === 0 ? nx : b.x, hy = axis === 0 ? b.y : ny;
+      if (this.gates) this.pressSwitch(hx, hy, b.owner);
+      if (this.lamps.length) this.hitLamp(hx, hy, b.owner);
+      if (this.beacons.length) this.hitBeacon(hx, hy, b.owner);
+      if (this.dominos) this.hitDomino(hx, hy, dominoDir(axis, b.vx, b.vy), b.owner, YOYO_R);
+      if (this.snowmen) this.hitSnowman(hx, hy, false);
+      this.events.push(['bounce', r2(b.x), r2(b.y)]);
+      this.turnYoyo(b);
+      return;
+    }
+    b.x = nx; b.y = ny;
+    if (!st.back) {
+      st.out += YOYO_SPEED * dt;
+      if (st.out >= YOYO_REACH) this.turnYoyo(b);
+    }
+  }
+
+  /** The yo-yo meets the tank o: its own tank is never hurt; a foe is struck (once), and the yo-yo comes back. */
+  yoyoTank(o: Tank, b: Bullet) {
+    const st = b.yoyo!;
+    if (o.id === b.owner || st.hit.includes(o.id)) return;
+    st.hit.push(o.id);
+    const owner = this.tankById(b.owner);
+    const friendly = owner && owner.team === o.team;
+    if ((o.kind === 'fort' || o.kind === 'turret') && friendly) { this.turnYoyo(b); return; } // it thuds into a friendly palisade
+    if ((o.kind === 'rampart' || o.kind === 'train') && this.shieldFaces(o, b.x, b.y)) { this.events.push(['deflect', r2(b.x), r2(b.y), o.id]); this.turnYoyo(b); return; }
+    if (o.mag?.on) { this.catchShell(o, b); return; } // the Aimant snatches it off its string
+    this.killTank(o, owner, KO_YOYO, st.back ? 1 : 0);
+    this.turnYoyo(b);
   }
 
   // -------------------------------------------------------------- « Le Quilleur » (iteration 77)
@@ -4295,6 +4385,7 @@ export class Game {
     if (magnets) this.magnetPull(dt);
     for (const b of this.bullets) {
       if (b.dead) continue;
+      if (b.yoyo) { this.yoyoStep(b, dt); continue; } // « Le Yo-yo » (iteration 80): on its string, nothing else moves it
       if (windy && !b.bowl) [b.vx, b.vy] = bend(b.vx, b.vy, gx, gy, dt); // the wind bends it, never speeds it up (not the heavy bowling ball)
       let bounced = false;
       const ox = b.x, oy = b.y;
@@ -4370,8 +4461,9 @@ export class Game {
       if (b.dead) continue;
       for (const t of this.tanks) {
         if (!t.alive || under(t)) continue;
-        const rr = t.r + (b.net ? NET_R : b.bowl ? BOWL_R : BULLET_R);
+        const rr = t.r + (b.net ? NET_R : b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R);
         if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < rr * rr) {
+          if (b.yoyo) { this.yoyoTank(t, b); if (b.dead) break; continue; } // « Le Yo-yo » (iteration 80): struck, and back it comes
           if (b.bowl) { this.bowlTank(t, b); continue; } // « Le Quilleur » (iteration 77): strike! and it rolls on
           if (b.mirage) { this.poofShell(b); break; } // « L’Illusionniste » (iteration 58): only stars
           if (t.kind === 'turret' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Les renforts » (iteration 78): a friendly shell thuds into the turret's planks
@@ -4394,7 +4486,7 @@ export class Game {
       for (let j = i + 1; j < this.bullets.length; j++) {
         const b = this.bullets[j];
         if (b.dead || (a.volley && a.volley === b.volley)) continue;
-        const rr = (a.bowl ? BOWL_R : BULLET_R) + (b.bowl ? BOWL_R : BULLET_R) + 0.06;
+        const rr = (a.bowl ? BOWL_R : a.yoyo ? YOYO_R : BULLET_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R) + 0.06;
         if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < rr * rr) {
           if (a.bowl || b.bowl) { // « Le Quilleur » (iteration 77): a shell is spent on the ball, which rolls on; a heavy one splits it
             if (a.bowl && b.bowl) { this.splitBall(a); this.splitBall(b); break; }
@@ -4425,7 +4517,7 @@ export class Game {
       for (const m of this.mines) {
         if (b.net) break; // « Le Pêcheur » (iteration 74): a net flies over the mines
         if (m.dead || (m.seed !== undefined && m.t < SEED_FLIGHT)) continue; // a seed still in the air: the shell flies under it
-        if (Math.hypot(m.x - b.x, m.y - b.y) < (m.seed !== undefined ? SEED_R : MINE_R) + (b.bowl ? BOWL_R : BULLET_R)) {
+        if (Math.hypot(m.x - b.x, m.y - b.y) < (m.seed !== undefined ? SEED_R : MINE_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R)) {
           if (b.mirage) { this.poofShell(b); break; } // it sets nothing off
           if (b.bowl) this.splitBall(b); // « Le Quilleur »: the ball is lost in the blast
           b.dead = true;
@@ -4938,7 +5030,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {
@@ -5108,7 +5200,7 @@ export class Game {
       } else if (ai.snow && aligned && !res?.hit) {
         // a snowman in the way (iteration 53): an unhurried shot to clear it
         if (this.tryFire(t)) { ai.snow = undefined; ai.hesitate = 0.5 + Math.random() * 0.5; }
-      } else if (res?.hit && res.hit.team !== t.team && this.canSee(t, res.hit)) {
+      } else if (res?.hit && res.hit.team !== t.team && this.canSee(t, res.hit) && (t.kind !== 'yoyo' || Math.hypot(res.hit.x - t.x, res.hit.y - t.y) < YOYO_REACH + 0.8)) { // the Yo-yo (iteration 80): only within its string's reach
         if (!ai.locked) {
           // spotted a shot: take a human-ish moment before pulling the trigger
           ai.locked = true;

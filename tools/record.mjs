@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 93, seconds: 20, hud: true, arms: ['canon', 'ricochet'], dominos: [3.5, 12], caption: 'Itération 79 : les dominos', sub: 'Tire dans le premier : toute la ligne tombe, et le dernier écrase ce qu’il y a au bout !' },
-  { mission: 94, seconds: 18, hud: true, arms: ['canon', 'fusee'], bowls: [2.5, 9], dominos: [6, 13], caption: 'La grande chaîne', sub: 'Les boules du Quilleur renversent les dominos… sur ceux qui attendent à côté' },
-  { mission: 107, seconds: 15, hud: true, arms: ['canon', 'ricochet', 'sapeur'], dominos: [4], caption: 'Dans les missions générées', sub: 'Couchés, on roule dessus… jusqu’à ce qu’ils se relèvent' },
-  { manual: [6, ['terrain']], seconds: 6, caption: 'Au manuel', sub: 'Le domino rejoint le terrain et l’atelier' },
+  { mission: 95, seconds: 28, yoyos: [2, 6, 10, 14, 18, 22, 26], newcomers: [[1.2, ['yoyo']]], caption: 'Itération 80 : le Yo-yo', sub: 'Son canon lance un gros yo-yo au bout d’une ficelle' },
+  { mission: 95, seconds: 14, yoyos: [1.5, 5.5, 9.5], caption: 'Aller… et retour !', sub: 'Le yo-yo revient par le même chemin : esquive-le deux fois' },
+  { mission: 105, seconds: 12, yoyos: [1.5, 6.5], bowls: [3.5], caption: 'Dans les missions générées', sub: 'À partir de la 96ᵉ, un Yo-yo se glisse parmi les ennemis' },
+  { atelier: 7, atelierMission: 95, seconds: 7, caption: 'Aller-retour, 95ᵉ mission', sub: 'Trois Yo-yos, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['bestiaire'], 'yoyo'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Yo-yo, tank citron au yo-yo rouge' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -103,6 +104,7 @@ try {
       for (const s of shot.hauls ?? []) setTimeout(() => d.haul?.(), s * 1000); // « Le Chalutier » (iteration 75): its horn, then a fan of nets
       for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
       for (const s of shot.bowls ?? []) setTimeout(() => d.bowl?.(), s * 1000);
+      for (const s of shot.yoyos ?? []) setTimeout(() => d.yoyo?.(), s * 1000); // « Le Yo-yo » (iteration 80): every Yo-yo throws its yo-yo at its nearest hero
       for (const s of shot.dominos ?? []) setTimeout(() => d.domino?.(), s * 1000); // « Les dominos » (iteration 79): a hero knocks a line over, the one pointing at an enemy first // « Le Quilleur » (iteration 77): every Quilleur rolls a ball at its nearest hero
       for (const s of shot.casts ?? []) setTimeout(() => d.cast?.(), s * 1000); // « Le Pêcheur » (iteration 74): every Pêcheur casts a net at its nearest hero
       for (const s of shot.tosses ?? []) setTimeout(() => d.toss?.(), s * 1000); // « L’Artificier » (iteration 71): every Artificier tosses a firecracker at its nearest hero

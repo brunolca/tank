@@ -231,6 +231,22 @@ export const sfx = {
     noise(t, 0.03, 1800, 3, 0.12, 'bandpass', 1400);
     noise(t + 0.03, 0.12, 900, 1, 0.05, 'lowpass');
   },
+  /** « Le Yo-yo » (iteration 80): 0 the throw (a quick rising whirr of string), 1 the turn at the end of the string (a taut « twang » and the whirr going down), 2 back in the barrel (a little wooden clack). */
+  yoyo(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      tone(t, 0.22, 380, 900, 0.07, 'triangle');
+      noise(t, 0.2, 1600, 4, 0.06, 'bandpass', 3200);
+    } else if (what === 1) {
+      tone(t, 0.09, 520, 500, 0.07, 'sawtooth');
+      tone(t + 0.04, 0.26, 900, 360, 0.06, 'triangle');
+      noise(t + 0.04, 0.22, 3000, 4, 0.05, 'bandpass', 1400);
+    } else {
+      tone(t, 0.04, 900, 600, 0.08, 'triangle');
+      noise(t, 0.03, 2400, 3, 0.09, 'bandpass', 1800);
+    }
+  },
   /** « Les dominos » (iteration 79): a domino tips over onto the next one, a dry « toc » of wood, a little higher down the line (n: its rank). */
   domino(n: number) {
     if (!ctx) return;

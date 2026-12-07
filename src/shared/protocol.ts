@@ -55,7 +55,7 @@ export interface Input {
 // 64 boss charging a volley (or the Foreur spinning up), 128 boss enraged, 256 enemy has spotted a foe (night), 512 the Foreur is under the table, 16384 « Gros calibre », 32768 frozen (iteration 29). hp only for tanks with several hit points.
 // iteration 21, tables with ice only: then [.., hp or null, vx, vy], the speed the tank slides at.
 export type NetTank = [number, number, number, number, number, number, (number | null)?, number?, number?];
-// bullet: [id, x, y, vx, vy, rocket, ownerTankId]  rocket is a bit field: 1 rocket, 2 « Gros calibre » (iteration 29), 4 a ghost shell of the « Passe-muraille » not yet through its wall (iteration 52), 8 a net of the Pêcheur (iteration 74), 16 a bowling ball of the Quilleur (iteration 77)
+// bullet: [id, x, y, vx, vy, rocket, ownerTankId]  rocket is a bit field: 1 rocket, 2 « Gros calibre » (iteration 29), 4 a ghost shell of the « Passe-muraille » not yet through its wall (iteration 52), 8 a net of the Pêcheur (iteration 74), 16 a bowling ball of the Quilleur (iteration 77), 32 a yo-yo of the Yo-yo (iteration 80)
 export type NetBullet = [number, number, number, number, number, number, number];
 // mine: [id, x, y, blinking]
 export type NetMine = [number, number, number, number] | [number, number, number, number, number] | [number, number, number, number, number, number] | [number, number, number, number, number, number, number]; // 7th (iteration 52): 1 for a remote mine of the « Détonateur » // 6th (iteration 44): the tank that laid it, for player mines only (the 5th is then 0) // 5th: a seed of the Semeur (iteration 25), 1 + its age in tenths of a second
@@ -136,6 +136,7 @@ export type GameEvent =
   | ['strike', number, number, number, number] // x y tankId n: « Le Quilleur » (iteration 77), its bowling ball rolls into that tank (n: how many it has knocked down so far, 0 when that one held: a shield, the fort's palisade…; older tabs ignore it)
   | ['split', number, number] // x y: a bowling ball stops and rolls apart (older tabs ignore it)
   | ['tonk', number, number] // x y: a shell is spent on a bowling ball, which rolls on (older tabs ignore it)
+  | ['yoyo', number, number, number, number] // x y tankId what: « Le Yo-yo » (iteration 80), what 0: that tank's yo-yo turns round on its string, 1: it is back in the barrel (older tabs ignore it)
   | ['snag', number, number, number] // x y angle: a net snags on a wall (or is torn) and drops there (older tabs ignore it)
   | ['unload', number, number, number, number] // x y tankId shells: the Aimant throws back the shells it caught (iteration 27; older clients ignore it)
   | ['emote', number, number, number, number] // x y tankId line: « Les bulles » (iteration 30), a quick-chat bubble (index in EMOTES) above that tank; older clients ignore it

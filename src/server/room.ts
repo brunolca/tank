@@ -632,6 +632,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 68) tanks = tanks.map((t) => (t.kind === 'scrap' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 74 draw the Pêcheur as a plain grey tank (its nets fly as shells, a caught tank sits in an ice cube)
     if (!att?.v || att.v < 74) tanks = tanks.map((t) => (t.kind === 'fisher' ? { ...t, kind: 'ash' } : t));
+    // tabs older than iteration 80 draw the Yo-yo as a plain grey tank (its yo-yo flies as a plain shell)
+    if (!att?.v || att.v < 80) tanks = tanks.map((t) => (t.kind === 'yoyo' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 77 draw the Quilleur as a plain grey tank (its bowling balls roll as plain shells)
     if (!att?.v || att.v < 77) tanks = tanks.map((t) => (t.kind === 'bowler' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 71 draw the Artificier as a plain grey tank (its firecrackers fly as cannonballs and never land)

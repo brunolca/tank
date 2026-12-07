@@ -1,7 +1,7 @@
 {
-  "iteration": 79,
+  "iteration": 80,
   "date": "2026-12-07",
-  "title": "Les dominos",
+  "title": "Le Yo-yo",
   "journal": [
     {
       "iteration": 1,
@@ -962,6 +962,18 @@
         "Une mine, un boulet du Mortier, la foudre ou une boule du Quilleur les renversent aussi, toujours à l’opposé du choc. Couchés, on roule dessus ; quatorze secondes plus tard, ils se relèvent, dès que la place est libre.",
         "Deux nouvelles missions faites main : « Les dominos » (la 93ᵉ), où un tank brun attend tout au bout d’une ligne, et « La grande chaîne » (la 94ᵉ), avec deux Quilleurs. Dès la 95ᵉ, une mission générée sur quatre dresse ses propres lignes.",
         "L’atelier gagne un pinceau « Domino » pour monter tes propres chaînes, et le manuel présente la nouvelle case."
+      ]
+    },
+    {
+      "iteration": 80,
+      "date": "2026-12-07",
+      "title": "Le Yo-yo",
+      "notes": [
+        "Un nouvel ennemi, le Yo-yo : un tank jaune citron avec un gros yo-yo rouge au bout du canon et une bobine de ficelle sur le dos. Il ne tire jamais d’obus : il lance son yo-yo.",
+        "Le yo-yo file tout droit, jusqu’au bout de sa ficelle ou jusqu’au premier mur, puis revient par le même chemin. Il touche à l’aller… et au retour : esquive-le deux fois !",
+        "Pendant que son yo-yo est parti, le Yo-yo ne bouge plus et suit sa ficelle des yeux : c’est le moment de le viser. Un obus coupe la ficelle en plein vol.",
+        "Nouvelle mission faite main, la 95ᵉ : « Aller-retour », trois Yo-yos au bout de longues allées. Ensuite, un Yo-yo se glisse parfois dans les missions générées et dans les vagues du siège.",
+        "Le Yo-yo rejoint le bestiaire du manuel et les pinceaux de l’atelier."
       ]
     }
   ]

@@ -29,9 +29,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //           over away from the hit, onto the next cell: a line of them falls one after the other, and the last one
 //           crushes whatever lies where it lands (see domino.ts); fallen, it is floor, and it stands up again later
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo',
 };
 
 export interface LevelDef {
@@ -476,6 +476,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 80: « Le Yo-yo ». Long open lanes where the yo-yos fly far, short walls to duck behind while one is out and
+  // coming back, and cork in the middle lane. Three Yo-yos hold the far side with two grays and a yellow: wait for the
+  // yo-yo to fly past, then strike its tank while it stands still, reeling in
+  95: {
+    name: 'Aller-retour',
+    map: [
+      '......................',
+      '..1.......#.......U...',
+      '..........#...........',
+      '..2.......#....o......',
+      '..........#....o...a..',
+      '....###...............',
+      '......................',
+      '.........##....###....',
+      '.........##..U...#..y.',
+      '.........##....###....',
+      '......................',
+      '....###...............',
+      '..........#....o...a..',
+      '..........#....o......',
+      '..........#...........',
+      '..........#.......U...',
+      '......................',
+    ],
+  },
   // iteration 79: « Les dominos ». Lines of giant dominoes across the table: walls until a shell knocks the first one
   // over, then the whole line goes down, one after the other, and the last one flattens whatever stands past its end.
   // The middle line ends right on a brown tank: shoot its first domino from the left and watch it go
@@ -2425,6 +2450,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 92 && enemies.length >= 3) {
       const rq = rng(mission * 8501 + 139);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'green' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'thief' || e.kind === 'mason') && rq() < 0.2) { e.kind = 'bowler'; break; }
+    }
+    // the Yo-yo (iteration 80) throws its yo-yo from the 96th: one more stream, at most one of them, in place of a plain tank
+    if (opt.seed === undefined && mission > 95 && enemies.length >= 3) {
+      const ry = rng(mission * 8641 + 149);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'green' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white') && ry() < 0.2) { e.kind = 'yoyo'; break; }
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {
