@@ -231,6 +231,29 @@ export const sfx = {
     noise(t, 0.03, 1800, 3, 0.12, 'bandpass', 1400);
     noise(t + 0.03, 0.12, 900, 1, 0.05, 'lowpass');
   },
+  /** « Les dominos » (iteration 79): a domino tips over onto the next one, a dry « toc » of wood, a little higher down the line (n: its rank). */
+  domino(n: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const f = 620 * Math.pow(2, Math.min(12, Math.max(0, n - 1)) / 24) * (0.97 + Math.random() * 0.06);
+    tone(t, 0.05, f, f * 0.7, 0.1, 'triangle');
+    noise(t, 0.025, 2600, 3, 0.1, 'bandpass', 1800);
+  },
+  /** The last domino of a chain lands: a heavy wooden slap on the table, longer after a long chain. */
+  dominoLand(n: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.18 + Math.min(0.2, n * 0.02), 160, 70, 0.16, 'sine');
+    noise(t, 0.09, 900, 1, 0.18, 'lowpass');
+    noise(t, 0.03, 2200, 2, 0.08, 'bandpass');
+  },
+  /** A fallen domino stands up again: a soft creak and a little knock. */
+  dominoUp() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.14, 300, 520, 0.035, 'triangle');
+    noise(t + 0.12, 0.025, 2000, 3, 0.05, 'bandpass');
+  },
   /** « Le phare » (iteration 73): a shell on the tower, « Clong ! », a deep bell of iron and the clatter of the lantern turning round. */
   beacon() {
     if (!ctx) return;

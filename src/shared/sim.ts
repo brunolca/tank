@@ -2,7 +2,7 @@ import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH,
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -23,6 +23,7 @@ import { SCRAP_CARRY, SCRAP_DROP, SCRAP_FALL, SCRAP_GRAB, SCRAP_LOOK, SCRAP_REST
 import { ART_EVERY, ART_FIRST, ART_HOME, ART_FLIGHT, ART_FLIGHT_PER, ART_LEAD, ART_MAX, ART_MIN, ART_WARN, CRACKER_BLAST, CRACKER_COOL, CRACKER_FLOOR, CRACKER_FLOOR_BLAST, CRACKER_FUSE, CRACKER_STICK, CRACKER_TOUCH, CRACKER_WARN, type ArtState, type CrackerState } from './artificier';
 import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NET, type FishState } from './peche';
 import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
+import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
@@ -506,6 +507,10 @@ export class Game {
   bumpers = false;
   /** « Le phare » (iteration 73): the lighthouses of the table, their beams turning over it. */
   beacons: Beacon[] = [];
+  /** « Les dominos » (iteration 79): the table has dominoes; those falling right now; the fallen ones (cell -> seconds before they stand up). */
+  dominos = false;
+  dominoFalls: { cell: number; dir: number; t: number; owner: number; n: number }[] = [];
+  dominoDowns = new Map<number, number>();
   /** Times a lighthouse's beam caught a tank that was not in it the tick before (the tests read it). */
   beamCatches = 0;
   /** « Les paratonnerres » (iteration 70): the cells of the table's lightning rods. */
@@ -566,6 +571,8 @@ export class Game {
     this.tiles.forEach((t, i) => { if (isLamp(t)) this.lamps.push(i); });
     this.mills = newMills(this.tiles);
     this.beacons = newBeacons(this.tiles);
+    this.dominos = this.tiles.some((t) => t === Tile.Domino || t === Tile.DominoDown);
+    this.tiles.forEach((t, i) => { if (t === Tile.DominoDown) this.dominoDowns.set(i, DOMINO_RESET); });
   }
 
   addTank(kind: TankKind, team: number, x: number, y: number, color: number, pid?: string, name?: string): Tank {
@@ -770,6 +777,7 @@ export class Game {
     if (this.snowy) this.stepSnow(DT);
     if (this.mills.length) this.stepMills(DT);
     if (this.beacons.length) this.stepBeacons(DT);
+    if (this.dominos) this.stepDominos(DT);
     const sdt = DT / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) this.stepBullets(sdt);
     if (this.gates) this.stepGates(DT);
@@ -966,6 +974,84 @@ export class Game {
   /** The angles of the sails, for the snapshot (undefined on a table without a mill: older tabs never see the field). */
   netMills(): number[] | undefined {
     return this.mills.length ? this.mills.map((m) => r2(m.a)) : undefined;
+  }
+
+  // -------------------------------------------------------------- « Les dominos » (iteration 79)
+
+  /** A shell (or a bowling ball) at (x, y) runs into dominoes: each one it touches falls dir (away from it). */
+  hitDomino(x: number, y: number, dir: number, owner: number, r = BULLET_R) {
+    for (let fy = Math.floor(y - r); fy <= Math.floor(y + r); fy++) {
+      for (let fx = Math.floor(x - r); fx <= Math.floor(x + r); fx++) {
+        if (tileAt(this.tiles, fx, fy) === Tile.Domino) this.toppleDomino(fy * W + fx, dir, owner, 1);
+      }
+    }
+  }
+
+  /** A blast at (x, y) of radius R knocks over the dominoes around it, straight away from it. */
+  blastDominos(x: number, y: number, R: number, owner: number) {
+    for (let cy = Math.floor(y - R - 1); cy <= Math.floor(y + R + 1); cy++) {
+      for (let cx = Math.floor(x - R - 1); cx <= Math.floor(x + R + 1); cx++) {
+        if (tileAt(this.tiles, cx, cy) !== Tile.Domino || Math.hypot(cx + 0.5 - x, cy + 0.5 - y) >= R + 0.35) continue;
+        this.toppleDomino(cy * W + cx, blastDir(x, y, cx, cy), owner, 1);
+      }
+    }
+  }
+
+  /** The domino of that cell starts falling dir: it lies flat at once (floor), and lands on the next cell DOMINO_FALL later. n: its rank in the chain. */
+  toppleDomino(cell: number, dir: number, owner: number, n: number) {
+    if (this.tiles[cell] !== Tile.Domino) return;
+    this.tiles[cell] = Tile.DominoDown;
+    this.dominoFalls.push({ cell, dir, t: DOMINO_FALL, owner, n });
+    this.dominoDowns.set(cell, DOMINO_RESET);
+    this.events.push(['domino', cell % W, Math.floor(cell / W), dir, n, owner]);
+  }
+
+  /** The falling dominoes land (on the next domino, or on whatever lies past the end of the line), the fallen ones stand up again. */
+  stepDominos(dt: number) {
+    if (this.dominoFalls.length) {
+      const landing = this.dominoFalls.filter((f) => (f.t -= dt) <= 0);
+      if (landing.length) {
+        this.dominoFalls = this.dominoFalls.filter((f) => f.t > 0);
+        for (const f of landing) this.landDomino(f);
+      }
+    }
+    for (const [cell, left] of this.dominoDowns) {
+      if (left > dt) { this.dominoDowns.set(cell, left - dt); continue; }
+      if (this.dominoFalls.some((f) => f.cell === cell) || !this.dominoClear(cell)) { this.dominoDowns.set(cell, 0.5); continue; } // something lies on it: a little later
+      this.dominoDowns.delete(cell);
+      this.tiles[cell] = Tile.Domino;
+      this.events.push(['domino', cell % W, Math.floor(cell / W), 4, 0, 0]);
+    }
+  }
+
+  /** Nothing on the cell (tank, mine, crate, shell): a fallen domino may stand up there. */
+  private dominoClear(cell: number): boolean {
+    const box = [cell % W - 0.05, Math.floor(cell / W) - 0.05, cell % W + 1.05, Math.floor(cell / W) + 1.05];
+    for (const t of this.tanks) if (t.alive && circleInBox(box, t.x, t.y, t.r)) return false;
+    for (const m of this.mines) if (!m.dead && circleInBox(box, m.x, m.y, 0.3)) return false;
+    for (const c of this.bonuses) if (!c.dead && circleInBox(box, c.x, c.y, 0.3)) return false;
+    for (const b of this.bullets) if (!b.dead && circleInBox(box, b.x, b.y, 0.3)) return false;
+    for (const pl of this.planks) if (circleInBox(box, pl.x, pl.y, 0.3)) return false;
+    return true;
+  }
+
+  /** A domino lands: on a standing domino, which falls in turn; otherwise it crushes what lies where it lands. */
+  private landDomino(f: { cell: number; dir: number; owner: number; n: number }) {
+    const cx = f.cell % W, cy = Math.floor(f.cell / W);
+    const [dx, dy] = DOMINO_DIRS[f.dir];
+    const nx = cx + dx, ny = cy + dy;
+    const next = tileAt(this.tiles, nx, ny);
+    if (next === Tile.Domino) { this.toppleDomino(ny * W + nx, f.dir, f.owner, f.n + 1); return; }
+    this.events.push(['domino', nx, ny, 5, f.n, f.owner]);
+    if (isFragile(next)) { this.tiles[ny * W + nx] = Tile.Empty; this.events.push(['block', nx, ny]); } // a cork block (or a snowman) is flattened
+    const box = crushBox(cx, cy, f.dir);
+    const killer = this.tankById(f.owner);
+    for (const t of this.tanks) if (t.alive && !under(t) && !this.inTunnel(t) && circleInBox(box, t.x, t.y, t.r * 0.7)) this.killTank(t, killer, KO_DOMINO, f.n);
+    for (const m of this.mines) {
+      if (m.dead || !circleInBox(box, m.x, m.y, 0.2)) continue;
+      if (m.fuse < 0 || m.fuse > 0.05) m.fuse = 0.05;
+      m.by ??= f.owner;
+    }
   }
 
   // -------------------------------------------------------------- « Le phare » (iteration 73)
@@ -2043,6 +2129,7 @@ export class Game {
     if (bo.rod !== undefined) { this.rodStrike(bo); return; }
     this.events.push(['bolt', bo.x, bo.y]);
     this.flash = BOLT_FLASH;
+    if (this.dominos) this.blastDominos(bo.x, bo.y, BOLT_R, 0); // « Les dominos » (iteration 79)
     if (this.clouds.length) this.blowFlour(bo.x, bo.y, BOLT_R); // the flour of the Meunier is blown away (iteration 64)
     for (const t of this.tanks) {
       // a tank hiding in a tunnel is under a roof (iteration 13); the Grondeur's lightning rod takes the hit for it (iteration 18)
@@ -2474,7 +2561,7 @@ export class Game {
       if (cx < 1 || cy < 1 || cx > W - 2 || cy > H - 2) return false;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         const tl = this.tiles[(cy + dy) * W + cx + dx];
-        if (tl === Tile.Wall || tl === Tile.Tall || tl === Tile.Hole || tl === Tile.Switch || isLamp(tl) || tl === Tile.Mill || tl === Tile.Bumper || tl === Tile.Rod || tl === Tile.Beacon || isSwitchable(tl) || ((dx || dy) ? false : isPortal(tl) || tl === Tile.Tunnel)) return false;
+        if (tl === Tile.Wall || tl === Tile.Tall || tl === Tile.Hole || tl === Tile.Switch || isLamp(tl) || tl === Tile.Mill || tl === Tile.Bumper || tl === Tile.Rod || tl === Tile.Beacon || tl === Tile.Domino || isSwitchable(tl) || ((dx || dy) ? false : isPortal(tl) || tl === Tile.Tunnel)) return false;
       }
       return true;
     };
@@ -3498,6 +3585,7 @@ export class Game {
     if (this.frost.size) this.meltFrost(x, y, R);
     if (this.snowy) this.clearSnow(x, y, R);
     if (this.clouds.length) this.blowFlour(x, y, R);
+    if (this.dominos) this.blastDominos(x, y, R, lb.owner); // « Les dominos » (iteration 79)
     for (let cy = Math.floor(y - 2); cy <= Math.floor(y + 2); cy++) {
       for (let cx = Math.floor(x - 2); cx <= Math.floor(x + 2); cx++) {
         if (!isFragile(tileAt(this.tiles, cx, cy))) continue; // cork, and snowmen (iteration 53)
@@ -4218,6 +4306,7 @@ export class Game {
           if (this.gates) this.pressSwitch(nx, b.y, b.owner);
           if (this.lamps.length) this.hitLamp(nx, b.y, b.owner);
           if (this.beacons.length) this.hitBeacon(nx, b.y, b.owner);
+          if (this.dominos) this.hitDomino(nx, b.y, dominoDir(0, b.vx, b.vy), b.owner, BOWL_R);
           b.vx = -b.vx; bounced = true;
         } else {
           if (b.mirage && this.mirageStops(nx, b.y)) { this.poofShell(b); continue; } // a mirage flips no switch, knocks down no snowman
@@ -4225,6 +4314,7 @@ export class Game {
           if (this.gates) this.pressSwitch(nx, b.y, b.owner);
           if (this.lamps.length) this.hitLamp(nx, b.y, b.owner);
           if (this.beacons.length) this.hitBeacon(nx, b.y, b.owner);
+          if (this.dominos) this.hitDomino(nx, b.y, dominoDir(0, b.vx, b.vy), b.owner);
           if (this.snowmen && this.hitSnowman(nx, b.y, !!b.heavy)) {
             if (!b.heavy || bulletBlocked(this.tiles, nx, b.y, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
             b.x = nx; // « Gros calibre »: straight through the snow
@@ -4240,6 +4330,7 @@ export class Game {
           if (this.gates) this.pressSwitch(b.x, ny, b.owner);
           if (this.lamps.length) this.hitLamp(b.x, ny, b.owner);
           if (this.beacons.length) this.hitBeacon(b.x, ny, b.owner);
+          if (this.dominos) this.hitDomino(b.x, ny, dominoDir(1, b.vx, b.vy), b.owner, BOWL_R);
           b.vy = -b.vy; bounced = true;
         } else {
           if (b.mirage && this.mirageStops(b.x, ny)) { this.poofShell(b); continue; }
@@ -4247,6 +4338,7 @@ export class Game {
           if (this.gates) this.pressSwitch(b.x, ny, b.owner);
           if (this.lamps.length) this.hitLamp(b.x, ny, b.owner);
           if (this.beacons.length) this.hitBeacon(b.x, ny, b.owner);
+          if (this.dominos) this.hitDomino(b.x, ny, dominoDir(1, b.vx, b.vy), b.owner);
           if (this.snowmen && this.hitSnowman(b.x, ny, !!b.heavy)) {
             if (!b.heavy || bulletBlocked(this.tiles, b.x, ny, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
             b.y = ny;
@@ -4584,6 +4676,7 @@ export class Game {
       }
     }
     this.collapseBridges(m.x, m.y, R, killer);
+    if (this.dominos) this.blastDominos(m.x, m.y, R, m.by ?? m.owner); // « Les dominos » (iteration 79): knocked over, away from the blast
     // « Les réverbères » (iteration 62): the blast shatters the globes of the lamps around
     for (const i of this.lamps) if (Math.hypot((i % W) + 0.5 - m.x, ((i / W) | 0) + 0.5 - m.y) < R + 0.35) this.breakLamp(i, m.by ?? m.owner);
   }

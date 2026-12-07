@@ -3,7 +3,7 @@
 // again in slow motion, the camera leaning toward it. Nothing goes through the network: it is only a film of what
 // this screen already showed, so it works the same online, alone against rivals and in the demo.
 import type { GameEvent } from '../shared/protocol';
-import { KO_BOLT, KO_BOWL, KO_BUMP, KO_DRILL, KO_FALL, KO_GHOST, KO_LOB, KO_MILL, KO_MINE, KO_MIRROR, KO_PETARD, KO_QUICK, KO_SAND, KO_SNOW, KO_TRAIN } from '../shared/constants';
+import { KO_BOLT, KO_BOWL, KO_BUMP, KO_DOMINO, KO_DRILL, KO_FALL, KO_GHOST, KO_LOB, KO_MILL, KO_MINE, KO_MIRROR, KO_PETARD, KO_QUICK, KO_SAND, KO_SNOW, KO_TRAIN } from '../shared/constants';
 import type { RBonus, RBullet, RFlag, RLob, RMine, RTank } from './render';
 
 export interface FilmFrame { dt: number; tanks: RTank[]; bullets: RBullet[]; mines: RMine[]; bonuses: RBonus[]; flags?: RFlag[]; lobs?: RLob[]; flour?: [number[], number[]]; events: GameEvent[] } // flour: « Le Meunier » (iteration 64), its clouds and sacks // lobs: the Mortier's cannonballs (iteration 34)
@@ -146,6 +146,7 @@ export function koCaption(r: Reel, name: (id: number) => string | undefined, bos
   else if (cause === KO_TRAIN) how = 'Écrasé par le Tortillard !';
   else if (cause === KO_FALL) how = self ? 'Il a scié son propre pont !' : 'Le pont a cédé !';
   else if (cause === KO_BOWL) how = n > 0 ? 'Strike ! La boule, en bande !' : 'Strike ! Renversé par la boule !'; // « Le Quilleur » (iteration 77)
+  else if (cause === KO_DOMINO) how = self ? 'Écrasé par ses propres dominos !' : n >= 3 ? `Dominos ×${n} : badaboum !` : 'Écrasé par un domino !'; // « Les dominos » (iteration 79)
   else if (cause === KO_BUMP) how = self ? 'Boing… et retour à l’envoyeur !' : n > 1 ? 'Boing ! En bande sur le champignon !' : 'Boing ! Par le champignon !'; // « Les champignons » (iteration 69)
   else if (cause === KO_MILL) how = self ? 'Renvoyé par le moulin… sur lui-même !' : 'Renvoyé par le moulin !'; // « Les moulins » (iteration 63)
   else if (cause === KO_GHOST) how = self ? 'Son propre obus fantôme !' : n > 0 ? 'À travers le mur… et ricochet !' : 'À travers le mur !'; // « Passe-muraille » (iteration 52)

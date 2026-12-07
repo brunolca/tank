@@ -98,6 +98,7 @@ export type GameEvent =
   | ['spot', number, number, number, number] // x y watcherId foeId: « Le Veilleur » (iteration 47) caught that foe in its light (older tabs ignore it)
   | ['flip', number, number, number, number] // cx cy state shooterTankId: « Les interrupteurs » (iteration 40), a shell hit that switch block; state 0: the red gates stand, 1: the blue ones (older tabs are told to reload)
   | ['gate', number, number, number] // cx cy tile: that gate cell rises or sinks, its new tile (Tile.RedUp…Tile.BlueDown)
+  | ['domino', number, number, number, number, number] // cx cy what n shooterTankId: « Les dominos » (iteration 79), what 0 to 3: the domino of that cell falls that way (DOMINO_DIRS; n: its rank in the chain), 4: it stands up again, 5: the last one of a chain of n lands on that cell (older tabs are told to reload)
   | ['beacon', number, number, number, number] // cx cy dir shooterTankId: « Le phare » (iteration 73), a shell turned that lighthouse's lantern round (dir: +1 or −1 now) (older tabs ignore it)
   | ['lamp', number, number, number, number] // cx cy state shooterTankId: « Les réverbères » (iteration 62), 0 that street lamp is broken (by that tank, 0: nobody), 2 it flickers (about to come back), 1 it is lit again (older tabs are told to reload)
   | ['sail', number, number, number, number] // x y mill shooterTankId: « Les moulins » (iteration 63), a sail of that mill (index in the snapshot's R) batted a shell away (older tabs are told to reload)

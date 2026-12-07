@@ -1,5 +1,6 @@
 import { MILL_CHAR } from './moulin';
 import { BEACON_CHAR } from './phare';
+import { DOMINO_CHAR } from './domino';
 import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, BUMPER_CHAR, ROD_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
 
 // Legend: . empty  # wall  H tall wall  o cork (destructible)  _ hole
@@ -24,6 +25,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //           shells that touch its round body, faster, without using up a bounce (the first three kicks of a shell)
 //         Z « Le phare » (iteration 73): a lighthouse; its tower stops tanks and shells, its beam turns over the table and
 //           gives away whoever it sweeps, through night and mist; a shell on the tower turns it round (see phare.ts)
+//         | « Les dominos » (iteration 79): a giant domino standing on its edge; it stops tanks and shells, a shell knocks it
+//           over away from the hit, onto the next cell: a line of them falls one after the other, and the last one
+//           crushes whatever lies where it lands (see domino.ts); fallen, it is floor, and it stands up again later
 //         1 2 player spawns
 //         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)
 export const ENEMY_CHARS: Record<string, TankKind> = {
@@ -472,6 +476,56 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 79: « Les dominos ». Lines of giant dominoes across the table: walls until a shell knocks the first one
+  // over, then the whole line goes down, one after the other, and the last one flattens whatever stands past its end.
+  // The middle line ends right on a brown tank: shoot its first domino from the left and watch it go
+  93: {
+    name: 'Les dominos',
+    map: [
+      '......................',
+      '..1...........#....y..',
+      '..............#.......',
+      '..2...........#...a...',
+      '......||||||||#.......',
+      '......................',
+      '.........#......o.....',
+      '.........#......o..m..',
+      '...||||||||b....o.....',
+      '.........#......o.....',
+      '.........#......o..g..',
+      '......................',
+      '......||||||||#.......',
+      '..............#...a...',
+      '..............#.......',
+      '..............#....y..',
+      '......................',
+    ],
+  },
+  // and the next one: two rows of standing columns, a gray tank between them, and two Quilleurs at the far end whose
+  // bowling balls knock the dominoes over (onto whoever waits beside them). A shell down a column from its top end
+  // brings the whole column down: mind where the last one lands
+  94: {
+    name: 'La grande chaîne',
+    map: [
+      '......................',
+      '..1.....|.....|....K..',
+      '........|.....|.......',
+      '..2.....|..a..|...p...',
+      '........|.....|.......',
+      '........|.....|.......',
+      '........|.....|.......',
+      '.....##.........##....',
+      '.....#....oo....#...g.',
+      '.....##.........##....',
+      '........|.....|.......',
+      '........|.....|..y....',
+      '........|.....|.......',
+      '........|..a..|.......',
+      '........|.....|.......',
+      '..............|....K..',
+      '......................',
+    ],
+  },
   // iteration 59, « Les sables mouvants »: dunes with whirls of quicksand in their hearts. Two yellows sow mines the sand
   // swallows, two violets and a pink hold the far side; cut between the whirls, never through them
   55: {
@@ -2119,6 +2173,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c === BUMPER_CHAR) tiles[i] = Tile.Bumper;
       else if (c === ROD_CHAR) tiles[i] = Tile.Rod; // « Les paratonnerres » (iteration 70)
       else if (c === BEACON_CHAR) tiles[i] = Tile.Beacon; // « Le phare » (iteration 73)
+      else if (c === DOMINO_CHAR) tiles[i] = Tile.Domino; // « Les dominos » (iteration 79)
       else if (c === MIRROR_A_CHAR) tiles[i] = Tile.MirrorA;
       else if (c === MIRROR_B_CHAR) tiles[i] = Tile.MirrorB;
       else if (c === SWITCH_CHAR) tiles[i] = Tile.Switch;
@@ -2521,6 +2576,33 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
           const i = spots[Math.floor(rb() * spots.length)];
           tiles[i] = Tile.Beacon;
           tiles[W * H - 1 - i] = Tile.Beacon;
+        }
+      }
+    }
+    // « Les dominos » (iteration 79): from the 95th, about one mission in four stands one or two domino lines, four to six
+    // long, on open ground with a free cell all round (an island: it never cuts the table in two), away from the tanks
+    // and from each other; own stream, nothing else moves
+    if (opt.seed === undefined && mission > 94) {
+      const rd = rng(mission * 5531 + 83);
+      if (rd() < 0.25) {
+        const open = (i: number) => i >= 0 && i < W * H && tiles[i] === Tile.Empty && !belts?.[i];
+        const near = (i: number, d: number) => [...spawns, ...enemies.map((e) => [e.x, e.y] as [number, number])].some(([x, y]) => Math.hypot(x - (i % W) - 0.5, y - Math.floor(i / W) - 0.5) < d);
+        const ring = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+        const len = 4 + Math.floor(rd() * 3);
+        const lines: number[][] = [];
+        for (let i = 0; i < W * H; i++) {
+          for (const [dx, dy] of [[1, 0], [0, 1]]) {
+            const x0 = i % W, y0 = Math.floor(i / W), x1 = x0 + dx * (len - 1), y1 = y0 + dy * (len - 1);
+            if (x0 < 2 || y0 < 2 || x1 >= W - 2 || y1 >= H - 2) continue;
+            const cells = [...Array(len).keys()].map((k) => (y0 + dy * k) * W + x0 + dx * k);
+            if (cells.every((c) => open(c) && !near(c, 2.2) && ring.every((d) => open(c + d) || cells.includes(c + d)))) lines.push(cells);
+          }
+        }
+        for (let k = 0, n = 1 + Math.floor(rd() * 2); k < n && lines.length; k++) {
+          const cells = lines[Math.floor(rd() * lines.length)];
+          for (const c of cells) tiles[c] = Tile.Domino;
+          // the next line stands well apart (three cells at least)
+          for (let j = lines.length - 1; j >= 0; j--) if (lines[j].some((a) => cells.some((b) => Math.max(Math.abs((a % W) - (b % W)), Math.abs(Math.floor(a / W) - Math.floor(b / W))) < 3))) lines.splice(j, 1);
         }
       }
     }

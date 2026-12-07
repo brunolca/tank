@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { siege: [6, undefined, undefined, 2, 0, 2], bilan: true, seconds: 30, hud: true, arms: ['canon', 'ricochet'], caption: 'Itération 78 : les renforts', sub: 'Chaque ennemi abattu lâche une planche : trois planches, une tourelle !' },
-  { siege: [9, 22, undefined, 2, 3, 1], seconds: 16, hud: true, arms: ['canon', 'fusee'], fortShots: [9], caption: 'Les tourelles tirent toutes seules', sub: 'Quatre chantiers autour du fort, et trois coups pour abattre une tourelle' },
-  { siege: [10, 14, 5, 3, 4, 2], bilan: true, seconds: 15, hud: true, arms: ['canon', 'ricochet', 'sapeur'], caption: 'Un boss lâche trois planches', sub: 'Et quand les quatre tourelles sont debout, les planches réparent le fort' },
-  { manual: [6, ['modes']], seconds: 6, caption: 'Au manuel', sub: 'Le siège présente ses renforts' },
+  { mission: 93, seconds: 20, hud: true, arms: ['canon', 'ricochet'], dominos: [3.5, 12], caption: 'Itération 79 : les dominos', sub: 'Tire dans le premier : toute la ligne tombe, et le dernier écrase ce qu’il y a au bout !' },
+  { mission: 94, seconds: 18, hud: true, arms: ['canon', 'fusee'], bowls: [2.5, 9], dominos: [6, 13], caption: 'La grande chaîne', sub: 'Les boules du Quilleur renversent les dominos… sur ceux qui attendent à côté' },
+  { mission: 107, seconds: 15, hud: true, arms: ['canon', 'ricochet', 'sapeur'], dominos: [4], caption: 'Dans les missions générées', sub: 'Couchés, on roule dessus… jusqu’à ce qu’ils se relèvent' },
+  { manual: [6, ['terrain']], seconds: 6, caption: 'Au manuel', sub: 'Le domino rejoint le terrain et l’atelier' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -102,7 +102,8 @@ try {
       for (const s of shot.fortShots ?? []) setTimeout(() => d.fortShot?.(), s * 1000); // « Le siège » (iteration 76): every enemy in sight of the fort fires at it
       for (const s of shot.hauls ?? []) setTimeout(() => d.haul?.(), s * 1000); // « Le Chalutier » (iteration 75): its horn, then a fan of nets
       for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
-      for (const s of shot.bowls ?? []) setTimeout(() => d.bowl?.(), s * 1000); // « Le Quilleur » (iteration 77): every Quilleur rolls a ball at its nearest hero
+      for (const s of shot.bowls ?? []) setTimeout(() => d.bowl?.(), s * 1000);
+      for (const s of shot.dominos ?? []) setTimeout(() => d.domino?.(), s * 1000); // « Les dominos » (iteration 79): a hero knocks a line over, the one pointing at an enemy first // « Le Quilleur » (iteration 77): every Quilleur rolls a ball at its nearest hero
       for (const s of shot.casts ?? []) setTimeout(() => d.cast?.(), s * 1000); // « Le Pêcheur » (iteration 74): every Pêcheur casts a net at its nearest hero
       for (const s of shot.tosses ?? []) setTimeout(() => d.toss?.(), s * 1000); // « L’Artificier » (iteration 71): every Artificier tosses a firecracker at its nearest hero
       for (const s of shot.scrapBaits ?? []) setTimeout(() => d.scrapBait?.(), s * 1000); // « Le Ferrailleur » (iteration 68): a hero « forgets » a mine on its way

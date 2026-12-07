@@ -27,7 +27,8 @@ import { BEACON_REACH, BEACON_REVEAL, BEACON_SPIN, inBeam } from '../src/shared/
 import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_SPEED, SHELL_BOWL } from '../src/shared/quille';
 import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
-import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, isSolidBullet } from '../src/shared/constants';
+import { DOMINO_RESET } from '../src/shared/domino';
+import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO, isSolidBullet } from '../src/shared/constants';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
@@ -527,7 +528,7 @@ console.log('total', Date.now() - t0, 'ms');
   const fail = (m: string) => { console.error('ORAGE:', m); process.exitCode = 1; };
   if (!getMission(16).storm) fail('« Tempête » (16) devrait se jouer sous l’orage');
   const storms: number[] = [];
-  for (let mission = 1; mission <= 110; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 100th since iteration 59: the handmade missions fill the 50s and 60s (the 110th since iteration 77: « Le bowling » took the stormy 92nd)
+  for (let mission = 1; mission <= 120; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 100th since iteration 59: the handmade missions fill the 50s and 60s (the 110th since iteration 77: « Le bowling » took the stormy 92nd; the 120th since iteration 79: the dominoes took the 93rd and 94th)
   if (storms.length < 8) fail(`trop peu de missions d’orage (${storms.length})`);
   if (storms.some((m) => m < 21 && m !== 16)) fail('orage avant la 21ᵉ mission');
   if (![0, 1, 2, 3, 4, 5, 6, 7].some((r) => versusArena(r).storm)) fail('aucune manche versus sous l’orage');
@@ -6311,4 +6312,129 @@ console.log('total', Date.now() - t0, 'ms');
   if (!balls) fail('le Quilleur ne lance aucune boule pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Quilleur OK (${cleared} partie(s) gagnée(s) par l’IA, ${balls} boule(s), ${strikes} quille(s), ${gen} mission(s) générée(s) avec un Quilleur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Les dominos » (iteration 79): a domino stops tanks and shells; a shell knocks it over away from the hit, it lies flat
+// at once (floor) and lands on the next cell DOMINO_FALL later: a standing domino there falls in turn, and the last one
+// crushes the tank (and sets off the mine) where it lands, credited to the shooter; a blast knocks them over too; DOMINO_RESET
+// later they stand up again, not while a tank is on them; missions 93 and 94, a mission in four from the 95th (never the
+// daily challenge); the workshop knows them; the AI clears their missions and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('DOMINOS:', m); process.exitCode = 1; };
+  if (!isSolidTank(Tile.Domino) || !isSolidBullet(Tile.Domino)) fail('un domino debout doit arrêter les tanks et les obus');
+  if (isSolidTank(Tile.DominoDown) || isSolidBullet(Tile.DominoDown)) fail('un domino couché doit laisser passer les tanks et les obus');
+  {
+    // a line of five along row 8, from x = 6 to 10; a brown tank right past its end, another one beside the line
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 6; x <= 10; x++) tiles[8 * W + x] = Tile.Domino;
+    const g = new Game(tiles);
+    const p = g.addTank('player', 0, 2.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const foe = g.addTank('brown', 99, 11.5, 8.5, 0);
+    const side = g.addTank('brown', 99, 8.5, 10.5, 0);
+    foe.fireCd = side.fireCd = 99;
+    g.frozen = false;
+    g.mines.push({ id: 951, owner: foe.id, team: 99, x: 11.5, y: 8.2, t: 0, fuse: -1, dead: false });
+    p.turret = 0;
+    p.fireCd = 0;
+    if (!g.tryFire(p)) fail('le joueur ne tire pas');
+    let falls = 0, land: GameEvent | undefined, ko: GameEvent | undefined;
+    for (let i = 0; i < 30 * 3; i++) {
+      g.step(new Map());
+      for (const e of g.events) { if (e[0] === 'domino' && (e[3] as number) <= 3) { falls++; if (e[3] !== 0) fail('un domino tombe du mauvais côté'); } if (e[0] === 'domino' && e[3] === 5) land = e; if (e[0] === 'ko' && e[1] === foe.id) ko = e; }
+      g.events = [];
+    }
+    if (falls !== 5) fail(`toute la ligne devrait tomber (${falls} sur 5)`);
+    for (let x = 6; x <= 10; x++) if (g.tiles[8 * W + x] !== Tile.DominoDown) fail('un domino tombé devrait être couché');
+    if (!land || land[1] !== 11 || land[2] !== 8 || land[4] !== 5) fail('le dernier domino ne tombe pas au bout de la ligne');
+    if (foe.alive) fail('le tank au bout de la ligne n’est pas écrasé');
+    else if (!ko || ko[2] !== p.id || ko[3] !== KO_DOMINO || ko[4] !== 5) fail('l’écrasement n’est pas compté au tireur');
+    if (!side.alive) fail('le tank à côté de la ligne est écrasé');
+    if (g.mines.some((m) => m.id === 951)) fail('la mine au bout de la ligne n’a pas sauté');
+    // fallen, it is floor: a tank drives over it; it does not stand up under a tank, then does once it has left
+    side.x = 8.5; side.y = 8.5;
+    for (let i = 0; i < Math.ceil(DOMINO_RESET / DT) + 10; i++) { side.x = 8.5; side.y = 8.5; g.step(new Map()); g.events = []; }
+    if (g.tiles[8 * W + 8] !== Tile.DominoDown) fail('un domino se relève sous un tank');
+    if (g.tiles[8 * W + 6] !== Tile.Domino) fail('un domino tombé ne se relève pas');
+    side.x = 8.5; side.y = 12.5;
+    for (let i = 0; i < 40; i++) g.step(new Map());
+    if (g.tiles[8 * W + 8] !== Tile.Domino) fail('le domino ne se relève pas une fois la place libre');
+    // a blast knocks the dominoes around it over, away from it
+    g.events = [];
+    g.mines.push({ id: 952, owner: p.id, team: 0, x: 8.5, y: 9.6, t: 0, fuse: 0.01, dead: false });
+    for (let i = 0; i < 3; i++) g.step(new Map());
+    const blown = g.dominoFalls.length + g.events.filter((e) => e[0] === 'domino' && (e[3] as number) <= 3).length;
+    if (g.tiles[8 * W + 8] !== Tile.DominoDown || !blown) fail('une mine ne renverse pas le domino voisin');
+    if (g.events.some((e) => e[0] === 'domino' && e[1] === 8 && e[3] !== 3)) fail('le domino ne tombe pas à l’opposé du souffle');
+  }
+  {
+    // a bowling ball rolling into a domino knocks it over the way it rolls
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    tiles[8 * W + 12] = Tile.Domino;
+    const g = new Game(tiles);
+    const k = g.addTank('bowler', 99, 4.5, 2.5, 0);
+    k.fireCd = 99;
+    g.frozen = false;
+    g.bullets.push({ id: 960, owner: k.id, x: 9.5, y: 8.5, vx: BOWL_SPEED, vy: 0, bounces: BOWL_BOUNCES, rocket: false, dead: false, bowl: true, struck: [] });
+    let fell: GameEvent | undefined;
+    for (let i = 0; i < 60 && !fell; i++) { g.step(new Map()); fell = g.events.find((e) => e[0] === 'domino' && (e[3] as number) <= 3); g.events = []; }
+    if (!fell || fell[3] !== 0) fail('une boule de bowling ne renverse pas le domino dans son sens');
+  }
+  // where they stand
+  const count = (m: number) => getMission(m).tiles.filter((t) => t === Tile.Domino).length;
+  if (count(93) < 20 || count(94) < 20) fail('les 93ᵉ et 94ᵉ missions devraient avoir leurs lignes de dominos');
+  for (let m = 1; m <= 92; m++) if (count(m)) fail(`dominos avant la 93ᵉ mission (${m})`);
+  {
+    const l = getMission(93);
+    const b = l.enemies.find((e) => e.kind === 'brown');
+    if (!b || l.tiles[Math.floor(b.y) * W + Math.floor(b.x) - 1] !== Tile.Domino) fail('le tank brun de la 93ᵉ devrait attendre au bout de la ligne');
+  }
+  let gen = 0;
+  for (let m = 95; m <= 300; m++) {
+    if (isBossMission(m) || EXTRA_LEVELS[m]) continue;
+    const l = getMission(m);
+    if (!l.tiles.includes(Tile.Domino)) continue;
+    gen++;
+    for (const en of l.enemies) if (l.tiles[Math.floor(en.y) * W + Math.floor(en.x)] === Tile.Domino) fail(`mission ${m} : un ennemi sur un domino`);
+    for (const [sx, sy] of l.spawns) if (l.tiles[Math.floor(sy) * W + Math.floor(sx)] === Tile.Domino) fail(`mission ${m} : un départ sur un domino`);
+  }
+  if (gen < 15) fail(`trop peu de missions générées à dominos (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 60; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).tiles.includes(Tile.Domino)) fail(`domino dans le défi du jour ${day}`);
+  const am = { name: 'Dominos', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 12) + '|||' + am.map[8].slice(15);
+  am.map[8] = am.map[8].slice(0, 18) + 'b' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8].slice(12, 15) !== '|||') fail('le domino se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le domino (${why})`); }
+  if (atelierLevel(am).tiles[8 * W + 13] !== Tile.Domino) fail('l’atelier ne pose pas le domino');
+  // their missions: AI duos clear them, dominoes fall, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, falls = 0;
+  const wins: Record<number, number> = {};
+  const domGen = [...Array(100).keys()].map((k) => k + 95).find((m) => !isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).tiles.includes(Tile.Domino))!;
+  for (const mission of [93, 94, domGen]) {
+    wins[mission] = 0;
+    for (let run = 0; run < 10 && wins[mission] < 2; run++) {
+      const l = getMission(mission);
+      const s2 = new Game(l.tiles, l.belts);
+      s2.night = !!l.night;
+      s2.storm = !!l.storm;
+      for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+      for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+      s2.frozen = false;
+      for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+        const t1 = performance.now();
+        s2.step(new Map());
+        s2.netBullets(); s2.netTanks();
+        const dt = performance.now() - t1;
+        spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+        for (const e of s2.events) if (e[0] === 'domino' && (e[3] as number) <= 3) falls++;
+        s2.events = [];
+      }
+      if (s2.aliveCount(99) === 0) wins[mission]++;
+    }
+    if (mission !== domGen && !wins[mission]) fail(`l’IA ne vient jamais à bout de la ${mission}ᵉ mission`);
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!falls) fail('aucun domino ne tombe pendant les parties');
+  if (process.exitCode !== 1) console.log(`Dominos OK (${wins[93]} + ${wins[94]} + ${wins[domGen]} partie(s) gagnée(s) par l’IA, ${falls} domino(s) tombé(s), ${gen} mission(s) générée(s) à dominos, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

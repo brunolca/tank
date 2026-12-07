@@ -208,6 +208,13 @@ function drawCell(g: CanvasRenderingContext2D, px: number, py: number, s: number
     g.fillStyle = '#d9803a'; g.beginPath(); g.moveTo(cx, py + s * 0.04); g.lineTo(cx + s * 0.09, py + s * 0.2); g.lineTo(cx - s * 0.09, py + s * 0.2); g.fill();
     g.strokeStyle = '#9fd0ff'; g.lineWidth = Math.max(1, s * 0.05); g.beginPath(); g.moveTo(px + s * 0.78, py + s * 0.08); g.lineTo(px + s * 0.66, py + s * 0.2); g.lineTo(px + s * 0.76, py + s * 0.22); g.lineTo(px + s * 0.64, py + s * 0.36); g.stroke();
     g.lineWidth = 1;
+  } else if (c === '|') {
+    // a domino (iteration 79): an ivory slab standing on its edge, seen from above, its dark middle line and a few pips
+    g.fillStyle = 'rgba(40,30,20,0.25)'; g.fillRect(px + s * 0.38, py + s * 0.1, s * 0.3, s * 0.84);
+    g.fillStyle = '#f6efdc'; g.fillRect(px + s * 0.33, py + s * 0.06, s * 0.3, s * 0.84);
+    g.fillStyle = '#2a2620';
+    g.fillRect(px + s * 0.33, py + s * 0.47, s * 0.3, s * 0.05);
+    for (const k of [0.2, 0.34, 0.62, 0.78]) { g.beginPath(); g.arc(px + s * 0.48, py + s * k, s * 0.045, 0, 7); g.fill(); }
   } else if (c === 'Z') {
     // a lighthouse (iteration 73): a grey rock, the round tower in red and white rings, a yellow beam toward the corner
     const cx = px + s / 2, cy = py + s / 2;

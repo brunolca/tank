@@ -79,6 +79,12 @@ export const enum Tile {
   // iteration 73, « Le phare »: a lighthouse, a round tower that stops tanks and shells like a wall; its lantern turns and
   // its beam gives away whoever it sweeps over, through the night and the mist; a shell on the tower turns it round (phare.ts)
   Beacon = 27,
+  // iteration 79, « Les dominos »: a giant wooden domino standing on its edge, stops tanks and shells like a wall. A shell
+  // (or a bowling ball, or a blast) knocks it over away from the hit: it falls onto the next cell, knocks down the domino
+  // standing there, and so on; the last one of the chain crushes whatever lies where it lands (see domino.ts). Fallen, it
+  // lies flat (DominoDown, floor: tanks drive over it, shells fly over it) and stands up again after a while
+  Domino = 28,
+  DominoDown = 29,
 }
 
 export type TankKind =
@@ -525,7 +531,7 @@ export const FLAG_ALERT = 256;
 export const PLAYER_COLORS = [0x3d7bff, 0xff4d5e, 0x2fd07a, 0xffa63d, 0x26c6f0, 0xc66bff];
 
 export function isSolidTank(t: number) {
-  return t !== Tile.Empty && t !== Tile.Tunnel && t !== Tile.Bridge && t !== Tile.RedDown && t !== Tile.BlueDown && t !== Tile.RedSpan && t !== Tile.BlueSpan && !isPortal(t);
+  return t !== Tile.Empty && t !== Tile.DominoDown && t !== Tile.Tunnel && t !== Tile.Bridge && t !== Tile.RedDown && t !== Tile.BlueDown && t !== Tile.RedSpan && t !== Tile.BlueSpan && !isPortal(t);
 }
 /** A drawbridge of « Les ponts-levis » (iteration 48), raised or lowered. */
 export function isDrawbridge(t: number) {
@@ -564,7 +570,7 @@ export function isPortal(t: number) {
   return t === Tile.PortalA || t === Tile.PortalB;
 }
 export function isSolidBullet(t: number) {
-  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff || t === Tile.Mill || t === Tile.Rod || t === Tile.Beacon;
+  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff || t === Tile.Mill || t === Tile.Rod || t === Tile.Beacon || t === Tile.Domino;
 }
 /** « Les réverbères » (iteration 62): a street lamp, lit or broken. */
 export function isLamp(t: number) {
@@ -743,6 +749,7 @@ export const KO_PETARD = 12; // « Le pétard » (iteration 61): the firecracker
 export const KO_MILL = 13; // « Les moulins » (iteration 63): a shell batted away by a windmill's sail (older tabs read a plain shell)
 export const KO_BOWL = 15; // « Le Quilleur » (iteration 77): knocked down by its bowling ball (older tabs read a plain shell)
 export const KO_BUMP = 14; // « Les champignons » (iteration 69): a shell kicked back by a bumper (older tabs read a plain shell)
+export const KO_DOMINO = 16; // « Les dominos » (iteration 79): crushed by the last domino of a chain (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)
 
 // ------------------------------------------------------------------ bridges (iteration 33)

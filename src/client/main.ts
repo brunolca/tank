@@ -1,4 +1,5 @@
 import { type TankKind, ROD_SHOCK, isLamp, isMirror, isSolidTank as isSolidTankTile, BULLET_SPEED, GATE_COLORS, gateUp, isDrawbridge, isSnowman, reverseBelts, isSolidBullet, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, EMOTES, EMOTE_GAP, EMOTE_TIME, SEED_BLINK, BONUS_INFO, BONUS_KINDS, ICE, SAND, SNOW, PACKED, QUICK, KO_QUICK, isBossKind, CHECKPOINT_EVERY, DT, ENEMY_COLORS, enemyColor, specOf, FLAG_ALERT, FLAG_CHARGING, FLAG_FROZEN, SHELL_HEAVY, SHELL_GHOST, PLAYER_COLORS, SPECS, TANK_R, TICK_RATE, TURBO_MULT, Tile, W, H, WEAPONS, WEAPON_INFO, isPortal, isTunnel, isWeapon, playerSpec, tankRadius, type BonusKind, type TankSpec, type Weapon } from '../shared/constants';
+import { DOMINO_DIRS } from '../shared/domino';
 import { ATELIER_LIVES, ATELIER_SAMPLE, atelierKinds, atelierLevel, decodeAtelier, encodeAtelier } from '../shared/atelier';
 import { applyTwist, DAILY_STAGES, DAILY_TWISTS, dailyLevel, dailyTwist, dayLabel, dayNumber, formatTicks, TWIST_INFO, type DailyTwist } from '../shared/daily';
 import { EXTRA_LEVELS, LEVELS, getMission, nearestFree, versusArena, type ParsedLevel } from '../shared/levels';
@@ -554,6 +555,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (tiles.includes(Tile.Domino)) setTimeout(() => toast(enemies.some((e) => e.kind === 'bowler') ? 'Dominos : tire dans le premier, toute la ligne tombe, et le dernier écrase ce qu’il y a au bout ! Les boules du Quilleur les renversent aussi : ne reste pas à côté.' : 'Dominos : tire dans le premier, toute la ligne tombe l’un après l’autre, et le dernier écrase ce qu’il y a au bout ! Couchés, on roule dessus… jusqu’à ce qu’ils se relèvent.', 6500), 2200); // « Les dominos » (iteration 79)
   else if (enemies.some((e) => e.kind === 'bowler')) setTimeout(() => toast('Le Quilleur : de temps en temps, son canon fait rouler une grosse boule de bois. Elle est lente, mais elle rebondit sur les murs et renverse tous ceux qui se trouvent sur son chemin, l’un après l’autre ! Tes obus s’y écrasent : écarte-toi de sa ligne.', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'fisher')) setTimeout(() => toast('Le Pêcheur : de temps en temps, son canon lance un filet au lieu d’un obus. Pris dedans, tu ne bouges plus et tu ne tires plus pendant un instant… et ses amis visent ! Le filet vole lentement : esquive-le, ou déchire-le d’un obus en plein vol.', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'artificer')) setTimeout(() => toast('L’Artificier : il lance des pétards allumés par-dessus les murs, et le cercle doré te suit ! S’il te tombe dessus, le pétard se colle sur ton dos : fonce dans un ennemi pour le lui refiler avant que la mèche ne soit consumée.', 6000), 2200);
@@ -892,6 +894,7 @@ function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
     else if (e[0] === 'gate') tiles[e[2] * W + e[1]] = e[3]; // « Les interrupteurs » (iteration 40): a gate rose or sank
     else if (e[0] === 'lamp' && e[3] !== 2) tiles[e[2] * W + e[1]] = e[3] ? Tile.Lamp : Tile.LampOff; // « Les réverbères » (iteration 62)
     else if (e[0] === 'mirror') tiles[e[2] * W + e[1]] = e[3]; // « Les miroirs » (iteration 57): a mirror turned (the reticle's ray follows it)
+    else if (e[0] === 'domino' && e[3] <= 4) tiles[e[2] * W + e[1]] = e[3] === 4 ? Tile.Domino : Tile.DominoDown; // « Les dominos » (iteration 79): it falls flat (floor), or stands up again
     else if (e[0] === 'flip' && belts.length) reverseBelts(belts); // « Les ponts-levis » (iteration 48): the belts turn round, as on the server
   }
   // reconcile own tank
@@ -1594,6 +1597,20 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.bump(e[3], e[4], e[1], e[2]);
       if (Math.random() < 0.55 && currentMode !== 'flipper' && !(attract && attractVs?.flip)) floater(e[1], e[2], 'Boing !', 0xffcf4a); // (« Le flipper »: the points say it already)
       if (audible) sfx.bump();
+      break;
+    case 'domino': // « Les dominos » (iteration 79): one falls, one stands up again, or the last one of a chain lands
+      if (e[3] <= 3) {
+        renderer.dominoFall(e[1], e[2], e[3]);
+        if (e[4] === 1) floater(e[1] + 0.5, e[2] + 0.5, 'Toc !', 0xf6efdc);
+        if (audible) sfx.domino(e[4]);
+      } else if (e[3] === 4) {
+        renderer.dominoRise(e[1], e[2]);
+        if (audible) sfx.dominoUp();
+      } else {
+        renderer.dominoLand(e[1], e[2]);
+        if (e[4] >= 3) floater(e[1] + 0.5, e[2] + 0.5, `Dominos ×${e[4]} : badaboum !`, 0xffb43d);
+        if (audible) sfx.dominoLand(e[4]);
+      }
       break;
     case 'beacon': // « Le phare » (iteration 73): a shell turns a lighthouse's lantern round
       renderer.beaconFlip(e[1], e[2], e[3]);
@@ -4214,7 +4231,8 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['!', 'Réverbère', 'Il arrête les tanks et les obus. La nuit, sa lumière trahit tous ceux qui s’y tiennent, de près comme de loin. Un obus ou une mine casse son globe : le coin plonge dans le noir… et se rallume au bout de quatorze secondes, après un grésillement.'],
   ['O', 'Champignon', 'Un champignon de flipper. Il arrête les tanks, mais un obus qui touche son chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sur les champignons ne coûtent aucun ricochet : de quoi tirer en bande… ou se faire surprendre.'],
   ['Z', 'Phare', 'Sa tour arrête les tanks et les obus. Son faisceau tourne au-dessus de la table, par-dessus les murs : tous ceux qu’il balaie sont vus de partout un instant, même la nuit, dans la brume ou la farine. Seul un tunnel t’en cache. Tire dans la tour, « Clong ! », et il tourne dans l’autre sens.'],
-  ['T', 'Paratonnerre', 'Il arrête les tanks et les obus. Sous l’orage, toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe de cuivre : personne n’est touché, c’est un abri. Mais le courant court dans le sol et fait sauter les mines posées à son pied… pose-en une, attire un ennemi, et attends l’éclair !', true],
+  ['T', 'Paratonnerre', 'Il arrête les tanks et les obus. Sous l’orage, toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe de cuivre : personne n’est touché, c’est un abri. Mais le courant court dans le sol et fait sauter les mines posées à son pied… pose-en une, attire un ennemi, et attends l’éclair !'],
+  ['|', 'Domino', 'Un domino géant debout sur la tranche : il arrête les tanks et les obus. Tire dedans et il tombe, sur le suivant, qui tombe à son tour… Le dernier de la ligne écrase ce qu’il y a au bout : tank, mine ou liège. Une mine ou une boule de bowling les renverse aussi. Couché, on roule dessus, et il se relève au bout de quatorze secondes.', true],
   ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.'],
 ];
 /** « Le temps qu’il fait » (iteration 41): the weathers of the table, on the same page as the terrain. */
@@ -5844,6 +5862,34 @@ if (params.has('demo')) {
       const fired = g.tryFire(best.h);
       best.h.turret = keep;
       return fired ? 1 : 0;
+    },
+    /**
+     * « Les dominos » (iteration 79): a hero knocks over the end of the domino line that points at an enemy (or the
+     * longest one), straight down the line, as if its shell had just hit it (the number of dominoes in that line, 0 if none).
+     */
+    domino() {
+      const g = attract;
+      if (!g || !g.dominos) return 0;
+      const hero = g.tanks.find((h) => h.alive && h.kind === 'player');
+      if (!hero) return 0;
+      let best: { cell: number; dir: number; score: number; len: number } | undefined;
+      for (let i = 0; i < W * H; i++) {
+        if (g.tiles[i] !== Tile.Domino) continue;
+        for (let dir = 0; dir < 4; dir++) {
+          const [dx, dy] = DOMINO_DIRS[dir];
+          const px = (i % W) - dx, py = Math.floor(i / W) - dy;
+          if (px >= 0 && py >= 0 && px < W && py < H && g.tiles[py * W + px] === Tile.Domino) continue; // not the end of its line
+          let x = i % W, y = Math.floor(i / W), len = 0;
+          while (x >= 0 && y >= 0 && x < W && y < H && g.tiles[y * W + x] === Tile.Domino) { x += dx; y += dy; len++; }
+          if (len < 2) continue;
+          const foe = g.tanks.some((t) => t.alive && t.team !== hero.team && Math.floor(t.x) === x && Math.floor(t.y) === y);
+          const score = len + (foe ? 100 : 0);
+          if (!best || score > best.score) best = { cell: i, dir, score, len };
+        }
+      }
+      if (!best) return 0;
+      g.toppleDomino(best.cell, best.dir, hero.id, 1);
+      return best.len;
     },
     /** « Le phare » (iteration 73): every lighthouse's beam jumps to just short of its nearest hero, so that it sweeps over it a moment later (how many). */
     beamHero() {

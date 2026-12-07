@@ -14,6 +14,7 @@ import { LAMP_R, ROD_REACH, ROD_SHOCK, isLamp, GATE_COLORS, gateColor, gateUp, i
 import { gustAt, windAngle } from '../shared/wind';
 import { FOG_BANKS, FOG_HIDE, FOG_SIGHT, fogBanks, fogDensity, type FogBank } from '../shared/fog';
 import { FLOUR_R } from '../shared/farine';
+import { DOMINO_DIRS, DOMINO_FALL, dominoAxis } from '../shared/domino';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
@@ -699,6 +700,38 @@ const rodGeo = {
   shock: new THREE.RingGeometry(ROD_SHOCK - 0.04, ROD_SHOCK, 48),
 };
 const rodCopper = new THREE.MeshStandardMaterial({ color: 0xc8743a, roughness: 0.35, metalness: 0.8 });
+// « Les dominos » (iteration 79): a giant domino, an ivory slab standing on its edge, its two faces painted with a dark
+// middle line, a brass pin and two rows of pips (random per cell, the faces cached by their pair of numbers)
+const DOMINO_H = 1.0, DOMINO_T = 0.3, DOMINO_W = 0.84;
+const dominoIvory = new THREE.MeshStandardMaterial({ color: 0xf2ead4, roughness: 0.45 });
+// its wooden stand, the size of the whole cell: it shows where the domino stops tanks and shells, and stays when it falls
+const dominoBaseGeo = new THREE.BoxGeometry(0.94, 0.05, 0.94);
+const dominoBaseMat = new THREE.MeshStandardMaterial({ color: 0xa87a4c, roughness: 0.8 });
+const dominoFaces = new Map<string, THREE.MeshStandardMaterial>();
+function dominoFace(a: number, b: number): THREE.MeshStandardMaterial {
+  const key = `${a}-${b}`;
+  let m = dominoFaces.get(key);
+  if (m) return m;
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 128;
+  const g = cv.getContext('2d')!;
+  g.fillStyle = '#f2ead4'; g.fillRect(0, 0, 64, 128);
+  g.strokeStyle = 'rgba(120,95,60,0.35)'; g.lineWidth = 3; g.strokeRect(3, 3, 58, 122);
+  g.fillStyle = '#2a2620'; g.fillRect(8, 62, 48, 4);
+  const spots: Record<number, [number, number][]> = {
+    0: [], 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+  };
+  for (const [n, cy] of [[a, 32], [b, 96]] as const) for (const [dx, dy] of spots[n]) { g.beginPath(); g.arc(32 + dx * 15, cy + dy * 15, 6, 0, 7); g.fill(); }
+  g.fillStyle = '#c9a24a'; g.beginPath(); g.arc(32, 64, 4.5, 0, 7); g.fill();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
+  dominoFaces.set(key, m);
+  return m;
+}
+
 // « Le phare » (iteration 73): a lighthouse's parts, shared by every lighthouse: a rock, a tower in red and white rings,
 // a gallery, the glass lantern and its red cap
 const BEACON_TOP = 1.95; // height of the lamp inside the lantern
@@ -2717,6 +2750,8 @@ export class Renderer {
   private goldCell = -1;
   private goldT = 0;
   /** « Les paratonnerres » (iteration 70): the lightning rods, by cell; `warn` counts down a strike announced on it, `hum` fades after one. */
+  /** « Les dominos » (iteration 79): each domino turns on a pivot at the foot of the face it falls toward. */
+  private dominoes = new Map<number, { root: THREE.Group; pivot: THREE.Group; slab: THREE.Mesh; dir: number; a: number; from: number; to: number; t: number; dur: number; landed: boolean }>();
   private rods = new Map<number, { root: THREE.Group; tip: THREE.MeshStandardMaterial; reach: THREE.Mesh; shock: THREE.Mesh; x: number; y: number; warn: number; max: number; hum: number }>();
   private lampPoolTex?: THREE.CanvasTexture;
   private plankGeo = new RoundedBoxGeometry(0.9, 0.05, 0.155, 2, 0.015);
@@ -3184,6 +3219,8 @@ export class Renderer {
     this.meInBeam = false;
     for (const rd of this.rods.values()) { this.levelGroup.remove(rd.root, rd.reach, rd.shock); rd.tip.dispose(); (rd.reach.material as THREE.Material).dispose(); (rd.shock.material as THREE.Material).dispose(); }
     this.rods.clear();
+    for (const dm of this.dominoes.values()) { this.levelGroup.remove(dm.root); dm.slab.geometry.dispose(); }
+    this.dominoes.clear();
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
     this.repairs.clear();
     for (const r of this.rescueProps.values()) this.scene.remove(r.g);
@@ -3255,6 +3292,7 @@ export class Renderer {
         else if (t === Tile.Bumper) this.addBumper(x, y);
         else if (t === Tile.Rod) this.addRod(x, y);
         else if (t === Tile.Beacon) this.addBeacon(x, y);
+        else if (t === Tile.Domino || t === Tile.DominoDown) this.addDomino(tiles, x, y, t === Tile.DominoDown);
       }
     }
     // the switches show which gates stand (red at the start); a late arrival reads it off the map
@@ -4874,6 +4912,100 @@ export class Renderer {
     }
   }
 
+  // ---------------------------------------------------------------- « Les dominos » (iteration 79)
+
+  private addDomino(tiles: ArrayLike<number>, x: number, y: number, down: boolean) {
+    const axis = dominoAxis(tiles, y * W + x);
+    const root = new THREE.Group();
+    root.position.set(x + 0.5, 0, y + 0.5);
+    const base = new THREE.Mesh(dominoBaseGeo, dominoBaseMat);
+    base.position.y = 0.025;
+    base.receiveShadow = true;
+    root.add(base);
+    const pivot = new THREE.Group();
+    pivot.position.y = 0.05;
+    root.add(pivot);
+    // the pips, from the cell: the same faces on every screen
+    const h = (x * 73 + y * 151) % 49;
+    const face = dominoFace(h % 7, Math.floor(h / 7));
+    const geo = axis === 0 ? new THREE.BoxGeometry(DOMINO_T, DOMINO_H, DOMINO_W) : new THREE.BoxGeometry(DOMINO_W, DOMINO_H, DOMINO_T);
+    const mats = axis === 0 ? [face, face, dominoIvory, dominoIvory, dominoIvory, dominoIvory] : [dominoIvory, dominoIvory, dominoIvory, dominoIvory, face, face];
+    const slab = new THREE.Mesh(geo, mats);
+    slab.castShadow = slab.receiveShadow = true;
+    pivot.add(slab);
+    this.levelGroup.add(root);
+    const dir = axis === 0 ? 0 : 1;
+    const dm = { root, pivot, slab, dir, a: down ? Math.PI / 2 : 0, from: 0, to: down ? Math.PI / 2 : 0, t: 1, dur: 1, landed: true };
+    this.dominoes.set(y * W + x, dm);
+    this.poseDomino(dm);
+  }
+
+  /** Put the pivot on the foot of the face it falls toward, and tip the slab by its angle. */
+  private poseDomino(dm: { pivot: THREE.Group; slab: THREE.Mesh; dir: number; a: number }) {
+    const [dx, dz] = DOMINO_DIRS[dm.dir];
+    const p = (dm.slab.geometry as THREE.BoxGeometry).parameters;
+    const half = dx ? p.width / 2 : p.depth / 2;
+    dm.pivot.position.set(dx * half, 0.05, dz * half);
+    dm.slab.position.set(-dx * half, DOMINO_H / 2, -dz * half);
+    if (dx) dm.pivot.rotation.set(0, 0, -dx * dm.a);
+    else dm.pivot.rotation.set(dz * dm.a, 0, 0);
+  }
+
+  /** The domino of cell (cx, cy) tips over toward dir, faster and faster, and lies flat DOMINO_FALL later. */
+  dominoFall(cx: number, cy: number, dir: number) {
+    const dm = this.dominoes.get(cy * W + cx);
+    if (!dm) return;
+    dm.dir = dir;
+    dm.from = dm.a = 0;
+    dm.to = Math.PI / 2;
+    dm.t = 0;
+    dm.dur = DOMINO_FALL;
+    dm.landed = false;
+    this.poseDomino(dm);
+  }
+
+  /** A fallen domino stands up again, with a little hop. */
+  dominoRise(cx: number, cy: number) {
+    const dm = this.dominoes.get(cy * W + cx);
+    if (!dm) return;
+    dm.from = dm.a;
+    dm.to = 0;
+    dm.t = 0;
+    dm.dur = 0.45;
+    dm.landed = true;
+    this.dustPuff(cx + 0.5, cy + 0.5, 6, 0xd9c7a0);
+  }
+
+  /** The last domino of a chain lands on cell (cx, cy): a cloud of dust, and the table shakes a little. */
+  dominoLand(cx: number, cy: number) {
+    this.dustPuff(cx + 0.5, cy + 0.5, 22, 0xe0cfa8);
+    this.shake = Math.max(this.shake, 0.18);
+  }
+
+  private dustPuff(x: number, z: number, n: number, color: number) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 1.8;
+      this.debris.emit({ x: x + Math.cos(a) * 0.25, y: 0.08, z: z + Math.sin(a) * 0.25, vx: Math.cos(a) * sp, vy: 0.6 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.4, s0: 0.06 + Math.random() * 0.05, s1: 0.02, c0: color, c1: 0x9a8566, grav: 3, drag: 1.4 });
+    }
+  }
+
+  private animateDominoes(dt: number) {
+    for (const [cell, dm] of this.dominoes) {
+      if (dm.t >= dm.dur) continue;
+      dm.t = Math.min(dm.dur, dm.t + dt);
+      const u = dm.t / dm.dur;
+      // falling: slow at first, then faster and faster (a real topple); standing up: quick, then easing in
+      const k = dm.to > dm.from ? u * u : 1 - (1 - u) ** 3;
+      dm.a = dm.from + (dm.to - dm.from) * k;
+      if (dm.to > dm.from && u >= 1 && !dm.landed) {
+        dm.landed = true;
+        const [dx, dz] = DOMINO_DIRS[dm.dir];
+        this.dustPuff((cell % W) + 0.5 + dx * 0.9, Math.floor(cell / W) + 0.5 + dz * 0.9, 5, 0xd9c7a0);
+      }
+      this.poseDomino(dm);
+    }
+  }
+
   // ---------------------------------------------------------------- « Les paratonnerres » (iteration 70)
 
   private addRod(x: number, y: number) {
@@ -5530,6 +5662,7 @@ export class Renderer {
     if (this.mirrors.size) this.animateMirrors(dt);
     if (this.bumpers.size) this.animateBumpers(dt);
     if (this.rods.size) this.animateRods(dt);
+    if (this.dominoes.size) this.animateDominoes(dt);
     this.animateLamps(dt);
     if (this.decoyViews.size || list.some((t) => t.decoy)) this.syncDecoys(list);
     for (const t of list) {
