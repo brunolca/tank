@@ -1,7 +1,7 @@
 {
-  "iteration": 80,
-  "date": "2026-12-07",
-  "title": "Le Yo-yo",
+  "iteration": 81,
+  "date": "2026-12-08",
+  "title": "Le yo-yo de poche",
   "journal": [
     {
       "iteration": 1,
@@ -974,6 +974,19 @@
         "Pendant que son yo-yo est parti, le Yo-yo ne bouge plus et suit sa ficelle des yeux : c’est le moment de le viser. Un obus coupe la ficelle en plein vol.",
         "Nouvelle mission faite main, la 95ᵉ : « Aller-retour », trois Yo-yos au bout de longues allées. Ensuite, un Yo-yo se glisse parfois dans les missions générées et dans les vagues du siège.",
         "Le Yo-yo rejoint le bestiaire du manuel et les pinceaux de l’atelier."
+      ]
+    },
+    {
+      "iteration": 81,
+      "date": "2026-12-08",
+      "title": "Le yo-yo de poche",
+      "notes": [
+        "Une nouvelle caisse bonus jaune citron : le « Yo-yo ». Pendant 10 secondes, ton canon lance un yo-yo à ta couleur au lieu de tes obus.",
+        "Ton yo-yo traverse tous les ennemis sur son chemin, à l’aller comme au retour : aligne-les et fais une brochette !",
+        "Roule où tu veux pendant qu’il est parti : la ficelle le ramène toujours jusqu’à ton canon. Un seul yo-yo à la fois, et un obus ennemi coupe la ficelle.",
+        "Un yo-yo qui frôle une caisse l’accroche et la rapporte : « Accrochée ! ». Attention, le yo-yo du tank Yo-yo en chipe aussi.",
+        "Nouvelle mission faite main, la 96ᵉ : « La brochette », deux longues allées de tanks bruns et un Yo-yo au milieu, sous une pluie de caisses « Yo-yo ».",
+        "Le manuel présente la nouvelle caisse, et tes coéquipiers pilotés par l’ordinateur savent s’en servir."
       ]
     }
   ]

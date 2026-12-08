@@ -12,7 +12,7 @@ import { PETARD_COLOR, PETARD_SPEED, PETARD_TARGET, PETARD_WARN, newPetard, peta
 import { CRACKER_COLOR } from '../shared/artificier';
 import { FLOAT_COLOR, NET_COLOR, NET_SPEED, NET_TIME, SHELL_NET } from '../shared/peche';
 import { BOWL_SPEED, PIN_RED, SHELL_BOWL } from '../shared/quille';
-import { SHELL_YOYO, YOYO_RED, YOYO_SPEED } from '../shared/yoyo';
+import { SHELL_YOYO, YOYO_REACH, YOYO_RED, YOYO_SPEED } from '../shared/yoyo';
 import { RESCUE_COLOR } from '../shared/releve';
 import { FORT_COLOR, FORT_MEND, PLANK_BLINK, PLANKS_PER_TURRET, SIEGE_BEST_KEY, SIEGE_REPAIR, SIEGE_RESPAWN, fortMaxHp, isSiegeBossWave, isSiegeNight, settleWorks, siegeLevel, siegeWave, turretSites } from '../shared/siege';
 import { BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballArena, goalOf, newBall } from '../shared/ballon';
@@ -1010,12 +1010,14 @@ function clientTick() {
     const ceasefire = coopLike(currentMode) && enemiesLeft === 0; // the server no longer lets anyone fire
     const frozen = !!(meNet[5] & FLAG_FROZEN);
     if (inp.f && localFireCd <= 0 && !ceasefire && !frozen) {
-      let own = 0;
-      for (const b of last.B.values()) if (b[6] === myTankId) own++;
-      if (own < mySpec.maxBullets && shellsOut() < mySpec.maxBullets) {
+      let own = 0, yoyoOut = false;
+      for (const b of last.B.values()) if (b[6] === myTankId) { own++; if (b[5] & SHELL_YOYO) yoyoOut = true; }
+      const yoyoOn = !!(meNet[5] & BONUS_INFO.yoyo.flag); // « Le yo-yo de poche » (iteration 81): one yo-yo at a time
+      if (yoyoOn && yoyoOut) { /* the yo-yo is still out on its string: the trigger waits for it */ }
+      else if (own < mySpec.maxBullets && shellsOut() < mySpec.maxBullets) {
         localFireCd = mySpec.fireCd;
         localShots.push(performance.now());
-        if (meNet[5] & BONUS_INFO.heavy.flag) sfx.heavyShot(); else sfx.shot(mySpec.rocket);
+        if (yoyoOn) sfx.yoyo(0); else if (meNet[5] & BONUS_INFO.heavy.flag) sfx.heavyShot(); else sfx.shot(mySpec.rocket);
         if (meNet[5] & BONUS_INFO.ghost.flag) sfx.ghostShot(); // « Passe-muraille » (iteration 52)
         const tip = TANK_R + 0.22;
         renderer.muzzle(px + Math.cos(aimAng) * tip, py + Math.sin(aimAng) * tip, aimAng, mySpec.rocket, myTankId);
@@ -1242,7 +1244,18 @@ function onlineFrame(dt: number) {
   const mines: RMine[] = a.M.map((m) => ({ id: m[0], x: m[1], y: m[2], blink: !!m[3], seed: m[4] ? (m[4] - 1) / 10 : undefined, remote: m[6] === 1 }));
   renderer.syncMines(mines);
   lastMines = mines;
-  const bonuses: RBonus[] = a.P.map((c) => ({ id: c[0], x: c[1], y: c[2], kind: c[3], blink: !!c[4], gold: c[5] === 1 }));
+  const bonuses: RBonus[] = a.P.map((c) => {
+    // crates move now and then (belts; « Le yo-yo de poche », iteration 81: hooked on a yo-yo): interpolated like the shells
+    const cb = b.P.find((o) => o[0] === c[0]);
+    let x = cb ? lerp(c[1], cb[1], u) : c[1], y = cb ? lerp(c[2], cb[2], u) : c[2];
+    for (const bl of a.B.values()) { // hooked: it sits on a yo-yo in the snapshot, so it rides that yo-yo as drawn
+      if (!(bl[5] & SHELL_YOYO) || Math.hypot(bl[1] - c[1], bl[2] - c[2]) > 0.3) continue;
+      const yo = bullets.find((o) => o.id === bl[0]);
+      if (yo) { x = yo.x; y = yo.y; }
+      break;
+    }
+    return { id: c[0], x, y, kind: c[3], blink: !!c[4], gold: c[5] === 1 };
+  });
   renderer.syncBonuses(bonuses);
   const flags: RFlag[] | undefined = ctfBases ? a.F.map((f) => ({ team: f[0], x: f[1], y: f[2], carrier: f[3], state: f[4], left: f[5] })) : undefined;
   if (flags) renderer.syncFlags(flags);
@@ -1332,6 +1345,13 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (audible) sfx.split();
       break;
     case 'yoyo': // « Le Yo-yo » (iteration 80): [x, y, tankId, what] 0 its yo-yo turns round on the string, 1 it is back in the barrel
+      // « Le yo-yo de poche » (iteration 81): 2 it hooks a bonus crate, 3 a Yo-yo brings one home and swallows it
+      if (e[4] >= 2) {
+        renderer.yoyoTurn(e[1], e[2]);
+        if (audible) sfx.yoyo(3);
+        floater(e[1], e[2] - 0.4, e[4] === 2 ? 'Accrochée !' : 'Chipée !', e[4] === 2 ? BONUS_INFO.yoyo.color : enemyColor('yoyo'));
+        break;
+      }
       if (audible) sfx.yoyo(e[4] === 1 ? 2 : 1);
       if (e[4] === 0) renderer.yoyoTurn(e[1], e[2]);
       break;
@@ -1819,9 +1839,11 @@ function handleEvent(e: GameEvent, audible: boolean) {
       floater(e[1], e[2], `${info.label} !`, info.color);
       if (audible && kind !== 'freeze') sfx.bonus(); // the frost has its own sound
       // the two crates of iteration 52 explain themselves the first time one is grabbed
-      if (online && e[4] === myTankId && (kind === 'ghost' || kind === 'remote') && !crateTips.has(kind)) {
+      if (online && e[4] === myTankId && (kind === 'ghost' || kind === 'remote' || kind === 'yoyo') && !crateTips.has(kind)) {
         crateTips.add(kind);
-        toast(kind === 'ghost' ? 'Passe-muraille : pendant 10 secondes, tes obus traversent le premier mur qu’ils touchent !' : 'Détonateur : tes mines ne sautent plus au passage… Rappuie sur la touche des mines pour les faire sauter !', 4200);
+        toast(kind === 'ghost' ? 'Passe-muraille : pendant 10 secondes, tes obus traversent le premier mur qu’ils touchent !'
+          : kind === 'yoyo' ? 'Yo-yo : pendant 10 secondes, ton canon lance un yo-yo ! Il traverse les ennemis à l’aller comme au retour, revient vers toi où que tu sois, et rapporte les caisses qu’il frôle.'
+          : 'Détonateur : tes mines ne sautent plus au passage… Rappuie sur la touche des mines pour les faire sauter !', 5200);
       }
       break;
     }
@@ -4070,6 +4092,7 @@ const CRATES: [BonusKind, string][] = [
   ['heavy', 'de gros obus qui traversent le liège et brisent les obus d’en face'],
   ['ghost', 'tes obus passent à travers le premier mur qu’ils touchent, puis ricochent comme d’habitude'],
   ['remote', 'tes mines ne sautent plus au passage : elles attendent que tu rappuies sur la touche des mines'],
+  ['yoyo', 'ton canon lance un yo-yo : il traverse tous les ennemis à l’aller comme au retour, revient vers toi et rapporte les caisses qu’il frôle'],
 ];
 // enemies met in the campaign, the challenges, the boss rush… (iteration 35): the others are greyed out in the bestiary
 const MET_KEY = 'tanks.vus';
@@ -5776,6 +5799,67 @@ if (params.has('demo')) {
         if (g.tryFire(a)) n++;
       }
       return n;
+    },
+    /**
+     * « Le yo-yo de poche » (iteration 81): every hero gets the « Yo-yo » bonus (renewed) and, if its yo-yo is home, throws
+     * it now along the clear line that strings the most foes within reach (the nearest first on a tie).
+     */
+    pocketYoyo() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        h.buffs.yoyo = Math.max(h.buffs.yoyo ?? 0, BONUS_INFO.yoyo.duration);
+        if (g.bullets.some((b) => b.yoyo && b.owner === h.id && !b.dead)) continue;
+        let best: { ang: number; score: number } | undefined;
+        for (const f of g.tanks) {
+          if (!f.alive || f.team === h.team) continue;
+          const d = Math.hypot(f.x - h.x, f.y - h.y);
+          if (d > YOYO_REACH + 0.6 || !g.lineClear(h.x, h.y, f.x, f.y)) continue;
+          const ang = Math.atan2(f.y - h.y, f.x - h.x), ux = Math.cos(ang), uy = Math.sin(ang);
+          let strung = 0;
+          for (const o of g.tanks) {
+            if (!o.alive || o.team === h.team) continue;
+            const along = (o.x - h.x) * ux + (o.y - h.y) * uy, side = Math.abs((o.y - h.y) * ux - (o.x - h.x) * uy);
+            if (along > 0 && along < YOYO_REACH + 0.6 && side < o.r + 0.15) strung++;
+          }
+          const score = strung * 10 - d;
+          if (!best || score > best.score) best = { ang, score };
+        }
+        if (!best) continue;
+        h.turret = best.ang;
+        h.fireCd = 0;
+        if (g.tryFire(h)) n++;
+      }
+      return n;
+    },
+    /** And a crate fetched: a crate drops in a clear line a few tiles from a hero, who hooks it with its yo-yo a moment later. */
+    yoyoHook(kind: BonusKind = 'shield') {
+      const g = attract;
+      if (!g) return false;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player' || g.bullets.some((b) => b.yoyo && b.owner === h.id && !b.dead)) continue;
+        for (let k = 0; k < 24; k++) {
+          const a = h.turret + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+          const x = Math.floor(h.x + Math.cos(a) * 3.6) + 0.5, y = Math.floor(h.y + Math.sin(a) * 3.6) + 0.5;
+          if (x < 1 || y < 1 || x > W - 1 || y > H - 1 || g.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.Empty || !g.lineClear(h.x, h.y, x, y)) continue;
+          if (g.tanks.some((o) => o.alive && o !== h && Math.hypot(o.x - x, o.y - y) < 1.2)) continue;
+          const c = g.spawnBonus(BONUS_KINDS.includes(kind) ? kind : 'shield');
+          if (!c) return false;
+          c.x = x; c.y = y;
+          h.buffs.yoyo = Math.max(h.buffs.yoyo ?? 0, BONUS_INFO.yoyo.duration);
+          if (h.ai) { h.ai.path = []; h.ai.pathT = 1; }
+          setTimeout(() => {
+            if (attract !== g || !h.alive || c.dead || c.hook !== undefined) return;
+            h.turret = Math.atan2(c.y - h.y, c.x - h.x);
+            h.fireCd = 0;
+            g.tryFire(h);
+          }, 700);
+          return true;
+        }
+      }
+      return false;
     },
     /**
      * « Le Pêcheur » (iteration 74): every Pêcheur casts a net now, straight at its nearest hero in a clear line, with a little lead on where that hero is driving.

@@ -604,7 +604,7 @@ export const TUNNEL_SIGHT = 1.6;
 
 // ------------------------------------------------------------------ bonus crates
 // The index in BONUS_KINDS is what travels on the wire: append new kinds, never reorder.
-export const BONUS_KINDS = ['shield', 'bounce', 'turbo', 'fan', 'freeze', 'heavy', 'ghost', 'remote'] as const;
+export const BONUS_KINDS = ['shield', 'bounce', 'turbo', 'fan', 'freeze', 'heavy', 'ghost', 'remote', 'yoyo'] as const;
 export type BonusKind = (typeof BONUS_KINDS)[number];
 export const BONUS_R = 0.32;
 export const BONUS_LIFE = 16; // seconds a crate waits on the floor
@@ -620,6 +620,8 @@ export const BONUS_INFO: Record<BonusKind, { label: string; color: number; durat
   // laid stay quiet until their owner sets them off with the mine key)
   ghost: { label: 'Passe-muraille', color: 0x9fe8d8, duration: 10, flag: 1048576 },
   remote: { label: 'Détonateur', color: 0xff5a3c, duration: 14, flag: 2097152 },
+  // iteration 81: « Le yo-yo de poche » (the gun throws a yo-yo instead of shells, see yoyo.ts; older tabs do not draw the crate)
+  yoyo: { label: 'Yo-yo', color: 0xe6dc32, duration: 10, flag: 16777216 },
 };
 /** « Passe-muraille » (iteration 52): a ghost shell crosses at most this many tiles of wall in one go (thicker: it fades). */
 export const GHOST_DEPTH = 3.2;

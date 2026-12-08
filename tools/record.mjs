@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 95, seconds: 28, yoyos: [2, 6, 10, 14, 18, 22, 26], newcomers: [[1.2, ['yoyo']]], caption: 'Itération 80 : le Yo-yo', sub: 'Son canon lance un gros yo-yo au bout d’une ficelle' },
-  { mission: 95, seconds: 14, yoyos: [1.5, 5.5, 9.5], caption: 'Aller… et retour !', sub: 'Le yo-yo revient par le même chemin : esquive-le deux fois' },
-  { mission: 105, seconds: 12, yoyos: [1.5, 6.5], bowls: [3.5], caption: 'Dans les missions générées', sub: 'À partir de la 96ᵉ, un Yo-yo se glisse parmi les ennemis' },
-  { atelier: 7, atelierMission: 95, seconds: 7, caption: 'Aller-retour, 95ᵉ mission', sub: 'Trois Yo-yos, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['bestiaire'], 'yoyo'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Yo-yo, tank citron au yo-yo rouge' },
+  { mission: 96, seconds: 22, pocketYoyos: [1.4, 4.4, 7.4, 10.4, 13.4, 16.4, 19.4], caption: 'Itération 81 : le yo-yo de poche', sub: 'Une nouvelle caisse : pendant 10 secondes, ton canon lance un yo-yo' },
+  { mission: 96, seconds: 9, pocketYoyos: [1.2, 4.6], caption: 'En brochette !', sub: 'Il traverse tous les ennemis sur son chemin, à l’aller comme au retour' },
+  { mission: 105, seconds: 14, yoyoHooks: [1, 5, 9], caption: 'Il rapporte les caisses', sub: 'Le yo-yo accroche la caisse qu’il frôle et la ramène à son tank' },
+  { mission: 107, seconds: 12, pocketYoyos: [1, 4, 7, 10], caption: 'Il revient vers toi', sub: 'Roule où tu veux : la ficelle le ramène toujours à ton canon' },
+  { manual: [7, ['caisses']], seconds: 7, caption: 'Au manuel', sub: 'La caisse « Yo-yo » rejoint les bonus' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -104,7 +104,9 @@ try {
       for (const s of shot.hauls ?? []) setTimeout(() => d.haul?.(), s * 1000); // « Le Chalutier » (iteration 75): its horn, then a fan of nets
       for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
       for (const s of shot.bowls ?? []) setTimeout(() => d.bowl?.(), s * 1000);
-      for (const s of shot.yoyos ?? []) setTimeout(() => d.yoyo?.(), s * 1000); // « Le Yo-yo » (iteration 80): every Yo-yo throws its yo-yo at its nearest hero
+      for (const s of shot.yoyos ?? []) setTimeout(() => d.yoyo?.(), s * 1000);
+      for (const s of shot.pocketYoyos ?? []) setTimeout(() => d.pocketYoyo?.(), s * 1000); // « Le yo-yo de poche » (iteration 81): every hero throws its yo-yo down the most crowded line
+      for (const s of shot.yoyoHooks ?? []) setTimeout(() => d.yoyoHook?.(), s * 1000); // and a crate drops near a hero, who fetches it with its yo-yo // « Le Yo-yo » (iteration 80): every Yo-yo throws its yo-yo at its nearest hero
       for (const s of shot.dominos ?? []) setTimeout(() => d.domino?.(), s * 1000); // « Les dominos » (iteration 79): a hero knocks a line over, the one pointing at an enemy first // « Le Quilleur » (iteration 77): every Quilleur rolls a ball at its nearest hero
       for (const s of shot.casts ?? []) setTimeout(() => d.cast?.(), s * 1000); // « Le Pêcheur » (iteration 74): every Pêcheur casts a net at its nearest hero
       for (const s of shot.tosses ?? []) setTimeout(() => d.toss?.(), s * 1000); // « L’Artificier » (iteration 71): every Artificier tosses a firecracker at its nearest hero

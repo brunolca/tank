@@ -372,6 +372,14 @@ function crateTexture(kind: BonusKind) {
     g.lineWidth = 5;
     g.beginPath(); g.arc(64, 40, 18, -2.4, -0.74); g.stroke();
     g.beginPath(); g.arc(64, 40, 28, -2.3, -0.84); g.stroke();
+  } else if (kind === 'yoyo') {
+    // « Le yo-yo de poche » (iteration 81): a yo-yo seen from the side, its string curling up to a finger loop
+    g.beginPath(); g.arc(64, 72, 20, 0, Math.PI * 2); g.fill();
+    g.fillStyle = col; g.fillRect(42, 70, 44, 5);
+    g.fillStyle = '#fff8e8';
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(64, 52); g.bezierCurveTo(64, 40, 80, 42, 76, 32); g.stroke();
+    g.beginPath(); g.arc(72, 30, 6, 0, Math.PI * 2); g.stroke();
   } else if (kind === 'heavy') {
     // a big fat shell, nose up (iteration 29)
     g.moveTo(48, 92); g.lineTo(48, 58); g.quadraticCurveTo(48, 34, 64, 30); g.quadraticCurveTo(80, 34, 80, 58); g.lineTo(80, 92); g.closePath(); g.fill();
@@ -1111,13 +1119,20 @@ const yoyoGeo = {
 const yoyoMat = new THREE.MeshStandardMaterial({ color: YOYO_RED, roughness: 0.25, metalness: 0.05 });
 const yoyoFaceMat = new THREE.MeshStandardMaterial({ color: YOYO_STRING, roughness: 0.4, side: THREE.DoubleSide });
 const yoyoStringMat = new THREE.MeshBasicMaterial({ color: YOYO_STRING });
+const yoyoTints = new Map<number, THREE.MeshStandardMaterial>();
+function yoyoTint(color: number) {
+  let m = yoyoTints.get(color);
+  if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: 0.25, metalness: 0.05 }); yoyoTints.set(color, m); }
+  return m;
+}
 /** A yo-yo: its two discs turn together in the child group named 'spin' (about the local z axle). */
-function buildYoyo(scale = 1) {
+function buildYoyo(scale = 1, color?: number) {
   const g = new THREE.Group();
+  const mat = color === undefined ? yoyoMat : yoyoTint(color); // « Le yo-yo de poche » (iteration 81): a player's yo-yo wears its colour
   const spin = new THREE.Group();
   spin.name = 'spin';
   for (const z of [-1, 1]) {
-    const h = new THREE.Mesh(yoyoGeo.half, yoyoMat);
+    const h = new THREE.Mesh(yoyoGeo.half, mat);
     h.position.z = z * 0.04;
     h.scale.z = z;
     const f = new THREE.Mesh(yoyoGeo.face, yoyoFaceMat);
@@ -6816,9 +6831,9 @@ export class Renderer {
       const bx = t.x - Math.cos(t.body) * 0.42, by = t.y - Math.sin(t.body) * 0.42;
       this.glow.emit({ x: bx + (Math.random() - 0.5) * 0.3, y: 0.15, z: by + (Math.random() - 0.5) * 0.3, vy: 0.4, life: 0.3, s0: 0.09, s1: 0.01, c0: 0xb8ff9a, c1: BONUS_INFO.turbo.color });
     }
-    for (const kind of ['bounce', 'fan', 'heavy', 'ghost', 'remote'] as const) {
+    for (const kind of ['bounce', 'fan', 'heavy', 'ghost', 'remote', 'yoyo'] as const) {
       if (!(fx & BONUS_INFO[kind].flag) || Math.random() > 18 * dt) continue;
-      const a = this.time * 3 + (kind === 'fan' ? Math.PI : kind === 'heavy' ? Math.PI / 2 : kind === 'ghost' ? -Math.PI / 2 : kind === 'remote' ? Math.PI / 4 : 0);
+      const a = this.time * 3 + (kind === 'fan' ? Math.PI : kind === 'heavy' ? Math.PI / 2 : kind === 'ghost' ? -Math.PI / 2 : kind === 'remote' ? Math.PI / 4 : kind === 'yoyo' ? -Math.PI * 0.75 : 0);
       this.glow.emit({ x: t.x + Math.cos(a) * 0.5, y: 0.55, z: t.y + Math.sin(a) * 0.5, vy: 0.5, life: 0.45, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: BONUS_INFO[kind].color });
     }
   }
@@ -7163,7 +7178,7 @@ export class Renderer {
       seen.add(b.id);
       let v = this.yoyos.get(b.id);
       if (!v) {
-        const g = buildYoyo(1.3);
+        const g = buildYoyo(1.3, b.color);
         g.rotation.x = -Math.PI / 2 + 0.35; // its face up toward the camera (a slight tilt): from above a yo-yo seen edge-on is a thin line
         const line = new THREE.Mesh(yoyoGeo.string, yoyoStringMat);
         this.scene.add(g, line);

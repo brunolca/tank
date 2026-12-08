@@ -25,7 +25,7 @@ import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NE
 import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
-import { SHELL_YOYO, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
+import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
@@ -222,6 +222,7 @@ export interface Buffs {
   heavy?: number; // « Gros calibre » (iteration 29)
   ghost?: number; // « Passe-muraille » (iteration 52)
   remote?: number; // « Détonateur » (iteration 52)
+  yoyo?: number; // « Le yo-yo de poche » (iteration 81)
   invuln: number; // grace period right after a shield breaks
 }
 
@@ -233,6 +234,7 @@ export interface Bonus {
   t: number;
   dead: boolean;
   gold?: boolean; // « La chasse aux caisses » (iteration 37): the golden crate, worth three (it never expires)
+  hook?: number; // « Le yo-yo de poche » (iteration 81): the yo-yo carrying it home (its bullet id)
 }
 
 export interface Bullet {
@@ -341,6 +343,8 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Does this tank fire ghost shells right now: a « Passe-muraille » crate (iteration 52), or « Le Spectre » (iteration 56), always? */
 export const ghostGun = (t: Tank) => !!t.buffs.ghost || t.kind === 'spectre';
+/** Its gun throws a yo-yo, not shells: the Yo-yo, and a player with the « Yo-yo » bonus (iteration 81). */
+export const yoyoGun = (t: Tank) => t.kind === 'yoyo' || (t.kind === 'player' && !!t.buffs.yoyo);
 /** The Foreur under the table: out of reach of shells, mines, lightning and other tanks. */
 /** Out of reach: the Foreur under the table, or the Sauterelle in the air (iteration 41). Nothing touches it, it touches nothing. */
 export const under = (t: Tank) => (!!t.boss && t.boss.dig >= 2) || (!!t.hop && t.hop.air >= 0);
@@ -689,6 +693,7 @@ export class Game {
       if (bf.heavy) bf.heavy = bf.heavy > DT ? bf.heavy - DT : undefined;
       if (bf.ghost) bf.ghost = bf.ghost > DT ? bf.ghost - DT : undefined;
       if (bf.remote) bf.remote = bf.remote > DT ? bf.remote - DT : undefined;
+      if (bf.yoyo) bf.yoyo = bf.yoyo > DT ? bf.yoyo - DT : undefined;
       if (bf.invuln > 0) bf.invuln -= DT;
       if (t.slip) t.slip = t.slip > DT ? t.slip - DT : undefined;
       if (t.reveal > 0) t.reveal -= DT;
@@ -2018,7 +2023,7 @@ export class Game {
       t.hp = t.maxHp;
       t.buffs.bounce = t.buffs.turbo = t.buffs.fan = 0;
       t.buffs.heavy = t.chill = undefined;
-      t.buffs.ghost = t.buffs.remote = undefined;
+      t.buffs.ghost = t.buffs.remote = t.buffs.yoyo = undefined;
       t.buffs.shield = false;
       t.buffs.invuln = CTF_SAFE;
       t.fireCd = 0.4;
@@ -2187,6 +2192,7 @@ export class Game {
       if (this.bonuses.length < this.bonusCap) this.spawnBonus();
     }
     for (const c of this.bonuses) {
+      if (c.hook !== undefined && !this.carryCrate(c)) continue; // « Le yo-yo de poche » (iteration 81): on a string, on its way home
       c.t += dt;
       if (c.t >= BONUS_LIFE && !c.gold) { c.dead = true; continue; }
       if (c.t < 0.5) continue; // still dropping in
@@ -3067,7 +3073,7 @@ export class Game {
     w.chill = undefined;
     w.buffs.shield = false;
     w.buffs.bounce = w.buffs.turbo = w.buffs.fan = 0;
-    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = undefined;
+    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = undefined;
     w.buffs.invuln = MECA_SAFE;
     w.fireCd = Math.max(w.fireCd, MECA_SAFE + 0.7);
     w.loot = undefined;
@@ -3389,7 +3395,7 @@ export class Game {
     w.sinkWarned = false;
     w.buffs.shield = false;
     w.buffs.bounce = w.buffs.turbo = w.buffs.fan = 0;
-    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = undefined;
+    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = undefined;
     w.buffs.invuln = RESCUE_SAFE;
     w.fireCd = Math.max(w.fireCd, 0.6);
     w.mineCd = Math.max(w.mineCd, 1);
@@ -3969,6 +3975,10 @@ export class Game {
     if (t.fish && t.fish.cd <= 0 && this.netLine(t)) return this.castNet(t); // « Le Pêcheur » (iteration 74): a net this time
     if (t.bowl && t.bowl.cd <= 0 && this.rollBall(t)) return true; // « Le Quilleur » (iteration 77): a bowling ball this time
     if (t.kind === 'yoyo') return this.throwYoyo(t); // « Le Yo-yo » (iteration 80): never a shell, always its yo-yo
+    if (yoyoGun(t)) { // « Le yo-yo de poche » (iteration 81): a player's yo-yo, one at a time
+      if (this.bullets.some((b) => b.yoyo && b.owner === t.id && !b.dead)) return false;
+      return this.throwYoyo(t, true);
+    }
     t.fireCd = t.spec.fireCd;
     t.reveal = NIGHT_REVEAL;
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
@@ -4062,7 +4072,7 @@ export class Game {
   // -------------------------------------------------------------- « Le Yo-yo » (iteration 80)
 
   /** Its gun throws the yo-yo straight ahead (on the string: no bounce). True even when the barrel is against a wall (the yo-yo bumps and drops). */
-  throwYoyo(t: Tank): boolean {
+  throwYoyo(t: Tank, pierce = false): boolean {
     t.fireCd = t.spec.fireCd;
     t.reveal = NIGHT_REVEAL;
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
@@ -4073,7 +4083,7 @@ export class Game {
       this.events.push(['pop', r2(x), r2(y)]);
       return true;
     }
-    this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * YOYO_SPEED, vy: dy * YOYO_SPEED, bounces: 0, rocket: false, dead: false, yoyo: { back: false, out: 0, life: YOYO_LIFE, hit: [] } });
+    this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * YOYO_SPEED, vy: dy * YOYO_SPEED, bounces: 0, rocket: false, dead: false, yoyo: { back: false, out: 0, life: YOYO_LIFE, hit: [], pierce: pierce || undefined } });
     return true;
   }
 
@@ -4102,7 +4112,7 @@ export class Game {
     if (!o || !o.alive || st.life <= 0) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); return; } // the string is cut: it drops
     if (st.back) {
       const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy);
-      if (d < o.r + YOYO_R + 0.05) { b.dead = true; this.events.push(['yoyo', r2(b.x), r2(b.y), b.owner, 1]); return; } // home: caught in the barrel
+      if (d < o.r + YOYO_R + 0.05) { b.dead = true; this.events.push(['yoyo', r2(b.x), r2(b.y), b.owner, 1]); if (st.crate !== undefined) this.landCrate(o, st.crate); return; } // home: caught in the barrel
       b.vx = (dx / d) * YOYO_SPEED; b.vy = (dy / d) * YOYO_SPEED;
     }
     const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
@@ -4121,6 +4131,7 @@ export class Game {
       return;
     }
     b.x = nx; b.y = ny;
+    if (st.crate === undefined && this.bonuses.length) this.hookCrate(b);
     if (!st.back) {
       st.out += YOYO_SPEED * dt;
       if (st.out >= YOYO_REACH) this.turnYoyo(b);
@@ -4138,7 +4149,42 @@ export class Game {
     if ((o.kind === 'rampart' || o.kind === 'train') && this.shieldFaces(o, b.x, b.y)) { this.events.push(['deflect', r2(b.x), r2(b.y), o.id]); this.turnYoyo(b); return; }
     if (o.mag?.on) { this.catchShell(o, b); return; } // the Aimant snatches it off its string
     this.killTank(o, owner, KO_YOYO, st.back ? 1 : 0);
-    this.turnYoyo(b);
+    if (!st.pierce) this.turnYoyo(b); // a player's yo-yo (iteration 81) flies on through
+  }
+
+  /** « Le yo-yo de poche » (iteration 81): the yo-yo hooks the first crate it brushes (not one still dropping in). */
+  hookCrate(b: Bullet) {
+    for (const c of this.bonuses) {
+      if (c.dead || c.hook !== undefined || c.t < 0.5) continue;
+      if ((c.x - b.x) ** 2 + (c.y - b.y) ** 2 > YOYO_HOOK * YOYO_HOOK) continue;
+      c.hook = b.id;
+      b.yoyo!.crate = c.id;
+      this.events.push(['yoyo', r2(c.x), r2(c.y), b.owner, 2]);
+      return;
+    }
+  }
+
+  /** A hooked crate follows its yo-yo (false: nothing else moves it); the string was cut: it drops where it is (true: a crate on the floor again), or breaks if that is not floor (false). */
+  carryCrate(c: Bonus): boolean {
+    const b = this.bullets.find((o) => o.id === c.hook && !o.dead);
+    if (b) { c.x = b.x; c.y = b.y; return false; }
+    c.hook = undefined;
+    const cx = Math.floor(c.x), cy = Math.floor(c.y);
+    if (cx < 1 || cy < 1 || cx >= W - 1 || cy >= H - 1 || this.tiles[cy * W + cx] !== Tile.Empty) { c.dead = true; this.events.push(['pop', r2(c.x), r2(c.y)]); return false; }
+    c.t = Math.min(c.t, BONUS_LIFE - 4); // a few seconds to go and get it
+    return true;
+  }
+
+  /** The yo-yo is home with its crate: a player gets the bonus (and the point of a hunt), a Yo-yo swallows it. */
+  landCrate(t: Tank, id: number) {
+    const c = this.bonuses.find((o) => o.id === id && !o.dead);
+    if (!c) return;
+    c.dead = true;
+    c.x = t.x; c.y = t.y;
+    if (t.kind !== 'player') { this.events.push(['yoyo', r2(t.x), r2(t.y), t.id, 3]); return; }
+    this.giveBonus(t, c.kind);
+    if (this.hunt) this.huntScore(t, c);
+    this.events.push(['bonus', r2(t.x), r2(t.y), BONUS_KINDS.indexOf(c.kind), t.id]);
   }
 
   // -------------------------------------------------------------- « Le Quilleur » (iteration 77)
@@ -5000,7 +5046,7 @@ export class Game {
     const b = t.buffs;
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
-      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) : 0)
+      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) : 0)
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
@@ -5186,7 +5232,7 @@ export class Game {
     // fire
     if (t.fireCd <= 0 && ai.hesitate <= 0 && this.ownBullets(t) < spec.maxBullets) {
       const aligned = spec.skill === 0 || Math.abs(angDiff(t.turret, ai.aim)) < 0.06;
-      const res = aligned ? this.traceShot(t, t.turret, spec.bounces) : undefined;
+      const res = aligned ? this.traceShot(t, t.turret, yoyoGun(t) ? 0 : spec.bounces) : undefined;
       const seed = ai.seed;
       if (ai.kick !== undefined && Math.abs(angDiff(t.turret, ai.kick)) < 0.07) {
         // « Le ballon » (iteration 55): a shot into the ball, toward the right goal
@@ -5200,7 +5246,7 @@ export class Game {
       } else if (ai.snow && aligned && !res?.hit) {
         // a snowman in the way (iteration 53): an unhurried shot to clear it
         if (this.tryFire(t)) { ai.snow = undefined; ai.hesitate = 0.5 + Math.random() * 0.5; }
-      } else if (res?.hit && res.hit.team !== t.team && this.canSee(t, res.hit) && (t.kind !== 'yoyo' || Math.hypot(res.hit.x - t.x, res.hit.y - t.y) < YOYO_REACH + 0.8)) { // the Yo-yo (iteration 80): only within its string's reach
+      } else if (res?.hit && res.hit.team !== t.team && this.canSee(t, res.hit) && (!yoyoGun(t) || Math.hypot(res.hit.x - t.x, res.hit.y - t.y) < YOYO_REACH + 0.8)) { // the Yo-yo (iteration 80): only within its string's reach
         if (!ai.locked) {
           // spotted a shot: take a human-ish moment before pulling the trigger
           ai.locked = true;
@@ -5282,8 +5328,9 @@ export class Game {
     if (spec.skill === 0) { ai.aimValid = false; return; }
     const foes = this.tanks.filter((o) => o.alive && o.team !== t.team && !under(o) && this.canSee(t, o));
     let bestAng = 0, bestScore = -Infinity;
+    const bounces = yoyoGun(t) ? 0 : spec.bounces; // a yo-yo never bounces (iteration 81)
     const tryAng = (ang: number, bias: number) => {
-      const res = this.traceShot(t, ang, spec.bounces);
+      const res = this.traceShot(t, ang, bounces);
       if (!res.hit || res.hit.team === t.team) return;
       if (this.petard && !this.petardFoe(t, res.hit)) return;
       const turn = Math.abs(angDiff(t.turret, ang));
@@ -5293,7 +5340,7 @@ export class Game {
     for (const f of foes) {
       tryAng(Math.atan2(f.y - t.y, f.x - t.x), 1);
     }
-    if (spec.bounces > 0 && t.kind !== 'rampart' && (spec.skill >= 2 || Math.random() < 0.5)) { // the Rempart keeps its shield on its foe
+    if (bounces > 0 && t.kind !== 'rampart' && (spec.skill >= 2 || Math.random() < 0.5)) { // the Rempart keeps its shield on its foe
       const n = this.wind !== undefined ? (spec.skill >= 2 ? 28 : 12) : spec.skill >= 2 ? 64 : 24; // curved traces cost more
       const off = Math.random() * ((Math.PI * 2) / n);
       for (let i = 0; i < n; i++) tryAng(off + (i * Math.PI * 2) / n, 0);

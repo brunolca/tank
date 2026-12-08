@@ -476,6 +476,32 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 81: « Le yo-yo de poche ». Only « Yo-yo » crates fall here (and a shield now and then): a player's yo-yo goes
+  // through every foe on its way, so two long lanes string three brown tanks each, like beads; a Yo-yo in the middle
+  // field throws its own yo-yo too, and hooks the crates it brushes before you do
+  96: {
+    name: 'La brochette',
+    crates: ['yoyo', 'yoyo', 'shield'],
+    map: [
+      '......................',
+      '..1...................',
+      '....##############....',
+      '.......b.b.b......#...',
+      '....##############....',
+      '......................',
+      '......................',
+      '.........o....o.......',
+      '...##.....U......p.##.',
+      '.........o....o.......',
+      '......................',
+      '......................',
+      '....##############....',
+      '...#......b.b.b.......',
+      '....##############....',
+      '..2...................',
+      '......................',
+    ],
+  },
   // iteration 80: « Le Yo-yo ». Long open lanes where the yo-yos fly far, short walls to duck behind while one is out and
   // coming back, and cork in the middle lane. Three Yo-yos hold the far side with two grays and a yellow: wait for the
   // yo-yo to fly past, then strike its tank while it stands still, reeling in

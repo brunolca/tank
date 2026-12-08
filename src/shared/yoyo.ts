@@ -26,4 +26,15 @@ export interface YoyoState {
   out: number;
   life: number;
   hit: number[];
+  pierce?: boolean; // a player's yo-yo (iteration 81): it goes through the foes it strikes
+  crate?: number; // the id of the bonus crate it carries (iteration 81)
 }
+
+// « Le yo-yo de poche » (iteration 81): the « Yo-yo » bonus crate. For BONUS_INFO.yoyo.duration seconds, a player's gun
+// throws a yo-yo instead of shells, one at a time. A player's yo-yo goes through: it strikes every foe on its way (each
+// once, out and back) and only turns at the end of its string or on a wall; the string pulls it home to wherever its tank
+// has driven meanwhile. Any yo-yo (the Yo-yo's too) hooks the first bonus crate it brushes and carries it home: a player
+// gets the bonus, a Yo-yo swallows it. If the string is cut on the way, the crate drops where the yo-yo was.
+
+/** How close a yo-yo must pass to a crate to hook it (between centres). */
+export const YOYO_HOOK = YOYO_R + 0.3;

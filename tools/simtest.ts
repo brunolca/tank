@@ -10,7 +10,7 @@ import { EXTRA_LEVELS, VERSUS_ARENAS, bossOf, getMission, isBossMission, LEVELS,
 import { floorSpeed, onQuick } from '../src/shared/physics';
 import { KO_QUICK, QUICK, QUICK_MINE, QUICK_SINK, QUICK_SLOW, TANK_R } from '../src/shared/constants';
 import { Game, driveStep, slideDrive, type Tank } from '../src/shared/sim';
-import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
+import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, BONUS_KINDS, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
 import { beltStep, castRicochet, castWindy, tunnelAxis } from '../src/shared/physics';
 import { WIND_ACC, gustAt, windAt } from '../src/shared/wind';
 import { FOG_SIGHT, fogBanks, fogDensity, fogHides } from '../src/shared/fog';
@@ -6566,4 +6566,144 @@ console.log('total', Date.now() - t0, 'ms');
   if (!throws) fail('le Yo-yo ne lance jamais son yo-yo pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Yo-yo OK (${cleared} partie(s) gagnée(s) par l’IA, ${throws} lancer(s), ${kos} touché(s), ${gen} mission(s) générée(s) avec un Yo-yo, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le yo-yo de poche » (iteration 81): the « Yo-yo » crate. A player's gun throws a yo-yo (one at a time) for the
+// bonus' duration; it goes through every foe on its way (three in a row: three down), comes home to where its tank drove,
+// hooks the first crate it brushes and brings it home (the bonus is the player's), drops it when its string is cut; a
+// Yo-yo swallows the crates it hooks; teammates of the AI throw it too; mission 96 « La brochette » drops these crates
+{
+  const fail = (m: string) => { console.error('YO-YO DE POCHE :', m); process.exitCode = 1; };
+  const open = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = () => {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    p.turret = 0; p.fireCd = 0;
+    g.frozen = false;
+    g.bonusOn = true; g.bonusNext = 999;
+    return { g, p };
+  };
+  const run = (g: Game, secs: number, each?: () => void) => {
+    const ev: GameEvent[] = [];
+    for (let i = 0; i < 30 * secs; i++) { each?.(); g.step(new Map()); ev.push(...g.events); g.events = []; }
+    return ev;
+  };
+  if (BONUS_KINDS.indexOf('yoyo') !== 8) fail('la caisse « Yo-yo » n’est pas ajoutée à la fin de la liste');
+  {
+    // the crate: picked up, the flag, a yo-yo instead of a shell, one at a time; three foes in a row all fall
+    const { g, p } = setup();
+    const foes = [6.5, 7.5, 8.5].map((x) => { const f = g.addTank('brown', 99, x, 8.5, 0); f.spec = { ...f.spec, maxBullets: 0 }; return f; });
+    g.giveBonus(p, 'yoyo');
+    if (!(g.buffFlags(p) & BONUS_INFO.yoyo.flag)) fail('le drapeau du bonus manque');
+    if (!g.tryFire(p)) fail('le joueur ne lance pas son yo-yo');
+    const y = g.bullets.find((b) => b.owner === p.id);
+    if (!y?.yoyo) fail('le canon tire un obus au lieu du yo-yo');
+    p.fireCd = 0;
+    if (g.tryFire(p)) fail('deux yo-yos à la fois');
+    const ev = run(g, 4, () => { p.fireCd = 99; });
+    const down = foes.filter((f) => !f.alive).length;
+    if (down !== 3) fail(`le yo-yo ne traverse pas la rangée (${down} sur 3)`);
+    if (ev.filter((e) => e[0] === 'ko' && e[3] === KO_YOYO).length !== 3) fail('les coups du yo-yo ne sont pas comptés');
+    if (g.bullets.length) fail('le yo-yo ne revient pas');
+    if (!p.alive) fail('le yo-yo touche son lanceur');
+    // the bonus wears off: shells again
+    run(g, BONUS_INFO.yoyo.duration);
+    p.fireCd = 0;
+    if (!g.tryFire(p) || g.bullets[0]?.yoyo) fail('le canon ne retrouve pas ses obus');
+  }
+  {
+    // it comes home to wherever its tank drove
+    const { g, p } = setup();
+    p.spec = { ...p.spec, speed: 2 };
+    g.giveBonus(p, 'yoyo');
+    g.tryFire(p);
+    const inp = new Map<string, Input>();
+    let s = 0;
+    for (let i = 0; i < 30 * 4 && g.bullets.length; i++) { inp.set('p1', { s: ++s, mx: 0, my: 1, a: 0, f: 0, m: 0 }); g.step(inp); g.events = []; }
+    if (g.bullets.length) fail('le yo-yo ne retrouve pas son tank qui a bougé');
+    if (p.y < 10) fail('le tank n’a pas bougé pendant le test');
+  }
+  {
+    // it hooks a crate and brings it home: the bonus is the player's
+    const { g, p } = setup();
+    g.giveBonus(p, 'yoyo');
+    const c = g.spawnBonus('shield')!;
+    c.x = 7.5; c.y = 8.5; c.t = 1;
+    g.tryFire(p);
+    let hooked = false;
+    const ev = run(g, 4, () => { p.fireCd = 99; if (c.hook !== undefined) hooked = true; });
+    if (!hooked) fail('le yo-yo n’accroche pas la caisse');
+    if (!ev.some((e) => e[0] === 'yoyo' && e[4] === 2)) fail('pas d’événement d’accroche');
+    if (!p.buffs.shield) fail('la caisse rapportée ne donne pas son bonus');
+    if (g.bonuses.length) fail('la caisse rapportée reste sur la table');
+    // its string cut on the way: the crate drops where it was
+    const s = setup();
+    s.g.giveBonus(s.p, 'yoyo');
+    const c2 = s.g.spawnBonus('fan')!;
+    c2.x = 6.5; c2.y = 8.5; c2.t = 1;
+    s.g.tryFire(s.p);
+    run(s.g, 1.2, () => { s.p.fireCd = 99; });
+    if (c2.hook === undefined) fail('pas d’accroche avant la coupure');
+    s.g.bullets.push({ id: 99999, owner: 777, x: 9.5, y: 8.5, vx: -6, vy: 0, bounces: 0, rocket: false, dead: false });
+    for (const b of s.g.bullets) if (b.yoyo) { b.x = 9.3; b.vx = 5; }
+    run(s.g, 0.4, () => { s.p.fireCd = 99; });
+    if (s.g.bullets.some((b) => b.yoyo)) fail('l’obus ne coupe pas la ficelle du yo-yo de poche');
+    if (c2.dead || c2.hook !== undefined) fail('la caisse ne retombe pas quand la ficelle est coupée');
+    if (s.p.buffs.fan) fail('la caisse arrive sans ficelle');
+  }
+  {
+    // a Yo-yo hooks the crate and swallows it
+    const g = new Game(open());
+    const q = g.addTank('yoyo', 99, 16.5, 8.5, 0);
+    q.spec = { ...q.spec, turretSpeed: 0 };
+    q.turret = Math.PI; q.fireCd = 0;
+    g.frozen = false;
+    g.bonusOn = true; g.bonusNext = 999;
+    const c = g.spawnBonus('heavy')!;
+    c.x = 13.5; c.y = 8.5; c.t = 1;
+    g.tryFire(q);
+    const ev = run(g, 4, () => { q.fireCd = 99; });
+    if (!c.dead || !ev.some((e) => e[0] === 'yoyo' && e[4] === 3)) fail('le Yo-yo n’avale pas la caisse accrochée');
+    if (q.buffs.heavy) fail('le Yo-yo profite de la caisse');
+  }
+  // mission 96: its crates, AI duos with the crates clear it, the yo-yos fly
+  {
+    const l = getMission(96);
+    if (l.name !== 'La brochette' || !l.crates?.includes('yoyo')) fail('la mission 96 n’a pas ses caisses « Yo-yo »');
+    if (!l.enemies.some((e) => e.kind === 'yoyo')) fail('la mission 96 n’a pas son Yo-yo');
+    const why = checkAtelier(EXTRA_LEVELS[96].map);
+    if (why) fail(`l’atelier refuse « La brochette » (${why})`);
+    let cleared = 0, throws = 0, kos = 0, spent = 0, steps = 0;
+    for (let r = 0; r < 8 && (cleared < 2 || !throws); r++) {
+      const s2 = new Game(l.tiles, l.belts);
+      for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+      for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+      s2.bonusOn = true; s2.bonusKinds = l.crates; s2.bonusNext = 1; s2.bonusEvery = [3, 5];
+      s2.frozen = false;
+      for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+        for (const t of s2.tanks) if (t.alive && t.kind === 'player' && i % 90 === 0) s2.giveBonus(t, 'yoyo');
+        const t1 = performance.now();
+        s2.step(new Map());
+        s2.netBullets(); s2.netTanks(); s2.netBonuses();
+        spent += performance.now() - t1; steps++;
+        for (const e of s2.events) {
+          if (e[0] === 'ko' && e[3] === KO_YOYO && s2.tankById(e[2] as number)?.kind !== 'yoyo') kos++;
+          if (e[0] === 'shot' && (e[4] as number) & SHELL_YOYO && s2.tankById(e[5] as number)?.kind === 'player') throws++;
+        }
+        s2.events = [];
+      }
+      if (s2.aliveCount(99) === 0) cleared++;
+    }
+    const per = spent / Math.max(1, steps);
+    if (!cleared) fail('l’IA ne vient jamais à bout de « La brochette »');
+    if (!throws) fail('les coéquipiers ne lancent jamais le yo-yo de poche');
+    if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+    if (process.exitCode !== 1) console.log(`Yo-yo de poche OK (${cleared} partie(s) gagnée(s) par l’IA, ${throws} lancer(s) de joueurs, ${kos} touché(s), ${per.toFixed(3)} ms/tick)`);
+  }
 }
