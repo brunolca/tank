@@ -40,6 +40,7 @@ const P: Record<string, string> = {
   // the skill branches
   burst: '<path d="M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3z"/>',
   paint: '<path d="M6 9h12l-1.3 11a1.5 1.5 0 0 1-1.5 1.3H8.8a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M5 9h14M8 9c0-3 1.5-5 4-5s4 2 4 5"/><path d="M9.5 9v3.5a1.2 1.2 0 0 0 2.4 0V9"/>', // « La peinture » (iteration 67): a pot of paint with a drip
+  race: '<path d="M5 21V3.5"/><path d="M5 4h14v9H5"/><path d="M5 8.5h14M9.7 4v9M14.3 4v9"/><path d="M5 4h4.7v4.5H5zM14.3 4H19v4.5h-4.7zM9.7 8.5h4.6V13H9.7z" fill="currentColor"/>', // « Le rallye » (iteration 82): a chequered flag
   flipper: '<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M19.4 4.6l-1.7 1.7M6.3 17.7l-1.7 1.7"/>', // « Le flipper » (iteration 72): a bumper seen from above, ringing
   petard: '<rect x="5" y="9" width="10" height="12" rx="2"/><path d="M5 13h10M5 17h10M10 9V6c0-2 2-3 4-2M17 3.5l1.5-1M18.5 6h1.5M16.5 1.5V0"/>', // « Le pétard » (iteration 61)
   bomb: '<circle cx="10.5" cy="14" r="7"/><path d="M15.5 9l2-2M17 5.5l1-1M19 7.5l1.5-.5M18.5 3.5l.3-1.3"/>',

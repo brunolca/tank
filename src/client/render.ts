@@ -3319,6 +3319,7 @@ export class Renderer {
     for (let i = this.quakes.length - 1; i >= 0; i--) this.dropQuake(i);
     this.setCtf(undefined);
     this.setCrown(undefined);
+    this.setRace(undefined);
     this.setBall(false);
 
     this.sandCells = new Set(belts.flatMap((b, i) => (b === SAND && tiles[i] === Tile.Empty ? [i] : [])));
@@ -8036,6 +8037,135 @@ export class Renderer {
         v.halo.scale.setScalar(1);
       }
     }
+  }
+
+  // -------------------------------------------------------------- « Le rallye » (iteration 82)
+
+  private race?: { group: THREE.Group; arches: { root: THREE.Group; ring: THREE.Mesh; flag: THREE.Mesh; x: number; y: number; pop: number }[]; chevron: THREE.Mesh; arrow: THREE.Mesh; tex: THREE.CanvasTexture; mats: THREE.Material[]; geos: THREE.BufferGeometry[] };
+
+  /**
+   * The four checkpoints of a race: wooden arches (two striped posts, a beam, a chequered banner) set across the way
+   * round the table, a ring on the floor under each (undefined: no race on this table).
+   */
+  setRace(gates: [number, number][] | undefined) {
+    const v = this.race;
+    if (v) {
+      this.scene.remove(v.group);
+      for (const m of v.mats) m.dispose();
+      for (const g of v.geos) g.dispose();
+      v.tex.dispose();
+      this.race = undefined;
+    }
+    if (!gates?.length) return;
+    // the chequered banner, drawn once
+    const canvas = document.createElement('canvas');
+    canvas.width = 128; canvas.height = 32;
+    const ctx = canvas.getContext('2d')!;
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { ctx.fillStyle = (i + j) % 2 ? '#1d1d22' : '#fbf6ea'; ctx.fillRect(i * 8, j * 8, 8, 8); }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const wood = new THREE.MeshStandardMaterial({ color: 0xd9a35f, roughness: 0.8 });
+    const red = new THREE.MeshStandardMaterial({ color: 0xe2453c, roughness: 0.6 });
+    const cloth = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x333333, emissiveIntensity: 0.6, emissiveMap: tex }); // a little glow: seen at night too
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffb43d, transparent: true, opacity: 0.45, depthWrite: false });
+    const lineMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); // the chequered line on the floor
+    const chevMat = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    const arrowMat = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
+    const chevShape = new THREE.Shape();
+    chevShape.moveTo(-0.22, 0.16); chevShape.lineTo(0, -0.12); chevShape.lineTo(0.22, 0.16); chevShape.lineTo(0.12, 0.16); chevShape.lineTo(0, 0.02); chevShape.lineTo(-0.12, 0.16); chevShape.closePath();
+    const arrowShape = new THREE.Shape();
+    arrowShape.moveTo(0, 0.17); arrowShape.lineTo(0.13, -0.05); arrowShape.lineTo(0, 0); arrowShape.lineTo(-0.13, -0.05); arrowShape.closePath();
+    const geos: THREE.BufferGeometry[] = [
+      new THREE.CylinderGeometry(0.085, 0.1, 1.25, 10),
+      new THREE.CylinderGeometry(0.105, 0.105, 0.14, 10),
+      new RoundedBoxGeometry(1.5, 0.13, 0.13, 2, 0.04),
+      new THREE.PlaneGeometry(1.3, 0.42),
+      new THREE.RingGeometry(0.7, 0.86, 40).rotateX(-Math.PI / 2),
+      new THREE.ShapeGeometry(chevShape),
+      new THREE.ShapeGeometry(arrowShape).rotateX(-Math.PI / 2),
+      new THREE.CylinderGeometry(0.15, 0.17, 0.1, 12),
+      new THREE.PlaneGeometry(1.24, 0.31).rotateX(-Math.PI / 2),
+    ];
+    const [postG, bandG, beamG, flagG, ringG, chevG, arrowG, footG, lineG] = geos;
+    const group = new THREE.Group();
+    const arches = gates.map(([x, y]) => {
+      const root = new THREE.Group();
+      // across the way round: the posts lie on the line from the middle of the table, the tanks drive between them
+      const a = Math.atan2(y - H / 2, x - W / 2);
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(postG, wood);
+        post.position.set(side * 0.68, 0.625, 0);
+        post.castShadow = true;
+        const foot = new THREE.Mesh(footG, red);
+        foot.position.set(side * 0.68, 0.05, 0);
+        root.add(post, foot);
+        for (const h of [0.35, 0.75]) { const b = new THREE.Mesh(bandG, red); b.position.set(side * 0.68, h, 0); root.add(b); }
+      }
+      const beam = new THREE.Mesh(beamG, wood);
+      beam.position.y = 1.25;
+      beam.castShadow = true;
+      const flag = new THREE.Mesh(flagG, cloth);
+      flag.position.y = 1.0;
+      const line = new THREE.Mesh(lineG, lineMat);
+      line.position.y = 0.014;
+      root.add(beam, flag, line);
+      root.position.set(x, 0, y);
+      root.rotation.y = -a; // local x along the radius
+      const ring = new THREE.Mesh(ringG, ringMat.clone());
+      ring.position.set(x, 0.025, y);
+      group.add(root, ring);
+      return { root, ring, flag, x, y, pop: 0 };
+    });
+    const chevron = new THREE.Mesh(chevG, chevMat);
+    chevron.visible = false;
+    const arrow = new THREE.Mesh(arrowG, arrowMat);
+    arrow.visible = false;
+    group.add(chevron, arrow);
+    this.scene.add(group);
+    this.race = { group, arches, chevron, arrow, tex, mats: [wood, red, cloth, ringMat, lineMat, chevMat, arrowMat, ...arches.map((r) => r.ring.material as THREE.Material)], geos };
+  }
+
+  /** A checkpoint just passed: its banner jumps, its ring flashes. */
+  racePop(gate: number) {
+    const a = this.race?.arches[gate];
+    if (a) a.pop = 1;
+  }
+
+  /**
+   * The checkpoint the local racer must pass next glows in its colour (a ring that breathes, a chevron bobbing over the
+   * arch), and a little arrow on the floor beside its tank points that way. `next` -1: nobody to guide (a spectator).
+   */
+  syncRace(next: number, color: number, tankId: number, finish: boolean, dt: number) {
+    const v = this.race;
+    if (!v) return;
+    v.arches.forEach((a, i) => {
+      a.pop = Math.max(0, a.pop - dt * 2.2);
+      const on = i === next;
+      const m = a.ring.material as THREE.MeshBasicMaterial;
+      m.color.setHex(on ? color : 0xffb43d);
+      m.opacity = on ? 0.6 + 0.3 * Math.sin(this.time * 5) : 0.4;
+      a.ring.scale.setScalar(on ? 1 + 0.08 * Math.sin(this.time * 5) + a.pop * 0.5 : 1 + a.pop * 0.5);
+      a.flag.position.y = 1.0 + a.pop * 0.12;
+      a.flag.rotation.x = Math.sin(this.time * 3 + i) * 0.12 + a.pop * 0.6;
+    });
+    const g = next >= 0 ? v.arches[next] : undefined;
+    v.chevron.visible = !!g;
+    v.arrow.visible = false;
+    if (!g) return;
+    (v.chevron.material as THREE.MeshBasicMaterial).color.setHex(finish ? 0xffffff : color);
+    v.chevron.position.set(g.x, 1.7 + Math.sin(this.time * 4) * 0.08, g.y);
+    v.chevron.scale.setScalar(finish ? 1.9 : 1.5);
+    v.chevron.quaternion.copy(this.camera.quaternion); // always faces the camera
+    const t = this.tanks.get(tankId);
+    if (!t || !t.root.visible) return;
+    const tx = t.root.position.x, tz = t.root.position.z;
+    const d = Math.hypot(g.x - tx, g.y - tz);
+    if (d < 1.4) return;
+    const ang = Math.atan2(g.y - tz, g.x - tx);
+    v.arrow.visible = true;
+    (v.arrow.material as THREE.MeshBasicMaterial).color.setHex(color);
+    v.arrow.position.set(tx + Math.cos(ang) * 0.72 * t.scale, 0.04, tz + Math.sin(ang) * 0.72 * t.scale);
+    v.arrow.rotation.y = -ang - Math.PI / 2;
   }
 
   // -------------------------------------------------------------- « La peinture » (iteration 67)

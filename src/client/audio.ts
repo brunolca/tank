@@ -824,6 +824,34 @@ export const sfx = {
     }
   },
   /**
+   * « Le rallye » (iteration 82): 0 a checkpoint passed (a bright « ding-ding », higher the further along), 1 a lap
+   * (a little horn call), 2 the finish line (a race fanfare and the crowd), 3 the last lap (a bell rung twice), 4 the
+   * starting lights (three low beeps, then a high one).
+   */
+  race(what: number, mine: boolean, n = 0) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const v = mine ? 0.13 : 0.05;
+    if (what === 0) {
+      const f = 880 * Math.pow(2, Math.min(12, n) / 24);
+      tone(t, 0.09, f, f, v, 'square');
+      tone(t + 0.08, 0.16, f * 1.5, f * 1.5, v, 'square');
+    } else if (what === 1) {
+      [[659, 0], [659, 0.1], [988, 0.2]].forEach(([f, d]) => tone(t + d, d ? 0.3 : 0.08, f, f, v, 'sawtooth'));
+    } else if (what === 2) {
+      [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3], [784, 0.45], [1047, 0.55]].forEach(([f, d]) => {
+        tone(t + d, d >= 0.55 ? 0.8 : 0.14, f, f, 0.12, 'square');
+        tone(t + d, d >= 0.55 ? 0.8 : 0.14, f / 2, f / 2, 0.06, 'triangle');
+      });
+      noise(t + 0.5, 1.2, 1800, 0.5, 0.16, 'bandpass');
+    } else if (what === 3) {
+      for (const d of [0, 0.32]) { tone(t + d, 0.6, 1568, 1560, 0.1, 'sine'); tone(t + d, 0.6, 2093, 2090, 0.05, 'sine'); }
+    } else {
+      [1.1, 1.55, 2].forEach((d) => tone(t + d, 0.18, 440, 440, 0.1, 'square')); // (the intro lasts three seconds: the high one on « go »)
+      tone(t + 2.45, 0.4, 880, 880, 0.13, 'square');
+    }
+  },
+  /**
    * « Le pétard » (iteration 61): 0 a match strikes and the wick catches, 1-2-4 the firecracker changes hands (a quick
    * « hop ! », higher for a ricochet), 3 the wick hisses louder (a few seconds left), 5 a tank is dazed (a little
    * cartoon « boing » and twittering birds), 6 the bang (a big paper « BANG » and its crackle).

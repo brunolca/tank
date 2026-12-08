@@ -6,6 +6,7 @@ import { EXTRA_LEVELS, LEVELS, getMission, nearestFree, versusArena, type Parsed
 import { CTF_RESPAWN, CTF_ROUND, CTF_TARGET, TEAM_COLORS, TEAM_NAMES, TEAM_TANK_COLORS, ctfArena, ctfTeam, newFlags, type NetFlag } from '../shared/drapeau';
 import { GOLD_COLOR, HUNT_GOLD, HUNT_GOLD_AT, HUNT_HURRY, HUNT_RESPAWN, HUNT_ROUND, HUNT_TARGET, huntArena, newHunt, HUNT_CRATES } from '../shared/caisses';
 import { CROWN_COLOR, CROWN_HOLD, CROWN_HURRY, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, CROWN_TARGET, crownArena, newCrown } from '../shared/couronne';
+import { RALLY_COLOR, RALLY_HURRY, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TARGET, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader, rallyNext } from '../shared/rallye';
 import { FLIP_COLOR, FLIP_HURRY, FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROUND, FLIP_TARGET, decodeFlip, flipArena, flipFmt, flipLeader, newFlip } from '../shared/flipper';
 import { PAINT_HURRY, PAINT_RESPAWN, PAINT_ROUND, PAINT_TARGET, decodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct, paintable } from '../shared/peinture';
 import { PETARD_COLOR, PETARD_SPEED, PETARD_TARGET, PETARD_WARN, newPetard, petardArena } from '../shared/petard';
@@ -74,9 +75,9 @@ let bestMission = Math.max(1, Number(localStorage.getItem('tanks.best')) || 1);
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 /** The coop campaign and the daily challenge share their rules (lives, enemies, results). */
-const coopLike = (m: Mode) => m !== 'versus' && m !== 'drapeau' && m !== 'caisses' && m !== 'couronne' && m !== 'ballon' && m !== 'petard' && m !== 'peinture' && m !== 'flipper';
+const coopLike = (m: Mode) => m !== 'versus' && m !== 'rallye' && m !== 'drapeau' && m !== 'caisses' && m !== 'couronne' && m !== 'ballon' && m !== 'petard' && m !== 'peinture' && m !== 'flipper';
 /** Free-for-all modes that need at least two tanks (rivals count). */
-const needsTwo = (m: Mode) => m === 'versus' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard' || m === 'peinture' || m === 'flipper';
+const needsTwo = (m: Mode) => m === 'versus' || m === 'rallye' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard' || m === 'peinture' || m === 'flipper';
 /** Modes played Bleus against Rouges: « Drapeaux » (iteration 24) and « Le ballon » (iteration 55). */
 const teamPlay = (m: Mode) => m === 'drapeau' || m === 'ballon';
 
@@ -286,6 +287,11 @@ let flipPts = new Map<number, number>();
 let flipGold = -1;
 let flipKey = '';
 const FLIP_RESPAWN_TXT = String(FLIP_RESPAWN).replace('.', ',');
+/** « Le rallye » (iteration 82): the four checkpoints of the race, and each racer's progress (tank id → passed, next one), from the snapshots. */
+let raceGates: [number, number][] | undefined;
+let raceProg = new Map<number, { done: number; next: number }>();
+let raceKey = '';
+const RALLY_RESPAWN_TXT = String(RALLY_RESPAWN).replace('.', ',');
 let petardHolder = 0, petardFuse = 0, petardLen = 0, petardAt = 0, petardKey = '';
 let petardPasses = new Map<number, number>();
 let crownHome: [number, number] | undefined;
@@ -434,6 +440,12 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   flipPts = new Map(); flipGold = -1; flipKey = '';
   renderer.setGold(-1);
   if (msg.mode === 'flipper') { ctfLeft = FLIP_ROUND; ctfLeftAt = performance.now(); }
+  // « Le rallye » (iteration 82): the four arches, everyone at the start line
+  const rg = msg.mode === 'rallye' && Array.isArray(msg.gates) && msg.gates.length >= 8 ? msg.gates.map(Number) : undefined;
+  raceGates = rg && rg.every(Number.isFinite) ? [0, 1, 2, 3].map((i): [number, number] => [rg[i * 2], rg[i * 2 + 1]]) : undefined;
+  raceProg = new Map(); raceKey = '';
+  renderer.setRace(raceGates);
+  if (raceGates) { ctfLeft = RALLY_ROUND; ctfLeftAt = performance.now(); }
   // « Drapeaux » (iteration 24): the two bases, and a ring of the team's colour under each tank
   const bs = msg.mode === 'drapeau' && Array.isArray(msg.bases) && msg.bases.length >= 4 ? msg.bases.map(Number) : undefined;
   ctfBases = bs && bs.every(Number.isFinite) ? [[bs[0], bs[1]], [bs[2], bs[3]]] : undefined;
@@ -490,6 +502,8 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
     ? `<b>Manche ${msg.mission}</b><span>La peinture · premier à ${PAINT_TARGET}</span>`
     : msg.mode === 'flipper'
     ? `<b>Manche ${msg.mission}</b><span>Le flipper · premier à ${FLIP_TARGET}</span>`
+    : msg.mode === 'rallye'
+    ? `<b>Manche ${msg.mission}</b><span>Le rallye · premier à ${RALLY_TARGET}</span>`
     : `<b>Manche ${msg.mission}</b><span>Versus · premier à 5</span>`;
   $('#hud').dataset.mode = msg.mode;
   const enemies = msg.tanks.filter((t) => t.team === 99);
@@ -543,6 +557,9 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   } else if (msg.mode === 'flipper') {
     banner(`Le flipper · manche ${msg.mission}${wx}`, msg.name.replace(/^Le flipper · /, ''),
       `Chaque champignon touché par tes obus rapporte des points, de plus en plus le long d’un même tir. Le champignon d’or, c’est le jackpot ! Au bout de ${FLIP_ROUND} secondes, le plus gros score gagne.`, `intro flip${wxCls}`);
+  } else if (msg.mode === 'rallye') {
+    banner(`Le rallye · manche ${msg.mission}${wx}`, 'À vos marques…',
+      `Passe les quatre arches dans l’ordre, ${RALLY_LAPS} tours : ton arche de départ est ta ligne d’arrivée. Suis la flèche à ta couleur !`, `intro race${wxCls}`);
   } else {
     banner(`Manche ${msg.mission}${wx}`, 'Versus', 'Le dernier tank debout gagne la manche', `intro${wxCls}`);
   }
@@ -725,16 +742,18 @@ function onPhase(msg: Extract<ServerMsg, { t: 'phase' }>) {
   }
   if (council) { council = undefined; $('#council').hidden = true; }
   if (prev === msg.phase && msg.phase === 'playing') return;
-  if (prev === 'playing' && ((msg.phase === 'cleared' && currentMode !== 'siege') || msg.phase === 'failed' || (msg.phase === 'roundEnd' && currentMode !== 'caisses' && currentMode !== 'couronne' && currentMode !== 'ballon' && currentMode !== 'peinture' && currentMode !== 'flipper'))) queueReel(); // (the film has no ball in it: no replay of a goal)
+  if (prev === 'playing' && ((msg.phase === 'cleared' && currentMode !== 'siege') || msg.phase === 'failed' || (msg.phase === 'roundEnd' && currentMode !== 'caisses' && currentMode !== 'couronne' && currentMode !== 'ballon' && currentMode !== 'peinture' && currentMode !== 'flipper' && currentMode !== 'rallye'))) queueReel(); // (the film has no ball in it: no replay of a goal)
   else if (msg.phase !== 'cleared' && msg.phase !== 'failed' && msg.phase !== 'roundEnd') stopReel();
   switch (msg.phase) {
     case 'intro':
       if (currentMode === 'siege') sfx.siegeDrums(bossFight); // « Le siège » (iteration 76): the drums of the next wave
+      else if (currentMode === 'rallye') sfx.race(4, true); // « Le rallye » (iteration 82): the starting lights
       else sfx.jingle('start');
       break;
     case 'playing':
       hideBanner();
       setMusicIntensity(bossFight ? 2 : 1);
+      if (currentMode === 'rallye' && prev === 'intro' && myTankId >= 0) toast('Partez !', 1200);
       break;
     case 'cleared': {
       if (prev === 'cleared') break; // the same pause, told again (a galon bought): the sheet is already out
@@ -803,6 +822,9 @@ function onPhase(msg: Extract<ServerMsg, { t: 'phase' }>) {
       } else if (currentMode === 'peinture') {
         const mine = paintPct(paintCnt.get(myTankId) ?? 0, paintOpen);
         banner('Temps écoulé !', msg.text ?? '', myTankId >= 0 ? `Ta couleur couvre ${mine} % de la table` : '', 'good paint');
+      } else if (currentMode === 'rallye') {
+        const mine = raceProg.get(myTankId)?.done ?? 0;
+        banner(/ligne d’arrivée/.test(msg.text ?? '') ? 'Drapeau à damier !' : 'Temps écoulé !', msg.text ?? '', myTankId >= 0 ? `Tu as passé ${mine} balise${mine > 1 ? 's' : ''} sur ${RALLY_TOTAL}` : '', 'good race');
       } else if (currentMode === 'flipper') {
         const mine = flipPts.get(myTankId) ?? 0;
         banner('Tilt !', msg.text ?? '', myTankId >= 0 ? `Ton score : ${flipFmt(mine)} points` : '', 'good flip');
@@ -855,6 +877,12 @@ function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
     renderer.syncPaint(paintGrid);
     const key = [...paintCnt].map(([id, n]) => `${id}:${paintPct(n, paintOpen)}`).join(',');
     if (key !== paintKey) { paintKey = key; renderHud(); }
+  }
+  const rz = currentMode === 'rallye' ? decodeRally(msg.J) : undefined;
+  if (rz) {
+    // « Le rallye » (iteration 82): who must pass which arch next, and the scoreboard when someone passed one
+    const key = [...rz].map(([id, p]) => `${id}:${p.done}:${p.next}`).join(',');
+    if (key !== raceKey) { raceKey = key; raceProg = rz; renderHud(); }
   }
   const fz = decodeFlip(msg.Z);
   if (fz && currentMode === 'flipper') {
@@ -1201,11 +1229,12 @@ function onlineFrame(dt: number) {
   renderer.syncTanks(tanks, myTankId, dt);
   lastTanks = tanks;
   updateBoss(tanks, (id) => a.T.get(id)?.[6] ?? 0, (id) => infos.get(id)?.hp ?? 0);
-  if (currentMode === 'drapeau' || currentMode === 'caisses' || currentMode === 'couronne' || currentMode === 'ballon' || currentMode === 'peinture' || currentMode === 'flipper') {
+  if (currentMode === 'drapeau' || currentMode === 'caisses' || currentMode === 'couronne' || currentMode === 'ballon' || currentMode === 'peinture' || currentMode === 'flipper' || currentMode === 'rallye') {
     // the round clock: it runs while the round is being played (« La chasse aux caisses » too, iteration 37)
     const left = Math.max(0, Math.ceil(phase === 'playing' ? ctfLeft - (performance.now() - ctfLeftAt) / 1000 : ctfLeft));
-    $('#hud-enemies').textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-    $('#hud-enemies').classList.toggle('hurry', left <= (currentMode === 'caisses' ? HUNT_HURRY : currentMode === 'couronne' ? CROWN_HURRY : currentMode === 'ballon' ? BALL_HURRY : currentMode === 'peinture' ? PAINT_HURRY : currentMode === 'flipper' ? FLIP_HURRY : 30) && phase === 'playing');
+    const lap = currentMode === 'rallye' && raceProg.has(myTankId) ? `Tour ${rallyLap(raceProg.get(myTankId)!.done)}/${RALLY_LAPS} · ` : ''; // « Le rallye » (iteration 82): my lap too
+    $('#hud-enemies').textContent = `${lap}⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    $('#hud-enemies').classList.toggle('hurry', left <= (currentMode === 'caisses' ? HUNT_HURRY : currentMode === 'couronne' ? CROWN_HURRY : currentMode === 'ballon' ? BALL_HURRY : currentMode === 'peinture' ? PAINT_HURRY : currentMode === 'flipper' ? FLIP_HURRY : currentMode === 'rallye' ? RALLY_HURRY : 30) && phase === 'playing');
   } else if (currentMode === 'petard') {
     // « Le pétard » (iteration 61): whose back it burns on, and the last seconds of the fuse
     const left = petardHolder ? Math.max(0, petardFuse / 10 - (phase === 'playing' ? (performance.now() - petardAt) / 1000 : 0)) : 0;
@@ -1260,6 +1289,11 @@ function onlineFrame(dt: number) {
   const flags: RFlag[] | undefined = ctfBases ? a.F.map((f) => ({ team: f[0], x: f[1], y: f[2], carrier: f[3], state: f[4], left: f[5] })) : undefined;
   if (flags) renderer.syncFlags(flags);
   if (currentMode === 'petard') renderer.syncPetard(petardHolder, petardHolder ? Math.max(0, petardFuse / 10 - (phase === 'playing' ? (performance.now() - petardAt) / 1000 : 0)) : 0, petardLen / 10);
+  if (raceGates) {
+    // « Le rallye » (iteration 82): my next arch glows in my colour, an arrow beside my tank points the way
+    const me = raceProg.get(myTankId);
+    renderer.syncRace(me && phase === 'playing' ? me.next : -1, infos.get(myTankId)?.color ?? RALLY_COLOR, myTankId, !!me && me.done === RALLY_TOTAL - 1, dt);
+  }
   if (crownHome && a.C) renderer.syncCrown({ x: a.C[0], y: a.C[1], holder: a.C[2], state: a.C[3], left: a.C[4] / 10 });
   if (ballOn && a.O) {
     // « Le ballon » (iteration 55): it rolls between two snapshots like the tanks do
@@ -1418,6 +1452,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (online && audible && currentMode === 'caisses' && e[3] === myTankId) toast(`Touché ! Retour dans ton coin dans ${HUNT_RESPAWN_TXT} secondes…`, 2400);
       if (online && audible && currentMode === 'couronne' && e[3] === myTankId) toast(`Touché ! Retour dans ton coin dans ${CROWN_RESPAWN_TXT} secondes…`, 2400);
       if (online && audible && currentMode === 'peinture' && e[3] === myTankId) toast(`Touché ! Retour dans ton coin dans ${PAINT_RESPAWN_TXT} secondes… pendant ce temps, ta couleur recule.`, 2600);
+      if (online && audible && currentMode === 'rallye' && e[3] === myTankId) toast(`Touché ! Tu repars de ta dernière arche dans ${RALLY_RESPAWN_TXT} secondes…`, 2400);
       if (online && audible && currentMode === 'flipper' && e[3] === myTankId) toast(`Touché ! Retour dans ton coin dans ${FLIP_RESPAWN_TXT} secondes… et ${FLIP_KILL} points pour qui t’a eu.`, 2400);
       if (online && audible && currentMode === 'ballon' && e[3] === myTankId) toast(`Touché ! Retour sur ton terrain dans ${BALL_RESPAWN_TXT} secondes…`, 2400);
       if (online && audible && currentMode === 'siege' && e[3] === myTankId) toast(`Touché ! Retour près du fort dans ${SIEGE_RESPAWN} secondes… tiens bon !`, 2400);
@@ -1755,6 +1790,36 @@ function handleEvent(e: GameEvent, audible: boolean) {
         if ((online && audible) || demoOn) toast(me ? 'Plus que 5 secondes de règne : tiens bon !' : `${name || 'Le roi'} n’est plus qu’à 5 secondes du trône : arrêtez-le !`, 2600);
       }
       if (attract) renderAttractCrown();
+      break;
+    }
+    case 'race': {
+      // « Le rallye » (iteration 82): [x, y, tankId, what, passed] 0 a checkpoint, 1 a lap, 2 the finish line
+      const [, x, y, who, what, n] = e;
+      const me = online && who === myTankId;
+      const gates = online ? raceGates : attract?.race?.gates;
+      if (gates) renderer.racePop(nearestGate(gates, x, y));
+      const name = (online ? infos.get(who)?.name : attract?.tankById(who)?.name) ?? '';
+      const color = (online ? infos.get(who)?.color : attract?.tankById(who)?.color) ?? RALLY_COLOR;
+      const lap = Math.floor(n / 4);
+      if (what === 2) {
+        renderer.bonusBurst(x, y, RALLY_COLOR, true);
+        renderer.bonusBurst(x, y, color, true);
+        floater(x, y - 0.6, me ? 'Arrivée ! Tu gagnes !' : name ? `${name} arrive !` : 'Arrivée !', RALLY_COLOR);
+        if (audible) sfx.race(2, me || !online);
+        if (me) controls.rumble(0.5, 200);
+      } else if (what === 1) {
+        renderer.bonusBurst(x, y, color);
+        const last = lap === RALLY_LAPS - 1;
+        floater(x, y - 0.5, last ? (me ? 'Dernier tour !' : `${name || 'Quelqu’un'} : dernier tour !`) : `Tour ${lap} bouclé !`, me ? 0xffe9a0 : color);
+        if (audible && (me || !online)) sfx.race(last ? 3 : 1, true);
+        else if (audible && last) sfx.race(3, false); // everyone hears the bell of someone else's last lap
+        if (me && last) toast('Dernier tour ! Ton arche de départ est la ligne d’arrivée.', 2600);
+      } else {
+        renderer.bonusBurst(x, y, color);
+        floater(x, y - 0.4, `${n}/${RALLY_TOTAL}`, me ? 0xffe9a0 : color);
+        if (audible && (me || !online)) sfx.race(0, me || !online, n);
+      }
+      if (attract && attractVs?.race) renderVsBoard();
       break;
     }
     case 'pinball': {
@@ -2504,6 +2569,11 @@ function renderHud() {
     sb.innerHTML = paintRows([...infos.values()].filter((t) => t.kind === 'player').map((t) => ({
       name: t.name ?? '?', color: t.color, bot: isRivalId(t.pid ?? ''), pct: paintPct(paintCnt.get(t.id) ?? 0, paintOpen), rounds: scores[t.pid ?? ''] ?? 0, mine: t.id === myTankId,
     })));
+  } else if (currentMode === 'rallye') {
+    // « Le rallye » (iteration 82): the lap of each racer and a gauge of its checkpoints, then rounds won
+    sb.innerHTML = raceRows([...infos.values()].filter((t) => t.kind === 'player').map((t) => ({
+      name: t.name ?? '?', color: t.color, bot: isRivalId(t.pid ?? ''), done: raceProg.get(t.id)?.done ?? 0, rounds: scores[t.pid ?? ''] ?? 0, mine: t.id === myTankId,
+    })));
   } else if (currentMode === 'flipper') {
     // « Le flipper » (iteration 72): the counters of the round, then rounds won
     sb.innerHTML = flipRows([...infos.values()].filter((t) => t.kind === 'player').map((t) => ({
@@ -2518,6 +2588,14 @@ function renderHud() {
   } else sb.innerHTML = '';
   const isHost = lobbyPlayers.find((p) => p.id === pid)?.host;
   $('#menu-lobby').hidden = !isHost;
+}
+
+/** « Le rallye » (iteration 82): the scoreboard rows, the furthest along first: the lap, over a gauge of the checkpoints passed. */
+function raceRows(rows: { name: string; color: number; bot: boolean; done: number; rounds: number; mine: boolean }[]) {
+  const top = Math.max(0, ...rows.map((r) => r.done));
+  return rows.sort((a, b) => b.done - a.done || b.rounds - a.rounds)
+    .map((r) => `<div class="sb-row race${r.mine ? ' mine' : ''}${r.done > 0 && r.done === top ? ' lead' : ''}" style="--c:${hex(r.color)}"><i style="--c:${hex(r.color)}"></i><span>${escapeHtml(r.name)}${r.bot ? ' <em>IA</em>' : ''}</span><em class="laps" title="${r.done} balise${r.done > 1 ? 's' : ''} sur ${RALLY_TOTAL}"><u style="width:${Math.round((100 * Math.min(RALLY_TOTAL, r.done)) / RALLY_TOTAL)}%"></u>${r.done >= RALLY_TOTAL ? 'Arrivé !' : `Tour ${rallyLap(r.done)}/${RALLY_LAPS}`}</em><b title="Manches gagnées">${r.rounds}</b></div>`)
+    .join('');
 }
 
 /** « Le flipper » (iteration 72): the scoreboard rows, the highest score first, its counter in big digits. */
@@ -2616,6 +2694,8 @@ function renderLobby() {
     ? `La chasse aux caisses : chacun pour soi, ${HUNT_ROUND} secondes par manche, et les caisses pleuvent. Chaque caisse ramassée vaut un point (et son bonus). Un tank touché lâche une de ses caisses et revient dans son coin ${HUNT_RESPAWN_TXT} secondes plus tard. À ${HUNT_GOLD_AT} secondes de la fin tombe la caisse dorée : ${HUNT_GOLD} points d’un coup ! Le plus gros tas gagne la manche, premier à ${HUNT_TARGET} manches. Ajoute des rivaux pilotés par l’ordinateur si vous êtes peu.`
     : lobbyMode === 'ballon'
     ? `Le ballon : les Bleus contre les Rouges (les tanks de la liste sont répartis un sur deux), un gros ballon de plage au milieu de la table et un but de chaque côté. Chaque obus qui frappe le ballon le fait rouler, chaque tank qui fonce dedans le pousse, et le souffle d’une mine l’envoie valser. Un but gagne la manche, et la première équipe à ${BALL_TARGET} buts remporte le match. Un tank touché revient sur son terrain ${BALL_RESPAWN_TXT} secondes plus tard. Gare aux ricochets : le tir ami compte ! Pas assez de joueurs ? Ajoute des rivaux.`
+    : lobbyMode === 'rallye'
+    ? `Le rallye : chacun pour soi, une course de ${RALLY_LAPS} tours entre quatre arches de bois plantées autour de la table. Chacun part de l’arche devant son coin et doit passer les quatre dans l’ordre, dans le sens des aiguilles d’une montre : son arche de départ est sa ligne d’arrivée, et une flèche à sa couleur montre la suivante. Les obus et les mines sont toujours là : un tank touché repart de la dernière arche qu’il a passée, ${RALLY_RESPAWN_TXT} secondes plus tard. Le premier arrivé gagne la manche (au bout de ${RALLY_ROUND} secondes, le plus avancé), premier à ${RALLY_TARGET}. Les caisses « Turbo » tombent plus souvent !`
     : lobbyMode === 'flipper'
     ? `Le flipper : chacun pour soi, ${FLIP_ROUND} secondes par manche sur une table de flipper couverte de champignons. Chaque champignon que touchent tes obus rapporte 10 points, puis 20, 30… le long d’un même tir. Le champignon d’or rapporte ${FLIP_JACKPOT} fois plus (le jackpot !), puis il s’allume ailleurs. Un tank touché vaut ${FLIP_KILL} points et revient dans son coin. Le plus gros score gagne la manche, premier à ${FLIP_TARGET} manches. Seul ? Ajoute des rivaux pilotés par l’ordinateur.`
     : lobbyMode === 'peinture'
@@ -2882,12 +2962,14 @@ function showResults(r: Results) {
     : r.mode === 'petard' ? `${r.players[0]?.name ?? ''} n’a jamais sauté !`
     : r.mode === 'peinture' ? `${r.players[0]?.name ?? ''} repeint la table à sa couleur !`
     : r.mode === 'flipper' ? `${r.players[0]?.name ?? ''} fait sauter la banque du flipper !`
+    : r.mode === 'rallye' ? `${r.players[0]?.name ?? ''} remporte le rallye !`
     : r.siege ? (r.siege.held ? `Le fort a tenu ${r.siege.held} vague${r.siege.held > 1 ? 's' : ''} !` : 'Le fort est tombé dès la première vague…')
     : r.mode === 'coop' ? `Partie terminée · Mission ${r.mission}` : `${r.players[0]?.name ?? ''} remporte le versus !`;
   const ctf = !!r.drapeau;
   const hunt = r.mode === 'caisses';
   const reign = r.mode === 'couronne';
   const pin = r.mode === 'flipper'; // « Le flipper » (iteration 72): the best score in a round
+  const race = r.mode === 'rallye'; // « Le rallye » (iteration 82): checkpoints passed over the game
   const daub = r.mode === 'peinture'; // « La peinture » (iteration 67): the best share of the table in a round
   const hot = r.mode === 'petard'; // « Le pétard » (iteration 61): firecrackers handed over
   const coop = coopLike(r.mode);
@@ -2896,14 +2978,14 @@ function showResults(r: Results) {
   $('#results-title').textContent = title;
   $('#results-body').innerHTML = `
     <table>
-      <thead><tr><th>Joueur</th>${coop ? kinds.map((k) => `<th title="${specOf(k).label}"><i class="dot" style="--c:${hex(enemyColor(k))}"></i></th>`).join('') : '<th>Kills</th>'}${ff ? '<th title="Coéquipiers détruits">Tirs amis</th>' : ''}${gal ? '<th title="Galons gagnés pendant la campagne">★</th>' : ''}${ctf ? (r.mode === 'ballon' ? '<th title="Buts marqués">Buts</th>' : '<th title="Drapeaux rapportés à la base">Drapeaux</th>') : ''}${hunt ? '<th title="Caisses ramassées pendant la partie">Caisses</th>' : ''}${reign ? '<th title="Secondes passées couronné pendant la partie">Règne</th>' : ''}${hot ? '<th title="Pétards refilés pendant la partie">Passes</th>' : ''}${daub ? '<th title="Meilleure part de la table peinte en une manche">Peinture</th>' : ''}${pin ? '<th title="Meilleur score en une manche">Record</th>' : ''}<th>Morts</th><th>${coop ? 'Total' : 'Manches'}</th></tr></thead>
+      <thead><tr><th>Joueur</th>${coop ? kinds.map((k) => `<th title="${specOf(k).label}"><i class="dot" style="--c:${hex(enemyColor(k))}"></i></th>`).join('') : '<th>Kills</th>'}${ff ? '<th title="Coéquipiers détruits">Tirs amis</th>' : ''}${gal ? '<th title="Galons gagnés pendant la campagne">★</th>' : ''}${ctf ? (r.mode === 'ballon' ? '<th title="Buts marqués">Buts</th>' : '<th title="Drapeaux rapportés à la base">Drapeaux</th>') : ''}${hunt ? '<th title="Caisses ramassées pendant la partie">Caisses</th>' : ''}${reign ? '<th title="Secondes passées couronné pendant la partie">Règne</th>' : ''}${hot ? '<th title="Pétards refilés pendant la partie">Passes</th>' : ''}${daub ? '<th title="Meilleure part de la table peinte en une manche">Peinture</th>' : ''}${pin ? '<th title="Meilleur score en une manche">Record</th>' : ''}${race ? '<th title="Balises passées pendant la partie">Balises</th>' : ''}<th>Morts</th><th>${coop ? 'Total' : 'Manches'}</th></tr></thead>
       <tbody>${r.players
         .map((p) => {
           const kills = Object.values(p.kills).reduce((s, v) => s + (v ?? 0), 0);
           const team = ctf && (p.team === 1 || p.team === 2) ? ` <em class="ia" style="color:${hex(TEAM_COLORS[p.team - 1])}">${TEAM_NAMES[p.team - 1]}</em>` : '';
           return `<tr><td><i class="dot" style="--c:${hex(p.color)}"></i>${escapeHtml(p.name)}${team}${p.bot !== undefined ? ` <em class="ia">IA ${RIVAL_LEVELS[rivalLevel(p.bot)].label.toLowerCase()}</em>` : ''}</td>${
             coop ? kinds.map((k) => `<td>${p.kills[k] ?? '·'}</td>`).join('') : `<td>${kills}</td>`
-          }${ff ? `<td>${p.ff || '·'}</td>` : ''}${gal ? `<td>${p.g ?? '·'}</td>` : ''}${ctf ? `<td>${p.caps || '·'}</td>` : ''}${hunt ? `<td>${p.crates || '·'}</td>` : ''}${reign ? `<td>${p.crown ? `${p.crown} s` : '·'}</td>` : ''}${hot ? `<td>${p.passes || '·'}</td>` : ''}${daub ? `<td>${p.paint ? `${p.paint} %` : '·'}</td>` : ''}${pin ? `<td>${p.flip ? flipFmt(p.flip) : '·'}</td>` : ''}<td>${p.deaths}</td><td><b>${p.score}</b></td></tr>`;
+          }${ff ? `<td>${p.ff || '·'}</td>` : ''}${gal ? `<td>${p.g ?? '·'}</td>` : ''}${ctf ? `<td>${p.caps || '·'}</td>` : ''}${hunt ? `<td>${p.crates || '·'}</td>` : ''}${reign ? `<td>${p.crown ? `${p.crown} s` : '·'}</td>` : ''}${hot ? `<td>${p.passes || '·'}</td>` : ''}${daub ? `<td>${p.paint ? `${p.paint} %` : '·'}</td>` : ''}${pin ? `<td>${p.flip ? flipFmt(p.flip) : '·'}</td>` : ''}${race ? `<td>${p.rally || '·'}</td>` : ''}<td>${p.deaths}</td><td><b>${p.score}</b></td></tr>`;
         })
         .join('')}</tbody>
     </table>${coop && runStars.missions ? starsResultHtml(r.mode === 'coop') : ''}${r.daily ? dailyResultHtml(r.daily) : ''}${r.rush ? rushResultHtml(r.rush) : ''}${r.taupe ? taupeResultHtml(r.taupe, r.players) : ''}${r.siege ? siegeResultHtml(r.siege) : ''}`;
@@ -2927,7 +3009,7 @@ let attractName = '';
 let attractPrev = new Map<number, { x: number; y: number; body: number; turret: number }>();
 
 /** A versus of AI rivals (iteration 17): the videos, and now and then the home-screen background. */
-interface AttractVersus { round: number; levels?: number[]; scores?: number[]; chain?: boolean; petard?: boolean; fuse?: number; paint?: boolean; flip?: boolean; seconds?: number } // flip: « Le flipper » (iteration 72), its rules on its tables; // paint: « La peinture » (iteration 67), its rules on its arenas; seconds: how long its round lasts (videos) // petard: « Le pétard » (iteration 61), its rules on its arenas; fuse: seconds of the first fuse (videos)
+interface AttractVersus { round: number; levels?: number[]; scores?: number[]; chain?: boolean; petard?: boolean; fuse?: number; paint?: boolean; flip?: boolean; race?: boolean; lead?: number; seconds?: number } // flip: « Le flipper » (iteration 72), its rules on its tables; // paint: « La peinture » (iteration 67), its rules on its arenas; seconds: how long its round lasts (videos) // petard: « Le pétard » (iteration 61), its rules on its arenas; fuse: seconds of the first fuse (videos)
 /** « Drapeaux » (iteration 24): two teams of AI rivals, for the videos and the home-screen background. */
 interface AttractFlags { round: number; levels?: number[]; teams?: [number, number]; chain?: boolean; carry?: boolean } // carry: the round opens with a Bleu already holding the red flag, by the Rouges' base (videos)
 /** « La chasse aux caisses » (iteration 37): four AI rivals racing for the crates, for the videos and the home-screen background. */
@@ -2968,6 +3050,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
     if (r < 0.2) { startAttractFlags({ round: Math.floor(Math.random() * 12), levels: [1, 2, 2, 1] }); return; } // and, from iteration 24, a flag round
     if (r < 0.3) { startAttractHunt({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2] }); return; } // and, from iteration 37, a crate hunt
     if (r < 0.4) { startAttractCrown({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2] }); return; } // and, from iteration 50, a fight over the crown
+    if (r < 0.86 && r >= 0.8) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], race: true }); return; } // and, from iteration 82, a race
     if (r < 0.8 && r >= 0.74) { startAttract({ siege: { wave: 1 + Math.floor(Math.random() * 9), chain: true }, heroes: true, arms: VS_ARMS }); return; } // and, from iteration 76, a siege
     if (r < 0.74 && r >= 0.66) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], flip: true }); return; } // and, from iteration 72, a pinball round
     if (r < 0.66 && r >= 0.58) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], paint: true }); return; } // and, from iteration 67, a paint round
@@ -3085,7 +3168,8 @@ let petardFirstFuse = 0;
 
 /** Four rivals, one team each, on a versus arena: the last one standing scores (and, in the videos, the next round follows). */
 function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
-  const lvl = vs.flip ? flipArena(vs.round) : vs.paint ? paintArena(vs.round) : vs.petard ? petardArena(vs.round) : versusArena(vs.round);
+  const rl = vs.race ? rallyArena(vs.round) : undefined; // « Le rallye » (iteration 82)
+  const lvl = rl ? rl : vs.flip ? flipArena(vs.round) : vs.paint ? paintArena(vs.round) : vs.petard ? petardArena(vs.round) : versusArena(vs.round);
   const g = new Game(lvl.tiles, lvl.belts);
   g.bonusOn = true;
   g.bonusNext = 3; g.bonusEvery = [6, 9];
@@ -3107,6 +3191,12 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
     g.flip.time = Math.max(0, FLIP_ROUND - (vs.seconds ?? FLIP_ROUND));
     g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
   }
+  if (rl) {
+    // « Le rallye » (iteration 82): the same rules as online (a shorter round in the videos, or racers already well along)
+    g.race = newRally(rl.gates);
+    g.race.time = Math.max(0, RALLY_ROUND - (vs.seconds ?? RALLY_ROUND));
+    g.bonusKinds = ['turbo', 'turbo', 'shield', 'bounce', 'fan', 'heavy'];
+  }
   renderer.setPetard(!!vs.petard);
   renderer.setPaint(!!vs.paint);
   attractPaintSec = -1;
@@ -3121,6 +3211,7 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
     g.arm(t, (arms?.length ? arms : VS_ARMS)[i % (arms?.length || VS_ARMS.length)]);
     t.body = t.turret = Math.atan2(8.5 - y, 11 - x);
     makeRival(g, t, vs.levels?.[i] ?? 2);
+    if (g.race) { g.race.start.set(t.id, nearestGate(g.race.gates, x, y)); g.race.done.set(t.id, Math.max(0, Math.min(RALLY_TOTAL - 1, vs.lead ?? 0))); }
   });
   g.frozen = false;
   attract = g;
@@ -3137,6 +3228,7 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
   renderer.setFog(g.fog);
   renderer.setBlizzard(g.blizzard); squallSaid = -1;
   renderer.setGold(g.flip?.gold ?? -1);
+  renderer.setRace(rl?.gates);
   renderVsBoard();
 }
 
@@ -3444,6 +3536,13 @@ function renderVsBoard() {
     })));
     return;
   }
+  if (vs.race && g?.race) {
+    const r = g.race;
+    $('#scoreboard').innerHTML = raceRows(g.tanks.filter((t) => t.kind === 'player').map((t, i) => ({
+      name: t.name ?? '', color: t.color, bot: true, done: r.done.get(t.id) ?? 0, rounds: vs.scores[i] ?? 0, mine: false,
+    })));
+    return;
+  }
   if (vs.flip && g?.flip) {
     const f = g.flip;
     $('#scoreboard').innerHTML = flipRows(g.tanks.filter((t) => t.kind === 'player').map((t, i) => ({
@@ -3486,17 +3585,31 @@ function attractFlipClock(g: Game) {
   el.classList.toggle('hurry', left <= FLIP_HURRY && !attractEnd);
 }
 
+/** « Le rallye » (iteration 82) in the demo: the clock and the leader's lap. */
+function attractRaceClock(g: Game) {
+  const r = g.race!;
+  const left = Math.max(0, Math.ceil(RALLY_ROUND - r.time));
+  const el = $('#hud-enemies');
+  const top = Math.max(0, ...r.done.values());
+  const txt = `${icon('race')} Le rallye · tour ${rallyLap(top)}/${RALLY_LAPS} · ⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  if (el.innerHTML !== txt) el.innerHTML = txt;
+  el.classList.toggle('hurry', left <= RALLY_HURRY && !attractEnd);
+}
+
 /** End of a rivals' round: the winner scores, then the next round (videos) or another background. */
 function endAttractVersus(g: Game) {
   const vs = attractVs!;
   const alive = g.tanks.filter((t) => t.alive && t.kind === 'player');
-  const lead = g.flip ? g.tankById(flipLeader(g.flip.pts)) : g.paint ? g.tankById(paintLeader(paintCounts(g.paint.grid))) : alive.length === 1 ? alive[0] : undefined;
+  const lead = g.race ? g.tankById(g.race.winner || rallyLeader(g.race)) : g.flip ? g.tankById(flipLeader(g.flip.pts)) : g.paint ? g.tankById(paintLeader(paintCounts(g.paint.grid))) : alive.length === 1 ? alive[0] : undefined;
   const w = lead ? lead.team - 1 : -1;
   if (lead) { vs.scores[w]++; g.cheer(lead.team); }
-  if (g.paint || g.flip) { g.frozen = true; g.bullets = []; }
+  if (g.paint || g.flip || g.race) { g.frozen = true; g.bullets = []; }
   renderVsBoard();
   if (document.body.classList.contains('demo') && screen === 'game') {
-    if (vs.flip && g.flip) {
+    if (vs.race && g.race) {
+      const n = lead ? g.race.done.get(lead.id) ?? 0 : 0;
+      banner(`Le rallye · manche ${vs.round + 1}`, w >= 0 ? (g.race.winner ? `${vs.names[w]} franchit la ligne d’arrivée !` : `${vs.names[w]} mène la course !`) : 'Personne n’a bougé !', w >= 0 ? `${n} balise${n > 1 ? 's' : ''} sur ${RALLY_TOTAL}` : '', 'intro race');
+    } else if (vs.flip && g.flip) {
       const n = lead ? g.flip.pts.get(lead.id) ?? 0 : 0;
       banner(`Le flipper · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} fait sauter la banque !` : 'Égalité au compteur !', w >= 0 ? `${flipFmt(n)} points` : '', 'intro flip');
     } else if (vs.paint && g.paint) {
@@ -3638,6 +3751,12 @@ function attractFrame(dt: number) {
   }
   if (g.paint) renderer.syncPaint(g.paint.grid);
   if (g.flip) renderer.setGold(g.flip.gold);
+  if (g.race) {
+    // « Le rallye » (iteration 82) in the demo: the leader's next arch and its arrow
+    const lid = rallyLeader(g.race) || (g.tanks.find((t) => t.kind === 'player')?.id ?? 0);
+    const s = g.race.start.get(lid), d = g.race.done.get(lid) ?? 0;
+    renderer.syncRace(s === undefined || g.race.winner || g.frozen ? -1 : rallyNext(s, d), g.tankById(lid)?.color ?? RALLY_COLOR, lid, d === RALLY_TOTAL - 1, dt);
+  }
   if (g.crown) renderer.syncCrown({ x: g.crown.x, y: g.crown.y, holder: g.crown.holder, state: g.crown.state, left: CROWN_RETURN - g.crown.dropT });
   if (g.ball) renderer.syncBall(lerp(attractBallPrev[0], g.ball.x, u), lerp(attractBallPrev[1], g.ball.y, u), dt);
   if (g.mills.length) renderer.syncMills(g.mills.map((m, i) => lerpAng(attractMillPrev[i] ?? m.a, m.a, u)), dt); // « Les moulins » (iteration 63)
@@ -3691,7 +3810,8 @@ function attractFrame(dt: number) {
     const alive = g.tanks.filter((t) => t.alive && t.kind === 'player').length;
     if (attractVs?.paint && g.paint) attractPaintClock(g);
     if (attractVs?.flip && g.flip) attractFlipClock(g);
-    if (!attractEnd && (attractVs?.flip ? (g.flip?.time ?? 0) >= FLIP_ROUND : attractVs?.paint ? (g.paint?.time ?? 0) >= PAINT_ROUND : alive <= 1 || g.tick > TICK_RATE * (attractVs?.petard ? 90 : 60))) { attractEnd = g.tick + TICK_RATE * 2.5; endAttractVersus(g); }
+    if (attractVs?.race && g.race) attractRaceClock(g);
+    if (!attractEnd && (attractVs?.race ? !!g.race?.winner || (g.race?.time ?? 0) >= RALLY_ROUND : attractVs?.flip ? (g.flip?.time ?? 0) >= FLIP_ROUND : attractVs?.paint ? (g.paint?.time ?? 0) >= PAINT_ROUND : alive <= 1 || g.tick > TICK_RATE * (attractVs?.petard ? 90 : 60))) { attractEnd = g.tick + TICK_RATE * 2.5; endAttractVersus(g); }
     if (attractEnd && g.tick > attractEnd) {
       const vs = attractVs!;
       attract = undefined;
@@ -3733,7 +3853,7 @@ function attractFrame(dt: number) {
     }
     if (attractEnd && g.tick > attractEnd) { attract = undefined; startAttract(); }
   }
-  if (!ended && attractEnd && attract === g && !attractOpts.siege && !attractOpts.couronne && !attractOpts.ballon && !(attractOpts.versus && (attractVs?.paint || attractVs?.flip))) queueReel(); // a crown round does not end on a shot: no replay (nor a goal: the film has no ball)
+  if (!ended && attractEnd && attract === g && !attractOpts.siege && !attractOpts.couronne && !attractOpts.ballon && !(attractOpts.versus && (attractVs?.paint || attractVs?.flip || attractVs?.race))) queueReel(); // a crown round does not end on a shot: no replay (nor a goal: the film has no ball)
   attractState = { tick: g.tick, heroes: g.aliveCount(1), enemies: g.aliveCount(2), mission: attractOpts.mission, wave: attractOpts.siege?.wave, fort: g.tanks.find((t) => t.kind === 'fort')?.hp, flags: g.flags?.map((f) => f.state), teams: attractCtf?.teams, replays };
 }
 
@@ -4210,6 +4330,7 @@ const MODES: [string, string, string, string][] = [
   ['ball', 'Le ballon', '2 à 4', `Les Bleus contre les Rouges, un ballon de plage et deux buts : pousse-le à coups d’obus, de chenilles ou de mines. Première équipe à ${BALL_TARGET} buts.`],
   ['crate', 'La chasse aux caisses', '2 à 4', `Les caisses pleuvent, chacune vaut un point, et la caisse dorée en vaut ${HUNT_GOLD}. Premier à ${HUNT_TARGET} manches.`],
   ['petard', 'Le pétard', '2 à 4', `Un pétard allumé à refiler : fonce dans un tank ou touche-le d’un obus. Les obus ne font que sonner. Quand la mèche est consumée, son porteur saute ! Le dernier debout gagne, premier à ${PETARD_TARGET} manches.`],
+  ['race', 'Le rallye', '2 à 4', `Une course de ${RALLY_LAPS} tours entre quatre arches, obus et mines compris : passe-les dans l’ordre, ton arche de départ est ta ligne d’arrivée. Touché ? Tu repars de la dernière arche passée. Premier à ${RALLY_TARGET} manches.`],
   ['flipper', 'Le flipper', '2 à 4', `Une table de flipper couverte de champignons : chaque coup de champignon rapporte des points, de plus en plus le long d’un même tir, et le champignon d’or rapporte le jackpot. Au bout de ${FLIP_ROUND} secondes, le plus gros score gagne. Premier à ${FLIP_TARGET} manches.`],
   ['paint', 'La peinture', '2 à 4', `Peins la table à ta couleur : tes chenilles laissent une traînée, tes ricochets et tes mines éclaboussent, un tank touché éclate en flaque. Au bout de ${PAINT_ROUND} secondes, la plus grande surface gagne. Premier à ${PAINT_TARGET} manches.`],
   ['crown', 'La couronne', '2 à 4', `Une seule couronne au milieu de la table : mets-la et garde-la ${CROWN_HOLD} secondes. Touché ? Elle tombe de ta tête. Premier à ${CROWN_TARGET} manches.`],
@@ -4616,7 +4737,7 @@ function debugMoved() {
 }
 (window as unknown as { __debug: unknown }).__debug = {
   get state() {
-    return { screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, flip: currentMode === 'flipper' || (attract && attractVs?.flip) ? { on: !!(attract?.flip ?? currentMode === 'flipper'), gold: attract?.flip?.gold ?? flipGold, total: [...(attract?.flip?.pts ?? flipPts).values()].reduce((a, b) => a + b, 0), jackpots: attract?.flip?.jackpots, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, paint: currentMode === 'peinture' || (attract && attractVs?.paint) ? { on: !!(attract?.paint ?? paintGrid), cells: attract?.paint ? paintCounts(attract.paint.grid).size ? [...paintCounts(attract.paint.grid).values()].reduce((a, b) => a + b, 0) : 0 : [...paintCnt.values()].reduce((a, b) => a + b, 0), colours: attract?.paint ? paintCounts(attract.paint.grid).size : paintCnt.size, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, siege: currentMode === 'siege' ? { pile: plankPile, sites: [...infos.values()].filter((t) => t.kind === 'turret').length, fort: [...infos.values()].some((t) => t.kind === 'fort'), bar: $('#boss-name').textContent ?? '' } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
+    return { screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, flip: currentMode === 'flipper' || (attract && attractVs?.flip) ? { on: !!(attract?.flip ?? currentMode === 'flipper'), gold: attract?.flip?.gold ?? flipGold, total: [...(attract?.flip?.pts ?? flipPts).values()].reduce((a, b) => a + b, 0), jackpots: attract?.flip?.jackpots, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, paint: currentMode === 'peinture' || (attract && attractVs?.paint) ? { on: !!(attract?.paint ?? paintGrid), cells: attract?.paint ? paintCounts(attract.paint.grid).size ? [...paintCounts(attract.paint.grid).values()].reduce((a, b) => a + b, 0) : 0 : [...paintCnt.values()].reduce((a, b) => a + b, 0), colours: attract?.paint ? paintCounts(attract.paint.grid).size : paintCnt.size, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, siege: currentMode === 'siege' ? { pile: plankPile, sites: [...infos.values()].filter((t) => t.kind === 'turret').length, fort: [...infos.values()].some((t) => t.kind === 'fort'), bar: $('#boss-name').textContent ?? '' } : undefined, race: currentMode === 'rallye' || (attract && attractVs?.race) ? { gates: (attract?.race?.gates ?? raceGates)?.length ?? 0, done: Object.fromEntries(attract?.race ? attract.race.done : [...raceProg].map(([k, v]) => [k, v.done])), winner: attract?.race?.winner, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
   },
 };
 if (params.has('demo')) {
@@ -4808,6 +4929,17 @@ if (params.has('demo')) {
       startAttract({ versus: { round, levels, chain, flip: true, seconds: Math.max(5, Math.min(FLIP_ROUND, Number(seconds) || FLIP_ROUND)) }, arms: arms?.filter(isWeapon) });
       return attractVs?.names;
     },
+    /**
+     * « Le rallye » (iteration 82): four AI rivals racing round the arches of that round's arena. `seconds`: how long the
+     * round lasts at most (videos); `lead`: checkpoints every racer has already passed (a finish within the shot).
+     */
+    rallye(round = 0, levels?: number[], arms?: Weapon[], seconds = RALLY_ROUND, chain = false, lead = 0) {
+      show('game');
+      attract = undefined;
+      hideBanner();
+      startAttract({ versus: { round, levels, chain, race: true, lead: Math.max(0, Number(lead) || 0), seconds: Math.max(5, Math.min(RALLY_ROUND, Number(seconds) || RALLY_ROUND)) }, arms: arms?.filter(isWeapon) });
+      return attractVs?.names;
+    },
     /** « Le flipper »: the rival with the cleanest line fires at the golden bumper right now (for the videos). Returns 1 when done. */
     jackpot() {
       const g = attract;
@@ -4863,7 +4995,7 @@ if (params.has('demo')) {
       const me: PlayerInfo = { id: pid, name: myName, color: PLAYER_COLORS[0], host: true, connected: true, score: 0, weapon: myWeapon };
       const bots: PlayerInfo[] = [0, 1, 2].map((i) => ({ id: `ia:${i + 1}`, name: RIVAL_NAMES[i * 3], color: PLAYER_COLORS[i + 1], host: false, connected: true, score: 0, weapon: VS_ARMS[i], bot: i }));
       lobbyPlayers = [me];
-      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' || mode === 'peinture' || mode === 'flipper' || mode === 'siege' ? mode : 'versus';
+      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' || mode === 'peinture' || mode === 'flipper' || mode === 'siege' || mode === 'rallye' ? mode : 'versus';
       roomCode = 'SOLO7';
       phase = 'lobby';
       renderLobby();

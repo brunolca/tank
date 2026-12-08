@@ -1,7 +1,7 @@
 {
-  "iteration": 81,
+  "iteration": 82,
   "date": "2026-12-08",
-  "title": "Le yo-yo de poche",
+  "title": "Le rallye",
   "journal": [
     {
       "iteration": 1,
@@ -987,6 +987,18 @@
         "Un yo-yo qui frôle une caisse l’accroche et la rapporte : « Accrochée ! ». Attention, le yo-yo du tank Yo-yo en chipe aussi.",
         "Nouvelle mission faite main, la 96ᵉ : « La brochette », deux longues allées de tanks bruns et un Yo-yo au milieu, sous une pluie de caisses « Yo-yo ».",
         "Le manuel présente la nouvelle caisse, et tes coéquipiers pilotés par l’ordinateur savent s’en servir."
+      ]
+    },
+    {
+      "iteration": 82,
+      "date": "2026-12-08",
+      "title": "Le rallye",
+      "notes": [
+        "Un nouveau mode, « Le rallye » : une course de deux tours entre quatre arches de bois à damier plantées autour de la table, seul contre des rivaux ou jusqu’à quatre en ligne.",
+        "Chacun part de l’arche devant son coin et doit passer les quatre dans l’ordre, dans le sens des aiguilles d’une montre. Ton arche de départ est ta ligne d’arrivée !",
+        "L’arche suivante s’allume à ta couleur, un chevron flotte au-dessus et une petite flèche au pied de ton tank montre le chemin. Le tableau donne le tour de chacun.",
+        "Les obus et les mines sont toujours là : un tank touché repart de la dernière arche qu’il a passée, deux secondes plus tard. Les caisses « Turbo » tombent plus souvent.",
+        "Le premier arrivé gagne la manche ; au bout de 90 secondes, c’est le plus avancé. Premier à trois manches. Feux de départ, cloche du dernier tour et fanfare à l’arrivée !"
       ]
     }
   ]

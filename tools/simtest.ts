@@ -31,6 +31,7 @@ import { DOMINO_RESET } from '../src/shared/domino';
 import { SHELL_YOYO, YOYO_REACH, YOYO_SPEED } from '../src/shared/yoyo';
 import { KO_YOYO } from '../src/shared/constants';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO, isSolidBullet } from '../src/shared/constants';
+import { RALLY_GATES, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader } from '../src/shared/rallye';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
@@ -6706,4 +6707,81 @@ console.log('total', Date.now() - t0, 'ms');
     if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
     if (process.exitCode !== 1) console.log(`Yo-yo de poche OK (${cleared} partie(s) gagnée(s) par l’IA, ${throws} lancer(s) de joueurs, ${kos} touché(s), ${per.toFixed(3)} ms/tick)`);
   }
+}
+
+// « Le rallye » (iteration 82): four checkpoints on every arena (free, reachable from every corner, well apart), each
+// corner starts at its own, the arches count only in order, a lap closes on one's own arch, the finish line wins, a
+// destroyed racer comes back at its last checkpoint; the network copy reads back; AI races finish and the tick is cheap
+{
+  const fail = (m: string) => { console.error('RALLYE:', m); process.exitCode = 1; };
+  for (let r = 0; r < VERSUS_ARENAS * 2; r++) {
+    const lvl = rallyArena(r);
+    if (lvl.gates.length !== RALLY_GATES) fail(`manche ${r} : ${lvl.gates.length} balises`);
+    for (const [x, y] of lvl.gates) if (lvl.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.Empty) fail(`manche ${r} : une balise sur une case occupée (${x}, ${y})`);
+    for (let i = 0; i < lvl.gates.length; i++) for (let j = i + 1; j < lvl.gates.length; j++) if (Math.hypot(lvl.gates[i][0] - lvl.gates[j][0], lvl.gates[i][1] - lvl.gates[j][1]) < 4) fail(`manche ${r} : deux balises trop proches`);
+    if (new Set(lvl.spawns.slice(0, 4).map(([x, y]) => nearestGate(lvl.gates, x, y))).size !== 4) fail(`manche ${r} : deux coins partent de la même balise`);
+    if (lvl.tiles.includes(Tile.Switch) || lvl.fog !== undefined || lvl.blizzard) fail(`manche ${r} : interrupteurs, brouillard ou blizzard`);
+  }
+  {
+    // the rules, on a bare table
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    const gates: [number, number][] = [[5.5, 4.5], [16.5, 4.5], [16.5, 12.5], [5.5, 12.5]];
+    const g = new Game(tiles);
+    g.race = newRally(gates);
+    const a = g.addTank('player', 1, 1.5, 1.5, 0x3d7bff, 'a', 'A');
+    const b = g.addTank('player', 2, 20.5, 15.5, 0xff4d5e, 'b', 'B');
+    g.frozen = false;
+    g.step(new Map());
+    if (g.race.start.get(a.id) !== 0 || g.race.start.get(b.id) !== 2) fail(`balises de départ ${g.race.start.get(a.id)} et ${g.race.start.get(b.id)}`);
+    const put = (t: typeof a, [x, y]: [number, number]) => { t.x = x; t.y = y; t.vx = t.vy = 0; g.step(new Map()); };
+    put(a, gates[3]); // out of order: nothing
+    if ((g.race.done.get(a.id) ?? 0) !== 0) fail('une balise compte hors de l’ordre');
+    put(a, gates[1]);
+    if (g.race.done.get(a.id) !== 1 || !g.events.some((e) => e[0] === 'race' && e[3] === a.id && e[4] === 0)) fail('la bonne balise ne compte pas');
+    g.events = [];
+    put(a, gates[2]); put(a, gates[3]); put(a, gates[0]);
+    if (g.race.done.get(a.id) !== 4 || !g.events.some((e) => e[0] === 'race' && e[4] === 1)) fail('le tour ne se ferme pas sur sa propre balise');
+    const net = decodeRally(g.netRally());
+    if (!net || net.get(a.id)?.done !== 4 || net.get(a.id)?.next !== 1 || net.get(b.id)?.next !== 3) fail(`la copie réseau ne se relit pas (${JSON.stringify([...(net ?? [])])})`);
+    if (decodeRally('x') !== undefined || decodeRally([1, 2])?.size !== 0) fail('une copie abîmée passe');
+    if (rallyLeader(g.race) !== a.id) fail('le meneur n’est pas celui qui a passé le plus de balises');
+    // destroyed: back at its last checkpoint (gates[0]) after the delay
+    put(a, [10.5, 8.5]);
+    g.killTank(a, undefined);
+    for (let i = 0; i < 30 * (RALLY_RESPAWN + 0.5); i++) g.step(new Map());
+    if (!a.alive || Math.hypot(a.x - gates[0][0], a.y - gates[0][1]) > 1.5) fail(`le tank ne revient pas à sa dernière balise (${a.alive}, ${a.x.toFixed(1)}, ${a.y.toFixed(1)})`);
+    for (let k = 0; k < RALLY_TOTAL - 4 && !g.race.winner; k++) put(a, gates[(1 + 4 + k) % 4]);
+    if (g.race.winner !== a.id || g.race.done.get(a.id) !== RALLY_TOTAL || !g.events.some((e) => e[0] === 'race' && e[4] === 2)) fail(`la ligne d’arrivée ne gagne pas (${g.race.done.get(a.id)})`);
+    if (rallyLap(0) !== 1 || rallyLap(4) !== 2 || rallyLap(RALLY_TOTAL) !== RALLY_LAPS) fail('mauvais numéro de tour');
+  }
+  // AI races: the rivals pass their checkpoints, most rounds end on the finish line, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, finished = 0, passed = 0, secs = 0;
+  const ROUNDS = 8;
+  for (let round = 0; round < ROUNDS; round++) {
+    const lvl = rallyArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    g.setRail(lvl.rail);
+    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12];
+    g.bonusKinds = ['turbo', 'turbo', 'shield', 'bounce', 'fan', 'heavy'];
+    g.night = !!lvl.night; g.storm = !!lvl.storm; g.wind = lvl.wind;
+    g.race = newRally(lvl.gates);
+    const ts = lvl.spawns.slice(0, 4).map(([x, y], i) => { const t = g.addTank('player', i + 1, x, y, 0, `ia:${i + 1}`, `R${i}`); makeRival(g, t, 2); return t; });
+    g.frozen = false;
+    while (!g.race.winner && g.race.time < RALLY_ROUND) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netRally();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; worst = Math.max(worst, dt);
+      g.events = [];
+    }
+    const movers = ts.filter((t) => (g.race!.done.get(t.id) ?? 0) >= 2).length;
+    if (movers < 3) fail(`${lvl.name} (manche ${round}) : ${movers} rival(aux) seulement passent deux balises (${JSON.stringify([...g.race.done])})`);
+    for (const n of g.race.done.values()) passed += n;
+    if (g.race.winner) { finished++; secs += g.race.time; }
+  }
+  const per = spent / Math.max(1, steps);
+  if (finished < ROUNDS / 2) fail(`${finished} course(s) seulement finies sur ${ROUNDS}`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`rallye OK (${finished}/${ROUNDS} courses finies, en ${Math.round(secs / Math.max(1, finished))} s en moyenne, ${Math.round(passed / ROUNDS)} balises par manche, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

@@ -283,6 +283,35 @@ try {
   if (fl.moved < 0.3) fail(`flipper : les rivaux ne bougent pas (${fl.moved})`);
   await pin.context().close();
 
+  // « Le rallye » (iteration 82): alone against two rivals, four arches on the table, the racers pass checkpoints, a lap
+  // and the clock show in the HUD
+  const rac = await page('rallye', server.url + '/');
+  await sleep(1500);
+  await rac.click('#btn-create');
+  await rac.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await rac.click('#mode-select button[data-mode="rallye"]');
+  await rac.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  if (!/arche/.test(await rac.locator('#mode-desc').innerText())) fail('rallye : le salon ne décrit pas la course');
+  await rac.click('#btn-rival');
+  await sleep(500);
+  await rac.click('#btn-rival');
+  await sleep(1000);
+  await rac.click('#btn-start');
+  await sleep(12000); // intro, then the rivals race to their first arches
+  let rs = await state(rac);
+  const passed = (st) => Object.values(st.race?.done ?? {}).reduce((a, b) => a + b, 0);
+  for (let i = 0; i < 24 && passed(rs) <= 0; i++) { await sleep(500); rs = await state(rac); }
+  if (!rs.online || rs.myTankId < 0) fail(`rallye : pas en partie (écran ${rs.screen}, phase ${rs.phase})`);
+  if (rs.tanks !== 3) fail(`rallye : ${rs.tanks} tank(s) au lieu de 3`);
+  if (rs.race?.gates !== 4) fail(`rallye : ${rs.race?.gates} arche(s) au lieu de 4`);
+  if (Object.keys(rs.race?.done ?? {}).length !== 3) fail(`rallye : la course ne suit pas les 3 tanks (${JSON.stringify(rs.race)})`);
+  if (passed(rs) <= 0) fail(`rallye : personne ne passe une arche en 24 secondes (${JSON.stringify(rs.race)})`);
+  if (rs.race?.board !== 3) fail('rallye : le tableau ne montre pas les 3 tanks');
+  if (!/Tour \d\/\d/.test(rs.race?.hud ?? '') || !/\d:\d\d/.test(rs.race?.hud ?? '')) fail(`rallye : pas de tour ni de chrono (${rs.race?.hud})`);
+  if (rs.moved < 0.3) fail(`rallye : les rivaux ne bougent pas (${rs.moved})`);
+  await rac.context().close();
+
   // « Le ballon » (iteration 55): alone with three rivals, Bleus against Rouges, the ball leaves the kick-off spot
   const foot = await page('ballon', server.url + '/');
   await sleep(1500);
@@ -378,5 +407,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
 process.exit(0);

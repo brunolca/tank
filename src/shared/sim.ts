@@ -14,6 +14,7 @@ import { HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, type HuntState } fro
 import { CONJ_DECOYS, CONJ_EVERY, CONJ_FIRST, CONJ_LIFE, CONJ_MAX, CONJ_MIN, CONJ_RANGE, CONJ_WARN, POOF_DECOY, POOF_SHELL, MAGUS_DECOYS, MAGUS_EVERY, MAGUS_FIRST, MAGUS_GAP, MAGUS_LIFE, MAGUS_MAX, MAGUS_MIN, MAGUS_RANGE, MAGUS_WARN, type ConjureState, type Decoy } from './mirage';
 import { PAINT_BURST, PAINT_NET, PAINT_RESPAWN, PAINT_SPLASH, encodePaint, paintable, type PaintState } from './peinture';
 import { FLIP_KILL, FLIP_RESPAWN, encodeFlip, flipPoints, nextGold, type FlipState } from './flipper';
+import { RALLY_GATES, RALLY_PASS, RALLY_RESPAWN, RALLY_TOTAL, encodeRally, nearestGate, rallyNext, type RallyState } from './rallye';
 import { PETARD_BLAST, PETARD_COOL, PETARD_DAZE, PETARD_RELIGHT, PETARD_SAFE, PETARD_SPEED, PETARD_TOUCH, PETARD_WARN, fuseLength, type PetardState } from './petard';
 import { CROWN_COOL, CROWN_GRAB, CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_WARN, type CrownState } from './couronne';
 import { BALL_BLAST, BALL_BOUNCE, BALL_CAMBER, BALL_SLOPE, BALL_DRAG, BALL_ICE_DRAG, BALL_IDLE, BALL_KICK, BALL_MAX, BALL_PUSH, BALL_R, BALL_RESPAWN, GOAL_BOTTOM, GOAL_TOP, KICKOFF, goalAt, goalOf, ownGoal, type BallState } from './ballon';
@@ -497,6 +498,8 @@ export class Game {
   paint?: PaintState;
   /** « Le flipper » (iteration 72): the score of the round and its golden bumper (undefined in every other mode). */
   flip?: FlipState;
+  /** « Le rallye » (iteration 82): the race of the round, its checkpoints (undefined in every other mode). */
+  race?: RallyState;
   /** Where each tank stood last tick (« Le ballon »: how fast it drives into the ball). */
   private ballPrev = new Map<number, [number, number]>();
   /**
@@ -807,6 +810,7 @@ export class Game {
     if (this.petard) this.stepPetard(DT);
     if (this.paint) this.stepPaint(DT);
     if (this.flip) this.stepFlip(DT);
+    if (this.race) this.stepRally(DT);
     if (this.siege) this.ctfRespawn(DT, SIEGE_RESPAWN); // « Le siège » (iteration 76): back beside the fort
     if (this.siege && this.siteIds.length) this.stepPlanks(DT); // « Les renforts » (iteration 78)
   }
@@ -1514,6 +1518,57 @@ export class Game {
   /** For the snapshots: the golden bumper and the points of the round. */
   netFlip(): number[] | undefined {
     return this.flip ? encodeFlip(this.flip) : undefined;
+  }
+
+  // -------------------------------------------------------------- « Le rallye » (iteration 82)
+
+  /**
+   * The clock of the race, the tanks coming back at the last checkpoint they passed, and the checkpoints themselves: a
+   * tank that drives through the arch it must pass next counts it (its own arch, the last of a lap, closes the lap).
+   */
+  stepRally(dt: number) {
+    const r = this.race!;
+    r.time += dt;
+    for (const t of this.tanks) {
+      if (t.kind !== 'player' || r.start.has(t.id)) continue;
+      r.start.set(t.id, nearestGate(r.gates, t.x, t.y)); // its own arch: the one in front of its corner
+      r.done.set(t.id, 0);
+    }
+    this.ctfRespawn(dt, RALLY_RESPAWN);
+    if (!r.winner) {
+      for (const t of this.tanks) {
+        if (!t.alive || t.kind !== 'player' || under(t)) continue;
+        const done = r.done.get(t.id) ?? 0;
+        const g = rallyNext(r.start.get(t.id) ?? 0, done);
+        const [gx, gy] = r.gates[g];
+        if (Math.hypot(t.x - gx, t.y - gy) > RALLY_PASS) continue;
+        const n = done + 1;
+        r.done.set(t.id, n);
+        r.at.set(t.id, r.time);
+        this.ctfHome.set(t.id, [gx, gy]); // destroyed from now on, it comes back here
+        // what: 0 a checkpoint, 1 a lap, 2 the finish line (the round is won)
+        const what = n >= RALLY_TOTAL ? 2 : n % RALLY_GATES === 0 ? 1 : 0;
+        this.events.push(['race', r2(gx), r2(gy), t.id, what, n]);
+        if (what === 2) { r.winner = t.id; this.botSay(t, EMOTE_HEHE); break; }
+      }
+    }
+    this.rallyBrains();
+  }
+
+  /** AI tanks of a race: always on their way to their next arch (they fight on the way). */
+  private rallyBrains() {
+    const r = this.race!;
+    for (const t of this.tanks) {
+      if (!t.alive || !t.ai || t.kind !== 'player') continue;
+      const [gx, gy] = r.gates[rallyNext(r.start.get(t.id) ?? 0, r.done.get(t.id) ?? 0)];
+      const cell = Math.floor(gy) * W + Math.floor(gx);
+      if (cell !== t.ai.goal) { t.ai.goal = cell; t.ai.path = []; t.ai.pathT = 0; }
+    }
+  }
+
+  /** For the snapshots: [id, checkpoints passed, next checkpoint, …] of every racer. */
+  netRally(): number[] | undefined {
+    return this.race ? encodeRally(this.race) : undefined;
   }
 
   // -------------------------------------------------------------- « Le pétard » (iteration 61)
@@ -5178,6 +5233,12 @@ export class Game {
     t.alert = !!foe;
     if (!foe) {
       if (this.flip && t.kind === 'player' && this.flipIdle(t)) return; // « Le flipper » (iteration 72): nobody in sight, the golden bumper is
+      if (this.race && t.kind === 'player' && ai.goal !== undefined && spec.speed > 0) { // « Le rallye » (iteration 82): nobody in sight, keep racing
+        ai.locked = false;
+        this.aiMove(t, { x: (ai.goal % W) + 0.5, y: Math.floor(ai.goal / W) + 0.5 });
+        t.turret = rotateToward(t.turret, t.body, spec.turretSpeed * DT);
+        return;
+      }
       // nobody in sight (night, or everyone hiding in tunnels): go and look for them
       if (this.tanks.some((o) => o.alive && o.team !== t.team && !under(o))) this.aiProwl(t);
       else if (t.follow) { const l = this.followSpot(t); if (l && spec.speed > 0) this.aiMove(t, l); } // the table is clear: still come along
@@ -5200,7 +5261,7 @@ export class Game {
       // « Le flipper » (iteration 72): the golden bumper in a clear line, when there is no shot at a rival (and now and then anyway)
       ai.pin = this.flip && t.kind === 'player' && !ai.seed && (!ai.aimValid || (t.id + this.tick) % 3 === 0) ? this.flipAim(t) : undefined;
       if (ai.pin !== undefined) { ai.aim = ai.pin; ai.aimValid = true; }
-      if (spec.mines > 0 && ai.mineCd <= 0 && this.ownMines(t) < spec.mines && !this.mines.some((m) => m.remote && m.owner === t.id && !m.dead)) {
+      if (spec.mines > 0 && ai.mineCd <= 0 && !this.race && this.ownMines(t) < spec.mines && !this.mines.some((m) => m.remote && m.owner === t.id && !m.dead)) { // « Le rallye » (iteration 82): AI racers keep their eyes on the road, no mines
         const d = Math.hypot(foe.x - t.x, foe.y - t.y);
         const allyNear = this.tanks.some((o) => o.alive && o !== t && o.team === t.team && Math.hypot(o.x - t.x, o.y - t.y) < MINE_BLAST + 0.6);
         // never under a foe's nose (it would set it off before we get away), and only with a way out (iteration 13:

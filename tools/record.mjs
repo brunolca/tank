@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 96, seconds: 22, pocketYoyos: [1.4, 4.4, 7.4, 10.4, 13.4, 16.4, 19.4], caption: 'Itération 81 : le yo-yo de poche', sub: 'Une nouvelle caisse : pendant 10 secondes, ton canon lance un yo-yo' },
-  { mission: 96, seconds: 9, pocketYoyos: [1.2, 4.6], caption: 'En brochette !', sub: 'Il traverse tous les ennemis sur son chemin, à l’aller comme au retour' },
-  { mission: 105, seconds: 14, yoyoHooks: [1, 5, 9], caption: 'Il rapporte les caisses', sub: 'Le yo-yo accroche la caisse qu’il frôle et la ramène à son tank' },
-  { mission: 107, seconds: 12, pocketYoyos: [1, 4, 7, 10], caption: 'Il revient vers toi', sub: 'Roule où tu veux : la ficelle le ramène toujours à ton canon' },
-  { manual: [7, ['caisses']], seconds: 7, caption: 'Au manuel', sub: 'La caisse « Yo-yo » rejoint les bonus' },
+  { rallye: [0, [2, 2, 2, 2], 90, false, 0], seconds: 22, caption: 'Itération 82 : le rallye', sub: 'Un nouveau mode : une course de deux tours entre quatre arches de bois' },
+  { rallye: [3, [2, 2, 2, 2], 90, false, 3], seconds: 14, caption: 'Passe les arches dans l’ordre', sub: 'Une flèche à ta couleur montre la suivante… obus et mines compris !' },
+  { rallye: [7, [2, 2, 2, 2], 90, false, 6], seconds: 20, caption: 'Dernier tour !', sub: 'Ton arche de départ est ta ligne d’arrivée : le premier arrivé gagne la manche' },
+  { rivals: 6, lobby: 'rallye', seconds: 7, caption: 'Seul ou à quatre', sub: 'Contre des rivaux pilotés par l’ordinateur ou jusqu’à quatre en ligne' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -65,6 +64,7 @@ try {
       else if (shot.playAtelier) { const a = d.atelierSample(); d.playAtelier({ ...a, ...shot.playAtelier }, shot.arms); }
       else if (shot.arsenal) { d.play(3, true, false, undefined, undefined, ['canon', 'fusee']); d.arsenal(shot.arsenal * 1000); }
       else if (shot.versus) d.versus(shot.versus[0], shot.versus[1], shot.arms);
+      else if (shot.rallye) d.rallye(shot.rallye[0], shot.rallye[1], shot.arms, shot.rallye[2], !!shot.rallye[3], shot.rallye[4]); // « Le rallye » (iteration 82): [round, levels, seconds, chain, checkpoints already passed]
       else if (shot.flipper) d.flipper(shot.flipper[0], shot.flipper[1], shot.arms, shot.flipper[2], !!shot.flipper[3]); // « Le flipper » (iteration 72)
       else if (shot.peinture) d.peinture(shot.peinture[0], shot.peinture[1], shot.arms, shot.peinture[2], !!shot.peinture[3]); // « La peinture » (iteration 67)
       else if (shot.petard) d.petard(shot.petard[0], shot.petard[1], shot.arms, shot.petard[2], !!shot.petard[3]); // « Le pétard » (iteration 61)
