@@ -3,7 +3,7 @@
 // again in slow motion, the camera leaning toward it. Nothing goes through the network: it is only a film of what
 // this screen already showed, so it works the same online, alone against rivals and in the demo.
 import type { GameEvent } from '../shared/protocol';
-import { KO_BOLT, KO_BOWL, KO_BUMP, KO_DOMINO, KO_DRILL, KO_FALL, KO_GHOST, KO_LOB, KO_MILL, KO_MINE, KO_MIRROR, KO_PETARD, KO_QUICK, KO_SAND, KO_SNOW, KO_TRAIN, KO_YOYO } from '../shared/constants';
+import { KO_BOLT, KO_BOWL, KO_BUMP, KO_DOMINO, KO_DRILL, KO_FALL, KO_GHOST, KO_LOB, KO_MILL, KO_MINE, KO_MIRROR, KO_PETARD, KO_PLOW, KO_QUICK, KO_SAND, KO_SNOW, KO_TRAIN, KO_YOYO } from '../shared/constants';
 import type { RBonus, RBullet, RFlag, RLob, RMine, RTank } from './render';
 
 export interface FilmFrame { dt: number; tanks: RTank[]; bullets: RBullet[]; mines: RMine[]; bonuses: RBonus[]; flags?: RFlag[]; lobs?: RLob[]; flour?: [number[], number[]]; events: GameEvent[] } // flour: « Le Meunier » (iteration 64), its clouds and sacks // lobs: the Mortier's cannonballs (iteration 34)
@@ -144,6 +144,7 @@ export function koCaption(r: Reel, name: (id: number) => string | undefined, bos
   else if (cause === KO_DRILL) how = 'Surgi de sous la table !';
   else if (cause === KO_LOB) how = 'Un boulet tombé du ciel !';
   else if (cause === KO_TRAIN) how = 'Écrasé par le Tortillard !';
+  else if (cause === KO_PLOW) how = 'Déblayé par le Chasse-neige !'; // « Le Chasse-neige » (iteration 84)
   else if (cause === KO_FALL) how = self ? 'Il a scié son propre pont !' : 'Le pont a cédé !';
   else if (cause === KO_BOWL) how = n > 0 ? 'Strike ! La boule, en bande !' : 'Strike ! Renversé par la boule !'; // « Le Quilleur » (iteration 77)
   else if (cause === KO_YOYO) how = n > 0 ? 'Yo-yo ! Au retour…' : 'Yo-yo ! En plein dans le mille !'; // « Le Yo-yo » (iteration 80)

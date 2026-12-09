@@ -359,6 +359,8 @@ body.demo #boss-bar { top: 18px; }
 #boss-bar.windmill #boss-fill { background: repeating-linear-gradient(90deg, #f2e6c6 0 14px, #d2483c 14px 28px); box-shadow: 0 0 12px rgba(242, 230, 198, 0.55); }
 #boss-bar.trawler .boss-top b { color: #c9f0ec; } /* « Le Chalutier » (iteration 75): its teal hull, a red waterline and the white crest of a wave */
 #boss-bar.trawler #boss-fill { background: linear-gradient(180deg, #f4efe2 0 22%, #1f7f7a 22% 78%, #d33a2c 78%); box-shadow: 0 0 12px rgba(31, 127, 122, 0.6); }
+#boss-bar.plow .boss-top b { color: #ffd84a; } /* « Le Chasse-neige » (iteration 84): signal yellow and black hazard stripes */
+#boss-bar.plow #boss-fill { background: repeating-linear-gradient(135deg, #f2b705 0 10px, #22211f 10px 20px); box-shadow: 0 0 12px rgba(242, 183, 5, 0.6); }
 /* « Le siège » (iteration 76): the fort's bar, in wood and its red roofs; it shakes when the fort is about to fall */
 #boss-bar.fort .boss-top b { color: #f3d6a4; }
 #boss-bar.fort .boss-top b::before { content: '🏰 '; }

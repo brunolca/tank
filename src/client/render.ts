@@ -7,6 +7,7 @@ import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
 import { BOWL_COLOR, BOWL_R, PIN_RED } from '../shared/quille';
 import { YOYO_R, YOYO_RED, YOYO_STRING } from '../shared/yoyo';
 import { BEAVER_GNAW, BEAVER_TAIL, BEAVER_TOOTH, SHAVING } from '../shared/castor';
+import { FLAG_DAZED, FLAG_PLOW, PLOW_BEACON, PLOW_BLACK, PLOW_YELLOW, plowLane } from '../shared/chasse';
 import { DERRICK_COLOR, FUNNEL_COLOR, TRAWL_LEN, TRAWL_MOUTH, WHEELHOUSE_COLOR, trawlStern, trawlTail } from '../shared/chalut';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
@@ -263,6 +264,11 @@ interface TankView {
   bigSails?: THREE.Group; // « Le Grand Moulin » (iteration 65): its giant sails (in the scene, not the tank: they show above its flour)
   bigKick?: number; // they shudder when they bat a shell away
   trawl?: TrawlView; // « Le Chalutier » (iteration 75): its trawl (in the scene, behind it)
+  blade?: THREE.Group; // « Le Chasse-neige » (iteration 84): its striped blade (it drops a little while it revs)
+  beacon?: THREE.Group; // its orange beacon on the cab roof (it turns, faster while it revs and charges)
+  lane?: THREE.Mesh; // the lane it is about to charge down, drawn on the floor in chevrons
+  dazed?: THREE.Group; // little stars circling over it while it is dazed
+  laneA?: number; // how visible the lane is (it fades in and out)
   funnel?: THREE.Object3D; // and its funnel, where the smoke puffs out
 }
 
@@ -1123,6 +1129,50 @@ const toothMat = new THREE.MeshStandardMaterial({ color: BEAVER_TOOTH, roughness
 const tailMat = new THREE.MeshStandardMaterial({ color: BEAVER_TAIL, roughness: 0.75 });
 const tailScaleMat = new THREE.MeshBasicMaterial({ color: 0x6a5240 });
 const noseMat = new THREE.MeshStandardMaterial({ color: 0x1d1410, roughness: 0.3 });
+// « Le Chasse-neige » (iteration 84): a wide blade striped black and yellow, a cab with dark windows, an orange beacon
+const plowGeo = {
+  blade: new THREE.BoxGeometry(0.06, 0.36, 1.04),
+  wing: new THREE.BoxGeometry(0.06, 0.36, 0.2),
+  arm: new THREE.BoxGeometry(0.22, 0.05, 0.05),
+  cab: new RoundedBoxGeometry(0.36, 0.28, 0.46, 3, 0.05),
+  roof: new RoundedBoxGeometry(0.4, 0.04, 0.5, 2, 0.015),
+  pane: new THREE.BoxGeometry(0.01, 0.11, 0.36),
+  side: new THREE.BoxGeometry(0.22, 0.11, 0.01),
+  beaconFoot: new THREE.CylinderGeometry(0.06, 0.07, 0.04, 14),
+  beaconGlass: new THREE.CylinderGeometry(0.05, 0.055, 0.09, 14),
+  beaconMirror: new THREE.BoxGeometry(0.005, 0.07, 0.07),
+  pipe: new THREE.CylinderGeometry(0.03, 0.03, 0.26, 10),
+  star: new THREE.OctahedronGeometry(0.07, 0),
+  lane: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+};
+const plowBlackMat = new THREE.MeshStandardMaterial({ color: PLOW_BLACK, roughness: 0.55, metalness: 0.2 });
+const plowPaneMat = new THREE.MeshStandardMaterial({ color: 0x24323f, roughness: 0.15, metalness: 0.4 });
+const plowGlassMat = new THREE.MeshStandardMaterial({ color: PLOW_BEACON, roughness: 0.25, emissive: PLOW_BEACON, emissiveIntensity: 0.6, transparent: true, opacity: 0.9 });
+const plowMirrorMat = new THREE.MeshBasicMaterial({ color: 0xfff2c0 });
+const plowStarMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+/** Black and yellow hazard stripes (the blade's face). */
+function hazardTexture(): THREE.CanvasTexture {
+  return noiseCanvas(128, 32, '#f2b705', (g) => {
+    g.fillStyle = '#22211f';
+    for (let x = -32; x < 160; x += 32) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 32, 0); g.lineTo(x + 16, 0); g.closePath(); g.fill(); }
+  });
+}
+let hazardTex: THREE.CanvasTexture | undefined;
+/** Orange chevrons pointing down the lane (one per tile, repeated along it). */
+function chevronCanvas(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d')!;
+  g.clearRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(255, 122, 26, 0.32)';
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(255, 236, 200, 0.9)';
+  g.beginPath(); g.moveTo(14, 6); g.lineTo(34, 6); g.lineTo(56, 32); g.lineTo(34, 58); g.lineTo(14, 58); g.lineTo(36, 32); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255, 122, 26, 0.95)';
+  g.fillRect(0, 0, 64, 4); g.fillRect(0, 60, 64, 4);
+  return c;
+}
+let chevronSrc: HTMLCanvasElement | undefined;
 // « Le Yo-yo » (iteration 80): a big red lacquered yo-yo (two discs on an axle, a cream star on each face) and its string
 const yoyoGeo = {
   half: new THREE.CylinderGeometry(YOYO_R * 1.15, YOYO_R * 0.9, 0.055, 22).rotateX(Math.PI / 2),
@@ -2464,6 +2514,78 @@ function buildTank(info: TankInfo): TankView {
       hull.add(post);
     }
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'plow') {
+    // « Le Chasse-neige » (iteration 84): its turret is a cab with dark windows and an orange beacon on the roof, the
+    // barrel poking out of its front; a wide blade striped black and yellow rides in front of the hull on two arms
+    dome.visible = cap.visible = false;
+    const cab = new THREE.Mesh(plowGeo.cab, bodyMat);
+    cab.position.set(-0.06, 0.1, 0);
+    const roof = new THREE.Mesh(plowGeo.roof, plowBlackMat);
+    roof.position.set(-0.06, 0.25, 0);
+    const pane = new THREE.Mesh(plowGeo.pane, plowPaneMat);
+    pane.position.set(0.125, 0.15, 0);
+    turret.add(cab, roof, pane);
+    for (const z of [-0.232, 0.232]) {
+      const sd = new THREE.Mesh(plowGeo.side, plowPaneMat);
+      sd.position.set(-0.05, 0.15, z);
+      turret.add(sd);
+    }
+    const beacon = new THREE.Group();
+    beacon.position.set(-0.06, 0.29, 0);
+    const foot = new THREE.Mesh(plowGeo.beaconFoot, plowBlackMat);
+    const glass = new THREE.Mesh(plowGeo.beaconGlass, plowGlassMat.clone());
+    glass.position.y = 0.06;
+    const mirror = new THREE.Mesh(plowGeo.beaconMirror, plowMirrorMat);
+    mirror.position.set(0.02, 0.06, 0);
+    beacon.add(foot, glass, mirror);
+    turret.add(beacon);
+    view.beacon = beacon;
+    barrel.position.y = muzzle.position.y = 0.06;
+    const blade = new THREE.Group();
+    blade.position.set(0.52, 0.2, 0);
+    hazardTex ??= hazardTexture();
+    const face = new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.45, metalness: 0.1 });
+    const plate = new THREE.Mesh(plowGeo.blade, [face, plowBlackMat, face, plowBlackMat, plowBlackMat, plowBlackMat]);
+    plate.rotation.z = 0.8;
+    blade.add(plate);
+    for (const s of [-1, 1]) {
+      const wing = new THREE.Mesh(plowGeo.wing, [face, plowBlackMat, face, plowBlackMat, plowBlackMat, plowBlackMat]);
+      wing.rotation.set(0, s * 0.6, 0.8);
+      wing.position.set(0.04, 0, s * 0.57);
+      blade.add(wing);
+      const arm = new THREE.Mesh(plowGeo.arm, plowBlackMat);
+      arm.position.set(-0.11, -0.04, s * 0.22);
+      blade.add(arm);
+    }
+    hull.add(blade);
+    view.blade = blade;
+    const pipe = new THREE.Mesh(plowGeo.pipe, plowBlackMat);
+    pipe.position.set(-0.33, 0.48, 0.21);
+    hull.add(pipe);
+    chevronSrc ??= chevronCanvas();
+    const tex = new THREE.CanvasTexture(chevronSrc);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    const lane = new THREE.Mesh(plowGeo.lane, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false }));
+    lane.position.y = 0.025;
+    lane.visible = false;
+    lane.renderOrder = 1;
+    hull.add(lane);
+    view.lane = lane;
+    view.laneA = 0;
+    const stars = new THREE.Group();
+    for (let k = 0; k < 4; k++) {
+      const st = new THREE.Mesh(plowGeo.star, plowStarMat);
+      const a = (k * Math.PI) / 2;
+      st.position.set(Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36);
+      stars.add(st);
+    }
+    stars.position.y = 0.95;
+    stars.visible = false;
+    root.add(stars);
+    view.dazed = stars;
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== lane) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'trawler') {
     // « Le Chalutier » (iteration 75): a boat on its tracks, a small deck gun for a turret, the wheelhouse behind it
@@ -5076,6 +5198,87 @@ export class Renderer {
     for (let i = 0; i < 10; i++) this.smoke.emit({ x: x + (Math.random() - 0.5), y: 0.3, z: y + (Math.random() - 0.5), vx: 0, vy: 0.8, vz: 0, life: 1.2, s0: 0.2, s1: 0.6, c0: 0xffffff, c1: 0xbfe6f2, drag: 2 });
   }
 
+  // ---------------------------------------------------------------- « Le Chasse-neige » (iteration 84)
+
+  /**
+   * The beacon turns (faster when it is about to charge, and while it charges); revving (FLAG_CHARGING), its hull shakes,
+   * its blade drops and its lane shows on the floor in orange chevrons running toward the end; charging (FLAG_PLOW),
+   * snow and sparks fly off both ends of the blade; dazed (FLAG_DAZED), little stars circle over its cab.
+   */
+  private tankPlow(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const fx = t.fx ?? 0, rev = t.alive && !!(fx & FLAG_CHARGING), go = t.alive && !!(fx & FLAG_PLOW), daze = t.alive && !!(fx & FLAG_DAZED);
+    if (v.beacon) {
+      v.beacon.rotation.y += dt * (rev || go ? 16 : daze ? 1.5 : 5);
+      const glass = v.beacon.children[1] as THREE.Mesh;
+      (glass.material as THREE.MeshStandardMaterial).emissiveIntensity = t.alive ? 0.45 + (rev || go ? 0.55 + Math.sin(this.time * 30) * 0.4 : Math.sin(this.time * 9) * 0.25) : 0;
+    }
+    if (v.blade) v.blade.position.y += ((rev || go ? 0.13 : 0.2) - v.blade.position.y) * Math.min(1, dt * 10);
+    v.hull.position.x = rev ? Math.sin(this.time * 70) * 0.012 : 0;
+    v.hull.position.z = rev ? Math.cos(this.time * 53) * 0.012 : 0;
+    if (v.lane) {
+      v.laneA = Math.max(0, Math.min(1, (v.laneA ?? 0) + dt * (rev ? 5 : -4)));
+      const a = v.laneA;
+      v.lane.visible = a > 0.01 && visible;
+      if (v.lane.visible) {
+        if (rev) {
+          const len = Math.max(0.5, plowLane(this.beamTiles, t.x, t.y, tankRadius('plow'), t.body));
+          const L = len / v.scale;
+          v.lane.scale.set(L, 1, 1.02);
+          v.lane.position.x = L / 2 + 0.1;
+          const tex = (v.lane.material as THREE.MeshBasicMaterial).map!;
+          tex.repeat.x = len;
+          tex.offset.x = -this.time * 2.2;
+        }
+        (v.lane.material as THREE.MeshBasicMaterial).opacity = a * (0.65 + Math.sin(this.time * 14) * 0.2);
+      }
+    }
+    if (v.dazed) {
+      v.dazed.visible = daze && visible;
+      if (daze) { v.dazed.rotation.y += dt * 4.5; v.dazed.position.y = 0.95 + Math.sin(this.time * 6) * 0.04; }
+    }
+    if (!visible || !t.alive) return;
+    const c = Math.cos(t.body), s = Math.sin(t.body), R = tankRadius('plow');
+    if (rev && Math.random() < 26 * dt) {
+      // black puffs from the exhaust as it revs
+      const ex = t.x - c * 0.33 * v.scale - s * 0.21 * v.scale, ez = t.y - s * 0.33 * v.scale + c * 0.21 * v.scale;
+      this.smoke.emit({ x: ex, y: 0.55 * v.scale, z: ez, vx: (Math.random() - 0.5) * 0.3, vy: 1.3, vz: (Math.random() - 0.5) * 0.3, life: 0.6, s0: 0.07, s1: 0.28, c0: 0x3a3a3a, c1: 0x9a9a9a, drag: 1.5 });
+    }
+    if (go) {
+      // snow thrown off both ends of the blade, a spray of white, and the odd spark where it scrapes the floor
+      for (let k = 0; k < 4; k++) {
+        const side = k % 2 ? 1 : -1;
+        const bx = t.x + c * (R + 0.15) - s * side * R * 0.85, bz = t.y + s * (R + 0.15) + c * side * R * 0.85;
+        const sp = 2 + Math.random() * 2.5;
+        this.debris.emit({ x: bx, y: 0.25, z: bz, vx: -s * side * sp + c * 2.5, vy: 1.6 + Math.random() * 2, vz: c * side * sp + s * 2.5, life: 0.45 + Math.random() * 0.3, s0: 0.05 + Math.random() * 0.05, s1: 0.02, c0: 0xffffff, c1: 0xdbe9f5, grav: 8, drag: 0.6 });
+      }
+      if (Math.random() < 0.5) this.smoke.emit({ x: t.x - c * R, y: 0.15, z: t.y - s * R, vx: 0, vy: 0.3, vz: 0, life: 0.8, s0: 0.2, s1: 0.5, c0: 0xffffff, c1: 0xeef4f8, drag: 2 });
+      if (Math.random() < 0.3) this.glow.emit({ x: t.x + c * (R + 0.1), y: 0.08, z: t.y + s * (R + 0.1), vx: (Math.random() - 0.5) * 2, vy: 1, vz: (Math.random() - 0.5) * 2, life: 0.25, s0: 0.05, s1: 0.01, c0: 0xffe080, c1: 0xff8a20 });
+    }
+  }
+
+  /** It slams into a wall (dazed: a burst of snow, chips of paint and sparks against the wall), or brakes (a spray of snow). */
+  plowCrash(x: number, y: number, ang: number, wall: boolean) {
+    const R = tankRadius('plow');
+    const fx = x + Math.cos(ang) * (R + 0.2), fz = y + Math.sin(ang) * (R + 0.2);
+    const n = wall ? 40 : 16;
+    for (let i = 0; i < n; i++) {
+      const a = ang + Math.PI + (Math.random() - 0.5) * 2.6, sp = 1 + Math.random() * (wall ? 3 : 1.8);
+      this.debris.emit({ x: fx, y: 0.3, z: fz, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 2.5, vz: Math.sin(a) * sp, life: 0.6 + Math.random() * 0.5, s0: 0.05 + Math.random() * 0.06, s1: 0.02, c0: i % 6 === 0 ? PLOW_YELLOW : 0xffffff, c1: 0xcfe0ee, grav: 8, drag: 0.5 });
+    }
+    if (wall) for (let i = 0; i < 14; i++) this.glow.emit({ x: fx, y: 0.35, z: fz, vx: (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 4, life: 0.35, s0: 0.07, s1: 0.01, c0: 0xffe080, c1: 0xff8a20 });
+    for (let i = 0; i < (wall ? 8 : 4); i++) this.smoke.emit({ x: fx + (Math.random() - 0.5) * 0.8, y: 0.25, z: fz + (Math.random() - 0.5) * 0.8, vx: 0, vy: 0.6, vz: 0, life: 1, s0: 0.2, s1: 0.6, c0: 0xffffff, c1: 0xe6eef4, drag: 2 });
+  }
+
+  /** The Chasse-neige falls: its blade and cab fly apart in yellow and black pieces, in a cloud of snow. */
+  plowFall(x: number, y: number) {
+    for (let i = 0; i < 44; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.8;
+      const k = i % 4;
+      this.debris.emit({ x, y: 0.4, z: y, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * sp, life: 0.8 + Math.random() * 0.6, s0: k === 3 ? 0.1 : 0.06, s1: 0.03, c0: k === 0 ? PLOW_YELLOW : k === 1 ? PLOW_BLACK : k === 2 ? PLOW_BEACON : 0xffffff, c1: 0xbfd2e0, grav: 7, drag: 0.5 });
+    }
+    for (let i = 0; i < 10; i++) this.smoke.emit({ x: x + (Math.random() - 0.5), y: 0.3, z: y + (Math.random() - 0.5), vx: 0, vy: 0.8, vz: 0, life: 1.2, s0: 0.2, s1: 0.6, c0: 0xffffff, c1: 0xe6eef4, drag: 2 });
+  }
+
   /** « Le Grand Moulin » (iteration 65) falls: its sails fly apart in splinters and a great cloud of flour bursts out. */
   millFall(x: number, y: number) {
     this.flourBurst(x, y, false);
@@ -5898,6 +6101,7 @@ export class Renderer {
       if (v.wand) this.tankConjurer(v, t, dt, visible);
       if (v.bigSails) this.tankGrandMill(v, t, dt);
       if (v.trawl) this.tankTrawler(v, t, dt, visible);
+      if (v.blade) this.tankPlow(v, t, dt, visible);
       if (v.fort) this.tankFort(v, t, dt);
       v.root.position.set(t.x, 0, t.y);
       if (this.quickCells.size) this.tankSink(v, t, dt, visible);

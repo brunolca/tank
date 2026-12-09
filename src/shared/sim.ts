@@ -2,7 +2,7 @@ import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH,
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -27,6 +27,7 @@ import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF,
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
+import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
@@ -61,6 +62,7 @@ export interface Tank {
   weapon?: Weapon; // player tanks: the cannon picked in the lobby (canon when omitted)
   build?: MasonState; // the Maçon (iteration 12)
   gnaw?: GnawState; // « Le Castor » (iteration 83): the cork block it gnaws
+  plow?: PlowState; // « Le Chasse-neige » (iteration 84): its charges
   loot?: BonusKind; // the Pilleur (iteration 15): the last bonus it stole, dropped when it is destroyed
   ranks?: Ranks; // player tanks in the coop campaign (iteration 19): skills bought with galons
   quip?: number; // « Les bulles » (iteration 30): the tick of its last bubble
@@ -597,6 +599,7 @@ export class Game {
     };
     if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
     if (kind === 'beaver') t.gnaw = { cell: -1, t: 0, rest: 0 };
+    if (kind === 'plow') t.plow = { phase: 0, t: PLOW_FIRST + Math.random(), dir: t.body, run: 0, foe: 0 };
     if (kind === 'mason') t.build = { t: MASON_FIRST + Math.random(), cells: [] };
     if (kind === 'magnet') t.mag = { on: false, t: 1.2 + Math.random() * 1.6, held: 0 };
     if (kind === 'mortar') t.mortar = { t: MORTAR_FIRST + Math.random() * 1.2, warn: 0, x: x, y: y };
@@ -725,7 +728,9 @@ export class Game {
       }
       if (t.rail) { this.updateTrain(t); continue; } // « Le Tortillard » (iteration 49): the rails drive it, wagons and all
       if (t.car) this.placeWagon(t); // a wagon still in its slot behind the locomotive (it only aims and fires)
-      if (t.boss && t.kind === 'drill') {
+      if (t.plow) {
+        if (this.updatePlow(t)) continue; // « Le Chasse-neige » (iteration 84): revving, charging or dazed, the AI waits
+      } else if (t.boss && t.kind === 'drill') {
         if (this.updateDrill(t)) continue; // spinning up or under the table: no driving, no shooting
       } else if (t.boss) this.updateBoss(t);
       if (t.build) this.updateMason(t);
@@ -2740,6 +2745,111 @@ export class Game {
     return true;
   }
 
+  // -------------------------------------------------------------- « Le Chasse-neige » (iteration 84)
+
+  /**
+   * The snowplough between its charges drives and fires like a tank (false: the AI drives it); revving, charging or
+   * dazed, it does it all itself (true).
+   */
+  updatePlow(t: Tank): boolean {
+    const st = t.plow!, rage = t.boss?.rage ? 1 : 0;
+    t.vx = t.vy = 0;
+    if (st.phase === 0) {
+      st.t -= DT;
+      if (st.t > 0) return false;
+      const f = this.nearestFoe(t);
+      const dir = f ? Math.atan2(f.y - t.y, f.x - t.x) : 0;
+      if (!f || plowLane(this.tiles, t.x, t.y, t.r, dir) < PLOW_MIN_LANE) { st.t = 0.5; return false; } // nobody in sight, or a wall right there: later
+      this.plowRev(t, f, dir);
+      return true;
+    }
+    if (st.phase === 1) {
+      // revving: the hull swings onto its foe (it stops following it just before it goes), the turret along the blade
+      st.t -= DT;
+      const f = st.t > PLOW_LOCK ? this.tankById(st.foe) : undefined;
+      if (f && f.alive && !under(f)) st.dir = Math.atan2(f.y - t.y, f.x - t.x);
+      t.body = rotateToward(t.body, st.dir, 6 * DT);
+      t.turret = rotateToward(t.turret, t.body, 6 * DT);
+      if (st.t <= 0) {
+        st.dir = t.body;
+        st.phase = 2;
+        st.run = 0;
+        this.events.push(['plow', r2(t.x), r2(t.y), t.id, r2(st.dir), 1]);
+      }
+      return true;
+    }
+    if (st.phase === 2) { this.plowCharge(t, PLOW_SPEED[rage] * DT); return true; }
+    st.t -= DT; // dazed: little stars, no driving, no shooting
+    if (st.t <= 0) { st.phase = 0; st.t = PLOW_EVERY[rage] * (0.85 + Math.random() * 0.3); this.events.push(['plow', r2(t.x), r2(t.y), t.id, r2(t.body), 4]); }
+    return true;
+  }
+
+  /** It picks its lane (toward the foe f): it holds still and revs, the lane shows on the floor. */
+  plowRev(t: Tank, f: Tank, dir: number) {
+    const st = t.plow!;
+    st.phase = 1;
+    st.t = PLOW_WARN[t.boss?.rage ? 1 : 0];
+    st.dir = dir;
+    st.foe = f.id;
+    if (t.ai) { t.ai.path = []; t.ai.pathT = 0; }
+    this.events.push(['plow', r2(t.x), r2(t.y), t.id, r2(dir), 0]);
+  }
+
+  /** Charging: it covers `dist` down its lane, clearing everything in its way, until something stops it. */
+  plowCharge(t: Tank, dist: number) {
+    const st = t.plow!;
+    const dx = Math.cos(st.dir), dy = Math.sin(st.dir);
+    const steps = Math.max(1, Math.ceil(dist / 0.15));
+    for (let i = 0; i < steps; i++) {
+      const sp = dist / steps;
+      const nx = t.x + dx * sp, ny = t.y + dy * sp;
+      // ploughed away: cork and snowmen burst, dominoes fall
+      const rr = t.r + 0.06;
+      for (let cy = Math.floor(ny - rr); cy <= Math.floor(ny + rr); cy++) {
+        for (let cx = Math.floor(nx - rr); cx <= Math.floor(nx + rr); cx++) {
+          const k = tileAt(this.tiles, cx, cy);
+          if (!isFragile(k) && k !== Tile.Domino) continue;
+          const px = Math.max(cx, Math.min(cx + 1, nx)), py = Math.max(cy, Math.min(cy + 1, ny));
+          if ((px - nx) ** 2 + (py - ny) ** 2 >= rr * rr) continue;
+          if (k === Tile.Domino) { this.toppleDomino(cy * W + cx, blastDir(t.x, t.y, cx, cy), t.id, 1); continue; }
+          this.tiles[cy * W + cx] = Tile.Empty;
+          this.events.push(['block', cx, cy]);
+        }
+      }
+      if (plowStops(this.tiles, nx, ny, t.r)) { this.plowCrash(t, true); return; }
+      // one of its own friends in the way: it brakes against it; a foe is knocked over
+      let blocked = false;
+      for (const o of this.tanks) {
+        if (o === t || !o.alive || under(o) || this.inTunnel(o)) continue;
+        const ox = o.x - nx, oy = o.y - ny, d = Math.hypot(ox, oy);
+        if (d >= t.r + o.r - 0.04 || ox * dx + oy * dy < 0) continue;
+        if (o.team === t.team) { blocked = true; break; }
+        this.killTank(o, t, KO_PLOW);
+        if (o.alive) blocked = true; // a shield, a tough tank: it holds
+      }
+      if (blocked) { this.plowCrash(t, false); return; }
+      t.x = nx; t.y = ny;
+      st.run += sp;
+      // the mines it runs over go off (their blast hurts it like any other)
+      for (const m of this.mines) {
+        if (m.dead || (m.seed !== undefined && m.t < SEED_FLIGHT)) continue;
+        if ((m.x - t.x) ** 2 + (m.y - t.y) ** 2 < (t.r + MINE_R) ** 2) this.explodeMine(m);
+      }
+      if (!t.alive) return;
+      if (this.snowy) this.clearSnow(t.x, t.y, PLOW_CLEAR);
+      if (st.run >= PLOW_RUN) { this.plowCrash(t, false); return; }
+    }
+  }
+
+  /** The charge ends: head on into a wall it is dazed (wall: true), otherwise it just brakes. */
+  plowCrash(t: Tank, wall: boolean) {
+    const st = t.plow!, rage = t.boss?.rage ? 1 : 0;
+    if (wall) { st.phase = 3; st.t = PLOW_DAZE[rage]; }
+    else { st.phase = 0; st.t = PLOW_EVERY[rage] * (0.85 + Math.random() * 0.3); }
+    if (t.ai) { t.ai.stuckT = 0; t.ai.lastX = t.x; t.ai.lastY = t.y; t.ai.path = []; t.ai.pathT = 0; }
+    this.events.push(['plow', r2(t.x), r2(t.y), t.id, r2(st.dir), wall ? 2 : 3]);
+  }
+
   // -------------------------------------------------------------- the Maçon (iteration 12)
 
   /** Every few seconds the Maçon lays a cork block on its side of the line to its nearest foe: instant cover. */
@@ -4247,7 +4357,7 @@ export class Game {
     const owner = this.tankById(b.owner);
     const friendly = owner && owner.team === o.team;
     if ((o.kind === 'fort' || o.kind === 'turret') && friendly) { this.turnYoyo(b); return; } // it thuds into a friendly palisade
-    if ((o.kind === 'rampart' || o.kind === 'train') && this.shieldFaces(o, b.x, b.y)) { this.events.push(['deflect', r2(b.x), r2(b.y), o.id]); this.turnYoyo(b); return; }
+    if ((o.kind === 'rampart' || o.kind === 'train' || o.kind === 'plow') && this.shieldFaces(o, b.x, b.y)) { this.events.push(['deflect', r2(b.x), r2(b.y), o.id]); this.turnYoyo(b); return; }
     if (o.mag?.on) { this.catchShell(o, b); return; } // the Aimant snatches it off its string
     this.killTank(o, owner, KO_YOYO, st.back ? 1 : 0);
     if (!st.pierce) this.turnYoyo(b); // a player's yo-yo (iteration 81) flies on through
@@ -4617,7 +4727,7 @@ export class Game {
           if (this.siege && b.owner !== t.id && this.tankById(b.owner)?.kind === 'turret' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // and a turret's shell never hurts a defender
           if (t.kind === 'fort' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Le siège »: a friendly shell thuds into the palisade
           if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
-          if ((t.kind === 'rampart' || t.kind === 'train') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
+          if ((t.kind === 'rampart' || t.kind === 'train' || t.kind === 'plow') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
           if (t.mag?.on && b.owner !== t.id) { this.catchShell(t, b); break; } // the Aimant catches it (iteration 27)
           b.dead = true;
           this.killTank(t, this.tankById(b.owner), b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
@@ -4729,6 +4839,7 @@ export class Game {
   /** Is the point (x, y) in front of the Rempart's shield (within RAMPART_ARC of where its turret points)? */
   shieldFaces(t: Tank, x: number, y: number) {
     if (t.kind === 'train') return Math.abs(angDiff(t.body, Math.atan2(y - t.y, x - t.x))) <= TRAIN_ARC; // its cowcatcher (iteration 49)
+    if (t.kind === 'plow') return Math.abs(angDiff(t.body, Math.atan2(y - t.y, x - t.x))) <= PLOW_ARC; // « Le Chasse-neige » (iteration 84): its blade
     return t.kind === 'rampart' && Math.abs(angDiff(t.turret, Math.atan2(y - t.y, x - t.x))) <= RAMPART_ARC;
   }
 
@@ -5150,6 +5261,7 @@ export class Game {
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) : 0)
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
   /**
@@ -5223,7 +5335,7 @@ export class Game {
         const u = segCircle(s, o.x, o.y, o.r + 0.9);
         if (u >= 0 && u < bestT) return { len: acc + segLen * u };
       }
-      if (best && (best.kind === 'rampart' || best.kind === 'train') && best !== t) {
+      if (best && (best.kind === 'rampart' || best.kind === 'train' || best.kind === 'plow') && best !== t) {
         // the shield would send it back: no use (and the AI-driven players learn to go round it)
         const hx = s.x0 + (s.x1 - s.x0) * bestT, hy = s.y0 + (s.y1 - s.y0) * bestT;
         if (this.shieldFaces(best, hx, hy)) return { len: acc + segLen * bestT };
@@ -5308,7 +5420,7 @@ export class Game {
       // « Le flipper » (iteration 72): the golden bumper in a clear line, when there is no shot at a rival (and now and then anyway)
       ai.pin = this.flip && t.kind === 'player' && !ai.seed && (!ai.aimValid || (t.id + this.tick) % 3 === 0) ? this.flipAim(t) : undefined;
       if (ai.pin !== undefined) { ai.aim = ai.pin; ai.aimValid = true; }
-      if (spec.mines > 0 && ai.mineCd <= 0 && !this.race && this.ownMines(t) < spec.mines && !this.mines.some((m) => m.remote && m.owner === t.id && !m.dead)) { // « Le rallye » (iteration 82): AI racers keep their eyes on the road, no mines
+      if (spec.mines > 0 && ai.mineCd <= 0 && !this.race && !(t.kind === 'player' && this.tanks.some((o) => o.plow && o.alive)) && this.ownMines(t) < spec.mines && !this.mines.some((m) => m.remote && m.owner === t.id && !m.dead)) { // « Le rallye » (iteration 82): AI racers keep their eyes on the road, no mines; « Le Chasse-neige » (iteration 84): AI players lay none either, its charges would set them off at their feet
         const d = Math.hypot(foe.x - t.x, foe.y - t.y);
         const allyNear = this.tanks.some((o) => o.alive && o !== t && o.team === t.team && Math.hypot(o.x - t.x, o.y - t.y) < MINE_BLAST + 0.6);
         // never under a foe's nose (it would set it off before we get away), and only with a way out (iteration 13:
@@ -5556,6 +5668,17 @@ export class Game {
         const side = lat >= 0 ? 1 : -1;
         ax += -hy * side * 2.4; ay += hx * side * 2.4;
       }
+    }
+    // « Le Chasse-neige » (iteration 84): its lane is drawn on the floor while it revs: everyone gets out of it, sideways
+    for (const o of this.tanks) {
+      if (o === t || !o.alive || !o.plow || (o.plow.phase !== 1 && o.plow.phase !== 2)) continue;
+      const hx = Math.cos(o.plow.dir), hy = Math.sin(o.plow.dir);
+      const rx = t.x - o.x, ry = t.y - o.y;
+      const along = rx * hx + ry * hy, lat = rx * -hy + ry * hx;
+      if (along < 0 || along > PLOW_RUN || Math.abs(lat) > o.r + t.r + 0.35) continue;
+      threat = true;
+      const side = lat >= 0 ? 1 : -1;
+      ax += -hy * side * 2.4; ay += hx * side * 2.4;
     }
     // the ground shakes where the Foreur is about to burst out: everyone clears the spot
     for (const o of this.tanks) {

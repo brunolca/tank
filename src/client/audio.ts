@@ -247,6 +247,33 @@ export const sfx = {
       noise(t + 0.04, 0.25, 700, 1, 0.08, 'lowpass', 180);
     }
   },
+  /**
+   * « Le Chasse-neige » (iteration 84): 0 it revs up (a diesel growl climbing, a two-tone warning beep), 1 it charges (a
+   * roar and the hiss of snow thrown aside), 2 it slams into a wall (a big metal « bang » and a wobbling ring), 3 it brakes.
+   */
+  plow(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      tone(t, 1.1, 55, 120, 0.14, 'sawtooth');
+      tone(t, 1.1, 56.5, 122, 0.08, 'square');
+      for (let i = 0; i < 3; i++) { tone(t + i * 0.36, 0.14, 880, 880, 0.05, 'square'); tone(t + i * 0.36 + 0.16, 0.14, 660, 660, 0.05, 'square'); }
+      noise(t, 1.0, 220, 0.8, 0.06, 'lowpass');
+    } else if (what === 1) {
+      tone(t, 0.9, 130, 90, 0.13, 'sawtooth');
+      noise(t, 1.2, 2400, 0.7, 0.12, 'bandpass', 900);
+      noise(t + 0.1, 1.0, 5000, 0.6, 0.05, 'highpass');
+    } else if (what === 2) {
+      noise(t, 0.35, 900, 1, 0.45, 'lowpass', 120);
+      tone(t, 0.25, 150, 50, 0.3, 'triangle');
+      tone(t + 0.02, 0.9, 523, 515, 0.06, 'sine');
+      tone(t + 0.02, 0.9, 1047, 1040, 0.035, 'sine');
+      for (let i = 0; i < 3; i++) tone(t + 0.35 + i * 0.12, 0.1, 1568 - i * 200, 1760 - i * 200, 0.04, 'sine'); // little stars
+    } else if (what === 3) {
+      noise(t, 0.4, 1600, 0.8, 0.08, 'bandpass', 500);
+      tone(t, 0.3, 110, 60, 0.07, 'sawtooth');
+    }
+  },
   /** « Le Yo-yo » (iteration 80): 0 the throw (a quick rising whirr of string), 1 the turn at the end of the string (a taut « twang » and the whirr going down), 2 back in the barrel (a little wooden clack). */
   yoyo(what: number) {
     if (!ctx) return;

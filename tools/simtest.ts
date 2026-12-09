@@ -30,6 +30,8 @@ import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
 import { DOMINO_RESET } from '../src/shared/domino';
 import { SHELL_YOYO, YOYO_REACH, YOYO_SPEED } from '../src/shared/yoyo';
 import { BEAVER_GNAW } from '../src/shared/castor';
+import { FLAG_DAZED, FLAG_PLOW, PLOW_DAZE, PLOW_RUN, PLOW_WARN, plowLane } from '../src/shared/chasse';
+import { KO_PLOW } from '../src/shared/constants';
 import { KO_YOYO } from '../src/shared/constants';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO, isSolidBullet } from '../src/shared/constants';
 import { RALLY_GATES, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader } from '../src/shared/rallye';
@@ -676,7 +678,7 @@ console.log('total', Date.now() - t0, 'ms');
 // the Foreur (iteration 11): the boss of even tens; it digs, burrows toward a foe, shakes the ground, then bursts out
 {
   const fail = (m: string) => { console.error('FOREUR:', m); process.exitCode = 1; };
-  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'bombard'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'boss'], [220, 'drill']] as const) {
+  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'plow'], [150, 'bombard'], [200, 'plow'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'boss'], [220, 'drill']] as const) {
     if (!getMission(mission).enemies.some((e) => e.kind === kind)) fail(`la mission ${mission} devrait opposer ${kind}`);
   }
   if (getMission(20).night || getMission(120).night || getMission(20).storm) fail('le Foreur se bat de jour, sans orage');
@@ -2592,14 +2594,14 @@ console.log('total', Date.now() - t0, 'ms');
 // the Bombardier (iteration 35): the fifth boss walks rows of cannonballs across the table, never on itself or its friends
 {
   const fail = (m: string) => { console.error('BOMBARDIER :', m); process.exitCode = 1; };
-  for (const m of [50, 100, 150, 200]) {
+  for (const m of [50, 150, 250, 350]) {
     const lvl = getMission(m);
     if (lvl.enemies.filter((e) => e.kind === 'bombard').length !== 1) fail(`la mission ${m} devrait opposer le Bombardier`);
     if (lvl.storm || lvl.wind !== undefined) fail(`mission ${m} : ni orage ni vent pour le Bombardier`);
     for (const e of lvl.enemies) if (lvl.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un ennemi part dans un mur`);
     if (!lvl.tiles.some((t) => t === Tile.Tunnel)) fail(`mission ${m} : pas de tunnel où s’abriter`);
   }
-  if (getMission(50).night || !getMission(100).night || getMission(150).night) fail('un Bombardier sur deux se bat de nuit, à partir du 100ᵉ');
+  if (getMission(50).night || !getMission(150).night || getMission(250).night || !getMission(350).night) fail('un Bombardier sur deux se bat de nuit, à partir du 150ᵉ');
   if (!isBossKind('bombard') || killXp('bombard') !== 8 || SPECS.bombard.hp !== 8) fail('le Bombardier devrait être un boss à 8 PV');
   if (RUSH_BOSSES.includes('bombard' as never)) fail('la ronde des boss a changé en cours de semaine');
   {
@@ -2643,7 +2645,7 @@ console.log('total', Date.now() - t0, 'ms');
   // AI duos beat it now and then, and the fight stays cheap
   let cleared = 0, spent = 0, steps = 0, landed = 0;
   for (let run = 0; run < 4 || (cleared === 0 && run < 8); run++) {
-    const lvl = getMission(run % 2 ? 100 : 50);
+    const lvl = getMission(run % 2 ? 150 : 50);
     const s2 = new Game(lvl.tiles, lvl.belts);
     if (lvl.night) s2.night = true;
     for (const [sx, sy] of lvl.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
@@ -6903,4 +6905,159 @@ console.log('total', Date.now() - t0, 'ms');
   if (!gnawed) fail('le Castor ne ronge jamais le barrage pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Castor OK (${cleared} partie(s) gagnée(s) par l’IA, ${gnawed} bloc(s) rongé(s), ${gen} mission(s) générée(s) avec un Castor, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Chasse-neige » (iteration 84): the tenth boss, every other Bombardier (100, 200…). It revs (its lane on the floor),
+// charges straight down it, knocks over the foes in its way, ploughs cork and snowmen, sets off mines, stops at a wall
+// (dazed), a friend or after PLOW_RUN tiles; its blade sends shells back; the AI gets out of its lane and beats it
+{
+  const fail = (m: string) => { console.error('CHASSE-NEIGE :', m); process.exitCode = 1; };
+  const open = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (!isBossKind('plow') || killXp('plow') !== 8 || SPECS.plow.hp !== 8) fail('le Chasse-neige devrait être un boss à 8 PV');
+  if (RUSH_BOSSES.includes('plow' as never) || RUSH_DUOS.some((d) => d.includes('plow' as never))) fail('la ronde des boss a changé en cours de semaine');
+  for (const m of [100, 200, 300, 400]) {
+    const l = getMission(m);
+    if (bossOf(m) !== 'plow' || l.enemies.filter((e) => e.kind === 'plow').length !== 1 || l.enemies.length !== 3) fail(`la mission ${m} devrait opposer le Chasse-neige et deux escortes`);
+    for (const e of [...l.enemies, ...l.spawns.map(([x, y]) => ({ x, y }))]) if (l.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un tank dans un mur`);
+    if (!l.belts?.includes(SNOW)) fail(`mission ${m} : pas de neige`);
+    if (!!l.blizzard !== (m % 200 === 0) || (l.blizzard && l.wind === undefined)) fail(`mission ${m} : le blizzard, c’est un passage sur deux`);
+    const p = l.enemies.find((e) => e.kind === 'plow')!;
+    if (plowLane(l.tiles, p.x, p.y, SPECS.plow.size!, Math.PI) < 3) fail(`mission ${m} : pas de place pour sa première charge`);
+  }
+  for (let m = 10; m < 100; m += 10) if (getMission(m).enemies.some((e) => e.kind === 'plow')) fail(`Chasse-neige trop tôt (${m})`);
+  for (const m of [50, 150, 250]) if (bossOf(m) !== 'bombard') fail(`le Bombardier a perdu la mission ${m}`);
+  for (let day = SEVEN_TWISTS_FROM; day < SEVEN_TWISTS_FROM + 40; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'plow')) fail('Chasse-neige dans le défi du jour');
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'plow')) fail('Chasse-neige dans la taupe');
+  const flagsOf = (g: Game, id: number) => g.netTanks().find((n) => n[0] === id)![5] as number;
+  // the charge: it revs (lane announced, it waits), charges, knocks the foe over, hits the wall and is dazed, then comes to
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.buffs.invuln = 0;
+    const c = g.addTank('plow', 99, 15.5, 8.5, 0);
+    c.ai = undefined; c.plow!.t = 0.01;
+    g.frozen = false;
+    const seen: number[] = [];
+    let ko = -1, revFlag = false, chargeFlag = false, dazeFlag = false, startX = c.x, chargeAt = -1, dazedAt = -1;
+    for (let i = 0; i < 30 * 8; i++) {
+      g.step(new Map());
+      for (const ev of g.events) {
+        if (ev[0] === 'plow' && ev[3] === c.id) { seen.push(ev[5] as number); if (ev[5] === 1) { chargeAt = i; startX = c.x; } if (ev[5] === 2) dazedAt = i; }
+        if (ev[0] === 'ko' && ev[1] === p.id) ko = ev[3] as number;
+      }
+      g.events = [];
+      const f = flagsOf(g, c.id);
+      if (c.plow!.phase === 1 && (f & FLAG_CHARGING)) revFlag = true;
+      if (c.plow!.phase === 2 && (f & FLAG_PLOW)) chargeFlag = true;
+      if (c.plow!.phase === 3 && (f & FLAG_DAZED)) dazeFlag = true;
+      if (c.plow!.phase === 1 && Math.abs(c.x - 15.5) > 0.01) fail('il bouge pendant qu’il fait vrombir son moteur');
+    }
+    if (seen.join(',') !== '0,1,2,4') fail(`étapes de la charge : ${seen.join(',')} au lieu de 0,1,2,4`);
+    if (chargeAt < Math.round(PLOW_WARN[0] * 30) - 2) fail('il charge sans prévenir assez tôt');
+    if (ko !== KO_PLOW || p.alive) fail('la charge ne renverse pas le joueur sur son chemin');
+    if (!revFlag || !chargeFlag || !dazeFlag) fail('les drapeaux de la charge manquent dans les instantanés');
+    if (c.x > 1.9 || startX < 15) fail(`il ne fonce pas jusqu’au mur (x = ${c.x.toFixed(2)})`);
+    if (dazedAt - chargeAt > 30 * 2.2) fail('la charge est trop lente');
+  }
+  // dazed: no shooting; its blade sends shells back in front, a shell from behind hurts it
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    p.buffs.invuln = 99;
+    const c = g.addTank('plow', 99, 12.5, 8.5, 0);
+    c.ai = undefined; c.body = 0; c.turret = 0; c.plow!.phase = 3; c.plow!.t = PLOW_DAZE[0];
+    g.frozen = false;
+    g.bullets.push({ id: 900, owner: p.id, x: 15.5, y: 8.5, vx: -BULLET_SPEED, vy: 0, bounces: 0, rocket: false, dead: false });
+    let deflect = 0;
+    for (let i = 0; i < 20; i++) { g.step(new Map()); deflect += g.events.filter((e) => e[0] === 'deflect').length; g.events = []; }
+    if (!deflect || c.hp !== 8) fail('sa lame ne renvoie pas les obus de face');
+    g.bullets = [];
+    c.buffs.invuln = 0;
+    g.bullets.push({ id: 901, owner: p.id, x: 9.5, y: 8.5, vx: BULLET_SPEED, vy: 0, bounces: 0, rocket: false, dead: false });
+    for (let i = 0; i < 20; i++) { g.step(new Map()); g.events = []; }
+    if (c.hp !== 7) fail('un obus par-derrière ne le touche pas');
+    if (g.bullets.some((b) => b.owner === c.id && b.id > 901)) fail('il tire pendant qu’il est sonné');
+  }
+  // cork and snowmen ploughed, a mine set off (it hurts it), snow packed; a friend in the lane stops it
+  {
+    const tiles = open();
+    tiles[8 * W + 10] = Tile.Cork; tiles[8 * W + 8] = Tile.Snowman;
+    const belts = new Array(W * H).fill(0);
+    for (let x = 1; x < W - 1; x++) for (let y = 1; y < H - 1; y++) belts[y * W + x] = SNOW;
+    const g = new Game(tiles, belts);
+    const p = g.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    p.buffs.invuln = 99;
+    const c = g.addTank('plow', 99, 15.5, 8.5, 0);
+    c.ai = undefined; c.body = Math.PI; c.plow!.phase = 1; c.plow!.t = 0.05; c.plow!.dir = Math.PI; c.plow!.foe = 0;
+    g.mines.push({ id: 950, owner: p.id, team: 0, x: 12.5, y: 8.6, t: 0, fuse: -1, dead: false });
+    g.frozen = false;
+    for (let i = 0; i < 30 * 3; i++) { g.step(new Map()); g.events = []; }
+    if (g.tiles[8 * W + 10] !== Tile.Empty || g.tiles[8 * W + 8] !== Tile.Empty) fail('il ne déblaie pas le liège et les bonshommes de neige');
+    if (!g.mines.find((m) => m.id === 950)?.dead && g.mines.some((m) => m.id === 950)) fail('il ne fait pas sauter la mine sur son chemin');
+    if (c.hp !== 7) fail(`la mine ne le blesse pas (PV ${c.hp})`);
+    if (g.belts[8 * W + 12] !== PACKED || g.belts[7 * W + 12] !== PACKED) fail('il ne trace pas de piste dans la neige');
+    const g2 = new Game(open());
+    const q = g2.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    q.buffs.invuln = 99;
+    const c2 = g2.addTank('plow', 99, 15.5, 8.5, 0);
+    const e = g2.addTank('ash', 99, 10.5, 8.5, 0);
+    c2.ai = undefined; e.ai = undefined; c2.body = Math.PI; c2.plow!.phase = 1; c2.plow!.t = 0.05; c2.plow!.dir = Math.PI;
+    g2.frozen = false;
+    for (let i = 0; i < 30 * 2; i++) { g2.step(new Map()); g2.events = []; }
+    if (!e.alive) fail('il renverse un tank de son camp');
+    if (c2.x < 10.5 + e.r) fail('il traverse un tank de son camp');
+    if (c2.plow!.phase === 3) fail('un ami sur son chemin l’assomme comme un mur');
+    // and never further than PLOW_RUN
+    const g3 = new Game(open());
+    const c3 = g3.addTank('plow', 99, 1.8, 1.8, 0);
+    c3.ai = undefined; c3.plow!.phase = 2; c3.plow!.dir = Math.atan2(H - 3.6, W - 3.6); c3.plow!.run = 0;
+    g3.frozen = false;
+    let run = 0;
+    for (let i = 0; i < 30 * 3 && c3.plow!.phase === 2; i++) { const x0 = c3.x, y0 = c3.y; g3.step(new Map()); run += Math.hypot(c3.x - x0, c3.y - y0); g3.events = []; }
+    if (run > PLOW_RUN + 0.3) fail(`charge trop longue (${run.toFixed(1)})`);
+  }
+  // the AI dodges out of its lane while it revs
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 6.5, 8.5, 0x3d7bff);
+    g.enableAI(p, { skill: 3 });
+    p.buffs.invuln = 0;
+    const c = g.addTank('plow', 99, 16.5, 8.5, 0);
+    c.ai = undefined; c.plow!.t = 0.01;
+    g.frozen = false;
+    let run = false;
+    for (let i = 0; i < 30 * 4; i++) { g.step(new Map()); if (g.events.some((e) => e[0] === 'ko' && e[1] === p.id && e[3] === KO_PLOW)) run = true; g.events = []; }
+    if (run) fail('l’IA ne s’écarte pas de son couloir'); // (a shell sent back by its blade may still get it: fair game)
+  }
+  // its fights: AI duos beat it, it charges, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, charges = 0, crashes = 0, worst = 0;
+  for (let run = 0; run < 12 && (cleared < 2 || !crashes); run++) {
+    const l = getMission(run % 2 ? 200 : 100);
+    const s2 = new Game(l.tiles, l.belts);
+    if (l.wind !== undefined) s2.wind = l.wind;
+    s2.blizzard = !!l.blizzard;
+    for (const [sx, sy] of l.spawns.slice(0, 2)) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) { const t = s2.addTank(en.kind, 99, en.x, en.y, 0); if (en.kind === 'plow') s2.setHp(t, 11); }
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netTanks(); s2.netBullets();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      for (const e of s2.events) if (e[0] === 'plow') { if (e[5] === 1) charges++; if (e[5] === 2) crashes++; }
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (cleared === 0) fail('l’IA ne vient jamais à bout du Chasse-neige');
+  if (!charges) fail('pas de charge pendant les parties');
+  if (process.exitCode !== 1) console.log(`Chasse-neige OK (${cleared} partie(s) gagnée(s) par l’IA, ${charges} charge(s), ${crashes} dans un mur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

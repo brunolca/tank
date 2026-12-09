@@ -3102,14 +3102,40 @@ const TRAWLER_ARENA: string[] = [
   '......................',
 ];
 
-export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill' | 'trawler';
+/**
+ * « Le Chasse-neige » (iteration 84): its snowfield, long open lanes in deep snow (it packs them into wide trails as it
+ * charges), pillars of stone to bait it into (head on, it is dazed), a low wall of tall stones in the middle, snowmen and
+ * cork it ploughs through. It starts on the right. Every other time (200, 400…) the blizzard sweeps the field.
+ */
+const PLOW_ARENA: string[] = [
+  '......................',
+  '.1&&&&&&&&&&&&&&&&&&&.',
+  '.&&&&&&&&&&&&&&&&&&&&.',
+  '.&&&##&&&&8&&&&&##&&&.',
+  '.&&&##&&&&&&&&&&##&&&.',
+  '.&&&&&&&o&&&&o&&&&&&&.',
+  '.&&&&&&&o&&&&o&&&&&&&.',
+  '.&&8&&&&&&&&&&&&&&&&&.',
+  '.&&&&&&&&&HH&&&&&&&&&.',
+  '.&&8&&&&&&&&&&&&&&&&&.',
+  '.&&&&&&&o&&&&o&&&&&&&.',
+  '.&&&&&&&o&&&&o&&&&&&&.',
+  '.&&&##&&&&&&&&&&##&&&.',
+  '.&&&##&&&&8&&&&&##&&&.',
+  '.&&&&&&&&&&&&&&&&&&&&.',
+  '.2&&&&&&&&&&&&&&&&&&&.',
+  '......................',
+];
+
+export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill' | 'trawler' | 'plow';
 /**
  * Which boss holds a boss mission, in turn: the Colosse (10, 110, 210…), the Foreur (20, 120, 220…), the Grondeur
  * (30, 80, 130…), the Semeur (40, 90, 140…), since iteration 35 the Bombardier (50, 100, 150…) and, since
  * iteration 49, the Tortillard, which took over every other Colosse (60, 160, 260…), and since iteration 60 the
  * Grand Illusionniste, which took over every other Foreur (70, 170, 270…), and since iteration 65 the Grand Moulin,
  * which took over every other Grondeur (80, 180, 280…), and since iteration 75 the Chalutier, which took over every
- * other Semeur (90, 190, 290…).
+ * other Semeur (90, 190, 290…), and since iteration 84 the Chasse-neige, which took over every other Bombardier (100,
+ * 200, 300…; the Bombardier keeps 50, 150, 250…).
  */
 export function bossOf(mission: number): BossKind {
   const k = Math.round(mission / 10) % 5;
@@ -3117,6 +3143,7 @@ export function bossOf(mission: number): BossKind {
   if (k === 2 && Math.floor(mission / 50) % 2 === 1) return 'magus';
   if (k === 3 && Math.floor(mission / 50) % 2 === 1) return 'windmill';
   if (k === 4 && Math.floor(mission / 50) % 2 === 1) return 'trawler';
+  if (k === 0 && mission >= 100 && Math.floor(mission / 50) % 2 === 0) return 'plow';
   return k === 2 ? 'drill' : k === 3 ? 'thunder' : k === 4 ? 'sower' : k === 0 ? 'bombard' : 'boss';
 }
 
@@ -3172,12 +3199,23 @@ export function bossLevel(mission: number, who: BossKind = bossOf(mission)): Par
     lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
     return lvl;
   }
+  if (who === 'plow') {
+    // by day (100, 300…), in the blizzard every other time (200, 400…)
+    const storm = cycle % 4 === 0;
+    const lvl = parseLevel({ name: `${storm ? 'Le Chasse-neige dans le blizzard' : 'Le Chasse-neige'} · ${mission}`, map: PLOW_ARENA });
+    if (storm) { lvl.wind = Math.PI; lvl.blizzard = true; }
+    lvl.enemies.push({ kind: 'plow', x: 16.5, y: 8.5 });
+    const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
+    lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
+    return lvl;
+  }
   if (who === 'bombard') {
-    const lvl = parseLevel({ name: `Le Bombardier · ${mission}`, map: BOMBARD_ARENAS[Math.max(0, cycle - 1) % BOMBARD_ARENAS.length] });
+    // since iteration 84 the Bombardier holds 50, 150, 250… (the Chasse-neige 100, 200…): its batteries in turn
+    const lvl = parseLevel({ name: `Le Bombardier · ${mission}`, map: BOMBARD_ARENAS[(Math.max(0, cycle - 1) >> 1) % BOMBARD_ARENAS.length] });
     const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
     lvl.enemies.push({ kind: esc[0], x: 16.5, y: 2.5 }, { kind: esc[1], x: 16.5, y: 14.5 });
-    // every other battery shells you at night, from the 100th (100, 200…): only the red rings light the way
-    if (mission >= 100 && cycle % 2 === 0) { lvl.night = true; lvl.name = `Le Bombardier de nuit · ${mission}`; }
+    // every other battery shells you at night, from the 150th (150, 350…): only the red rings light the way
+    if (mission >= 100 && cycle % 4 === 3) { lvl.night = true; lvl.name = `Le Bombardier de nuit · ${mission}`; }
     return lvl;
   }
   if (who === 'sower') {

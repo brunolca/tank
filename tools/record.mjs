@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 97, seconds: 26, hud: true, gnaws: [3, 8, 13, 18, 23], newcomers: [[1.2, ['beaver']]], caption: 'Itération 83 : le Castor', sub: 'Le liège, c’est du bois pour lui : il ronge tout ce qui lui barre la route' },
-  { mission: 97, seconds: 16, gnaws: [2, 7, 12], builds: [4.5, 9.5], caption: 'Le barrage', sub: 'Le Maçon rebâtit, le Castor ronge… et chaque trou ouvre une ligne de tir' },
-  { mission: 128, seconds: 12, gnaws: [2, 7], caption: 'Dans les missions générées', sub: 'À partir de la 98ᵉ, un Castor se glisse là où il y a du liège' },
-  { atelier: 7, atelierMission: 97, seconds: 7, caption: 'Le barrage, 97ᵉ mission', sub: 'Deux Castors, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['bestiaire'], 'beaver'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Castor, ses grandes dents et sa queue plate' },
+  { mission: 100, seconds: 26, hud: true, toughen: 24, plows: [4, 10, 16, 22], newcomers: [[1.2, ['plow']]], caption: 'Itération 84 : le Chasse-neige', sub: 'Dixième boss : quand son moteur gronde, il fonce tout droit dans la neige' },
+  { mission: 100, seconds: 14, toughen: 24, plows: [3.5, 9.5], caption: 'Écarte-toi du couloir orange !', sub: 'Il renverse tout sur son passage… mais contre un mur, il reste sonné' },
+  { mission: 200, seconds: 14, toughen: 16, plows: [4, 10], caption: 'Le Chasse-neige dans le blizzard', sub: 'À la 200ᵉ mission, les rafales de neige s’en mêlent' },
+  { mission: 100, seconds: 9, bossHp: 3, hits: [3.5, 5, 6.5], caption: 'Déblayé !', sub: 'Sa lame et sa cabine volent en éclats dans la neige' },
+  { manual: [7, ['bestiaire'], 'plow'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Chasse-neige rejoint les boss, à la 100ᵉ mission puis toutes les cent' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -102,6 +102,8 @@ try {
       for (const s of shot.magnetShots ?? []) setTimeout(() => d.magnetShot?.(), s * 1000); // the Aimant (iteration 27)
       for (const s of shot.goalShots ?? []) setTimeout(() => d.goalShot?.(), s * 1000); // « Le ballon » (iteration 55): a Bleu lines up a shot at the goal
       for (const s of shot.fortShots ?? []) setTimeout(() => d.fortShot?.(), s * 1000); // « Le siège » (iteration 76): every enemy in sight of the fort fires at it
+      if (shot.toughen) setTimeout(() => d.toughen?.(shot.toughen), 100); // a boss with enough hit points to last the scene
+      for (const s of shot.plows ?? []) setTimeout(() => d.plow?.(), s * 1000); // « Le Chasse-neige » (iteration 84): it revs, then charges
       for (const s of shot.hauls ?? []) setTimeout(() => d.haul?.(), s * 1000); // « Le Chalutier » (iteration 75): its horn, then a fan of nets
       for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
       for (const s of shot.bowls ?? []) setTimeout(() => d.bowl?.(), s * 1000);
