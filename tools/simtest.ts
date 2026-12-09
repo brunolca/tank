@@ -29,6 +29,7 @@ import { BOWL_BOUNCES, BOWL_EVERY, BOWL_SPEED, SHELL_BOWL } from '../src/shared/
 import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
 import { DOMINO_RESET } from '../src/shared/domino';
 import { SHELL_YOYO, YOYO_REACH, YOYO_SPEED } from '../src/shared/yoyo';
+import { BEAVER_GNAW } from '../src/shared/castor';
 import { KO_YOYO } from '../src/shared/constants';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO, isSolidBullet } from '../src/shared/constants';
 import { RALLY_GATES, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader } from '../src/shared/rallye';
@@ -2720,7 +2721,7 @@ console.log('total', Date.now() - t0, 'ms');
   // the missions: two handmade ones, dunes in some generated missions from the 47th, never in the daily challenge
   for (const n of [46, 48]) if (!getMission(n).belts?.includes(SAND)) fail(`la mission ${n} devrait avoir du sable`);
   const dunes: number[] = [];
-  for (let n = 41; n <= 140; n++) {
+  for (let n = 41; n <= 145; n++) { // up to the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
     const lvl = getMission(n);
     if (EXTRA_LEVELS[n] || isBossMission(n) || !lvl.belts?.includes(SAND)) continue;
     if (n < 47) fail(`du sable trop tôt (mission ${n})`);
@@ -6784,4 +6785,122 @@ console.log('total', Date.now() - t0, 'ms');
   if (finished < ROUNDS / 2) fail(`${finished} course(s) seulement finies sur ${ROUNDS}`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`rallye OK (${finished}/${ROUNDS} courses finies, en ${Math.round(secs / Math.max(1, finished))} s en moyenne, ${Math.round(passed / ROUNDS)} balises par manche, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Castor » (iteration 83): where its way goes through cork, it drives up to the block, holds still and gnaws it
+// away in BEAVER_GNAW seconds (events 'gnaw' 0 then 1, with a 'block'); never a wall; a block taken by something else
+// stops it; mission 97 « Le barrage » has two, the generated missions with cork from the 98th, never the daily
+// challenge nor the mole; the workshop knows it
+{
+  const fail = (m: string) => { console.error('CASTOR :', m); process.exitCode = 1; };
+  const open = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const run = (g: Game, secs: number, each?: () => void) => {
+    const ev: GameEvent[] = [];
+    for (let i = 0; i < 30 * secs; i++) { each?.(); g.step(new Map()); ev.push(...g.events); g.events = []; }
+    return ev;
+  };
+  // a foe walled in by cork (a full ring, no way round): the Castor gnaws its way in
+  const ring = (wall: Tile) => {
+    const tiles = open();
+    for (let y = 6; y <= 10; y++) for (let x = 4; x <= 8; x++) if (y === 6 || y === 10 || x === 4 || x === 8) tiles[y * W + x] = wall;
+    const g = new Game(tiles);
+    const p = g.addTank('player', 0, 6.5, 8.5, 0x3d7bff);
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    const c = g.addTank('beaver', 99, 15.5, 8.5, 0);
+    c.spec = { ...c.spec, maxBullets: 0 };
+    g.frozen = false;
+    return { g, p, c, tiles };
+  };
+  {
+    const { g, c } = ring(Tile.Cork);
+    let still = true, gx = 0, gy = 0;
+    const ev = run(g, 25, () => { if (c.gnaw!.cell >= 0) { if (gx && Math.hypot(c.x - gx, c.y - gy) > 0.05) still = false; gx = c.x; gy = c.y; } else gx = 0; });
+    const starts = ev.filter((e) => e[0] === 'gnaw' && e[4] === 0).length, done = ev.filter((e) => e[0] === 'gnaw' && e[4] === 1);
+    if (!starts || !done.length) fail(`le Castor ne ronge pas le liège (${starts} début(s), ${done.length} bloc(s))`);
+    for (const e of done) if (g.tiles[(e[2] as number) * W + (e[1] as number)] === Tile.Cork) fail('le bloc rongé reste du liège');
+    if (done.length && !ev.some((e) => e[0] === 'block' && e[1] === done[0][1] && e[2] === done[0][2])) fail('les vieux onglets ne voient pas le bloc disparaître');
+    if (!still) fail('le Castor bouge en rongeant');
+    if (Math.hypot(c.x - 6.5, c.y - 8.5) > 3.5) fail(`le Castor n’entre pas par le trou (${c.x.toFixed(1)}, ${c.y.toFixed(1)})`);
+    if (killXp('beaver') !== 2) fail('galons du Castor');
+  }
+  {
+    // a real wall is not for its teeth
+    const { g } = ring(Tile.Wall);
+    const ev = run(g, 10);
+    if (ev.some((e) => e[0] === 'gnaw')) fail('le Castor ronge un vrai mur');
+  }
+  {
+    // the time it takes, and a block that goes some other way stops it
+    const tiles = open();
+    tiles[8 * W + 10] = Tile.Cork;
+    const g = new Game(tiles);
+    const c = g.addTank('beaver', 99, 11.36 + 0.01, 8.5, 0);
+    g.frozen = false;
+    g.startGnaw(c, 8 * W + 10);
+    if (c.gnaw!.cell !== 8 * W + 10) fail('le Castor ne se met pas à ronger');
+    run(g, BEAVER_GNAW - 0.2);
+    if (g.tiles[8 * W + 10] !== Tile.Cork) fail('le bloc tombe trop vite');
+    run(g, 0.4);
+    if (g.tiles[8 * W + 10] !== Tile.Empty) fail('le bloc ne tombe pas à temps');
+    g.tiles[8 * W + 10] = Tile.Cork;
+    c.gnaw!.rest = 0;
+    g.startGnaw(c, 8 * W + 10);
+    g.tiles[8 * W + 10] = Tile.Empty;
+    const ev = run(g, 0.2);
+    if (c.gnaw!.cell >= 0 || !ev.some((e) => e[0] === 'gnaw' && e[4] === 2)) fail('le Castor ronge encore un bloc déjà parti');
+    g.tiles[8 * W + 10] = Tile.Cork;
+    c.gnaw!.rest = 0;
+    g.startGnaw(c, 8 * W + 10);
+    c.buffs.invuln = 0;
+    g.killTank(c, undefined);
+    if (c.gnaw!.cell >= 0 || !g.events.some((e) => e[0] === 'gnaw' && e[4] === 2)) fail('le Castor détruit ronge encore');
+  }
+  // where it shows up
+  for (let mission = 1; mission <= 96; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'beaver')) fail(`Castor avant la 97ᵉ mission (${mission})`);
+  if (getMission(97).name !== 'Le barrage' || getMission(97).enemies.filter((e) => e.kind === 'beaver').length !== 2) fail('« Le barrage » n’a pas ses deux Castors');
+  let gen = 0;
+  for (let mission = 98; mission <= 290; mission++) {
+    const l = getMission(mission);
+    if (!l.enemies.some((e) => e.kind === 'beaver')) continue;
+    gen++;
+    if (!l.tiles.some((c) => c === Tile.Cork)) fail(`Castor sans liège à ronger (${mission})`);
+  }
+  if (gen < 5) fail(`trop peu de Castors dans les missions générées (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'beaver')) fail(`Castor dans le défi du jour ${day}`);
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'beaver')) fail('Castor dans la taupe');
+  const am = { name: 'Barrage', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 15) + 'C' + am.map[8].slice(16);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][15] !== 'C') fail('le Castor se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse le Castor (${why})`); }
+  if (!atelierLevel(am).enemies.some((e) => e.kind === 'beaver')) fail('l’atelier ne pose pas le Castor');
+  // its mission: AI duos clear it, the Castors gnaw the dam, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, worst = 0, gnawed = 0;
+  for (let r = 0; r < 10 && (cleared < 3 || !gnawed); r++) {
+    const l = getMission(97);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      for (const e of s2.events) if (e[0] === 'gnaw' && e[4] === 1) gnawed++;
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Barrage »');
+  if (!gnawed) fail('le Castor ne ronge jamais le barrage pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Castor OK (${cleared} partie(s) gagnée(s) par l’IA, ${gnawed} bloc(s) rongé(s), ${gen} mission(s) générée(s) avec un Castor, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

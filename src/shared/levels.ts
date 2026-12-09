@@ -29,9 +29,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //           over away from the hit, onto the next cell: a line of them falls one after the other, and the last one
 //           crushes whatever lies where it lands (see domino.ts); fallen, it is floor, and it stands up again later
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver',
 };
 
 export interface LevelDef {
@@ -476,6 +476,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 83: « Le Castor ». A thick dam of cork splits the table from top to bottom (open only along the edges):
+  // two Castors gnaw their way through it toward the players while a Maçon walls up behind them and a grey and a steel
+  // tank keep watch; a pair of portals crosses it too, and the near bank is sand. Every gnawed hole is a new line of fire, both ways: shoot the Castor while its teeth are busy
+  97: {
+    name: 'Le barrage',
+    map: [
+      '......................',
+      '........,,oo.......C..',
+      '...##...,,oo..........',
+      '........,,oo.....##.a.',
+      '........,,oo..........',
+      '.1...o..,,oo....*.....',
+      '.....o..,,oo..#.......',
+      '........,,oo..#....c..',
+      '...###..,,oo..........',
+      '........,,oo..#....s..',
+      '.....o..,,oo..#.......',
+      '.2...o..,,oo..........',
+      '.......*,,oo..........',
+      '........,,oo.....##...',
+      '...##...,,oo..........',
+      '........,,oo.......C..',
+      '......................',
+    ],
+  },
   // iteration 81: « Le yo-yo de poche ». Only « Yo-yo » crates fall here (and a shield now and then): a player's yo-yo goes
   // through every foe on its way, so two long lanes string three brown tanks each, like beads; a Yo-yo in the middle
   // field throws its own yo-yo too, and hooks the crates it brushes before you do
@@ -2481,6 +2506,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 95 && enemies.length >= 3) {
       const ry = rng(mission * 8641 + 149);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'green' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white') && ry() < 0.2) { e.kind = 'yoyo'; break; }
+    }
+    // the Castor (iteration 83) gnaws the cork from the 98th, where there is cork to gnaw: at most one, in place of a plain tank
+    if (opt.seed === undefined && mission > 97 && enemies.length >= 3 && tiles.some((c) => c === Tile.Cork)) {
+      const rc = rng(mission * 8731 + 151);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet') && rc() < 0.3) { e.kind = 'beaver'; break; }
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {

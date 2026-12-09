@@ -6,6 +6,7 @@ import { FLAG_CRACKER } from '../shared/constants';
 import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
 import { BOWL_COLOR, BOWL_R, PIN_RED } from '../shared/quille';
 import { YOYO_R, YOYO_RED, YOYO_STRING } from '../shared/yoyo';
+import { BEAVER_GNAW, BEAVER_TAIL, BEAVER_TOOTH, SHAVING } from '../shared/castor';
 import { DERRICK_COLOR, FUNNEL_COLOR, TRAWL_LEN, TRAWL_MOUTH, WHEELHOUSE_COLOR, trawlStern, trawlTail } from '../shared/chalut';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
@@ -220,6 +221,8 @@ interface TankView {
   bit?: THREE.Group; // the Foreur (iteration 11): its spinning drill bit
   mound?: THREE.Group; // the Foreur under the table: a moving bump of earth
   crane?: THREE.Group; // the Maçon (iteration 12): its crane swings when it lays a block
+  teeth?: THREE.Group; // « Le Castor » (iteration 83): its two big teeth (they chomp while it gnaws)
+  tail?: THREE.Group; // and its flat tail (it wags, and slaps the floor while it gnaws)
   sack?: THREE.Group; // the Pilleur (iteration 15): its loot sack swells with each crate it steals
   yoyo?: THREE.Object3D; // « Le Yo-yo » (iteration 80): the yo-yo hanging at its muzzle (hidden while it is out on its string)
   key?: THREE.Group; // a versus rival (iteration 17): its wind-up key
@@ -1108,6 +1111,18 @@ const bowlGeo = {
   rack: new THREE.BoxGeometry(0.16, 0.05, 0.3),
 };
 const pinMat = new THREE.MeshStandardMaterial({ color: 0xfbf7ee, roughness: 0.35 });
+// « Le Castor » (iteration 83): two big orange teeth, a flat leathery tail with a criss-cross of scales, little round ears
+const beaverGeo = {
+  tooth: new RoundedBoxGeometry(0.055, 0.12, 0.06, 2, 0.015),
+  paddle: new THREE.CylinderGeometry(0.15, 0.15, 0.04, 20),
+  scale: new THREE.BoxGeometry(0.012, 0.012, 0.25),
+  ear: new THREE.SphereGeometry(0.05, 12, 8),
+  nose: new THREE.SphereGeometry(0.045, 12, 8),
+};
+const toothMat = new THREE.MeshStandardMaterial({ color: BEAVER_TOOTH, roughness: 0.3, emissive: 0x3a1800, emissiveIntensity: 0.25 });
+const tailMat = new THREE.MeshStandardMaterial({ color: BEAVER_TAIL, roughness: 0.75 });
+const tailScaleMat = new THREE.MeshBasicMaterial({ color: 0x6a5240 });
+const noseMat = new THREE.MeshStandardMaterial({ color: 0x1d1410, roughness: 0.3 });
 // « Le Yo-yo » (iteration 80): a big red lacquered yo-yo (two discs on an axle, a cream star on each face) and its string
 const yoyoGeo = {
   half: new THREE.CylinderGeometry(YOYO_R * 1.15, YOYO_R * 0.9, 0.055, 22).rotateX(Math.PI / 2),
@@ -2161,6 +2176,43 @@ function buildTank(info: TankInfo): TankView {
     hat.position.set(-0.05, 0.2, 0);
     hat.rotation.z = 0.12;
     turret.add(hat);
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'beaver') {
+    // « Le Castor » (iteration 83): two big orange teeth under a black nose at the front of the hull, little ears on the
+    // turret, and a flat tail with a criss-cross of scales trailing behind
+    const teeth = new THREE.Group();
+    teeth.position.set(0.415, 0.3, 0);
+    for (const z of [-0.032, 0.032]) {
+      const t = new THREE.Mesh(beaverGeo.tooth, toothMat);
+      t.position.set(0, -0.05, z);
+      teeth.add(t);
+    }
+    hull.add(teeth);
+    view.teeth = teeth;
+    const nose = new THREE.Mesh(beaverGeo.nose, noseMat);
+    nose.position.set(0.42, 0.36, 0);
+    hull.add(nose);
+    const tail = new THREE.Group();
+    tail.position.set(-0.4, 0.1, 0);
+    const paddle = new THREE.Mesh(beaverGeo.paddle, tailMat);
+    paddle.scale.set(1.45, 1, 1);
+    paddle.position.x = -0.2;
+    tail.add(paddle);
+    for (const a of [0.7, -0.7]) for (const o of [-0.1, 0, 0.1]) {
+      const sc = new THREE.Mesh(beaverGeo.scale, tailScaleMat);
+      sc.position.set(-0.2 + o, 0.022, 0);
+      sc.rotation.y = a;
+      tail.add(sc);
+    }
+    hull.add(tail);
+    view.tail = tail;
+    for (const z of [-0.17, 0.17]) {
+      const ear = new THREE.Mesh(beaverGeo.ear, bodyMat);
+      ear.position.set(-0.04, 0.15, z);
+      ear.scale.set(0.8, 1, 0.6);
+      turret.add(ear);
+    }
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'yoyo') {
@@ -3251,6 +3303,8 @@ export class Renderer {
     this.nightApplied = -1; // the new tanks' lamps follow the current light
     for (const m of this.blocks.values()) this.levelGroup.remove(m);
     this.blocks.clear();
+    this.gnaws.clear();
+    this.gnawers.clear();
     this.rising = [];
     for (const b of this.bridges.values()) this.levelGroup.remove(b);
     this.bridges.clear();
@@ -4756,6 +4810,73 @@ export class Renderer {
     }
   }
 
+  // ---------------------------------------------------------------- « Le Castor » (iteration 83)
+
+  /** The cork blocks being gnawed (by cell), with the block's own size to come back to if the Castor stops. */
+  private gnaws = new Map<number, { by: number; t: number; sx: number; sz: number }>();
+  /** The Castors at work (their teeth chomp). */
+  private gnawers = new Set<number>();
+
+  /** A Castor sinks its teeth into the cork block (cx, cy). */
+  gnawStart(cx: number, cy: number, by: number) {
+    const key = cy * W + cx;
+    const m = this.blocks.get(key);
+    if (!m) return;
+    const old = this.gnaws.get(key);
+    this.gnaws.set(key, { by, t: 0, sx: old?.sx ?? m.scale.x, sz: old?.sz ?? m.scale.z });
+    this.gnawers.add(by);
+  }
+
+  /** It stops (done: the block is gone, eaten: a last spray of shavings). */
+  gnawStop(cx: number, cy: number, by: number, done: boolean) {
+    const key = cy * W + cx;
+    const g = this.gnaws.get(key);
+    this.gnawers.delete(by);
+    if (!g) return;
+    this.gnaws.delete(key);
+    const m = this.blocks.get(key);
+    if (m) { m.scale.x = g.sx; m.scale.z = g.sz; m.position.x = cx + 0.5; m.position.z = cy + 0.5; }
+    if (done) this.shavings(cx + 0.5, cy + 0.5, 0, 0, 26);
+  }
+
+  /** Curls of pale cork flying off a block (toward the gnawing teeth when dx, dy are given). */
+  private shavings(x: number, z: number, dx: number, dz: number, n: number) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.6;
+      this.debris.emit({
+        x: x + dx * 0.5 + (Math.random() - 0.5) * 0.3, y: 0.25 + Math.random() * 0.35, z: z + dz * 0.5 + (Math.random() - 0.5) * 0.3,
+        vx: Math.cos(a) * sp + dx * 1.2, vy: 1.2 + Math.random() * 2.2, vz: Math.sin(a) * sp + dz * 1.2,
+        life: 0.6 + Math.random() * 0.5, s0: 0.035 + Math.random() * 0.04, s1: 0.015, c0: SHAVING, c1: 0xc98f55, grav: 9, drag: 0.8,
+      });
+    }
+  }
+
+  /** The gnawed blocks shiver and narrow, shedding shavings on the Castor's side. */
+  private animateGnaws(dt: number) {
+    for (const [key, g] of this.gnaws) {
+      g.t += dt;
+      const m = this.blocks.get(key);
+      const cx = key % W, cy = Math.floor(key / W);
+      if (!m || g.t > BEAVER_GNAW + 1.5) { this.gnaws.delete(key); this.gnawers.delete(g.by); if (m) { m.scale.x = g.sx; m.scale.z = g.sz; m.position.x = cx + 0.5; m.position.z = cy + 0.5; } continue; }
+      const u = Math.min(1, g.t / BEAVER_GNAW);
+      const tv = this.tanks.get(g.by);
+      let dx = 0, dz = 0;
+      if (tv) {
+        dx = tv.root.position.x - (cx + 0.5); dz = tv.root.position.z - (cy + 0.5);
+        const d = Math.hypot(dx, dz) || 1;
+        dx /= d; dz /= d;
+      }
+      // it narrows from the Castor's side: the side it bites
+      const bite = 1 - u * 0.45;
+      m.scale.x = g.sx * (Math.abs(dx) > 0.5 ? bite : 1 - u * 0.12);
+      m.scale.z = g.sz * (Math.abs(dz) > 0.5 ? bite : 1 - u * 0.12);
+      const shake = Math.sin(this.time * 47 + key) * 0.025 * (0.4 + u);
+      m.position.x = cx + 0.5 - dx * (1 - bite) * 0.5 + shake;
+      m.position.z = cy + 0.5 - dz * (1 - bite) * 0.5 - shake * 0.6;
+      if (Math.random() < dt * 22) this.shavings(cx + 0.5, cy + 0.5, dx, dz, 1);
+    }
+  }
+
   /** The Maçon lays a cork block (iteration 12): it pops out of the floor with a puff of sawdust. */
   addBlock(cx: number, cy: number, by?: number) {
     const key = cy * W + cx;
@@ -4789,6 +4910,15 @@ export class Renderer {
     }
     for (const v of this.tanks.values()) {
       if (v.key) v.key.rotation.x += dt * 3.2; // the rival's wind-up key turns
+      if (v.teeth) { // « Le Castor » (iteration 83): chomp chomp while it gnaws, a lazy wag of the tail otherwise
+        const busy = this.gnawers.has(v.info.id);
+        v.teeth.scale.y = busy ? 0.65 + Math.abs(Math.sin(this.time * 20)) * 0.4 : 1;
+        v.teeth.rotation.z = busy ? Math.sin(this.time * 20) * 0.25 : 0;
+        if (v.tail) {
+          v.tail.rotation.y = Math.sin(this.time * (busy ? 9 : 2.6) + v.info.id) * (busy ? 0.35 : 0.22);
+          v.tail.rotation.z = busy ? Math.max(0, Math.sin(this.time * 7)) * 0.45 : 0;
+        }
+      }
       const sk = v.sack;
       if (sk) {
         // it wobbles as it drives, and gulps (a quick swell) each time it steals a crate
@@ -5720,6 +5850,7 @@ export class Renderer {
       }
     }
     if (this.snowmen.size) this.animateSnowmen(list, dt);
+    if (this.gnaws.size) this.animateGnaws(dt);
     if (this.mirrors.size) this.animateMirrors(dt);
     if (this.bumpers.size) this.animateBumpers(dt);
     if (this.rods.size) this.animateRods(dt);

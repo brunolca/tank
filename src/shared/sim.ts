@@ -27,6 +27,7 @@ import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF,
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
+import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
@@ -59,6 +60,7 @@ export interface Tank {
   alert: boolean; // AI: a foe is in sight right now
   weapon?: Weapon; // player tanks: the cannon picked in the lobby (canon when omitted)
   build?: MasonState; // the Maçon (iteration 12)
+  gnaw?: GnawState; // « Le Castor » (iteration 83): the cork block it gnaws
   loot?: BonusKind; // the Pilleur (iteration 15): the last bonus it stole, dropped when it is destroyed
   ranks?: Ranks; // player tanks in the coop campaign (iteration 19): skills bought with galons
   quip?: number; // « Les bulles » (iteration 30): the tick of its last bubble
@@ -333,7 +335,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -594,6 +596,7 @@ export class Game {
       r: spec.size ?? TANK_R, hp: spec.hp ?? 1, maxHp: spec.hp ?? 1, reveal: 0, alert: false, vx: 0, vy: 0,
     };
     if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
+    if (kind === 'beaver') t.gnaw = { cell: -1, t: 0, rest: 0 };
     if (kind === 'mason') t.build = { t: MASON_FIRST + Math.random(), cells: [] };
     if (kind === 'magnet') t.mag = { on: false, t: 1.2 + Math.random() * 1.6, held: 0 };
     if (kind === 'mortar') t.mortar = { t: MORTAR_FIRST + Math.random() * 1.2, warn: 0, x: x, y: y };
@@ -737,6 +740,11 @@ export class Game {
         continue;
       }
       if (t.hop && this.updateHop(t)) continue; // crouching on its springs, or just leapt (iteration 41)
+      if (t.gnaw && this.updateGnaw(t)) { // « Le Castor » (iteration 83): its teeth in a cork block, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
       if (t.kind === 'yoyo' && this.yoyoHold(t)) { // « Le Yo-yo » (iteration 80): its yo-yo is out, it holds still and follows the string
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
@@ -2692,6 +2700,44 @@ export class Game {
         }
       }
     }
+  }
+
+  // -------------------------------------------------------------- « Le Castor » (iteration 83)
+
+  /** Its teeth go into the cork block `cell` (right in front of it on its way). */
+  startGnaw(t: Tank, cell: number) {
+    const st = t.gnaw!;
+    if (st.cell >= 0 || this.tiles[cell] !== Tile.Cork) return;
+    st.cell = cell;
+    st.t = BEAVER_GNAW;
+    t.vx = t.vy = 0;
+    this.events.push(['gnaw', cell % W, (cell / W) | 0, t.id, 0]);
+  }
+
+  /** Gnawing: it holds still, nose to the block, until the block is gone (true while at work). */
+  updateGnaw(t: Tank): boolean {
+    const st = t.gnaw!;
+    if (st.rest > 0) st.rest -= DT;
+    if (st.cell < 0) return false;
+    const cx = st.cell % W, cy = (st.cell / W) | 0;
+    if (this.tiles[st.cell] !== Tile.Cork) { // a mine, a shell or the Foreur took it first
+      st.cell = -1;
+      this.events.push(['gnaw', cx, cy, t.id, 2]);
+      return false;
+    }
+    const ang = Math.atan2(cy + 0.5 - t.y, cx + 0.5 - t.x);
+    t.body = rotateToward(t.body, ang, 7 * DT);
+    t.turret = rotateToward(t.turret, ang, t.spec.turretSpeed * DT);
+    st.t -= DT;
+    if (st.t > 0) return true;
+    // crac! the block is gone (older tabs only see it vanish, as under a mine)
+    this.tiles[st.cell] = Tile.Empty;
+    this.events.push(['block', cx, cy]);
+    this.events.push(['gnaw', cx, cy, t.id, 1]);
+    st.cell = -1;
+    st.rest = BEAVER_REST;
+    if (t.ai) { t.ai.stuckT = 0; t.ai.lastX = t.x; t.ai.lastY = t.y; }
+    return true;
   }
 
   // -------------------------------------------------------------- the Maçon (iteration 12)
@@ -4923,6 +4969,7 @@ export class Game {
     if (t.rail) this.derail(t, killer); // first, so the locomotive's own blast is the last one (the replay shows it)
     t.alive = false;
     t.chill = t.netted = undefined;
+    if (t.gnaw && t.gnaw.cell >= 0) { this.events.push(['gnaw', t.gnaw.cell % W, (t.gnaw.cell / W) | 0, t.id, 2]); t.gnaw.cell = -1; } // « Le Castor »: the block is left half-gnawed
     if (t.conj) { t.conj.warn = 0; for (const d of this.decoys) if (d.owner === t.id) this.poofDecoy(d); } // the trick ends with it
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
@@ -5539,7 +5586,8 @@ export class Game {
       const tx = (c % W) + 0.5, ty = Math.floor(c / W) + 0.5;
       const dx = tx - t.x, dy = ty - t.y;
       const d = Math.hypot(dx, dy);
-      if (d < 0.3) ai.path.shift();
+      if (t.gnaw && this.tiles[c] === Tile.Cork && d < BEAVER_REACH && t.gnaw.rest <= 0) this.startGnaw(t, c); // « Le Castor » (iteration 83)
+      else if (d < 0.3) ai.path.shift();
       else this.driveTank(t, dx / d, dy / d, DT);
     }
     ai.stuckT += DT;
@@ -5556,7 +5604,9 @@ export class Game {
     // portals are left out of the plans: tanks that slip into one simply replan from the other side
     // the Foreur drills straight through cork
     const drills = t.kind === 'drill';
-    for (let i = 0; i < W * H; i++) if ((isSolidTank(this.tiles[i]) && !(drills && isFragile(this.tiles[i]))) || (isPortal(this.tiles[i]) && i !== start && i !== ai.goal)) blocked[i] = 1;
+    // « Le Castor » (iteration 83): its way goes straight through cork (it gnaws it), but only square on, never across a corner
+    const gnaws = !!t.gnaw;
+    for (let i = 0; i < W * H; i++) if ((isSolidTank(this.tiles[i]) && !(drills && isFragile(this.tiles[i])) && !(gnaws && this.tiles[i] === Tile.Cork)) || (isPortal(this.tiles[i]) && i !== start && i !== ai.goal)) blocked[i] = 1;
     const shun = this.quick && this.sinks(t); // « Les sables mouvants » (iteration 59): around, never into (but out of it, when caught)
     if (t.r > 0.45) {
       // big tanks only fit through cells whose neighbours are all free
@@ -5622,6 +5672,7 @@ export class Game {
         const n = ny * W + nx;
         if (prev[n] !== -2 || blocked[n]) continue;
         if (dx && dy && (blocked[y * W + nx] || blocked[ny * W + x])) continue;
+        if (gnaws && dx && dy && (this.tiles[n] === Tile.Cork || this.tiles[y * W + nx] === Tile.Cork || this.tiles[ny * W + x] === Tile.Cork)) continue;
         if (shun && this.belts[n] === QUICK && this.belts[c] !== QUICK) continue;
         if (slowOnBelts && this.belts[n] && this.belts[n] <= 4) {
           // a tank slower than the belts cannot drive up one: it plans around (or rides it) instead (iteration 16)

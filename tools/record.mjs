@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { rallye: [0, [2, 2, 2, 2], 90, false, 0], seconds: 22, caption: 'Itération 82 : le rallye', sub: 'Un nouveau mode : une course de deux tours entre quatre arches de bois' },
-  { rallye: [3, [2, 2, 2, 2], 90, false, 3], seconds: 14, caption: 'Passe les arches dans l’ordre', sub: 'Une flèche à ta couleur montre la suivante… obus et mines compris !' },
-  { rallye: [7, [2, 2, 2, 2], 90, false, 6], seconds: 20, caption: 'Dernier tour !', sub: 'Ton arche de départ est ta ligne d’arrivée : le premier arrivé gagne la manche' },
-  { rivals: 6, lobby: 'rallye', seconds: 7, caption: 'Seul ou à quatre', sub: 'Contre des rivaux pilotés par l’ordinateur ou jusqu’à quatre en ligne' },
+  { mission: 97, seconds: 26, hud: true, gnaws: [3, 8, 13, 18, 23], newcomers: [[1.2, ['beaver']]], caption: 'Itération 83 : le Castor', sub: 'Le liège, c’est du bois pour lui : il ronge tout ce qui lui barre la route' },
+  { mission: 97, seconds: 16, gnaws: [2, 7, 12], builds: [4.5, 9.5], caption: 'Le barrage', sub: 'Le Maçon rebâtit, le Castor ronge… et chaque trou ouvre une ligne de tir' },
+  { mission: 128, seconds: 12, gnaws: [2, 7], caption: 'Dans les missions générées', sub: 'À partir de la 98ᵉ, un Castor se glisse là où il y a du liège' },
+  { atelier: 7, atelierMission: 97, seconds: 7, caption: 'Le barrage, 97ᵉ mission', sub: 'Deux Castors, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['bestiaire'], 'beaver'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Castor, ses grandes dents et sa queue plate' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -105,6 +106,7 @@ try {
       for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
       for (const s of shot.bowls ?? []) setTimeout(() => d.bowl?.(), s * 1000);
       for (const s of shot.yoyos ?? []) setTimeout(() => d.yoyo?.(), s * 1000);
+      for (const s of shot.gnaws ?? []) setTimeout(() => d.gnaw?.(), s * 1000); // « Le Castor » (iteration 83): every Castor against a cork block sinks its teeth in
       for (const s of shot.pocketYoyos ?? []) setTimeout(() => d.pocketYoyo?.(), s * 1000); // « Le yo-yo de poche » (iteration 81): every hero throws its yo-yo down the most crowded line
       for (const s of shot.yoyoHooks ?? []) setTimeout(() => d.yoyoHook?.(), s * 1000); // and a crate drops near a hero, who fetches it with its yo-yo // « Le Yo-yo » (iteration 80): every Yo-yo throws its yo-yo at its nearest hero
       for (const s of shot.dominos ?? []) setTimeout(() => d.domino?.(), s * 1000); // « Les dominos » (iteration 79): a hero knocks a line over, the one pointing at an enemy first // « Le Quilleur » (iteration 77): every Quilleur rolls a ball at its nearest hero

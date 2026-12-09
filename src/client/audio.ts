@@ -231,6 +231,22 @@ export const sfx = {
     noise(t, 0.03, 1800, 3, 0.12, 'bandpass', 1400);
     noise(t + 0.03, 0.12, 900, 1, 0.05, 'lowpass');
   },
+  /** « Le Castor » (iteration 83): 0 its teeth go in (a run of dry little « crr » rasps of wood for as long as it gnaws), 1 the block gives (a woody « crac »). */
+  gnaw(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      for (let i = 0; i < 9; i++) {
+        const at = t + i * 0.16 + Math.random() * 0.03;
+        noise(at, 0.07, 2600 + Math.random() * 900, 5, 0.07, 'bandpass', 1500);
+        noise(at + 0.03, 0.05, 1200, 3, 0.04, 'bandpass', 700);
+      }
+    } else {
+      noise(t, 0.05, 3200, 2, 0.16, 'bandpass', 900);
+      tone(t, 0.12, 240, 110, 0.12, 'triangle');
+      noise(t + 0.04, 0.25, 700, 1, 0.08, 'lowpass', 180);
+    }
+  },
   /** « Le Yo-yo » (iteration 80): 0 the throw (a quick rising whirr of string), 1 the turn at the end of the string (a taut « twang » and the whirr going down), 2 back in the barrel (a little wooden clack). */
   yoyo(what: number) {
     if (!ctx) return;

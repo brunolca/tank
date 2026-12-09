@@ -121,6 +121,7 @@ export type TankKind =
   | 'fisher'
   | 'bowler'
   | 'yoyo'
+  | 'beaver'
   | 'magus'
   | 'windmill'
   | 'trawler'
@@ -215,6 +216,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 80: « Le Yo-yo », a lemon-yellow tank whose gun throws a big red yo-yo on its string instead of a shell: it
   // flies straight out, comes back the same way and hits whoever stands in its way, twice over; it holds still meanwhile (yoyo.ts)
   yoyo: { speed: 1.8, maxBullets: 1, bounces: 0, rocket: false, fireCd: 0.9, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.45, aimError: 0.05, label: 'Yo-yo' },
+  // iteration 83: « Le Castor », a chestnut tank with big orange teeth: where its way goes through cork, it gnaws the
+  // block away instead of going round (holding still and holding its fire meanwhile); plain shells otherwise (castor.ts)
+  beaver: { speed: 1.7, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 2.2, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, label: 'Castor' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
   // drive it, never the AI (speed 0 here: nothing pushes it about either).
@@ -284,6 +288,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   fisher: 0x1f4e8c,
   bowler: 0xef5b45,
   yoyo: 0xf2e641,
+  beaver: 0x7a3f22,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
   trawler: 0x1f7f7a,

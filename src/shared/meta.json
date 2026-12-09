@@ -1,7 +1,7 @@
 {
-  "iteration": 82,
-  "date": "2026-12-08",
-  "title": "Le rallye",
+  "iteration": 83,
+  "date": "2026-12-09",
+  "title": "Le Castor",
   "journal": [
     {
       "iteration": 1,
@@ -999,6 +999,19 @@
         "L’arche suivante s’allume à ta couleur, un chevron flotte au-dessus et une petite flèche au pied de ton tank montre le chemin. Le tableau donne le tour de chacun.",
         "Les obus et les mines sont toujours là : un tank touché repart de la dernière arche qu’il a passée, deux secondes plus tard. Les caisses « Turbo » tombent plus souvent.",
         "Le premier arrivé gagne la manche ; au bout de 90 secondes, c’est le plus avancé. Premier à trois manches. Feux de départ, cloche du dernier tour et fanfare à l’arrivée !"
+      ]
+    },
+    {
+      "iteration": 83,
+      "date": "2026-12-09",
+      "title": "Le Castor",
+      "notes": [
+        "Un nouvel ennemi, le Castor : un tank châtaigne avec deux grandes dents orange et une queue plate qui frétille derrière lui.",
+        "Le liège, c’est du bois pour lui ! Quand un bloc de liège lui barre la route, il ne fait pas le tour : il le ronge, « Crr crr… Crac ! », et le bloc disparaît. Ton abri de liège n’est plus sûr, et les murs du Maçon non plus.",
+        "Pendant qu’il ronge, il ne bouge plus et ne tire plus : c’est le moment de le viser. Les vrais murs, eux, résistent à ses dents.",
+        "Nouvelle mission faite main, la 97ᵉ : « Le barrage », un épais mur de liège coupe la table en deux, deux Castors le percent pendant qu’un Maçon rebouche derrière eux. Chaque trou ouvre une ligne de tir… dans les deux sens.",
+        "À partir de la 98ᵉ mission, un Castor se glisse parfois parmi les ennemis là où il y a du liège, et il rejoint les vagues du « siège », où il ronge les remparts de liège.",
+        "Le Castor rejoint le bestiaire du manuel et les pinceaux de l’atelier."
       ]
     }
   ]
