@@ -1,7 +1,7 @@
 {
-  "iteration": 85,
+  "iteration": 86,
   "date": "2026-12-10",
-  "title": "Les haies",
+  "title": "Le Jardinier",
   "journal": [
     {
       "iteration": 1,
@@ -1037,6 +1037,19 @@
         "Pour tirer depuis une haie, place-toi au bord : ton obus sort de ta case, mais la case de haie suivante l’avale. Autour de ton tank, les feuilles deviennent transparentes pour que tu te voies.",
         "Nouvelle mission faite main, la 98ᵉ : « Le jardin à la française », quatre ennemis embusqués dans les parterres. À partir de la 99ᵉ, environ une mission sur trois a ses haies, et une nouvelle arène de versus pour jouer à cache-cache.",
         "La haie rejoint la page « Terrain » du manuel et la palette de l’atelier. Et les ennemis n’esquivent plus tes obus en plongeant dans les sables mouvants."
+      ]
+    },
+    {
+      "iteration": 86,
+      "date": "2026-12-10",
+      "title": "Le Jardinier",
+      "notes": [
+        "Un nouvel ennemi, le Jardinier : un tank vert sapin avec une grande paire de cisailles sur le nez et un pot de buis sur le dos.",
+        "Derrière lui, une haie pousse toutes les quelques secondes : sa haie avale tes obus et cache ses amis. Plus il roule, plus le jardin grandit !",
+        "Caché dans une haie près de lui, tu ne le trompes pas : il ouvre ses cisailles et, « Clic clac ! », taille ta haie et ses voisines. Te voilà à découvert…",
+        "Pendant qu’il taille, il ne bouge plus et ne tire plus : c’est le moment de le viser.",
+        "Nouvelle mission faite main, la 99ᵉ : « Le potager », deux Jardiniers au fond du jardin. À partir de la 100ᵉ, un Jardinier se glisse parfois parmi les ennemis, et il rejoint les vagues du « siège ».",
+        "Le Jardinier rejoint le bestiaire du manuel et les pinceaux de l’atelier."
       ]
     }
   ]

@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 98, seconds: 24, hud: true, hedgeShots: [3, 6.5, 10, 13.5, 17, 20.5], caption: 'Itération 85 : les haies', sub: 'Des haies de buis où les tanks se cachent : de loin, on ne voit que les feuilles' },
-  { mission: 98, seconds: 14, rich: true, hedgeShots: [2.5, 5.5, 8.5, 11.5], caption: 'Une haie avale les obus', sub: '« Frrt ! » Chaque obus la taille… le temps qu’elle repousse' },
-  { mission: 107, seconds: 13, hedgeShots: [3, 7, 10.5], caption: 'Des haies dans les missions générées', sub: 'À partir de la 99ᵉ, environ une mission sur trois' },
-  { manual: [7, ['terrain'], 'plow'], seconds: 7, caption: 'Au manuel', sub: 'La haie rejoint la page du terrain, et la palette de l’atelier' },
+  { mission: 99, seconds: 24, hud: true, toughen: 5, toughenKind: 'gardener', shears: [7, 13, 19], newcomers: [[1.2, ['gardener']]], caption: 'Itération 86 : le Jardinier', sub: 'Derrière lui, une haie pousse toutes les quelques secondes' },
+  { mission: 99, seconds: 14, toughen: 4, toughenKind: 'gardener', shears: [2, 6.5, 11], hedgeShots: [4, 9], caption: 'Clic clac !', sub: 'Caché dans une haie près de lui ? Il la taille d’un coup de cisailles' },
+  { mission: 107, seconds: 12, toughen: 3, toughenKind: 'gardener', shears: [4, 9], hedgeShots: [2.5, 7], caption: 'Dans les missions générées', sub: 'À partir de la 100ᵉ, un Jardinier vient planter ses haies' },
+  { atelier: 7, atelierMission: 99, seconds: 7, caption: 'Le potager, 99ᵉ mission', sub: 'Deux Jardiniers, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['bestiaire'], 'gardener'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Jardinier, ses cisailles et son pot de buis' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -101,12 +102,13 @@ try {
       for (const s of shot.magnetShots ?? []) setTimeout(() => d.magnetShot?.(), s * 1000); // the Aimant (iteration 27)
       for (const s of shot.goalShots ?? []) setTimeout(() => d.goalShot?.(), s * 1000); // « Le ballon » (iteration 55): a Bleu lines up a shot at the goal
       for (const s of shot.fortShots ?? []) setTimeout(() => d.fortShot?.(), s * 1000); // « Le siège » (iteration 76): every enemy in sight of the fort fires at it
-      if (shot.toughen) setTimeout(() => d.toughen?.(shot.toughen), 100); // a boss with enough hit points to last the scene
+      if (shot.toughen) setTimeout(() => d.toughen?.(shot.toughen, shot.toughenKind), 100); // a boss with enough hit points to last the scene
       for (const s of shot.plows ?? []) setTimeout(() => d.plow?.(), s * 1000); // « Le Chasse-neige » (iteration 84): it revs, then charges
       for (const s of shot.hauls ?? []) setTimeout(() => d.haul?.(), s * 1000); // « Le Chalutier » (iteration 75): its horn, then a fan of nets
       for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
       for (const s of shot.bowls ?? []) setTimeout(() => d.bowl?.(), s * 1000);
       for (const s of shot.yoyos ?? []) setTimeout(() => d.yoyo?.(), s * 1000);
+      for (const s of shot.shears ?? []) setTimeout(() => d.shear?.(), s * 1000); // « Le Jardinier » (iteration 86): every Jardinier opens its shears on a hedge near its nearest hero
       for (const s of shot.gnaws ?? []) setTimeout(() => d.gnaw?.(), s * 1000); // « Le Castor » (iteration 83): every Castor against a cork block sinks its teeth in
       for (const s of shot.pocketYoyos ?? []) setTimeout(() => d.pocketYoyo?.(), s * 1000); // « Le yo-yo de poche » (iteration 81): every hero throws its yo-yo down the most crowded line
       for (const s of shot.yoyoHooks ?? []) setTimeout(() => d.yoyoHook?.(), s * 1000); // and a crate drops near a hero, who fetches it with its yo-yo // « Le Yo-yo » (iteration 80): every Yo-yo throws its yo-yo at its nearest hero

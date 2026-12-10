@@ -7,6 +7,7 @@ import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
 import { BOWL_COLOR, BOWL_R, PIN_RED } from '../shared/quille';
 import { YOYO_R, YOYO_RED, YOYO_STRING } from '../shared/yoyo';
 import { BEAVER_GNAW, BEAVER_TAIL, BEAVER_TOOTH, SHAVING } from '../shared/castor';
+import { GARDEN_POT, SHEAR_BLADE, SHEAR_HANDLE, SHEAR_TIME } from '../shared/jardinier';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_BEACON, PLOW_BLACK, PLOW_YELLOW, plowLane } from '../shared/chasse';
 import { DERRICK_COLOR, FUNNEL_COLOR, TRAWL_LEN, TRAWL_MOUTH, WHEELHOUSE_COLOR, trawlStern, trawlTail } from '../shared/chalut';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
@@ -225,6 +226,8 @@ interface TankView {
   crane?: THREE.Group; // the Maçon (iteration 12): its crane swings when it lays a block
   teeth?: THREE.Group; // « Le Castor » (iteration 83): its two big teeth (they chomp while it gnaws)
   tail?: THREE.Group; // and its flat tail (it wags, and slaps the floor while it gnaws)
+  shears?: THREE.Group[]; // « Le Jardinier » (iteration 86): its two blades (they open wide on a hedge, then snap shut)
+  shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
   sack?: THREE.Group; // the Pilleur (iteration 15): its loot sack swells with each crate it steals
   yoyo?: THREE.Object3D; // « Le Yo-yo » (iteration 80): the yo-yo hanging at its muzzle (hidden while it is out on its string)
   key?: THREE.Group; // a versus rival (iteration 17): its wind-up key
@@ -1128,6 +1131,21 @@ const bowlGeo = {
   rack: new THREE.BoxGeometry(0.16, 0.05, 0.3),
 };
 const pinMat = new THREE.MeshStandardMaterial({ color: 0xfbf7ee, roughness: 0.35 });
+// « Le Jardinier » (iteration 86): a pair of garden shears on the nose (steel blades, red handles), a terracotta pot on the back
+const gardenGeo = {
+  blade: new THREE.BoxGeometry(0.3, 0.018, 0.045),
+  handle: new RoundedBoxGeometry(0.16, 0.04, 0.05, 2, 0.015),
+  pivot: new THREE.CylinderGeometry(0.03, 0.03, 0.06, 10),
+  pot: new THREE.CylinderGeometry(0.1, 0.075, 0.13, 14),
+  rim: new THREE.TorusGeometry(0.1, 0.018, 6, 16),
+  leaf: new THREE.IcosahedronGeometry(0.085, 0),
+};
+const bladeMat = new THREE.MeshStandardMaterial({ color: SHEAR_BLADE, roughness: 0.25, metalness: 0.7 });
+const handleMat = new THREE.MeshStandardMaterial({ color: SHEAR_HANDLE, roughness: 0.5 });
+const potMat = new THREE.MeshStandardMaterial({ color: GARDEN_POT, roughness: 0.85 });
+const shrubMat = new THREE.MeshStandardMaterial({ color: 0x3a7d3c, roughness: 0.95, flatShading: true });
+const shrubMat2 = new THREE.MeshStandardMaterial({ color: 0x5aa04f, roughness: 0.95, flatShading: true });
+
 // « Le Castor » (iteration 83): two big orange teeth, a flat leathery tail with a criss-cross of scales, little round ears
 const beaverGeo = {
   tooth: new RoundedBoxGeometry(0.055, 0.12, 0.06, 2, 0.015),
@@ -2237,6 +2255,49 @@ function buildTank(info: TankInfo): TankView {
     hat.position.set(-0.05, 0.2, 0);
     hat.rotation.z = 0.12;
     turret.add(hat);
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'gardener') {
+    // « Le Jardinier » (iteration 86): garden shears on the nose of the hull (two blades on a pivot, their red handles
+    // tucked under the front), a terracotta pot on the back with a little box shrub in it
+    const blades: THREE.Group[] = [];
+    for (const side of [-1, 1]) {
+      const g = new THREE.Group();
+      g.position.set(0.4, 0.29 + side * 0.012, 0);
+      const bl = new THREE.Mesh(gardenGeo.blade, bladeMat);
+      bl.position.x = 0.15;
+      g.add(bl);
+      const hd = new THREE.Mesh(gardenGeo.handle, handleMat);
+      hd.position.x = -0.05;
+      g.add(hd);
+      g.userData.side = side;
+      g.rotation.y = side * 0.12;
+      hull.add(g);
+      blades.push(g);
+    }
+    const pv = new THREE.Mesh(gardenGeo.pivot, bladeMat);
+    pv.position.set(0.4, 0.29, 0);
+    hull.add(pv);
+    view.shears = blades;
+    const pot = new THREE.Group();
+    pot.position.set(-0.3, 0.37, 0);
+    const pt = new THREE.Mesh(gardenGeo.pot, potMat);
+    pt.position.y = 0.065;
+    const rim = new THREE.Mesh(gardenGeo.rim, potMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.13;
+    pot.add(pt, rim);
+    const shrub = new THREE.Group();
+    shrub.position.y = 0.14;
+    for (const [x, y, z, sc, m] of [[0, 0.07, 0, 1.15, shrubMat], [0.05, 0.12, 0.04, 0.8, shrubMat2], [-0.04, 0.13, -0.04, 0.75, shrubMat], [0.01, 0.18, -0.01, 0.6, shrubMat2]] as const) {
+      const lf = new THREE.Mesh(gardenGeo.leaf, m);
+      lf.position.set(x, y, z);
+      lf.scale.setScalar(sc);
+      shrub.add(lf);
+    }
+    pot.add(shrub);
+    hull.add(pot);
+    view.shrub = shrub;
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'beaver') {
@@ -3442,6 +3503,7 @@ export class Renderer {
     this.blocks.clear();
     this.gnaws.clear();
     this.gnawers.clear();
+    this.snips.clear();
     this.rising = [];
     for (const b of this.bridges.values()) this.levelGroup.remove(b);
     this.bridges.clear();
@@ -5051,6 +5113,20 @@ export class Renderer {
     }
     for (const v of this.tanks.values()) {
       if (v.key) v.key.rotation.x += dt * 3.2; // the rival's wind-up key turns
+      if (v.shears) { // « Le Jardinier » (iteration 86): wide open on a hedge, then clic clac; a lazy snip now and then otherwise
+        const sn = this.snips.get(v.info.id);
+        let open: number;
+        if (sn) {
+          sn.t += dt;
+          open = sn.t < SHEAR_TIME ? Math.min(1, sn.t / 0.25) * 0.75 : sn.t < SHEAR_TIME + 0.3 ? Math.abs(Math.sin((sn.t - SHEAR_TIME) * Math.PI * 6.6)) * 0.5 : 0.08;
+          if (sn.t > SHEAR_TIME + 0.6) this.snips.delete(v.info.id);
+        } else {
+          const ph = (this.time * 0.7 + v.info.id * 0.37) % 3;
+          open = 0.1 + (ph < 0.4 ? Math.sin((ph / 0.4) * Math.PI) * 0.3 : 0);
+        }
+        for (const b of v.shears) b.rotation.y = (b.userData.side as number) * open;
+        if (v.shrub) v.shrub.rotation.z = Math.sin(this.time * 3.1 + v.info.id) * 0.12;
+      }
       if (v.teeth) { // « Le Castor » (iteration 83): chomp chomp while it gnaws, a lazy wag of the tail otherwise
         const busy = this.gnawers.has(v.info.id);
         v.teeth.scale.y = busy ? 0.65 + Math.abs(Math.sin(this.time * 20)) * 0.4 : 1;
@@ -5357,6 +5433,39 @@ export class Renderer {
     root.scale.y = h;
     this.levelGroup.add(root);
     this.hedges.set(y * W + x, { root, parts, tones, h, want: h, shake: 0, glass: false, seed });
+  }
+
+  /** « Le Jardinier » (iteration 86): a sapling sprouts on that cell, a little stump of leaves rising out of a ring of earth. */
+  hedgeSprout(cx: number, cy: number) {
+    const cell = cy * W + cx;
+    const old = this.hedges.get(cell);
+    if (old) { old.want = HEDGE_STUMP; return; }
+    this.addHedge(cx, cy, false);
+    const hg = this.hedges.get(cell)!;
+    hg.h = 0.02;
+    hg.root.scale.y = hg.h;
+    hg.shake = 1;
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2, sp = 0.6 + Math.random() * 0.8;
+      this.debris.emit({
+        x: cx + 0.5 + Math.cos(a) * 0.3, y: 0.06, z: cy + 0.5 + Math.sin(a) * 0.3,
+        vx: Math.cos(a) * sp, vy: 0.8 + Math.random() * 1.2, vz: Math.sin(a) * sp,
+        life: 0.5 + Math.random() * 0.4, s0: 0.05 + Math.random() * 0.04, s1: 0.02, c0: i % 3 ? 0x7a5636 : 0x5aa04f, c1: 0x5a3e26, grav: 7, drag: 1.4,
+      });
+    }
+  }
+
+  /** « Le Jardinier » (iteration 86): its shears on a hedge (what 0 open, 1 clic clac, 2 dropped), by tank id. */
+  private snips = new Map<number, { t: number }>();
+  shear(cx: number, cy: number, by: number, what: number) {
+    if (what === 0) this.snips.set(by, { t: 0 });
+    else if (what === 2) this.snips.delete(by);
+    else {
+      const sn = this.snips.get(by);
+      if (sn) sn.t = Math.max(sn.t, SHEAR_TIME);
+      const hg = this.hedges.get(cy * W + cx);
+      if (hg) hg.shake = 1;
+    }
   }
 
   /** A shell or a blast trims the hedge of that cell (leaves burst from (x, y)), or it grows back (whole). */

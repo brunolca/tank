@@ -318,6 +318,29 @@ export const sfx = {
     noise(t + 0.03, 0.12, 5200, 2, 0.06, 'highpass');
     tone(t, 0.03, 1500, 900, 0.03, 'triangle');
   },
+  /** « Le Jardinier » (iteration 86): 0 the shears open (a steely little scrape), 1 they snap shut twice, « clic clac ! », with a burst of leaves. */
+  shear(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.18, 4200, 6, 0.05, 'bandpass', 6200);
+      tone(t, 0.05, 2400, 3100, 0.025, 'triangle');
+      return;
+    }
+    if (what !== 1) return;
+    for (const [at, f] of [[0, 3600], [0.13, 2900]] as const) {
+      noise(t + at, 0.03, f, 8, 0.16, 'bandpass');
+      tone(t + at, 0.04, f * 0.55, f * 0.4, 0.05, 'square');
+    }
+    noise(t + 0.16, 0.3, 3000, 1, 0.1, 'bandpass', 2000);
+  },
+  /** A sapling of the Jardinier sprouts: a tiny « pop » of earth and a rustle. */
+  sprout() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.08, 380, 760, 0.04, 'sine');
+    noise(t + 0.03, 0.25, 2200, 1, 0.03, 'bandpass', 3000);
+  },
   /** A trimmed hedge has grown back: a soft rustle. */
   hedgeGrow() {
     if (!ctx) return;

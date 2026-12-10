@@ -32,9 +32,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener',
 };
 
 export interface LevelDef {
@@ -479,6 +479,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 86: « Le Jardinier ». A kitchen garden: a few beds of box hedges, two Jardiniers on the far side, a grey, a
+  // violet and a yellow tank between them and a brown one at the gate. Every few seconds a Jardinier leaves a sapling
+  // behind it, and its hedgerow soon swallows your shells; hide in a hedge near one and its shears find you out
+  99: {
+    name: 'Le potager',
+    map: [
+      '......................',
+      '.1..........;;....J...',
+      '............;;........',
+      '...##...........##....',
+      '.......;;;............',
+      '.......;;;....b.......',
+      '..............;;;..a..',
+      '.2...#........;;;.....',
+      '.....#....HH..........',
+      '..........HH......#...',
+      '....;;;...........#...',
+      '....;;;.......v.......',
+      '..........;;;.........',
+      '...##.....;;;...##....',
+      '....................J.',
+      '......;;........y.....',
+      '......................',
+    ],
+  },
   // iteration 85: « Les haies ». A French garden: square parterres of box hedges round a stone fountain. Two brown tanks
   // and two green turrets lie in wait inside the hedges (each one with hedge on both sides stands in it): from afar
   // you only see the leaves; a grey, a violet and a pink tank roam the paths. Hide in the hedges too, fire from their
@@ -2546,6 +2571,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 97 && enemies.length >= 3 && tiles.some((c) => c === Tile.Cork)) {
       const rc = rng(mission * 8731 + 151);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet') && rc() < 0.3) { e.kind = 'beaver'; break; }
+    }
+    // the Jardinier (iteration 86) plants hedges from the 100th: at most one, in place of a plain tank, more often where hedges grow already
+    if (opt.seed === undefined && mission > 99 && enemies.length >= 3) {
+      const rj = rng(mission * 8821 + 153), hedgy = tiles.some((c) => c === Tile.Hedge);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black') && rj() < (hedgy ? 0.3 : 0.1)) { e.kind = 'gardener'; break; }
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {

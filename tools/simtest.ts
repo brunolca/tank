@@ -31,6 +31,7 @@ import { DOMINO_RESET } from '../src/shared/domino';
 import { HEDGE_REGROW } from '../src/shared/haie';
 import { SHELL_YOYO, YOYO_REACH, YOYO_SPEED } from '../src/shared/yoyo';
 import { BEAVER_GNAW } from '../src/shared/castor';
+import { GARDEN_MAX, GARDEN_SPROUT, SHEAR_TIME } from '../src/shared/jardinier';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_DAZE, PLOW_RUN, PLOW_WARN, plowLane } from '../src/shared/chasse';
 import { KO_PLOW } from '../src/shared/constants';
 import { KO_YOYO } from '../src/shared/constants';
@@ -760,7 +761,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 100; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 100th since iteration 59: the handmade missions fill the 50s and 60s
+  for (let mission = 1; mission <= 104; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -969,7 +970,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, 'J'))],
+    ['caractère inconnu', edit((m) => set(m, 0, 0, 'j'))],
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -7201,4 +7202,130 @@ console.log('total', Date.now() - t0, 'ms');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bites) fail('aucun obus avalé par les haies pendant les parties');
   if (process.exitCode !== 1) console.log(`Haies OK (${wins[98]} + ${wins[hedgeGen]} partie(s) gagnée(s) par l’IA, ${bites} obus avalé(s), ${gen} mission(s) générée(s) à haies, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Jardinier » (iteration 86): the cell it drives out of sprouts a hedge (event 'hedge' 2, a stump that grows whole
+// GARDEN_SPROUT later) every few seconds, on bare floor only, never under a tank, at most GARDEN_MAX at once; a foe
+// hiding in a whole hedge close by gets it trimmed (events 'shear' 0 then 1, the Jardinier holding still meanwhile);
+// mission 99 « Le potager » has two, the generated missions from the 100th, never the daily challenge nor the mole
+{
+  const fail = (m: string) => { console.error('JARDINIER :', m); process.exitCode = 1; };
+  const open = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const run = (g: Game, secs: number, each?: () => void) => {
+    const ev: GameEvent[] = [];
+    for (let i = 0; i < 30 * secs; i++) { each?.(); g.step(new Map()); ev.push(...g.events); g.events = []; }
+    return ev;
+  };
+  if (killXp('gardener') !== 2) fail('galons du Jardinier');
+  {
+    // it roams an open table toward a far foe: saplings behind it
+    const tiles = open();
+    for (let x = 6; x < 10; x++) tiles[12 * W + x] = Tile.Wall;
+    const g = new Game(tiles);
+    const p = g.addTank('player', 0, 2.5, 2.5, 0x3d7bff);
+    p.spec = { ...p.spec, maxBullets: 0 };
+    g.enableAI(p, { skill: 1, aimError: 0.5 });
+    const j = g.addTank('gardener', 99, 18.5, 13.5, 0);
+    j.spec = { ...j.spec, maxBullets: 0 };
+    g.frozen = false;
+    let under = 0, grown = 0;
+    const sprouts: { c: number; at: number }[] = [];
+    let tick = 0;
+    for (let i = 0; i < 30 * 40; i++) {
+      g.step(new Map());
+      tick++;
+      for (const e of g.events) if (e[0] === 'hedge' && e[3] === 2) {
+        const c = (e[2] as number) * W + (e[1] as number);
+        sprouts.push({ c, at: tick });
+        if (tiles[c] !== Tile.Empty) fail('une haie plantée sur autre chose que le sol nu');
+        if (g.tiles[c] !== Tile.HedgeCut) fail('une pousse n’est pas une souche');
+        for (const t of g.tanks) if (t.alive && Math.floor(t.x) === e[1] && Math.floor(t.y) === e[2]) under++;
+      }
+      g.events = [];
+      for (const sp of sprouts) if (tick - sp.at === Math.ceil(GARDEN_SPROUT * 30) + 1 && g.tiles[sp.c] === Tile.Hedge) grown++;
+      const mine = g.tiles.filter((t) => t === Tile.Hedge || t === Tile.HedgeCut).length;
+      if (mine > GARDEN_MAX) { fail(`plus de ${GARDEN_MAX} haies du Jardinier (${mine})`); break; }
+    }
+    if (sprouts.length < 4) fail(`le Jardinier ne plante presque rien (${sprouts.length} pousse(s) en 40 s)`);
+    if (under) fail('une haie plantée sous un tank');
+    if (sprouts.length && grown < sprouts.length * 0.7) fail(`les pousses ne grandissent pas (${grown}/${sprouts.length})`);
+  }
+  {
+    // a foe hiding in a hedge close by: the shears
+    const tiles = open();
+    for (let y = 7; y <= 9; y++) for (let x = 9; x <= 11; x++) tiles[y * W + x] = Tile.Hedge;
+    const g = new Game(tiles);
+    const p = g.addTank('player', 0, 10.5, 8.5, 0x3d7bff);
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    const j = g.addTank('gardener', 99, 13.5, 8.5, 0);
+    j.spec = { ...j.spec, speed: 0, maxBullets: 0 };
+    g.frozen = false;
+    let moved = false, jx = j.x, jy = j.y, openAt = -1, snapAt = -1, tick = 0;
+    for (let i = 0; i < 30 * 6; i++) {
+      g.step(new Map());
+      tick++;
+      if (j.garden!.snip > 0 && Math.hypot(j.x - jx, j.y - jy) > 0.02) moved = true;
+      for (const e of g.events) if (e[0] === 'shear') { if (e[4] === 0 && openAt < 0) openAt = tick; if (e[4] === 1 && snapAt < 0) snapAt = tick; }
+      g.events = [];
+    }
+    if (openAt < 0 || snapAt < 0) fail(`le Jardinier ne taille pas la haie où se cache son ennemi (${openAt}, ${snapAt})`);
+    else if (Math.abs(snapAt - openAt - SHEAR_TIME * 30) > 3) fail(`les cisailles ne restent pas ouvertes ${SHEAR_TIME} s (${snapAt - openAt} ticks)`);
+    if (g.tiles[8 * W + 10] === Tile.Hedge && g.hedgeGrow.has(8 * W + 10) === false) fail('la haie du joueur caché n’est pas taillée');
+    if (g.tiles[8 * W + 9] === Tile.Hedge && g.tiles[8 * W + 11] === Tile.Hedge && snapAt > 0 && tick - snapAt < 30 * 10) fail('les haies voisines ne sont pas taillées');
+    if (moved) fail('le Jardinier bouge en taillant');
+    // nobody in a hedge, or too far: no shears
+    const g2 = new Game(tiles);
+    const p2 = g2.addTank('player', 0, 3.5, 8.5, 0x3d7bff);
+    p2.spec = { ...p2.spec, speed: 0, maxBullets: 0 };
+    const j2 = g2.addTank('gardener', 99, 13.5, 8.5, 0);
+    j2.spec = { ...j2.spec, speed: 0, maxBullets: 0 };
+    g2.frozen = false;
+    if (run(g2, 6).some((e) => e[0] === 'shear')) fail('le Jardinier taille alors que personne ne s’y cache');
+  }
+  // where it shows up
+  {
+    const l = getMission(99);
+    if (l.enemies.filter((e) => e.kind === 'gardener').length !== 2) fail('deux Jardiniers attendus dans la 99ᵉ mission');
+    if (!l.tiles.includes(Tile.Hedge)) fail('pas de haie dans la 99ᵉ mission');
+  }
+  let gen = 0;
+  for (let m = 1; m <= 99; m++) if (!EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'gardener')) fail(`Jardinier avant la 100ᵉ mission (${m})`);
+  for (let m = 100; m <= 300; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'gardener')) gen++;
+  if (gen < 6) fail(`trop peu de missions générées avec un Jardinier (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'gardener')) fail(`Jardinier dans le défi du jour ${day}`);
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'gardener')) fail('Jardinier dans la taupe');
+  const am = { name: 'Potager', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + 'J' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== 'J') fail('le Jardinier se perd dans le code de partage de l’atelier');
+  if (!atelierLevel(am).enemies.some((e) => e.kind === 'gardener')) fail('l’atelier ne pose pas le Jardinier');
+  // its mission: AI duos clear it, the Jardiniers plant, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, worst = 0, planted = 0, sheared = 0;
+  for (let r = 0; r < 10 && (cleared < 3 || !planted); r++) {
+    const l = getMission(99);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      for (const e of s2.events) { if (e[0] === 'hedge' && e[3] === 2) planted++; if (e[0] === 'shear' && e[4] === 1) sheared++; }
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Potager »');
+  if (!planted) fail('le Jardinier ne plante jamais pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Jardinier OK (${cleared} partie(s) gagnée(s) par l’IA, ${planted} pousse(s), ${sheared} coup(s) de cisailles, ${gen} mission(s) générée(s) avec un Jardinier, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

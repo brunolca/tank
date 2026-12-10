@@ -30,6 +30,7 @@ import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beaco
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
+import { GARDEN_EVERY, GARDEN_FIRST, GARDEN_MAX, GARDEN_SPROUT, SHEAR_COOL, SHEAR_REACH, SHEAR_TIME, type GardenState } from './jardinier';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
@@ -63,6 +64,7 @@ export interface Tank {
   weapon?: Weapon; // player tanks: the cannon picked in the lobby (canon when omitted)
   build?: MasonState; // the Maçon (iteration 12)
   gnaw?: GnawState; // « Le Castor » (iteration 83): the cork block it gnaws
+  garden?: GardenState; // « Le Jardinier » (iteration 86): its saplings and its shears
   plow?: PlowState; // « Le Chasse-neige » (iteration 84): its charges
   loot?: BonusKind; // the Pilleur (iteration 15): the last bonus it stole, dropped when it is destroyed
   ranks?: Ranks; // player tanks in the coop campaign (iteration 19): skills bought with galons
@@ -338,7 +340,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -607,6 +609,7 @@ export class Game {
     };
     if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
     if (kind === 'beaver') t.gnaw = { cell: -1, t: 0, rest: 0 };
+    if (kind === 'gardener') t.garden = { t: GARDEN_FIRST + Math.random(), cells: [], last: cellOf(x, y), back: -1, cool: 1 + Math.random(), snip: 0, cell: -1 };
     if (kind === 'plow') t.plow = { phase: 0, t: PLOW_FIRST + Math.random(), dir: t.body, run: 0, foe: 0 };
     if (kind === 'mason') t.build = { t: MASON_FIRST + Math.random(), cells: [] };
     if (kind === 'magnet') t.mag = { on: false, t: 1.2 + Math.random() * 1.6, held: 0 };
@@ -754,6 +757,11 @@ export class Game {
       }
       if (t.hop && this.updateHop(t)) continue; // crouching on its springs, or just leapt (iteration 41)
       if (t.gnaw && this.updateGnaw(t)) { // « Le Castor » (iteration 83): its teeth in a cork block, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
+      if (t.garden && this.updateGarden(t)) { // « Le Jardinier » (iteration 86): its shears open on a hedge, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
         continue;
@@ -2901,6 +2909,91 @@ export class Game {
     else { st.phase = 0; st.t = PLOW_EVERY[rage] * (0.85 + Math.random() * 0.3); }
     if (t.ai) { t.ai.stuckT = 0; t.ai.lastX = t.x; t.ai.lastY = t.y; t.ai.path = []; t.ai.pathT = 0; }
     this.events.push(['plow', r2(t.x), r2(t.y), t.id, r2(st.dir), wall ? 2 : 3]);
+  }
+
+  // -------------------------------------------------------------- « Le Jardinier » (iteration 86)
+
+  /**
+   * The Jardinier's day: the cell it has just driven out of sprouts a hedge every few seconds, and a foe hiding in a
+   * whole hedge close by gets its hedge trimmed (it holds still with its shears open meanwhile: true then).
+   */
+  updateGarden(t: Tank): boolean {
+    const st = t.garden!;
+    if (st.snip > 0) {
+      const cx = st.cell % W, cy = (st.cell / W) | 0;
+      const ang = Math.atan2(cy + 0.5 - t.y, cx + 0.5 - t.x);
+      t.body = rotateToward(t.body, ang, 6 * DT);
+      t.turret = rotateToward(t.turret, ang, t.spec.turretSpeed * DT);
+      t.vx = t.vy = 0;
+      st.snip -= DT;
+      if (st.snip > 0) return true;
+      // clic clac! the hedge and its whole neighbours are trimmed down to stumps
+      for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        if ((x === cx || y === cy) && this.tiles[y * W + x] === Tile.Hedge) this.trimHedge(y * W + x, x + 0.5, y + 0.5);
+      }
+      this.events.push(['shear', cx, cy, t.id, 1]);
+      st.cell = -1;
+      st.cool = SHEAR_COOL;
+      if (t.ai) { t.ai.stuckT = 0; t.ai.lastX = t.x; t.ai.lastY = t.y; t.ai.path = []; t.ai.pathT = 0; }
+      return true;
+    }
+    // a sapling in the cell it just left
+    st.t -= DT;
+    const here = cellOf(t.x, t.y);
+    if (here !== st.last) { st.back = st.last; st.last = here; }
+    // (the last cell it left, as soon as its tracks are clear of it)
+    if (st.t <= 0 && st.back >= 0 && this.tick % 3 === 0) {
+      st.cells = st.cells.filter((c) => this.tiles[c] === Tile.Hedge || this.tiles[c] === Tile.HedgeCut);
+      if (st.cells.length < GARDEN_MAX && this.canPlant(st.back)) {
+        this.plantHedge(st.back);
+        st.cells.push(st.back);
+        st.back = -1;
+        st.t = GARDEN_EVERY[0] + Math.random() * (GARDEN_EVERY[1] - GARDEN_EVERY[0]);
+      }
+    }
+    // a foe hiding in a whole hedge close by? out with the shears
+    st.cool -= DT;
+    if (st.cool > 0 || !this.hedges) return false;
+    st.cool = 0.3; // nobody there: look again shortly
+    let best: Tank | undefined, bd = SHEAR_REACH * SHEAR_REACH;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || o.kind === 'fort' || o.kind === 'turret' || under(o) || !inHedge(this.tiles, o.x, o.y)) continue;
+      const d = (o.x - t.x) ** 2 + (o.y - t.y) ** 2;
+      if (d < bd) { bd = d; best = o; }
+    }
+    if (!best) return false;
+    st.cell = cellOf(best.x, best.y);
+    st.snip = SHEAR_TIME;
+    t.vx = t.vy = 0;
+    this.events.push(['shear', st.cell % W, (st.cell / W) | 0, t.id, 0]);
+    return true;
+  }
+
+  /** Can a hedge sprout on that cell: bare floor (no belt, ice, sand, snow), nothing on it or about to be? */
+  canPlant(cell: number): boolean {
+    if (cell < 0 || this.tiles[cell] !== Tile.Empty || (this.belts.length && this.belts[cell]) || this.frost.has(cell)) return false;
+    if (this.rail) return false; // never on the Tortillard’s table (its rails)
+    const cx = cell % W, cy = (cell / W) | 0;
+    for (const o of this.tanks) {
+      if (!o.alive) continue;
+      const nx = Math.max(cx, Math.min(cx + 1, o.x)), ny = Math.max(cy, Math.min(cy + 1, o.y));
+      if ((nx - o.x) ** 2 + (ny - o.y) ** 2 < o.r * o.r) return false;
+    }
+    const near = (x: number, y: number, d: number) => Math.abs(x - cx - 0.5) < d && Math.abs(y - cy - 0.5) < d;
+    for (const b of this.bullets) if (!b.dead && near(b.x, b.y, 0.7)) return false;
+    for (const m of this.mines) if (!m.dead && near(m.x, m.y, 0.9)) return false;
+    for (const c of this.bonuses) if (!c.dead && near(c.x, c.y, 0.95)) return false;
+    for (const p of this.planks) if (near(p.x, p.y, 0.95)) return false;
+    return true;
+  }
+
+  /** A sapling: the cell becomes a hedge stump that grows whole GARDEN_SPROUT later (older tabs see it when it is grown). */
+  plantHedge(cell: number) {
+    this.tiles[cell] = Tile.HedgeCut;
+    this.hedgeGrow.set(cell, GARDEN_SPROUT);
+    this.hedges = true;
+    this.events.push(['hedge', cell % W, (cell / W) | 0, 2]);
   }
 
   // -------------------------------------------------------------- the Maçon (iteration 12)
@@ -5136,6 +5229,7 @@ export class Game {
     if (t.rail) this.derail(t, killer); // first, so the locomotive's own blast is the last one (the replay shows it)
     t.alive = false;
     t.chill = t.netted = undefined;
+    if (t.garden && t.garden.snip > 0) { this.events.push(['shear', t.garden.cell % W, (t.garden.cell / W) | 0, t.id, 2]); t.garden.snip = 0; t.garden.cell = -1; } // « Le Jardinier »: the shears drop
     if (t.gnaw && t.gnaw.cell >= 0) { this.events.push(['gnaw', t.gnaw.cell % W, (t.gnaw.cell / W) | 0, t.id, 2]); t.gnaw.cell = -1; } // « Le Castor »: the block is left half-gnawed
     if (t.conj) { t.conj.warn = 0; for (const d of this.decoys) if (d.owner === t.id) this.poofDecoy(d); } // the trick ends with it
     if (t.kind !== 'player') {
