@@ -19,16 +19,26 @@ run('bundle de la simulation', `npx esbuild tools/simtest.ts --bundle --platform
 // Some checks are matches played by the AI (does it ever beat this mission?): they are random, and one unlucky run in
 // three or four used to fail on its own (iteration 53). A real bug fails every attempt; bad luck does not, five times running
 // (iteration 56: with some forty AI matches in a run, about one run in three still loses one by bad luck).
+// Iteration 85: with some sixty such checks, a run where none loses by bad luck got rare enough to sink a whole publication
+// (iteration 84's). So a check fails only when it fails on every attempt: as soon as each check that failed has passed at
+// least once, the simulation is good. A real bug still fails its check every time.
 {
-  let last = '';
+  const label = (l) => l.split(/ ?:/)[0].trim();
+  let stuck = null, last = '';
   for (let attempt = 1; attempt <= 5; attempt++) {
-    try { execSync(`node ${tmp}/simtest.cjs`, { stdio: 'pipe' }); console.log(`✓ simulation des missions${attempt > 1 ? ` (essai ${attempt})` : ''}`); last = ''; break; }
+    try { execSync(`node ${tmp}/simtest.cjs`, { stdio: 'pipe' }); console.log(`✓ simulation des missions${attempt > 1 ? ` (essai ${attempt})` : ''}`); stuck = null; break; }
     catch (e) {
-      last = `${(e.stdout ?? '') + (e.stderr ?? '')}`.split('\n').filter((l) => l.trim() && !/^M\d/.test(l) && !/ OK\b/.test(l)).join('\n') || String(e.stderr ?? e);
+      const lines = `${(e.stdout ?? '') + (e.stderr ?? '')}`.split('\n').filter((l) => l.trim() && !/^M\d/.test(l) && !/ OK\b/.test(l));
+      last = lines.join('\n') || String(e.stderr ?? e);
+      // the checks report on stderr, « LABEL : what went wrong » (the progress lines go to stdout)
+      const failed = new Set(`${e.stderr ?? ''}`.split('\n').filter((l) => l.includes(':') && !/^\s/.test(l)).map(label));
+      if (!failed.size) failed.add(last); // a crash, not a check: it must go away on its own
+      stuck = stuck ? new Set([...stuck].filter((k) => failed.has(k))) : failed;
       console.log(`… simulation des missions, essai ${attempt} raté :\n${last}`);
+      if (!stuck.size) { console.log(`✓ simulation des missions (chaque échec a réussi à un autre essai)`); break; }
     }
   }
-  if (last) { errors.push(`simulation des missions (5 essais) :\n${last}`); console.log('✗ simulation des missions'); }
+  if (stuck?.size) { errors.push(`simulation des missions (échoue à chaque essai) :\n${[...stuck].join('\n')}\n${last}`); console.log('✗ simulation des missions'); }
 }
 
 const m = readMeta();

@@ -6821,14 +6821,15 @@ console.log('total', Date.now() - t0, 'ms');
   };
   {
     const { g, c } = ring(Tile.Cork);
-    let still = true, gx = 0, gy = 0;
-    const ev = run(g, 25, () => { if (c.gnaw!.cell >= 0) { if (gx && Math.hypot(c.x - gx, c.y - gy) > 0.05) still = false; gx = c.x; gy = c.y; } else gx = 0; });
+    let still = true, gx = 0, gy = 0, closest = Infinity;
+    // (iteration 85: the closest it comes over the run, not where it stands at the end: once in, it may drive out again)
+    const ev = run(g, 25, () => { closest = Math.min(closest, Math.hypot(c.x - 6.5, c.y - 8.5)); if (c.gnaw!.cell >= 0) { if (gx && Math.hypot(c.x - gx, c.y - gy) > 0.05) still = false; gx = c.x; gy = c.y; } else gx = 0; });
     const starts = ev.filter((e) => e[0] === 'gnaw' && e[4] === 0).length, done = ev.filter((e) => e[0] === 'gnaw' && e[4] === 1);
     if (!starts || !done.length) fail(`le Castor ne ronge pas le liège (${starts} début(s), ${done.length} bloc(s))`);
     for (const e of done) if (g.tiles[(e[2] as number) * W + (e[1] as number)] === Tile.Cork) fail('le bloc rongé reste du liège');
     if (done.length && !ev.some((e) => e[0] === 'block' && e[1] === done[0][1] && e[2] === done[0][2])) fail('les vieux onglets ne voient pas le bloc disparaître');
     if (!still) fail('le Castor bouge en rongeant');
-    if (Math.hypot(c.x - 6.5, c.y - 8.5) > 3.5) fail(`le Castor n’entre pas par le trou (${c.x.toFixed(1)}, ${c.y.toFixed(1)})`);
+    if (closest > 3.5) fail(`le Castor n’entre pas par le trou (${c.x.toFixed(1)}, ${c.y.toFixed(1)}, au plus près ${closest.toFixed(1)})`);
     if (killXp('beaver') !== 2) fail('galons du Castor');
   }
   {

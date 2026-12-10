@@ -5749,6 +5749,12 @@ export class Game {
       const l = Math.hypot(ax, ay) || 1;
       ai.dodgeX = ax / l; ai.dodgeY = ay / l; ai.dodgeT = 0.25;
       ai.path = [];
+      // « Les sables mouvants »: never dodge into a whirl, sidestep instead (iteration 85: the dodge used to throw it in)
+      if (this.quick && this.sinks(t) && !onQuick(this.belts, t.x, t.y)) {
+        const into = (x: number, y: number) => onQuick(this.belts, t.x + x * 0.8, t.y + y * 0.8) || onQuick(this.belts, t.x + x * 0.4, t.y + y * 0.4);
+        const dx = ai.dodgeX, dy = ai.dodgeY;
+        if (into(dx, dy)) for (const [x, y] of [[-dy, dx], [dy, -dx], [-dx, -dy]]) if (!into(x, y)) { ai.dodgeX = x; ai.dodgeY = y; break; }
+      }
     }
     if (ai.dodgeT > 0) {
       ai.dodgeT -= DT;
