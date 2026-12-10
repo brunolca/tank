@@ -208,6 +208,13 @@ function drawCell(g: CanvasRenderingContext2D, px: number, py: number, s: number
     g.fillStyle = '#d9803a'; g.beginPath(); g.moveTo(cx, py + s * 0.04); g.lineTo(cx + s * 0.09, py + s * 0.2); g.lineTo(cx - s * 0.09, py + s * 0.2); g.fill();
     g.strokeStyle = '#9fd0ff'; g.lineWidth = Math.max(1, s * 0.05); g.beginPath(); g.moveTo(px + s * 0.78, py + s * 0.08); g.lineTo(px + s * 0.66, py + s * 0.2); g.lineTo(px + s * 0.76, py + s * 0.22); g.lineTo(px + s * 0.64, py + s * 0.36); g.stroke();
     g.lineWidth = 1;
+  } else if (c === ';') {
+    // a hedge (iteration 85): a dark green square of box, rounded, with a few lighter leafy puffs
+    g.fillStyle = '#2f6b34'; rr(px + 1, py + 1, s - 2, s - 2, s * 0.22); g.fill();
+    g.fillStyle = '#4a8d4b';
+    for (const [u, v] of [[0.3, 0.3], [0.7, 0.32], [0.32, 0.7], [0.7, 0.68]]) { g.beginPath(); g.arc(px + u * s, py + v * s, s * 0.17, 0, 7); g.fill(); }
+    g.fillStyle = 'rgba(200,240,170,0.35)';
+    for (const [u, v] of [[0.26, 0.24], [0.66, 0.26], [0.28, 0.64], [0.66, 0.62]]) { g.beginPath(); g.arc(px + u * s, py + v * s, s * 0.06, 0, 7); g.fill(); }
   } else if (c === '|') {
     // a domino (iteration 79): an ivory slab standing on its edge, seen from above, its dark middle line and a few pips
     g.fillStyle = 'rgba(40,30,20,0.25)'; g.fillRect(px + s * 0.38, py + s * 0.1, s * 0.3, s * 0.84);

@@ -1,4 +1,5 @@
 import { GHOST_DEPTH, BELT_DIRS, BELT_SPEED, ICE, ICE_GRIP, QUICK, QUICK_PULL, QUICK_SLOW, SAND, SAND_SLOW, SNOW, PACKED, SNOW_SLOW, H, W, PORTAL_MAX_R, isPortal, isSolidTank, isSolidBullet, isSnowman, isTunnel, isPit, mirrorOf, Tile, BUMPER_R, BUMPER_FREE } from './constants';
+import { cellOf } from './haie';
 
 export function tileAt(tiles: ArrayLike<number>, cx: number, cy: number): number {
   if (cx < 0 || cy < 0 || cx >= W || cy >= H) return Tile.Wall;
@@ -104,6 +105,7 @@ export function castRicochet(tiles: ArrayLike<number>, x: number, y: number, ang
       continue;
     }
     segs.push({ x0: x, y0: y, x1: hit.x, y1: hit.y });
+    if (hit.hedge) break; // « Les haies » (iteration 85): swallowed by the leaves
     if (hit.mirror) {
       // « Les miroirs » (iteration 57): a quarter turn, and no bounce used up
       [dx, dy] = mirrorTurn(hit.mirror, dx, dy);
@@ -173,6 +175,7 @@ export function castWindy(tiles: ArrayLike<number>, x: number, y: number, ang: n
     if (bulletBlocked(tiles, nx, y, R)) { if (snowmanNear(tiles, nx, y, R)) break; vx = -vx; bounced = true; } else x = nx;
     const ny = y + vy * dt;
     if (bulletBlocked(tiles, x, ny, R)) { if (snowmanNear(tiles, x, ny, R)) break; vy = -vy; bounced = true; } else y = ny;
+    if (entersHedge(tiles, ox, oy, x, y)) { segs.push({ x0, y0, x1: x, y1: y }); return segs; } // « Les haies » (iteration 85): swallowed
     const mh = mirrorHit(tiles, ox, oy, x, y);
     if (mh) {
       // « Les miroirs » (iteration 57): turned at the glass, as in the simulation
@@ -208,13 +211,19 @@ export function castWindy(tiles: ArrayLike<number>, x: number, y: number, ang: n
   return segs;
 }
 
+/** « Les haies » (iteration 85): does a shell moving from (ox, oy) to (x, y) enter a whole hedge from another cell? */
+export function entersHedge(tiles: ArrayLike<number>, ox: number, oy: number, x: number, y: number): boolean {
+  const c = cellOf(x, y);
+  return c >= 0 && tiles[c] === Tile.Hedge && c !== cellOf(ox, oy);
+}
+
 /** Does a shell of radius r at (x, y) touch a snowman (iteration 53)? */
 export function snowmanNear(tiles: ArrayLike<number>, x: number, y: number, r: number): boolean {
   for (let cy = Math.floor(y - r); cy <= Math.floor(y + r); cy++) for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) if (isSnowman(tileAt(tiles, cx, cy))) return true;
   return false;
 }
 
-interface RayHit { hit: boolean; t: number; x: number; y: number; axis: number; warp: number; cx: number; cy: number; mirror: number; bump?: boolean }
+interface RayHit { hit: boolean; t: number; x: number; y: number; axis: number; warp: number; cx: number; cy: number; mirror: number; bump?: boolean; hedge?: boolean }
 function dda(tiles: ArrayLike<number>, x: number, y: number, dx: number, dy: number, maxT: number): RayHit {
   // inflate by bullet radius: shrink the effective free space by offsetting against wall faces
   const R = 0.09;
@@ -249,6 +258,8 @@ function dda(tiles: ArrayLike<number>, x: number, y: number, dx: number, dy: num
     if (m) { const g = glass(cx, cy, m); if (g) return g; continue; }
     if (tile === Tile.Bumper) { const k = knob(cx, cy); if (k) return k; continue; }
     if (isSolidBullet(tile)) return { hit: true, t, x: x + dx * t, y: y + dy * t, axis, warp: -1, cx, cy, mirror: 0 };
+    // « Les haies » (iteration 85): a whole hedge swallows the shell that enters it
+    if (tile === Tile.Hedge) return { hit: true, t, x: x + dx * t, y: y + dy * t, axis, warp: -1, cx, cy, mirror: 0, hedge: true };
     if (isPortal(tile)) {
       const twin = portalTwin(tiles, cy * W + cx);
       if (twin >= 0) return { hit: false, t, x: x + dx * t, y: y + dy * t, axis, warp: twin, cx, cy, mirror: 0 };

@@ -85,6 +85,11 @@ export const enum Tile {
   // lies flat (DominoDown, floor: tanks drive over it, shells fly over it) and stands up again after a while
   Domino = 28,
   DominoDown = 29,
+  // iteration 85, « Les haies »: a thick box hedge. Tanks drive into it (and hide inside: the foes only make them out up
+  // close, or when they fire); a shell entering it is swallowed and trims it (Hedge -> HedgeCut, a low stump: shells fly
+  // over it, nobody hides in it) until it grows back (see haie.ts). A blast trims every hedge around it
+  Hedge = 30,
+  HedgeCut = 31,
 }
 
 export type TankKind =
@@ -546,7 +551,7 @@ export const FLAG_ALERT = 256;
 export const PLAYER_COLORS = [0x3d7bff, 0xff4d5e, 0x2fd07a, 0xffa63d, 0x26c6f0, 0xc66bff];
 
 export function isSolidTank(t: number) {
-  return t !== Tile.Empty && t !== Tile.DominoDown && t !== Tile.Tunnel && t !== Tile.Bridge && t !== Tile.RedDown && t !== Tile.BlueDown && t !== Tile.RedSpan && t !== Tile.BlueSpan && !isPortal(t);
+  return t !== Tile.Empty && t !== Tile.DominoDown && t !== Tile.Hedge && t !== Tile.HedgeCut && t !== Tile.Tunnel && t !== Tile.Bridge && t !== Tile.RedDown && t !== Tile.BlueDown && t !== Tile.RedSpan && t !== Tile.BlueSpan && !isPortal(t);
 }
 /** A drawbridge of « Les ponts-levis » (iteration 48), raised or lowered. */
 export function isDrawbridge(t: number) {

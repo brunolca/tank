@@ -24,6 +24,7 @@ import { SCRAP_CARRY, SCRAP_DROP, SCRAP_FALL, SCRAP_GRAB, SCRAP_LOOK, SCRAP_REST
 import { ART_EVERY, ART_FIRST, ART_HOME, ART_FLIGHT, ART_FLIGHT_PER, ART_LEAD, ART_MAX, ART_MIN, ART_WARN, CRACKER_BLAST, CRACKER_COOL, CRACKER_FLOOR, CRACKER_FLOOR_BLAST, CRACKER_FUSE, CRACKER_STICK, CRACKER_TOUCH, CRACKER_WARN, type ArtState, type CrackerState } from './artificier';
 import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NET, type FishState } from './peche';
 import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
+import { HEDGE_REGROW, HEDGE_SIGHT, cellOf, inHedge } from './haie';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
@@ -524,6 +525,11 @@ export class Game {
   dominos = false;
   dominoFalls: { cell: number; dir: number; t: number; owner: number; n: number }[] = [];
   dominoDowns = new Map<number, number>();
+  /** « Les haies » (iteration 85): the table has hedges; the trimmed ones (cell -> seconds before they grow back). */
+  hedges = false;
+  hedgeGrow = new Map<number, number>();
+  /** Shells the hedges swallowed so far (the tests read it). */
+  hedgeBites = 0;
   /** Times a lighthouse's beam caught a tank that was not in it the tick before (the tests read it). */
   beamCatches = 0;
   /** « Les paratonnerres » (iteration 70): the cells of the table's lightning rods. */
@@ -586,6 +592,8 @@ export class Game {
     this.beacons = newBeacons(this.tiles);
     this.dominos = this.tiles.some((t) => t === Tile.Domino || t === Tile.DominoDown);
     this.tiles.forEach((t, i) => { if (t === Tile.DominoDown) this.dominoDowns.set(i, DOMINO_RESET); });
+    this.hedges = this.tiles.some((t) => t === Tile.Hedge || t === Tile.HedgeCut);
+    this.tiles.forEach((t, i) => { if (t === Tile.HedgeCut) this.hedgeGrow.set(i, HEDGE_REGROW); });
   }
 
   addTank(kind: TankKind, team: number, x: number, y: number, color: number, pid?: string, name?: string): Tank {
@@ -806,6 +814,7 @@ export class Game {
     if (this.mills.length) this.stepMills(DT);
     if (this.beacons.length) this.stepBeacons(DT);
     if (this.dominos) this.stepDominos(DT);
+    if (this.hedgeGrow.size) this.stepHedges(DT);
     const sdt = DT / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) this.stepBullets(sdt);
     if (this.gates) this.stepGates(DT);
@@ -1003,6 +1012,48 @@ export class Game {
   /** The angles of the sails, for the snapshot (undefined on a table without a mill: older tabs never see the field). */
   netMills(): number[] | undefined {
     return this.mills.length ? this.mills.map((m) => r2(m.a)) : undefined;
+  }
+
+  // -------------------------------------------------------------- « Les haies » (iteration 85)
+
+  /** A shell that moved from (ox, oy) into a whole hedge is swallowed (true), and trims it; a heavy shell or a bowling ball trims it and goes on. */
+  hedgeStep(b: Bullet, ox: number, oy: number): boolean {
+    const c = cellOf(b.x, b.y);
+    if (c < 0 || this.tiles[c] !== Tile.Hedge || c === cellOf(ox, oy)) return false;
+    this.trimHedge(c, b.x, b.y);
+    if (b.heavy || b.bowl) return false;
+    if (b.mirage) { this.poofShell(b); return true; }
+    b.dead = true;
+    this.hedgeBites++;
+    return true;
+  }
+
+  /** The hedge of that cell is trimmed down to a stump (a burst of leaves from (x, y)), and grows back HEDGE_REGROW later. */
+  trimHedge(cell: number, x: number, y: number) {
+    if (this.tiles[cell] !== Tile.Hedge) return;
+    this.tiles[cell] = Tile.HedgeCut;
+    this.hedgeGrow.set(cell, HEDGE_REGROW);
+    this.events.push(['hedge', cell % W, Math.floor(cell / W), 0, r2(x), r2(y)]);
+  }
+
+  /** A blast at (x, y) of radius R trims every hedge around it. */
+  blastHedges(x: number, y: number, R: number) {
+    for (let cy = Math.floor(y - R - 1); cy <= Math.floor(y + R + 1); cy++) {
+      for (let cx = Math.floor(x - R - 1); cx <= Math.floor(x + R + 1); cx++) {
+        if (tileAt(this.tiles, cx, cy) === Tile.Hedge && Math.hypot(cx + 0.5 - x, cy + 0.5 - y) < R + 0.35) this.trimHedge(cy * W + cx, x, y);
+      }
+    }
+  }
+
+  /** The trimmed hedges grow back (a tank inside is hidden again at once). */
+  stepHedges(dt: number) {
+    for (const [cell, left] of this.hedgeGrow) {
+      if (left > dt) { this.hedgeGrow.set(cell, left - dt); continue; }
+      this.hedgeGrow.delete(cell);
+      if (this.tiles[cell] !== Tile.HedgeCut) continue;
+      this.tiles[cell] = Tile.Hedge;
+      this.events.push(['hedge', cell % W, Math.floor(cell / W), 1]);
+    }
   }
 
   // -------------------------------------------------------------- « Les dominos » (iteration 79)
@@ -2210,6 +2261,7 @@ export class Game {
     this.events.push(['bolt', bo.x, bo.y]);
     this.flash = BOLT_FLASH;
     if (this.dominos) this.blastDominos(bo.x, bo.y, BOLT_R, 0); // « Les dominos » (iteration 79)
+    if (this.hedges) this.blastHedges(bo.x, bo.y, BOLT_R); // « Les haies » (iteration 85)
     if (this.clouds.length) this.blowFlour(bo.x, bo.y, BOLT_R); // the flour of the Meunier is blown away (iteration 64)
     for (const t of this.tanks) {
       // a tank hiding in a tunnel is under a roof (iteration 13); the Grondeur's lightning rod takes the hit for it (iteration 18)
@@ -2808,10 +2860,11 @@ export class Game {
       for (let cy = Math.floor(ny - rr); cy <= Math.floor(ny + rr); cy++) {
         for (let cx = Math.floor(nx - rr); cx <= Math.floor(nx + rr); cx++) {
           const k = tileAt(this.tiles, cx, cy);
-          if (!isFragile(k) && k !== Tile.Domino) continue;
+          if (!isFragile(k) && k !== Tile.Domino && k !== Tile.Hedge) continue;
           const px = Math.max(cx, Math.min(cx + 1, nx)), py = Math.max(cy, Math.min(cy + 1, ny));
           if ((px - nx) ** 2 + (py - ny) ** 2 >= rr * rr) continue;
           if (k === Tile.Domino) { this.toppleDomino(cy * W + cx, blastDir(t.x, t.y, cx, cy), t.id, 1); continue; }
+          if (k === Tile.Hedge) { this.trimHedge(cy * W + cx, nx, ny); continue; } // « Les haies » (iteration 85): the blade trims it
           this.tiles[cy * W + cx] = Tile.Empty;
           this.events.push(['block', cx, cy]);
         }
@@ -3810,6 +3863,7 @@ export class Game {
     if (this.snowy) this.clearSnow(x, y, R);
     if (this.clouds.length) this.blowFlour(x, y, R);
     if (this.dominos) this.blastDominos(x, y, R, lb.owner); // « Les dominos » (iteration 79)
+    if (this.hedges) this.blastHedges(x, y, R); // « Les haies » (iteration 85)
     for (let cy = Math.floor(y - 2); cy <= Math.floor(y + 2); cy++) {
       for (let cx = Math.floor(x - 2); cx <= Math.floor(x + 2); cx++) {
         if (!isFragile(tileAt(this.tiles, cx, cy))) continue; // cork, and snowmen (iteration 53)
@@ -4703,6 +4757,7 @@ export class Game {
         if (b.bounces < 0) { if (b.bowl) this.splitBall(b); else { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); } continue; }
         this.events.push(['bounce', r2(b.x), r2(b.y)]);
       }
+      if (this.hedges && this.hedgeStep(b, ox, oy)) continue; // « Les haies » (iteration 85): swallowed by the leaves
       if (this.mirrors) { this.mirrorStep(b, ox, oy); if (b.dead) continue; }
       if (this.bumpers && b.ghost !== 2) { this.bumperStep(b, ox, oy); if (b.dead) continue; }
       if (this.mills.length && b.ghost !== 2 && this.sailBat(b)) continue; // « Les moulins » (iteration 63): a sail bats it away
@@ -5027,6 +5082,7 @@ export class Game {
     }
     this.collapseBridges(m.x, m.y, R, killer);
     if (this.dominos) this.blastDominos(m.x, m.y, R, m.by ?? m.owner); // « Les dominos » (iteration 79): knocked over, away from the blast
+    if (this.hedges) this.blastHedges(m.x, m.y, R); // « Les haies » (iteration 85): trimmed by the blast
     // « Les réverbères » (iteration 62): the blast shatters the globes of the lamps around
     for (const i of this.lamps) if (Math.hypot((i % W) + 0.5 - m.x, ((i / W) | 0) + 0.5 - m.y) < R + 0.35) this.breakLamp(i, m.by ?? m.owner);
   }
@@ -5358,6 +5414,8 @@ export class Game {
     if (o.team === t.team) return true;
     // a tank in a tunnel is out of sight, unless you are right at its door (iteration 13)
     if (this.inTunnel(o) && (o.x - t.x) ** 2 + (o.y - t.y) ** 2 > TUNNEL_SIGHT * TUNNEL_SIGHT) return false;
+    // hidden in a hedge (iteration 85), unless right beside it, or its muzzle flash just gave it away
+    if (this.hedges && o.reveal <= 0 && inHedge(this.tiles, o.x, o.y) && (o.x - t.x) ** 2 + (o.y - t.y) ** 2 > HEDGE_SIGHT * HEDGE_SIGHT) return false;
     // lost in a bank of mist (iteration 26), unless close by, or its muzzle flash (or a lightning flash) just gave it away
     if (this.fogNow.length && o.reveal <= 0 && this.flash <= 0 && fogHides(this.fogNow, o.x, o.y, t.x, t.y, o.r)) return false;
     // lost in a cloud of the Meunier's flour (iteration 64): just like the mist

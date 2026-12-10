@@ -18,6 +18,7 @@ import { gustAt, windAngle } from '../shared/wind';
 import { FOG_BANKS, FOG_HIDE, FOG_SIGHT, fogBanks, fogDensity, type FogBank } from '../shared/fog';
 import { FLOUR_R } from '../shared/farine';
 import { DOMINO_DIRS, DOMINO_FALL, dominoAxis } from '../shared/domino';
+import { HEDGE_SIGHT } from '../shared/haie';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
@@ -719,6 +720,16 @@ const rodGeo = {
   shock: new THREE.RingGeometry(ROD_SHOCK - 0.04, ROD_SHOCK, 48),
 };
 const rodCopper = new THREE.MeshStandardMaterial({ color: 0xc8743a, roughness: 0.35, metalness: 0.8 });
+// « Les haies » (iteration 85): a box hedge cut square, a rounded block of dark leaves crowned with a few leafy puffs.
+// Around your own tank (and your teammates') it turns see-through, so you always see where you are in it.
+const HEDGE_H = 0.74, HEDGE_STUMP = 0.26;
+const hedgeGeo = new RoundedBoxGeometry(0.98, HEDGE_H, 0.98, 2, 0.14);
+const hedgePuffGeo = new THREE.IcosahedronGeometry(0.24, 0);
+const hedgeTones = [0x2f6b34, 0x3a7d3c, 0x47894a, 0x35723a];
+const hedgeSolid = hedgeTones.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true }));
+const hedgeGlass = hedgeTones.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true, transparent: true, opacity: 0.32, depthWrite: false }));
+const hedgeTwigMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.9 });
+
 // « Les dominos » (iteration 79): a giant domino, an ivory slab standing on its edge, its two faces painted with a dark
 // middle line, a brass pin and two rows of pips (random per cell, the faces cached by their pair of numbers)
 const DOMINO_H = 1.0, DOMINO_T = 0.3, DOMINO_W = 0.84;
@@ -2985,6 +2996,10 @@ export class Renderer {
   private goldT = 0;
   /** « Les paratonnerres » (iteration 70): the lightning rods, by cell; `warn` counts down a strike announced on it, `hum` fades after one. */
   /** « Les dominos » (iteration 79): each domino turns on a pivot at the foot of the face it falls toward. */
+  /** « Les haies » (iteration 85): each hedge cell, its height now and wanted (1 whole, HEDGE_STUMP trimmed), its rustle, see-through or not. */
+  private hedges = new Map<number, { root: THREE.Group; parts: THREE.Mesh[]; tones: number[]; h: number; want: number; shake: number; glass: boolean; seed: number }>();
+  private hedgeLast = new Map<number, [number, number]>();
+  private hedgeSeers: { x: number; y: number }[] = [];
   private dominoes = new Map<number, { root: THREE.Group; pivot: THREE.Group; slab: THREE.Mesh; dir: number; a: number; from: number; to: number; t: number; dur: number; landed: boolean }>();
   private rods = new Map<number, { root: THREE.Group; tip: THREE.MeshStandardMaterial; reach: THREE.Mesh; shock: THREE.Mesh; x: number; y: number; warn: number; max: number; hum: number }>();
   private lampPoolTex?: THREE.CanvasTexture;
@@ -3457,6 +3472,9 @@ export class Renderer {
     this.rods.clear();
     for (const dm of this.dominoes.values()) { this.levelGroup.remove(dm.root); dm.slab.geometry.dispose(); }
     this.dominoes.clear();
+    for (const hg of this.hedges.values()) this.levelGroup.remove(hg.root);
+    this.hedges.clear();
+    this.hedgeLast.clear();
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
     this.repairs.clear();
     for (const r of this.rescueProps.values()) this.scene.remove(r.g);
@@ -3530,6 +3548,7 @@ export class Renderer {
         else if (t === Tile.Rod) this.addRod(x, y);
         else if (t === Tile.Beacon) this.addBeacon(x, y);
         else if (t === Tile.Domino || t === Tile.DominoDown) this.addDomino(tiles, x, y, t === Tile.DominoDown);
+        else if (t === Tile.Hedge || t === Tile.HedgeCut) this.addHedge(x, y, t === Tile.Hedge);
       }
     }
     // the switches show which gates stand (red at the start); a late arrival reads it off the map
@@ -5306,6 +5325,103 @@ export class Renderer {
     }
   }
 
+  // ---------------------------------------------------------------- « Les haies » (iteration 85)
+
+  private addHedge(x: number, y: number, whole: boolean) {
+    const root = new THREE.Group();
+    root.position.set(x + 0.5, 0, y + 0.5);
+    const seed = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+    const parts: THREE.Mesh[] = [], tones: number[] = [];
+    const add = (geo: THREE.BufferGeometry, tone: number, px: number, py: number, pz: number, sc: number) => {
+      const m = new THREE.Mesh(geo, hedgeSolid[tone]);
+      m.position.set(px, py, pz);
+      m.scale.setScalar(sc);
+      m.castShadow = m.receiveShadow = true;
+      root.add(m);
+      parts.push(m); tones.push(tone);
+      return m;
+    };
+    add(hedgeGeo, seed % 2, 0, HEDGE_H / 2, 0, 1);
+    // a few leafy puffs on top, each cell its own way
+    for (let k = 0; k < 4; k++) {
+      const h = (seed >> (k * 5)) & 31;
+      const p = add(hedgePuffGeo, 1 + ((h + k) % 3), (k % 2 ? 0.22 : -0.22) + ((h % 7) - 3) * 0.02, HEDGE_H - 0.02 + (h % 5) * 0.015, (k < 2 ? -0.22 : 0.22) + ((h % 5) - 2) * 0.02, 0.85 + (h % 4) * 0.08);
+      p.rotation.set(h * 0.4, h * 0.7, 0);
+    }
+    // the trunk peeks out under the stump
+    const twig = new THREE.Mesh(this.wallGeo, hedgeTwigMat);
+    twig.scale.set(0.12, 0.25, 0.12);
+    twig.position.y = 0.1;
+    root.add(twig);
+    const h = whole ? 1 : HEDGE_STUMP;
+    root.scale.y = h;
+    this.levelGroup.add(root);
+    this.hedges.set(y * W + x, { root, parts, tones, h, want: h, shake: 0, glass: false, seed });
+  }
+
+  /** A shell or a blast trims the hedge of that cell (leaves burst from (x, y)), or it grows back (whole). */
+  hedgeTrim(cx: number, cy: number, whole: boolean, x = cx + 0.5, y = cy + 0.5) {
+    const hg = this.hedges.get(cy * W + cx);
+    if (!hg) return;
+    hg.want = whole ? 1 : HEDGE_STUMP;
+    hg.shake = 1;
+    const n = whole ? 10 : 30;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = whole ? 0.5 : 1 + Math.random() * 2.4;
+      const ox = whole ? cx + 0.5 : x, oz = whole ? cy + 0.5 : y;
+      this.debris.emit({
+        x: ox + (Math.random() - 0.5) * 0.6, y: (whole ? 0.5 : 0.45) + Math.random() * 0.3, z: oz + (Math.random() - 0.5) * 0.6,
+        vx: Math.cos(a) * sp, vy: 1.4 + Math.random() * 2.4, vz: Math.sin(a) * sp,
+        life: 0.9 + Math.random() * 0.7, s0: 0.05 + Math.random() * 0.06, s1: 0.02, c0: [0x3a7d3c, 0x5aa04f, 0x2f6b34][i % 3], c1: 0x2a5a2c, grav: 5, drag: 1.6,
+      });
+    }
+  }
+
+  /** Is this tank hidden in a whole hedge from me: a foe, far from me and my teammates, that has not fired lately? */
+  private hiddenInHedge(t: RTank, v: TankView, myId: number): boolean {
+    if (!this.hedges.size || !t.alive || t.id === myId || this.fogAlly?.(t.id) || (v.seenT ?? 0) > 0 || this.lightning > 0.45) return false;
+    const hg = this.hedges.get(Math.floor(t.y) * W + Math.floor(t.x));
+    if (!hg || hg.want < 1) return false;
+    return !this.hedgeSeers.some((s) => (s.x - t.x) ** 2 + (s.y - t.y) ** 2 < HEDGE_SIGHT * HEDGE_SIGHT);
+  }
+
+  /** Hedges grow back or get trimmed smoothly, rustle when a tank drives through, and turn see-through around me. */
+  private animateHedges(list: RTank[], myId: number, dt: number) {
+    this.hedgeSeers.length = 0;
+    for (const t of list) if (t.alive && (t.id === myId || this.fogAlly?.(t.id))) this.hedgeSeers.push({ x: t.x, y: t.y });
+    for (const t of list) {
+      if (!t.alive) continue;
+      const last = this.hedgeLast.get(t.id);
+      const moved = !last || Math.abs(last[0] - t.x) + Math.abs(last[1] - t.y) > 0.004;
+      this.hedgeLast.set(t.id, [t.x, t.y]);
+      if (!moved) continue;
+      for (const [ox, oy] of [[0, 0], [-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) {
+        const hg = this.hedges.get(Math.floor(t.y + oy) * W + Math.floor(t.x + ox));
+        if (hg) hg.shake = Math.max(hg.shake, 0.55);
+      }
+    }
+    const now = performance.now() / 1000;
+    for (const [cell, hg] of this.hedges) {
+      if (hg.h !== hg.want) {
+        const k = hg.want > hg.h ? dt * 0.9 : dt * 6; // it grows back slowly, it is trimmed at once
+        hg.h = hg.want > hg.h ? Math.min(hg.want, hg.h + k) : Math.max(hg.want, hg.h - k);
+        hg.root.scale.y = hg.h;
+      }
+      if (hg.shake > 0) {
+        hg.shake = Math.max(0, hg.shake - dt * 2.2);
+        const w = Math.sin(now * 38 + hg.seed) * hg.shake;
+        hg.root.rotation.z = w * 0.06;
+        hg.root.rotation.x = Math.cos(now * 31 + hg.seed) * hg.shake * 0.05;
+      } else if (hg.root.rotation.z) hg.root.rotation.set(0, 0, 0);
+      const cx = (cell % W) + 0.5, cy = Math.floor(cell / W) + 0.5;
+      const glass = this.hedgeSeers.some((s) => Math.abs(s.x - cx) < 1.25 && Math.abs(s.y - cy) < 1.25);
+      if (glass !== hg.glass) {
+        hg.glass = glass;
+        hg.parts.forEach((m, i) => { m.material = (glass ? hedgeGlass : hedgeSolid)[hg.tones[i]]; m.castShadow = !glass; });
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- « Les dominos » (iteration 79)
 
   private addDomino(tiles: ArrayLike<number>, x: number, y: number, down: boolean) {
@@ -6058,6 +6174,7 @@ export class Renderer {
     if (this.bumpers.size) this.animateBumpers(dt);
     if (this.rods.size) this.animateRods(dt);
     if (this.dominoes.size) this.animateDominoes(dt);
+    if (this.hedges.size) this.animateHedges(list, myId, dt);
     this.animateLamps(dt);
     if (this.decoyViews.size || list.some((t) => t.decoy)) this.syncDecoys(list);
     for (const t of list) {
@@ -6071,7 +6188,7 @@ export class Renderer {
       if (beamLit) v.seenT = Math.max(v.seenT ?? 0, BEACON_REVEAL);
       if (t.id === myId) { if (beamLit && !this.meInBeam) this.onBeamSpot?.(); this.meInBeam = beamLit; }
       // « Le Veilleur » (iteration 47): its beam lights up the invisible tanks too
-      const visible = t.alive && !(t.invisible && t.id !== myId && this.lightning < 0.45 && !beamLit && !this.inLight(list, t)) && !this.lostInFog(t, v);
+      const visible = t.alive && !(t.invisible && t.id !== myId && this.lightning < 0.45 && !beamLit && !this.inLight(list, t)) && !this.lostInFog(t, v) && !this.hiddenInHedge(t, v, myId);
       v.root.visible = visible;
       this.tankIce(v, t, dt);
       if (v.lantern) this.tankWatcher(v, t, dt);

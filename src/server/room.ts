@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import META from '../shared/meta.json';
-import { BOSS_HP_PER_PLAYER, DT, TICK_RATE, PLAYER_COLORS, SETTLE_MAX, TankKind, Weapon, isCheckpoint, isWeapon } from '../shared/constants';
+import { BOSS_HP_PER_PLAYER, DT, TICK_RATE, PLAYER_COLORS, SETTLE_MAX, TankKind, Weapon, isCheckpoint, isWeapon, Tile } from '../shared/constants';
 import { ATELIER_LIVES, atelierLevel, checkAtelier, cleanName } from '../shared/atelier';
 import { applyTwist, DAILY_LIVES, DAILY_STAGES, dailyLevel, dailyTwist, dayNumber } from '../shared/daily';
 import { RUSH_DUO_HP, RUSH_DUO_HP_PER_PLAYER, RUSH_LIVES, RUSH_STAGES, rushLevel, rushStageBosses, weekNumber } from '../shared/rush';
@@ -669,7 +669,7 @@ export class Room extends DurableObject<Env> {
       mode: this.mode,
       mission: pvp(this.mode) ? this.round + 1 : this.mission,
       name: ffa(this.mode) ? `Manche ${this.round + 1}` : this.level.name,
-      tiles: this.game.tiles,
+      tiles: !att?.v || att.v < 85 ? this.game.tiles.map((t) => (t === Tile.Hedge || t === Tile.HedgeCut ? Tile.Empty : t)) : this.game.tiles, // tabs older than iteration 85 would take the hedges for walls: plain floor for them
       tanks,
       lives: this.lives,
       tick: this.game.tick,

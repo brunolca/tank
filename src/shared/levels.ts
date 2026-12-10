@@ -1,6 +1,7 @@
 import { MILL_CHAR } from './moulin';
 import { BEACON_CHAR } from './phare';
 import { DOMINO_CHAR } from './domino';
+import { HEDGE_CHAR } from './haie';
 import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, BUMPER_CHAR, ROD_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
 
 // Legend: . empty  # wall  H tall wall  o cork (destructible)  _ hole
@@ -28,6 +29,8 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         | « Les dominos » (iteration 79): a giant domino standing on its edge; it stops tanks and shells, a shell knocks it
 //           over away from the hit, onto the next cell: a line of them falls one after the other, and the last one
 //           crushes whatever lies where it lands (see domino.ts); fallen, it is floor, and it stands up again later
+//         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
+//           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
 //         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)
 export const ENEMY_CHARS: Record<string, TankKind> = {
@@ -476,6 +479,32 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 85: « Les haies ». A French garden: square parterres of box hedges round a stone fountain. Two brown tanks
+  // and two green turrets lie in wait inside the hedges (each one with hedge on both sides stands in it): from afar
+  // you only see the leaves; a grey, a violet and a pink tank roam the paths. Hide in the hedges too, fire from their
+  // edge, and trim them with your shells (or a mine) to open a line of fire
+  98: {
+    name: 'Le jardin à la française',
+    map: [
+      '......................',
+      '.1.......;;;;.....;;;.',
+      '.........;;;;.....;b;.',
+      '..;;;..........v..;;;.',
+      '..;;;....#..#.........',
+      '..;;;...........;;;;..',
+      '........;;..;;..;;g;..',
+      '.2......;;HH;;..;;;;..',
+      '........;;HH;;........',
+      '........;;..;;.....a..',
+      '..;;;...........;;;;..',
+      '..;;;....#..#...;;g;..',
+      '..;;;...........;;;;..',
+      '.........;;;;.........',
+      '.........;;;;.....;;;.',
+      '...........p......;b;.',
+      '..................;;;.',
+    ],
+  },
   // iteration 83: « Le Castor ». A thick dam of cork splits the table from top to bottom (open only along the edges):
   // two Castors gnaw their way through it toward the players while a Maçon walls up behind them and a grey and a steel
   // tank keep watch; a pair of portals crosses it too, and the near bank is sand. Every gnawed hole is a new line of fire, both ways: shoot the Castor while its teeth are busy
@@ -2250,6 +2279,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c === ROD_CHAR) tiles[i] = Tile.Rod; // « Les paratonnerres » (iteration 70)
       else if (c === BEACON_CHAR) tiles[i] = Tile.Beacon; // « Le phare » (iteration 73)
       else if (c === DOMINO_CHAR) tiles[i] = Tile.Domino; // « Les dominos » (iteration 79)
+      else if (c === HEDGE_CHAR) tiles[i] = Tile.Hedge; // « Les haies » (iteration 85)
       else if (c === MIRROR_A_CHAR) tiles[i] = Tile.MirrorA;
       else if (c === MIRROR_B_CHAR) tiles[i] = Tile.MirrorB;
       else if (c === SWITCH_CHAR) tiles[i] = Tile.Switch;
@@ -2265,6 +2295,11 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c >= '1' && c <= '4') spawns[+c - 1] = [x + 0.5, y + 0.5];
       else if (ENEMY_CHARS[c]) enemies.push({ kind: ENEMY_CHARS[c], x: x + 0.5, y: y + 0.5 });
     }
+  }
+  // « Les haies » (iteration 85): an enemy with hedge on both sides (left and right, or above and below) lies in wait inside it
+  for (const e of enemies) {
+    const x = Math.floor(e.x), y = Math.floor(e.y), at = (cx: number, cy: number) => cx >= 0 && cy >= 0 && cx < W && cy < H && tiles[cy * W + cx] === Tile.Hedge;
+    if ((at(x - 1, y) && at(x + 1, y)) || (at(x, y - 1) && at(x, y + 1))) tiles[y * W + x] = Tile.Hedge;
   }
   // « Les bonshommes de neige » (iteration 53): on a snowy table, a snowman stands in the snow, and falls into a heap of it
   if (belts?.includes(SNOW)) for (let i = 0; i < W * H; i++) if (tiles[i] === Tile.Snowman) belts[i] = SNOW;
@@ -2689,6 +2724,23 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
           for (const c of cells) tiles[c] = Tile.Domino;
           // the next line stands well apart (three cells at least)
           for (let j = lines.length - 1; j >= 0; j--) if (lines[j].some((a) => cells.some((b) => Math.max(Math.abs((a % W) - (b % W)), Math.abs(Math.floor(a / W) - Math.floor(b / W))) < 3))) lines.splice(j, 1);
+        }
+      }
+    }
+    // « Les haies » (iteration 85): from the 99th, about one mission in three grows two to four box hedges (the first draw of this stream falls under 0.25 a little more often), two or three
+    // cells a side, on open floor away from the tanks (tanks drive through hedges: they never cut the table); own stream
+    if (opt.seed === undefined && mission > 98) {
+      const rh = rng(mission * 7919 + 85);
+      if (rh() < 0.25) {
+        const near = (x: number, y: number, d: number) => [...spawns, ...enemies.map((e) => [e.x, e.y] as [number, number])].some(([sx, sy]) => Math.hypot(sx - x - 0.5, sy - y - 0.5) < d);
+        for (let k = 0, n = 2 + Math.floor(rh() * 3), tries = 0; k < n && tries < 60; tries++) {
+          const w = 2 + Math.floor(rh() * 2), h = 2 + Math.floor(rh() * 2);
+          const x0 = 2 + Math.floor(rh() * (W - 4 - w)), y0 = 1 + Math.floor(rh() * (H - 2 - h));
+          const cells: number[] = [];
+          for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) cells.push(y * W + x);
+          if (!cells.every((c) => tiles[c] === Tile.Empty && !belts?.[c] && !near(c % W, Math.floor(c / W), 1.6))) continue;
+          for (const c of cells) tiles[c] = Tile.Hedge;
+          k++;
         }
       }
     }
@@ -3255,10 +3307,10 @@ export function getMission(mission: number): ParsedLevel {
 
 /** Arenas for versus mode: handmade maps with enemies stripped, spawns in opposite corners. */
 /** How many arenas the versus pool holds (a game starts on a random one of them, iteration 40). */
-export const VERSUS_ARENAS = 22;
+export const VERSUS_ARENAS = 23;
 export function versusArena(round: number): ParsedLevel {
   // handmade missions, plus the tunnels of mission 22 (iteration 13), the belts of mission 25 (iteration 16), the rink of mission 27 (iteration 21), the ravine of mission 32 (iteration 33) and the dunes of mission 46 (iteration 36)
-  const pool: LevelDef[] = [1, 2, 3, 5, 6, 7, 10, 12, 14, 15].map((i) => LEVELS[i]).concat(EXTRA_LEVELS[22], EXTRA_LEVELS[25], EXTRA_LEVELS[27], EXTRA_LEVELS[32], EXTRA_LEVELS[45], EXTRA_LEVELS[46], EXTRA_LEVELS[51], EXTRA_LEVELS[57], EXTRA_LEVELS[66], EXTRA_LEVELS[47], EXTRA_LEVELS[62], EXTRA_LEVELS[82]); // the bumpers of mission 82 (iteration 69), // the mirrors of missions 47 and 62 (iteration 57: with 21 arenas, none is always fought at night any more), // the snowmen of mission 66 (iteration 53), the snow of mission 57 (iteration 42), and the dunes of mission 46 (iteration 36), the switches of missions 45 and 51 (iteration 40)
+  const pool: LevelDef[] = [1, 2, 3, 5, 6, 7, 10, 12, 14, 15].map((i) => LEVELS[i]).concat(EXTRA_LEVELS[22], EXTRA_LEVELS[25], EXTRA_LEVELS[27], EXTRA_LEVELS[32], EXTRA_LEVELS[45], EXTRA_LEVELS[46], EXTRA_LEVELS[51], EXTRA_LEVELS[57], EXTRA_LEVELS[66], EXTRA_LEVELS[47], EXTRA_LEVELS[62], EXTRA_LEVELS[82], EXTRA_LEVELS[98]); // the hedges of mission 98 (iteration 85: hide and seek), // the bumpers of mission 82 (iteration 69), // the mirrors of missions 47 and 62 (iteration 57: with 21 arenas, none is always fought at night any more), // the snowmen of mission 66 (iteration 53), the snow of mission 57 (iteration 42), and the dunes of mission 46 (iteration 36), the switches of missions 45 and 51 (iteration 40)
   const base = parseLevel(pool[round % pool.length]);
   base.enemies = [];
   const corners: [number, number][] = [[1, 1], [W - 2, H - 2], [W - 2, 1], [1, H - 2]];

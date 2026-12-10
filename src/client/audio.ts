@@ -310,6 +310,20 @@ export const sfx = {
     noise(t, 0.09, 900, 1, 0.18, 'lowpass');
     noise(t, 0.03, 2200, 2, 0.08, 'bandpass');
   },
+  /** « Les haies » (iteration 85): a shell plunges into a hedge, « Frrt ! », a rustle of leaves and the snip of a twig. */
+  hedge() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.22, 3200, 1, 0.12, 'bandpass', 2400);
+    noise(t + 0.03, 0.12, 5200, 2, 0.06, 'highpass');
+    tone(t, 0.03, 1500, 900, 0.03, 'triangle');
+  },
+  /** A trimmed hedge has grown back: a soft rustle. */
+  hedgeGrow() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.35, 2600, 1, 0.035, 'bandpass', 1800);
+  },
   /** A fallen domino stands up again: a soft creak and a little knock. */
   dominoUp() {
     if (!ctx) return;

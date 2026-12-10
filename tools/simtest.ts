@@ -28,6 +28,7 @@ import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_SPEED, SHELL_BOWL } from '../src/shared/quille';
 import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
 import { DOMINO_RESET } from '../src/shared/domino';
+import { HEDGE_REGROW } from '../src/shared/haie';
 import { SHELL_YOYO, YOYO_REACH, YOYO_SPEED } from '../src/shared/yoyo';
 import { BEAVER_GNAW } from '../src/shared/castor';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_DAZE, PLOW_RUN, PLOW_WARN, plowLane } from '../src/shared/chasse';
@@ -358,7 +359,7 @@ console.log('total', Date.now() - t0, 'ms');
     }
   }
   const withPortals = [];
-  for (let mission = 19; mission <= 100; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
+  for (let mission = 19; mission <= 130; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 130th since iteration 85 (the hedges of the 98th took a generated portal mission);  up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
   if (withPortals.length < 5) fail(`trop peu de missions générées à portails (${withPortals.length})`);
   const tiles = new Array(W * H).fill(Tile.Empty);
   tiles[8 * W + 4] = Tile.PortalA;
@@ -619,7 +620,7 @@ console.log('total', Date.now() - t0, 'ms');
   const fail = (m: string) => { console.error('ACIER:', m); process.exitCode = 1; };
   if (!getMission(12).enemies.some((e) => e.kind === 'steel')) fail('« Forteresse » (12) devrait avoir un tank d’acier');
   const steelMissions: number[] = [];
-  for (let mission = 1; mission <= 100; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'steel')) steelMissions.push(mission); // up to the 100th since iteration 59: the handmade missions fill the 50s and 60s
+  for (let mission = 1; mission <= 130; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'steel')) steelMissions.push(mission); // up to the 130th since iteration 85 (the hedges of the 98th);  up to the 100th since iteration 59: the handmade missions fill the 50s and 60s
   if (steelMissions.some((m) => m !== 12 && m < 21)) fail('tank d’acier avant la 21ᵉ mission (hors Forteresse)');
   if (steelMissions.length < 15) fail(`trop peu de missions avec des tanks d’acier (${steelMissions.length})`);
   // the days already played keep their twist and their stages
@@ -1527,7 +1528,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: 33 and 34 by hand, some generated ones from the 33rd; never in the daily challenge nor the mole
   const wm: number[] = [];
-  for (let mission = 1; mission <= 120; mission++) if (getMission(mission).wind !== undefined) wm.push(mission);
+  for (let mission = 1; mission <= 140; mission++) if (getMission(mission).wind !== undefined) wm.push(mission); // up to the 140th since iteration 85 (the hedges of the 98th took a windy one)
   if (!wm.includes(33) || !wm.includes(34)) fail('missions 33 et 34 sans vent');
   if (wm.some((m) => m < 33)) fail('du vent avant la 33ᵉ mission');
   if (wm.length < 12) fail(`trop peu de missions venteuses (${wm.length})`);
@@ -7060,4 +7061,143 @@ console.log('total', Date.now() - t0, 'ms');
   if (cleared === 0) fail('l’IA ne vient jamais à bout du Chasse-neige');
   if (!charges) fail('pas de charge pendant les parties');
   if (process.exitCode !== 1) console.log(`Chasse-neige OK (${cleared} partie(s) gagnée(s) par l’IA, ${charges} charge(s), ${crashes} dans un mur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Les haies » (iteration 85): tanks drive into a hedge and hide inside (the AI only sees them up close, or right after
+// they fire); a shell entering a hedge from outside is swallowed and trims it to a stump that shells fly over, until it
+// grows back HEDGE_REGROW later; a shell leaves its own hedge cell freely; a heavy shell trims and goes on; a blast trims
+// the hedges around; the AI's rays stop at hedges; mission 98 hides four enemies in its hedges, the generated missions
+// grow some from the 99th (never the daily challenge); the workshop knows them; the AI clears mission 98, cheaply
+{
+  const fail = (m: string) => { console.error('HAIES :', m); process.exitCode = 1; };
+  if (isSolidTank(Tile.Hedge) || isSolidTank(Tile.HedgeCut)) fail('les tanks doivent rouler dans les haies');
+  if (isSolidBullet(Tile.Hedge) || isSolidBullet(Tile.HedgeCut)) fail('une haie ne fait pas ricocher les obus');
+  const row = (x0: number, x1: number, y: number) => { const tiles = new Array(W * H).fill(Tile.Empty); for (let x = x0; x <= x1; x++) tiles[y * W + x] = Tile.Hedge; return tiles; };
+  {
+    // a hedge from x = 8 to 9 on row 8: a shell from the left is swallowed at x = 8 and trims it
+    const g = new Game(row(8, 9, 8));
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const foe = g.addTank('brown', 99, 14.5, 8.5, 0);
+    foe.fireCd = 99;
+    g.frozen = false;
+    p.turret = 0; p.fireCd = 0;
+    if (!g.tryFire(p)) fail('le joueur ne tire pas');
+    let trim: GameEvent | undefined;
+    for (let i = 0; i < 60; i++) { g.step(new Map()); trim ??= g.events.find((e) => e[0] === 'hedge'); g.events = []; }
+    if (!trim || trim[1] !== 8 || trim[3] !== 0) fail('l’obus ne taille pas la haie où il entre');
+    if (g.tiles[8 * W + 8] !== Tile.HedgeCut || g.tiles[8 * W + 9] !== Tile.Hedge) fail('seule la case touchée devrait être taillée');
+    if (!foe.alive) fail('l’obus a traversé la haie');
+    if (g.bullets.some((b) => !b.dead)) fail('l’obus avalé est encore en vol');
+    // the stump lets shells fly over it, but the next whole cell swallows them
+    p.fireCd = 0; g.tryFire(p);
+    for (let i = 0; i < 60; i++) { g.step(new Map()); g.events = []; }
+    if (g.tiles[8 * W + 9] !== Tile.HedgeCut) fail('l’obus ne survole pas la souche pour tailler la case suivante');
+    p.fireCd = 0; g.tryFire(p);
+    for (let i = 0; i < 90; i++) { g.step(new Map()); g.events = []; }
+    if (foe.alive) fail('un obus ne passe pas au-dessus des haies taillées');
+    // they grow back
+    let grown = 0;
+    for (let i = 0; i < Math.ceil(HEDGE_REGROW / DT) + 5; i++) { g.step(new Map()); grown += g.events.filter((e) => e[0] === 'hedge' && e[3] === 1).length; g.events = []; }
+    if (grown !== 2 || g.tiles[8 * W + 8] !== Tile.Hedge) fail(`les haies taillées ne repoussent pas (${grown})`);
+  }
+  {
+    // a tank inside a one-cell hedge fires out; a heavy shell trims and goes on
+    const g = new Game(row(8, 8, 8));
+    const p = g.addTank('player', 0, 8.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const foe = g.addTank('brown', 99, 14.5, 8.5, 0);
+    foe.fireCd = 99;
+    g.frozen = false;
+    p.turret = 0; p.fireCd = 0; g.tryFire(p);
+    for (let i = 0; i < 90; i++) { g.step(new Map()); g.events = []; }
+    if (foe.alive) fail('un tank caché dans la haie ne peut pas tirer au-dehors');
+    if (g.tiles[8 * W + 8] !== Tile.Hedge) fail('le tir depuis la haie taille sa propre case');
+    const g2 = new Game(row(8, 9, 8));
+    const q = g2.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const foe2 = g2.addTank('brown', 99, 14.5, 8.5, 0);
+    foe2.fireCd = 99;
+    g2.frozen = false;
+    g2.bullets.push({ id: 990, owner: q.id, x: 5, y: 8.5, vx: BULLET_SPEED, vy: 0, bounces: 1, rocket: false, dead: false, heavy: true });
+    for (let i = 0; i < 90; i++) { g2.step(new Map()); g2.events = []; }
+    if (foe2.alive || g2.tiles[8 * W + 8] !== Tile.HedgeCut) fail('un obus lourd devrait tailler la haie et passer');
+    // a blast trims the hedges around it
+    const g3 = new Game(row(6, 11, 8));
+    const r = g3.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    g3.frozen = false;
+    g3.mines.push({ id: 991, owner: r.id, team: 0, x: 8.5, y: 9.5, t: 0, fuse: 0.01, dead: false });
+    for (let i = 0; i < 3; i++) g3.step(new Map());
+    if (g3.tiles[8 * W + 8] !== Tile.HedgeCut || g3.tiles[8 * W + 11] !== Tile.Hedge) fail('une mine ne taille pas les haies autour d’elle');
+  }
+  {
+    // hidden: a grey tank does not see a player in a hedge from afar, sees it up close, and right after it fires
+    const g = new Game(row(8, 8, 8));
+    const p = g.addTank('player', 0, 8.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const foe = g.addTank('ash', 99, 14.5, 8.5, 0);
+    if (g.canSee(foe, p)) fail('un ennemi voit le joueur caché dans la haie');
+    foe.x = 9.9;
+    if (!g.canSee(foe, p)) fail('un ennemi tout près ne voit pas le joueur dans la haie');
+    foe.x = 14.5; p.reveal = 1;
+    if (!g.canSee(foe, p)) fail('le joueur qui tire depuis la haie reste caché');
+    p.reveal = 0; g.tiles[8 * W + 8] = Tile.HedgeCut;
+    if (!g.canSee(foe, p)) fail('une haie taillée cache encore');
+    // the AI's rays stop at a whole hedge
+    const segs = castRicochet(row(10, 10, 8), 3.5, 8.5, 0, 1, 40);
+    const end = segs[segs.length - 1];
+    if (segs.length !== 1 || end.x1 > 10.2) fail('le rayon de l’IA traverse la haie');
+  }
+  // where they grow
+  const hedges = (m: number) => getMission(m).tiles.filter((t) => t === Tile.Hedge).length;
+  for (let m = 1; m <= 97; m++) if (hedges(m)) fail(`haie avant la 98ᵉ mission (${m})`);
+  {
+    const l = getMission(98);
+    const hid = l.enemies.filter((e) => l.tiles[Math.floor(e.y) * W + Math.floor(e.x)] === Tile.Hedge);
+    if (hid.length !== 4) fail(`quatre ennemis devraient se cacher dans les haies de la 98ᵉ (${hid.length})`);
+    if (!Array.from({ length: VERSUS_ARENAS }, (_, r) => versusArena(r).tiles.includes(Tile.Hedge)).some(Boolean)) fail('aucune arène de versus à haies');
+  }
+  let gen = 0;
+  for (let m = 99; m <= 300; m++) {
+    if (isBossMission(m) || EXTRA_LEVELS[m]) continue;
+    const l = getMission(m);
+    if (!l.tiles.includes(Tile.Hedge)) continue;
+    gen++;
+    for (const [sx, sy] of l.spawns) if (l.tiles[Math.floor(sy) * W + Math.floor(sx)] === Tile.Hedge) fail(`mission ${m} : un départ dans une haie`);
+  }
+  if (gen < 15) fail(`trop peu de missions générées à haies (${gen})`);
+  for (let day = EIGHT_TWISTS_FROM - 10; day < EIGHT_TWISTS_FROM + 60; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).tiles.includes(Tile.Hedge)) fail(`haie dans le défi du jour ${day}`);
+  const am = { name: 'Haies', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 12) + ';;;' + am.map[8].slice(15);
+  am.map[8] = am.map[8].slice(0, 18) + 'b' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8].slice(12, 15) !== ';;;') fail('la haie se perd dans le code de partage de l’atelier');
+  { const why = checkAtelier(am.map); if (why) fail(`l’atelier refuse la haie (${why})`); }
+  if (atelierLevel(am).tiles[8 * W + 13] !== Tile.Hedge) fail('l’atelier ne pose pas la haie');
+  // mission 98 and a generated one: AI duos clear them, hedges get trimmed, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, bites = 0;
+  const wins: Record<number, number> = {};
+  const hedgeGen = [...Array(100).keys()].map((k) => k + 99).find((m) => !isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).tiles.includes(Tile.Hedge))!;
+  for (const mission of [98, hedgeGen]) {
+    wins[mission] = 0;
+    for (let run = 0; run < 10 && wins[mission] < 2; run++) {
+      const l = getMission(mission);
+      const s2 = new Game(l.tiles, l.belts);
+      s2.night = !!l.night; s2.storm = !!l.storm;
+      for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+      for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+      s2.frozen = false;
+      for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+        const t1 = performance.now();
+        s2.step(new Map());
+        s2.netBullets(); s2.netTanks();
+        const dt = performance.now() - t1;
+        spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+        s2.events = [];
+      }
+      bites += s2.hedgeBites;
+      if (s2.aliveCount(99) === 0) wins[mission]++;
+    }
+  }
+  if (!wins[98]) fail('l’IA ne vient jamais à bout de la 98ᵉ mission');
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bites) fail('aucun obus avalé par les haies pendant les parties');
+  if (process.exitCode !== 1) console.log(`Haies OK (${wins[98]} + ${wins[hedgeGen]} partie(s) gagnée(s) par l’IA, ${bites} obus avalé(s), ${gen} mission(s) générée(s) à haies, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

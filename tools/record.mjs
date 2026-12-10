@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 100, seconds: 26, hud: true, toughen: 24, plows: [4, 10, 16, 22], newcomers: [[1.2, ['plow']]], caption: 'Itération 84 : le Chasse-neige', sub: 'Dixième boss : quand son moteur gronde, il fonce tout droit dans la neige' },
-  { mission: 100, seconds: 14, toughen: 24, plows: [3.5, 9.5], caption: 'Écarte-toi du couloir orange !', sub: 'Il renverse tout sur son passage… mais contre un mur, il reste sonné' },
-  { mission: 200, seconds: 14, toughen: 16, plows: [4, 10], caption: 'Le Chasse-neige dans le blizzard', sub: 'À la 200ᵉ mission, les rafales de neige s’en mêlent' },
-  { mission: 100, seconds: 9, bossHp: 3, hits: [3.5, 5, 6.5], caption: 'Déblayé !', sub: 'Sa lame et sa cabine volent en éclats dans la neige' },
-  { manual: [7, ['bestiaire'], 'plow'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Chasse-neige rejoint les boss, à la 100ᵉ mission puis toutes les cent' },
+  { mission: 98, seconds: 24, hud: true, hedgeShots: [3, 6.5, 10, 13.5, 17, 20.5], caption: 'Itération 85 : les haies', sub: 'Des haies de buis où les tanks se cachent : de loin, on ne voit que les feuilles' },
+  { mission: 98, seconds: 14, rich: true, hedgeShots: [2.5, 5.5, 8.5, 11.5], caption: 'Une haie avale les obus', sub: '« Frrt ! » Chaque obus la taille… le temps qu’elle repousse' },
+  { mission: 107, seconds: 13, hedgeShots: [3, 7, 10.5], caption: 'Des haies dans les missions générées', sub: 'À partir de la 99ᵉ, environ une mission sur trois' },
+  { manual: [7, ['terrain'], 'plow'], seconds: 7, caption: 'Au manuel', sub: 'La haie rejoint la page du terrain, et la palette de l’atelier' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -111,6 +110,7 @@ try {
       for (const s of shot.gnaws ?? []) setTimeout(() => d.gnaw?.(), s * 1000); // « Le Castor » (iteration 83): every Castor against a cork block sinks its teeth in
       for (const s of shot.pocketYoyos ?? []) setTimeout(() => d.pocketYoyo?.(), s * 1000); // « Le yo-yo de poche » (iteration 81): every hero throws its yo-yo down the most crowded line
       for (const s of shot.yoyoHooks ?? []) setTimeout(() => d.yoyoHook?.(), s * 1000); // and a crate drops near a hero, who fetches it with its yo-yo // « Le Yo-yo » (iteration 80): every Yo-yo throws its yo-yo at its nearest hero
+      for (const s of shot.hedgeShots ?? []) setTimeout(() => d.hedgeShot?.(), s * 1000); // « Les haies » (iteration 85): a hero fires into a hedge, the one hiding an enemy first
       for (const s of shot.dominos ?? []) setTimeout(() => d.domino?.(), s * 1000); // « Les dominos » (iteration 79): a hero knocks a line over, the one pointing at an enemy first // « Le Quilleur » (iteration 77): every Quilleur rolls a ball at its nearest hero
       for (const s of shot.casts ?? []) setTimeout(() => d.cast?.(), s * 1000); // « Le Pêcheur » (iteration 74): every Pêcheur casts a net at its nearest hero
       for (const s of shot.tosses ?? []) setTimeout(() => d.toss?.(), s * 1000); // « L’Artificier » (iteration 71): every Artificier tosses a firecracker at its nearest hero

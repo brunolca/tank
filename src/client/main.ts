@@ -577,6 +577,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (tiles.includes(Tile.Hedge)) setTimeout(() => toast('Les haies : roule dedans pour t’y cacher, les ennemis ne te voient plus… sauf de tout près, ou quand tu tires. Une haie avale les obus et se fait tailler : elle repousse au bout de douze secondes.', 5600), 2200);
   else if (tiles.includes(Tile.Domino)) setTimeout(() => toast(enemies.some((e) => e.kind === 'bowler') ? 'Dominos : tire dans le premier, toute la ligne tombe, et le dernier écrase ce qu’il y a au bout ! Les boules du Quilleur les renversent aussi : ne reste pas à côté.' : 'Dominos : tire dans le premier, toute la ligne tombe l’un après l’autre, et le dernier écrase ce qu’il y a au bout ! Couchés, on roule dessus… jusqu’à ce qu’ils se relèvent.', 6500), 2200); // « Les dominos » (iteration 79)
   else if (enemies.some((e) => e.kind === 'beaver')) setTimeout(() => toast('Le Castor : le liège, c’est du bois pour lui ! Quand un bloc de liège lui barre la route, il ne fait pas le tour : il le ronge, et le bloc disparaît. Ne compte plus sur ton abri… Pendant qu’il ronge, il ne bouge plus et ne tire plus : vise-le !', 6400), 2200); // « Le Castor » (iteration 83)
   else if (enemies.some((e) => e.kind === 'yoyo')) setTimeout(() => toast('Le Yo-yo : son canon lance un gros yo-yo au bout d’une ficelle. Il file tout droit… et revient par le même chemin : esquive-le deux fois ! Pendant que son yo-yo est parti, il ne bouge plus : c’est le moment de le viser. Un obus coupe la ficelle.', 6400), 2200);
@@ -930,6 +931,7 @@ function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
     else if (e[0] === 'gate') tiles[e[2] * W + e[1]] = e[3]; // « Les interrupteurs » (iteration 40): a gate rose or sank
     else if (e[0] === 'lamp' && e[3] !== 2) tiles[e[2] * W + e[1]] = e[3] ? Tile.Lamp : Tile.LampOff; // « Les réverbères » (iteration 62)
     else if (e[0] === 'mirror') tiles[e[2] * W + e[1]] = e[3]; // « Les miroirs » (iteration 57): a mirror turned (the reticle's ray follows it)
+    else if (e[0] === 'hedge') tiles[e[2] * W + e[1]] = e[3] ? Tile.Hedge : Tile.HedgeCut; // « Les haies » (iteration 85): trimmed, or grown back (the reticle's ray follows)
     else if (e[0] === 'domino' && e[3] <= 4) tiles[e[2] * W + e[1]] = e[3] === 4 ? Tile.Domino : Tile.DominoDown; // « Les dominos » (iteration 79): it falls flat (floor), or stands up again
     else if (e[0] === 'flip' && belts.length) reverseBelts(belts); // « Les ponts-levis » (iteration 48): the belts turn round, as on the server
   }
@@ -1676,6 +1678,11 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.bump(e[3], e[4], e[1], e[2]);
       if (Math.random() < 0.55 && currentMode !== 'flipper' && !(attract && attractVs?.flip)) floater(e[1], e[2], 'Boing !', 0xffcf4a); // (« Le flipper »: the points say it already)
       if (audible) sfx.bump();
+      break;
+    case 'hedge': // « Les haies » (iteration 85): a shell (or a blast) trims a hedge, or it grows back
+      renderer.hedgeTrim(e[1], e[2], e[3] === 1, e[4], e[5]);
+      if (e[3] !== 1 && Math.random() < 0.5) floater(e[1] + 0.5, e[2] + 0.5, 'Frrt !', 0x7fd05a);
+      if (audible) { if (e[3] === 1) sfx.hedgeGrow(); else sfx.hedge(); }
       break;
     case 'domino': // « Les dominos » (iteration 79): one falls, one stands up again, or the last one of a chain lands
       if (e[3] <= 3) {
@@ -4416,7 +4423,8 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['O', 'Champignon', 'Un champignon de flipper. Il arrête les tanks, mais un obus qui touche son chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sur les champignons ne coûtent aucun ricochet : de quoi tirer en bande… ou se faire surprendre.'],
   ['Z', 'Phare', 'Sa tour arrête les tanks et les obus. Son faisceau tourne au-dessus de la table, par-dessus les murs : tous ceux qu’il balaie sont vus de partout un instant, même la nuit, dans la brume ou la farine. Seul un tunnel t’en cache. Tire dans la tour, « Clong ! », et il tourne dans l’autre sens.'],
   ['T', 'Paratonnerre', 'Il arrête les tanks et les obus. Sous l’orage, toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe de cuivre : personne n’est touché, c’est un abri. Mais le courant court dans le sol et fait sauter les mines posées à son pied… pose-en une, attire un ennemi, et attends l’éclair !'],
-  ['|', 'Domino', 'Un domino géant debout sur la tranche : il arrête les tanks et les obus. Tire dedans et il tombe, sur le suivant, qui tombe à son tour… Le dernier de la ligne écrase ce qu’il y a au bout : tank, mine ou liège. Une mine ou une boule de bowling les renverse aussi. Couché, on roule dessus, et il se relève au bout de quatorze secondes.', true],
+  [';', 'Haie', 'Une haie de buis bien taillée : les tanks roulent dedans et s’y cachent. Les ennemis ne t’y voient que de tout près, ou quand tu tires. Un obus qui y entre est avalé, « Frrt ! », et la taille en petit buisson que les obus survolent, le temps qu’elle repousse. Tire depuis le bord de la haie : l’obus traverse ta case, mais pas la suivante. Une mine taille toutes les haies autour d’elle.', true],
+  ['|', 'Domino', 'Un domino géant debout sur la tranche : il arrête les tanks et les obus. Tire dedans et il tombe, sur le suivant, qui tombe à son tour… Le dernier de la ligne écrase ce qu’il y a au bout : tank, mine ou liège. Une mine ou une boule de bowling les renverse aussi. Couché, on roule dessus, et il se relève au bout de quatorze secondes.'],
   ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.'],
 ];
 /** « Le temps qu’il fait » (iteration 41): the weathers of the table, on the same page as the terrain. */
@@ -6214,6 +6222,39 @@ if (params.has('demo')) {
       if (!best) return 0;
       g.toppleDomino(best.cell, best.dir, hero.id, 1);
       return best.len;
+    },
+    /**
+     * « Les haies » (iteration 85): a hero with a clear shot fires into a hedge, the one hiding an enemy first (else the
+     * nearest), trimming it (1 if a shell flies).
+     */
+    hedgeShot() {
+      const g = attract;
+      if (!g || !g.hedges) return 0;
+      let best: { h: Tank; ang: number; score: number } | undefined;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        for (let c = 0; c < W * H; c++) {
+          if (g.tiles[c] !== Tile.Hedge) continue;
+          const cx = (c % W) + 0.5, cy = Math.floor(c / W) + 0.5, d = Math.hypot(cx - h.x, cy - h.y);
+          if (d < 1.5 || d > 11) continue;
+          const foe = g.tanks.some((t) => t.alive && t.team !== h.team && Math.floor(t.x) + Math.floor(t.y) * W === c);
+          const score = (foe ? 100 : 0) - d;
+          if (best && score <= best.score) continue;
+          const ang = Math.atan2(cy - h.y, cx - h.x);
+          const res = g.traceShot(h, ang, 0);
+          if (res.hit) continue;
+          const end = h.r + 0.22 + res.len + 0.25;
+          if (Math.floor(h.y + Math.sin(ang) * end) * W + Math.floor(h.x + Math.cos(ang) * end) !== c) continue; // something else in the way
+          best = { h, ang, score };
+        }
+      }
+      if (!best) return 0;
+      const keep = best.h.turret;
+      best.h.turret = best.ang;
+      best.h.fireCd = 0;
+      const fired = g.tryFire(best.h);
+      best.h.turret = keep;
+      return fired ? 1 : 0;
     },
     /** « Le phare » (iteration 73): every lighthouse's beam jumps to just short of its nearest hero, so that it sweeps over it a moment later (how many). */
     beamHero() {

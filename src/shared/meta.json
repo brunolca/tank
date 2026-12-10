@@ -1,7 +1,7 @@
 {
-  "iteration": 84,
-  "date": "2026-12-09",
-  "title": "Le Chasse-neige",
+  "iteration": 85,
+  "date": "2026-12-10",
+  "title": "Les haies",
   "journal": [
     {
       "iteration": 1,
@@ -1024,6 +1024,19 @@
         "Il déblaie tout sur son passage : le liège, les bonshommes de neige, les dominos, et il trace une large piste dans la neige. Une mine posée dans son couloir lui saute dessus et le blesse.",
         "De face, sa lame renvoie tes obus : vise-le de côté ou par-derrière. Attire-le contre un mur : il reste sonné, des étoiles plein la cabine, et c’est le moment de tirer.",
         "Il se bat à la 100ᵉ, 300ᵉ… mission, et dans le blizzard à la 200ᵉ, 400ᵉ… Le Bombardier garde la 50ᵉ, la 150ᵉ (de nuit), la 250ᵉ…"
+      ]
+    },
+    {
+      "iteration": 85,
+      "date": "2026-12-10",
+      "title": "Les haies",
+      "notes": [
+        "Un nouveau terrain pousse sur la table : les haies de buis, taillées au carré. Les tanks roulent dedans… et s’y cachent.",
+        "Caché dans une haie, les ennemis ne te voient plus, sauf de tout près ou au moment où tu tires. Eux aussi s’y cachent : de loin, on ne voit que les feuilles qui frémissent quand ils bougent.",
+        "Une haie avale les obus, « Frrt ! », et se fait tailler en petit buisson que les obus survolent, le temps qu’elle repousse, douze secondes plus tard. Une mine taille toutes les haies autour d’elle.",
+        "Pour tirer depuis une haie, place-toi au bord : ton obus sort de ta case, mais la case de haie suivante l’avale. Autour de ton tank, les feuilles deviennent transparentes pour que tu te voies.",
+        "Nouvelle mission faite main, la 98ᵉ : « Le jardin à la française », quatre ennemis embusqués dans les parterres. À partir de la 99ᵉ, environ une mission sur trois a ses haies, et une nouvelle arène de versus pour jouer à cache-cache.",
+        "La haie rejoint la page « Terrain » du manuel et la palette de l’atelier."
       ]
     }
   ]
