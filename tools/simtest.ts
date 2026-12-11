@@ -32,6 +32,7 @@ import { HEDGE_REGROW } from '../src/shared/haie';
 import { SHELL_YOYO, YOYO_REACH, YOYO_SPEED } from '../src/shared/yoyo';
 import { BEAVER_GNAW } from '../src/shared/castor';
 import { FLAG_DIZZY, TOP_FAST, TOP_SPEED } from '../src/shared/toupie';
+import { LAUNCH_ALL, LAUNCH_OWN, LAUNCH_WARN, TOP_LIFE, TOP_RELAUNCH, TOP_TIRED } from '../src/shared/lanceur';
 import { GARDEN_MAX, GARDEN_SPROUT, SHEAR_TIME } from '../src/shared/jardinier';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_DAZE, PLOW_RUN, PLOW_WARN, plowLane } from '../src/shared/chasse';
 import { KO_PLOW } from '../src/shared/constants';
@@ -7476,4 +7477,154 @@ console.log('total', Date.now() - t0, 'ms');
   if (!dazed) fail('les toupies n’étourdissent personne pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Toupies OK (${cleared} partie(s) gagnée(s) par l’IA, ${dazed} tank(s) étourdi(s), ${gen} mission(s) générée(s) avec des toupies, ${per.toFixed(3)} ms par tick)`);
+}
+
+// « Le Lanceur » (iteration 88): instead of a shell, now and then it pulls its cord (holding still, FLAG_CHARGING) and
+// lets a top loose down its gun's line; a launched top runs down, slows and falls over, a shell sets it spinning again;
+// the 102nd mission has two Lanceurs, later generated ones one now and then, the AI clears it, the tick stays cheap
+{
+  const fail = (m: string) => { console.error('LANCEUR:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  // the cord, the hold, the top down the gun's line
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const l = g.addTank('launcher', 99, 16.5, 8.5, 0);
+    if (!l.launch) fail('le Lanceur n’a pas de lanceur');
+    else {
+      l.turret = Math.PI; l.fireCd = 0; l.launch.cd = 0;
+      if (!g.tryFire(l)) fail('le Lanceur ne tire pas la ficelle');
+      if (g.bullets.some((b) => b.owner === l.id)) fail('le Lanceur tire un obus au lieu de sa toupie');
+      if (!g.events.some((e) => e[0] === 'launch' && e[5] === 0)) fail('pas d’évènement quand il tire la ficelle');
+      const fl = g.netTanks().find((n) => n[0] === l.id)![5];
+      if (!(fl & FLAG_CHARGING)) fail('l’instantané ne dit pas que le Lanceur tire la ficelle');
+      g.events = [];
+      const x = l.x, y = l.y;
+      let flew = -1;
+      for (let i = 0; i < 40 && flew < 0; i++) {
+        g.step(new Map());
+        if (g.events.some((e) => e[0] === 'launch' && e[5] === 1)) flew = i;
+        g.events = [];
+      }
+      if (flew < 0) fail('la toupie ne part jamais');
+      else {
+        if (Math.abs(flew + 1 - LAUNCH_WARN * 30) > 2) fail(`la toupie part au bout de ${flew + 1} tick(s)`);
+        if (Math.hypot(l.x - x, l.y - y) > 0.05) fail('le Lanceur roule en tirant la ficelle');
+        const p = g.tops[0];
+        if (!p || p.life === undefined || p.owner !== l.id) fail('la toupie lancée n’est pas marquée');
+        else {
+          if (p.vx > -TOP_SPEED) fail(`la toupie ne part pas dans l’axe du canon (${p.vx.toFixed(2)}, ${p.vy.toFixed(2)})`);
+          if (g.topsLaunched !== 1) fail('compteur de toupies lancées faux');
+          // it runs down: tired (net value 2), then it falls over and leaves the table
+          let tired = false, fell = false;
+          for (let i = 0; i < 30 * (TOP_LIFE + 1) && !fell; i++) {
+            g.step(new Map());
+            const n = g.netTops();
+            if (n && n[3] === 2) tired = true;
+            if (g.events.some((e) => e[0] === 'top' && e[3] === 4 && e[4] === p.id)) fell = true;
+            g.events = [];
+          }
+          if (!tired) fail('la toupie ne s’essouffle pas avant de tomber');
+          if (!fell) fail('la toupie lancée ne tombe jamais');
+          if (g.tops.length) fail('la toupie tombée reste sur la table');
+          if (g.topsFallen !== 1) fail('compteur de toupies tombées faux');
+        }
+      }
+      // its own top does not daze it as it leaves; it dazes a foe in its way
+      const g2 = new Game(box());
+      g2.frozen = false;
+      const l2 = g2.addTank('launcher', 99, 16.5, 8.5, 0);
+      const pl = g2.addTank('player', 0, 9.5, 8.5, 0x3d7bff, 'p1', 'P');
+      l2.turret = Math.PI; l2.fireCd = 0; l2.launch!.cd = 0;
+      g2.tryFire(l2);
+      const still = new Map([['p1', { s: 1, mx: 0, my: 0, a: 0, f: 0, m: 0 }]]);
+      let hit = false;
+      for (let i = 0; i < 90 && !hit; i++) {
+        g2.step(still);
+        if (l2.chill !== undefined) { fail('le Lanceur s’étourdit avec sa propre toupie au départ'); break; }
+        if (g2.events.some((e) => e[0] === 'top' && e[3] === 1 && e[4] === pl.id)) hit = true;
+        g2.events = [];
+      }
+      if (!hit) fail('la toupie lancée n’étourdit pas le joueur en face');
+      if (!pl.alive) fail('la toupie lancée détruit le joueur');
+    }
+  }
+  // a shell on a tired top sets it going again; no more than LAUNCH_OWN of its tops, LAUNCH_ALL in all
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 3.5, 13.5, 0x3d7bff, 'p1', 'P');
+    g.setTops([[8.5, 13.5]]);
+    const top = g.tops[0];
+    top.life = TOP_TIRED * 0.5; top.vx = -0.5; top.vy = 0; top.wob = 99;
+    p.turret = 0; p.fireCd = 0;
+    g.tryFire(p);
+    let kicked = false;
+    for (let i = 0; i < 30 && !kicked; i++) {
+      g.step(new Map());
+      if (g.events.some((e) => e[0] === 'top' && e[3] === 0)) kicked = true;
+      g.events = [];
+    }
+    if (!kicked) fail('l’obus ne touche pas la toupie essoufflée');
+    else if ((top.life ?? 0) < TOP_RELAUNCH - 1.2 || !g.tops.includes(top)) fail(`la toupie essoufflée n’est pas relancée (${top.life})`);
+    const g3 = new Game(box());
+    g3.frozen = false;
+    const l = g3.addTank('launcher', 99, 10.5, 8.5, 0);
+    let launched = 0;
+    for (let k = 0; k < 6; k++) {
+      l.turret = (k * Math.PI) / 3; l.fireCd = 0; l.launch!.cd = 0;
+      if (g3.tryFire(l) && l.launch!.warn > 0) { launched++; for (let i = 0; i < 25; i++) { g3.step(new Map()); g3.events = []; } }
+    }
+    if (launched !== LAUNCH_OWN || g3.tops.length !== LAUNCH_OWN) fail(`${launched} toupie(s) lancée(s) d’affilée, ${g3.tops.length} sur la table (au plus ${LAUNCH_OWN})`);
+    const g4 = new Game(box());
+    g4.setTops([[3.5, 3.5], [3.5, 12.5], [18.5, 3.5], [18.5, 12.5], [6.5, 6.5], [14.5, 10.5]]);
+    const l4 = g4.addTank('launcher', 99, 10.5, 8.5, 0);
+    if (g4.tops.length < LAUNCH_ALL) { while (g4.tops.length < LAUNCH_ALL) g4.tops.push({ ...g4.tops[0], id: 9000 + g4.tops.length }); }
+    l4.fireCd = 0; l4.launch!.cd = 0;
+    g4.tryFire(l4);
+    if (l4.launch!.warn > 0) fail('le Lanceur lance une toupie sur une table déjà pleine');
+  }
+  // the missions: the 102nd, the generated ones, the workshop, the siege
+  const m102 = getMission(102);
+  if (m102.enemies.filter((e) => e.kind === 'launcher').length !== 2) fail('la 102ᵉ mission n’a pas ses deux Lanceurs');
+  let gen = 0;
+  for (let m = 103; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'launcher')) gen++;
+  if (gen < 10 || gen > 120) fail(`${gen} mission(s) générée(s) avec un Lanceur entre la 103ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 103; m++) if (!EXTRA_LEVELS[m] && m !== 102 && getMission(m).enemies.some((e) => e.kind === 'launcher')) { fail(`un Lanceur dès la mission ${m}`); break; }
+  const am = { name: 'Lanceur', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + 'W' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== 'W') fail('le Lanceur se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'launcher') fail('l’atelier ne pose pas le Lanceur');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Lanceur (${checkAtelier(am.map)})`);
+  if (killXp('launcher') !== 2) fail('le Lanceur ne rapporte pas deux galons');
+  let cleared = 0, spent = 0, steps = 0, launches = 0, dazed = 0, fallen = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(102);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.setTops(l.tops);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netTops();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    launches += s2.topsLaunched; dazed += s2.topDazes; fallen += s2.topsFallen;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La cour de récré »');
+  if (!launches) fail('les Lanceurs ne lancent aucune toupie pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Lanceur OK (${cleared} partie(s) gagnée(s) par l’IA, ${launches} toupie(s) lancée(s), ${dazed} tank(s) étourdi(s), ${fallen} toupie(s) tombée(s), ${gen} mission(s) générée(s) avec un Lanceur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

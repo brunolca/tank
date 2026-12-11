@@ -39,7 +39,13 @@ export interface Top {
   vx: number; vy: number; // its speed (its length is between TOP_SPEED and TOP_FAST)
   wob: number; // seconds before its next wobble
   last: number; // the tank whose shell kicked it last (0: none), credited with nothing: a top never destroys
+  life?: number; // « Le Lanceur » (iteration 88): a launched top runs down, seconds before it falls over (the level's never do)
+  owner?: number; // and the Lanceur that launched it
 }
+
+/** Snapshot value of a top (its fourth number): 1 kicked (spinning fast), 2 running down (« Le Lanceur », iteration 88), 0 otherwise. */
+export const TOP_NET_FAST = 1;
+export const TOP_NET_TIRED = 2;
 
 /** The direction a top starts in: a diagonal, a different one for each top of the level. */
 export const topStart = (k: number) => Math.PI / 4 + (k * Math.PI) / 2 + (k % 2 ? 0.17 : -0.11);

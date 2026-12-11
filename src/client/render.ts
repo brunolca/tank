@@ -21,6 +21,7 @@ import { FLOUR_R } from '../shared/farine';
 import { DOMINO_DIRS, DOMINO_FALL, dominoAxis } from '../shared/domino';
 import { HEDGE_SIGHT } from '../shared/haie';
 import { FLAG_DIZZY, TOP_COLORS, TOP_R } from '../shared/toupie';
+import { LAUNCH_BRASS, LAUNCH_HANDLE, LAUNCH_PINK, LAUNCH_STRIPE } from '../shared/lanceur';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
@@ -229,6 +230,7 @@ interface TankView {
   tail?: THREE.Group; // and its flat tail (it wags, and slaps the floor while it gnaws)
   shears?: THREE.Group[]; // « Le Jardinier » (iteration 86): its two blades (they open wide on a hedge, then snap shut)
   shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
+  launcher?: { mini: THREE.Group; handle: THREE.Group; cord: THREE.Mesh; gone: number; pull: number }; // « Le Lanceur » (iteration 88): the little top in its cradle, its pull cord
   sack?: THREE.Group; // the Pilleur (iteration 15): its loot sack swells with each crate it steals
   yoyo?: THREE.Object3D; // « Le Yo-yo » (iteration 80): the yo-yo hanging at its muzzle (hidden while it is out on its string)
   key?: THREE.Group; // a versus rival (iteration 17): its wind-up key
@@ -729,6 +731,23 @@ const topGeo: { body?: THREE.LatheGeometry; cap?: THREE.LatheGeometry; ring?: TH
 const topWood = new THREE.MeshStandardMaterial({ color: 0xe0b07a, roughness: 0.55, metalness: 0.02 });
 const topPaints = new Map<number, THREE.MeshStandardMaterial>();
 const topPaint = (c: number) => { let m = topPaints.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.05 }); topPaints.set(c, m); } return m; };
+
+// « Le Lanceur » (iteration 88): a brass gear cradle on the turret holding a little top, a pull cord with a red T-handle,
+// candy stripes across the deck
+const launchGeo = {
+  ring: new THREE.TorusGeometry(0.1, 0.022, 6, 18),
+  tooth: new THREE.BoxGeometry(0.035, 0.03, 0.035),
+  miniBody: new THREE.LatheGeometry([[0.001, 0], [0.03, 0.025], [0.08, 0.07], [0.115, 0.115], [0.12, 0.125]].map(([r, h]) => new THREE.Vector2(r, h)), 14),
+  miniCap: new THREE.LatheGeometry([[0.12, 0.125], [0.11, 0.145], [0.07, 0.17], [0.001, 0.18]].map(([r, h]) => new THREE.Vector2(r, h)), 14),
+  miniKnob: new THREE.SphereGeometry(0.03, 8, 6),
+  cord: new THREE.CylinderGeometry(0.008, 0.008, 1, 5),
+  tbar: new RoundedBoxGeometry(0.15, 0.035, 0.035, 2, 0.012),
+  stripe: new THREE.BoxGeometry(0.055, 0.012, 0.6),
+};
+const launchBrassMat = new THREE.MeshStandardMaterial({ color: LAUNCH_BRASS, roughness: 0.3, metalness: 0.75 });
+const launchHandleMat = new THREE.MeshStandardMaterial({ color: LAUNCH_HANDLE, roughness: 0.45 });
+const launchCordMat = new THREE.MeshStandardMaterial({ color: 0xfbf3e0, roughness: 0.8 });
+const launchStripeMat = new THREE.MeshStandardMaterial({ color: LAUNCH_STRIPE, roughness: 0.5 });
 
 // « Les haies » (iteration 85): a box hedge cut square, a rounded block of dark leaves crowned with a few leafy puffs.
 // Around your own tank (and your teammates') it turns see-through, so you always see where you are in it.
@@ -2307,6 +2326,48 @@ function buildTank(info: TankInfo): TankView {
     view.shrub = shrub;
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
+  if (info.kind === 'launcher') {
+    // « Le Lanceur » (iteration 88): candy stripes across the deck, a brass gear cradle on the turret with a little top in
+    // it (pink cap, blue ring), and the pull cord coming out of the cradle's side, a red T-handle at its end
+    for (const x of [-0.2, 0.2]) {
+      const st = new THREE.Mesh(launchGeo.stripe, launchStripeMat);
+      st.position.set(x, 0.385, 0);
+      hull.add(st);
+    }
+    const cradle = new THREE.Group();
+    cradle.position.set(-0.05, 0.19, 0);
+    const ring = new THREE.Mesh(launchGeo.ring, launchBrassMat);
+    ring.rotation.x = Math.PI / 2;
+    cradle.add(ring);
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      const tt = new THREE.Mesh(launchGeo.tooth, launchBrassMat);
+      tt.position.set(Math.cos(a) * 0.125, 0, Math.sin(a) * 0.125);
+      tt.rotation.y = -a;
+      cradle.add(tt);
+    }
+    const mini = new THREE.Group();
+    mini.add(new THREE.Mesh(launchGeo.miniBody, topWood), new THREE.Mesh(launchGeo.miniCap, topPaint(LAUNCH_PINK)));
+    const band = new THREE.Mesh(launchGeo.ring, topPaint(0x3d7bff));
+    band.rotation.x = Math.PI / 2;
+    band.scale.set(1.2, 1.2, 0.6);
+    band.position.y = 0.125;
+    mini.add(band);
+    const knob = new THREE.Mesh(launchGeo.miniKnob, topPaint(0xffc93a));
+    knob.position.y = 0.2;
+    mini.add(knob);
+    mini.position.y = -0.03;
+    cradle.add(mini);
+    turret.add(cradle);
+    const cord = new THREE.Mesh(launchGeo.cord, launchCordMat);
+    cord.rotation.x = Math.PI / 2;
+    turret.add(cord);
+    const handle = new THREE.Group();
+    handle.add(new THREE.Mesh(launchGeo.tbar, launchHandleMat));
+    turret.add(handle);
+    view.launcher = { mini, handle, cord, gone: 0, pull: 0 };
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
   if (info.kind === 'beaver') {
     // « Le Castor » (iteration 83): two big orange teeth under a black nose at the front of the hull, little ears on the
     // turret, and a flat tail with a criss-cross of scales trailing behind
@@ -3544,6 +3605,8 @@ export class Renderer {
     for (const hg of this.hedges.values()) this.levelGroup.remove(hg.root);
     this.hedges.clear();
     this.syncTops([], 0); // « Les toupies » (iteration 87)
+    for (const f of this.fallen) this.levelGroup.remove(f.root); // « Le Lanceur » (iteration 88)
+    this.fallen = [];
     this.hedgeLast.clear();
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
     this.repairs.clear();
@@ -6328,6 +6391,7 @@ export class Renderer {
       if (v.flourSack) this.tankMiller(v, t, dt, visible);
       if (v.hook) this.tankScrap(v, t, dt, visible);
       if (v.rockets) this.tankArtificer(v, t, visible);
+      if (v.launcher) this.tankLauncher(v, t, dt);
       if (v.bob) { // « Le Pêcheur » (iteration 74): the float swings at the end of its line
         v.bob.rotation.z = 0.75 + Math.sin(this.time * 2.2 + t.id) * 0.18;
         v.bob.rotation.x = Math.sin(this.time * 1.7 + t.id * 2) * 0.15;
@@ -6516,6 +6580,39 @@ export class Renderer {
     });
     f.shown = hp;
     void dt;
+  }
+
+  // -------------------------------------------------------------- « Le Lanceur » (iteration 88)
+
+  /** The Lanceur's little top spins in its cradle (fast while it pulls the cord, FLAG_CHARGING), the T-handle pulled out; gone a moment after a launch. */
+  private tankLauncher(v: TankView, t: RTank, dt: number) {
+    const l = v.launcher!;
+    const on = t.alive && !!((t.fx ?? 0) & FLAG_CHARGING);
+    l.pull += ((on ? 1 : 0) - l.pull) * Math.min(1, dt * (on ? 5 : 14)); // pulled slowly, snaps back
+    l.gone = Math.max(0, l.gone - dt);
+    l.mini.visible = l.gone <= 0;
+    l.mini.scale.setScalar(l.gone > 0 ? 0.01 : Math.min(1, 0.6 + (1 - l.gone) * 0.4));
+    l.mini.rotation.y += dt * (on ? 40 : 3);
+    l.mini.rotation.z = on ? Math.sin(this.time * 31) * 0.06 : 0;
+    // the cord runs from the cradle out of the turret's right side; the handle hangs at its end
+    const len = 0.1 + l.pull * 0.22, z0 = 0.13;
+    l.cord.scale.y = len;
+    l.cord.position.set(-0.05, 0.19, z0 + len / 2);
+    l.handle.position.set(-0.05, 0.19, z0 + len + 0.015);
+    l.handle.rotation.z = on ? Math.sin(this.time * 18) * 0.15 : 0;
+  }
+
+  /** A Lanceur's moment (what 0 it pulls the cord, 1 the top flies from (x, y), 2 it drops back): a burst of brass sparks. */
+  launchFx(x: number, y: number, by: number, what: number) {
+    const v = this.tanks.get(by);
+    if (what === 1) {
+      if (v?.launcher) v.launcher.gone = 1.4;
+      for (let i = 0; i < 12; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2;
+        this.glow.emit({ x, y: 0.3, z: y, vx: Math.cos(a) * sp, vy: 0.5 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.25 + Math.random() * 0.2, s0: 0.08, s1: 0.01, c0: 0xffffff, c1: i % 2 ? LAUNCH_PINK : LAUNCH_BRASS, drag: 3, grav: 2 });
+      }
+      for (let i = 0; i < 6; i++) this.smoke.emit({ x, y: 0.05, z: y, vx: (Math.random() - 0.5) * 1.2, vy: 0.3, vz: (Math.random() - 0.5) * 1.2, life: 0.4, s0: 0.07, s1: 0.18, c0: 0xcbb08a, c1: 0xe8dcc8, drag: 2 });
+    } else if (what === 2) this.spark(x, y);
   }
 
   // -------------------------------------------------------------- « L’Artificier » (iteration 71)
@@ -9045,7 +9142,37 @@ export class Renderer {
 
   /** Put the ball where it is (it rolls on itself as it goes), and let the nets and the bounce of a kick fade. */
   // « Les toupies » (iteration 87): the big wooden spinning tops, by id
-  private tops = new Map<number, { root: THREE.Group; tilt: THREE.Group; spin: THREE.Group; x: number; y: number; fast: number; pop: number; seen: boolean }>();
+  private tops = new Map<number, { root: THREE.Group; tilt: THREE.Group; spin: THREE.Group; x: number; y: number; fast: number; pop: number; tired: number; seen: boolean }>();
+  /** « Le Lanceur » (iteration 88): the launched tops that ran down, toppling over on their side, then sinking away. */
+  private fallen: { root: THREE.Group; tilt: THREE.Group; spin: THREE.Group; t: number; dir: number }[] = [];
+
+  /** A launched top ran down at (x, y) (top id): it topples over on its side, rolls round once on its rim, and sinks into the table. */
+  topFall(x: number, y: number, id: number) {
+    const old = this.tops.get(id);
+    if (old) { this.levelGroup.remove(old.root); this.tops.delete(id); }
+    const v = this.buildTop(id);
+    v.root.position.set(x, 0, y);
+    const dir = old ? old.root.rotation.y : Math.random() * Math.PI * 2;
+    v.root.rotation.y = dir;
+    if (old) v.spin.rotation.y = old.spin.rotation.y;
+    this.fallen.push({ root: v.root, tilt: v.tilt, spin: v.spin, t: 0, dir });
+    for (let i = 0; i < 6; i++) this.smoke.emit({ x, y: 0.05, z: y, vx: (Math.random() - 0.5) * 1, vy: 0.25, vz: (Math.random() - 0.5) * 1, life: 0.5, s0: 0.06, s1: 0.16, c0: 0xcbb08a, c1: 0xe8dcc8, drag: 2 });
+  }
+
+  private stepFallenTops(dt: number) {
+    for (let i = this.fallen.length - 1; i >= 0; i--) {
+      const f = this.fallen[i];
+      f.t += dt;
+      // 0 to 0.45 s: it leans further and further and falls (with a little bounce), 0.45 to 1.6 s: it rocks on its rim, slowing; then it sinks away
+      const u = Math.min(1, f.t / 0.45);
+      const fallA = 1.25 * (u * u) - (u >= 1 ? Math.sin(Math.min(1, (f.t - 0.45) / 0.3) * Math.PI) * 0.12 : 0);
+      f.tilt.rotation.set(0, 0, -fallA);
+      f.spin.rotation.y += dt * Math.max(0, 14 - f.t * 10);
+      f.root.rotation.y = f.dir + Math.max(0, f.t - 0.45) * 1.2 * Math.max(0, 1 - (f.t - 0.45) / 1.2);
+      f.root.position.y = f.t > 1.6 ? -(f.t - 1.6) * 0.5 : 0.08 * u;
+      if (f.t > 2.4) { this.levelGroup.remove(f.root); this.fallen.splice(i, 1); }
+    }
+  }
 
   /** A wooden spinning top: a turned body on its point, a painted shoulder with a thick ring round its edge, a knob on its stem, white stripes on top so the spin shows (its own colours, from its id). */
   private buildTop(id: number) {
@@ -9080,11 +9207,12 @@ export class Renderer {
     tilt.add(spin);
     root.add(tilt);
     this.levelGroup.add(root);
-    return { root, tilt, spin, x: 0, y: 0, fast: 0, pop: 0, seen: false };
+    return { root, tilt, spin, x: 0, y: 0, fast: 0, pop: 0, tired: 0, seen: false };
   }
 
   /** The tops where the snapshots (or the demo) put them: spinning, leaning and circling on their point, faster when kicked. */
-  syncTops(list: { id: number; x: number; y: number; fast: boolean }[], dt: number) {
+  syncTops(list: { id: number; x: number; y: number; fast: boolean; tired?: boolean }[], dt: number) {
+    this.stepFallenTops(dt);
     const live = new Set<number>();
     for (const o of list) {
       live.add(o.id);
@@ -9095,10 +9223,12 @@ export class Renderer {
       v.x = o.x; v.y = o.y;
       v.fast += ((o.fast ? 1 : 0) - v.fast) * Math.min(1, dt * 6);
       v.pop = Math.max(0, v.pop - dt * 3);
-      v.spin.rotation.y += dt * (24 + 26 * v.fast);
-      // a slow wobble on its point (precession), wider when it was just knocked
-      const lean = 0.07 + 0.05 * v.fast + 0.25 * v.pop;
-      v.tilt.rotation.set(Math.sin(this.time * 5 + o.id) * lean, 0, Math.cos(this.time * 5 + o.id) * lean);
+      v.tired += ((o.tired ? 1 : 0) - v.tired) * Math.min(1, dt * 3); // « Le Lanceur » (iteration 88): a launched top running down
+      v.spin.rotation.y += dt * (24 + 26 * v.fast - 16 * v.tired);
+      // a slow wobble on its point (precession), wider when it was just knocked, and wide and lazy when it runs down
+      const lean = 0.07 + 0.05 * v.fast + 0.25 * v.pop + 0.3 * v.tired;
+      const ph = this.time * (5 - 2 * v.tired) + o.id;
+      v.tilt.rotation.set(Math.sin(ph) * lean, 0, Math.cos(ph) * lean);
       v.root.position.set(o.x, Math.sin(v.pop * Math.PI) * 0.12, o.y);
       if (v.fast > 0.4 && Math.random() < dt * 30) this.smoke.emit({ x: o.x, y: 0.04, z: o.y, vx: (Math.random() - 0.5) * 0.6, vy: 0.3, vz: (Math.random() - 0.5) * 0.6, life: 0.35, s0: 0.06, s1: 0.14, c0: 0xcbb08a, c1: 0xe8dcc8, drag: 2 });
     }

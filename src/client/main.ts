@@ -6,6 +6,7 @@ import { EXTRA_LEVELS, LEVELS, getMission, nearestFree, versusArena, type Parsed
 import { CTF_RESPAWN, CTF_ROUND, CTF_TARGET, TEAM_COLORS, TEAM_NAMES, TEAM_TANK_COLORS, ctfArena, ctfTeam, newFlags, type NetFlag } from '../shared/drapeau';
 import { GOLD_COLOR, HUNT_GOLD, HUNT_GOLD_AT, HUNT_HURRY, HUNT_RESPAWN, HUNT_ROUND, HUNT_TARGET, huntArena, newHunt, HUNT_CRATES } from '../shared/caisses';
 import { TOP_SPEED, type Top } from '../shared/toupie';
+import { LAUNCH_PINK, LAUNCH_OWN, TOP_TIRED } from '../shared/lanceur';
 import { CROWN_COLOR, CROWN_HOLD, CROWN_HURRY, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, CROWN_TARGET, crownArena, newCrown } from '../shared/couronne';
 import { RALLY_COLOR, RALLY_HURRY, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TARGET, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader, rallyNext } from '../shared/rallye';
 import { FLIP_COLOR, FLIP_HURRY, FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROUND, FLIP_TARGET, decodeFlip, flipArena, flipFmt, flipLeader, newFlip } from '../shared/flipper';
@@ -581,6 +582,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (enemies.some((e) => e.kind === 'launcher')) setTimeout(() => toast('Le Lanceur : quand il tire sur la ficelle, « Zzziiip ! », il s’arrête un instant… et lâche une grosse toupie droit devant lui. Écarte-toi de son canon ! Une toupie qui te percute t’étourdit. Les siennes s’essoufflent et tombent au bout de quelques secondes ; tire dessus pour les relancer, droit sur lui.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'gardener')) setTimeout(() => toast('Le Jardinier : derrière lui, une haie pousse toutes les quelques secondes, et elle avale tes obus ! Ne te cache pas dans une haie près de lui : il la taille d’un coup de cisailles, « Clic clac ! ». Pendant qu’il taille, il ne bouge plus et ne tire plus : vise-le !', 6600), 2200); // « Le Jardinier » (iteration 86)
   else if (tiles.includes(Tile.Hedge)) setTimeout(() => toast('Les haies : roule dedans pour t’y cacher, les ennemis ne te voient plus… sauf de tout près, ou quand tu tires. Une haie avale les obus et se fait tailler : elle repousse au bout de douze secondes.', 5600), 2200);
   else if (tiles.includes(Tile.Domino)) setTimeout(() => toast(enemies.some((e) => e.kind === 'bowler') ? 'Dominos : tire dans le premier, toute la ligne tombe, et le dernier écrase ce qu’il y a au bout ! Les boules du Quilleur les renversent aussi : ne reste pas à côté.' : 'Dominos : tire dans le premier, toute la ligne tombe l’un après l’autre, et le dernier écrase ce qu’il y a au bout ! Couchés, on roule dessus… jusqu’à ce qu’ils se relèvent.', 6500), 2200); // « Les dominos » (iteration 79)
@@ -879,12 +881,12 @@ function topSteer(g: Game) {
 }
 /** « Les toupies » (iteration 87): the tops of two snapshots, flat [id, x, y, fast…], blended at u (a top that just appeared stays put). */
 function netTopList(ya: number[] | undefined, yb: number[] | undefined, u: number) {
-  const out: { id: number; x: number; y: number; fast: boolean }[] = [];
+  const out: { id: number; x: number; y: number; fast: boolean; tired: boolean }[] = [];
   if (!ya) return out;
   for (let i = 0; i + 3 < ya.length; i += 4) {
     let x = ya[i + 1], y = ya[i + 2];
     if (yb) for (let j = 0; j + 3 < yb.length; j += 4) if (yb[j] === ya[i]) { x = lerp(x, yb[j + 1], u); y = lerp(y, yb[j + 2], u); break; }
-    out.push({ id: ya[i], x, y, fast: ya[i + 3] === 1 });
+    out.push({ id: ya[i], x, y, fast: ya[i + 3] === 1, tired: ya[i + 3] === 2 }); // 2: « Le Lanceur » (iteration 88), a launched top running down
   }
   return out;
 }
@@ -1416,6 +1418,11 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.splitBall(e[1], e[2]);
       if (audible) sfx.split();
       break;
+    case 'launch': // « Le Lanceur » (iteration 88): [x, y, tankId, angle, what] 0 it pulls the cord, 1 the top flies, 2 it had no room
+      renderer.launchFx(e[1], e[2], e[3], e[5]);
+      if (e[5] === 0) { if (audible) sfx.launch(0); if (Math.random() < 0.6) floater(e[1], e[2], 'Zzziiip !', LAUNCH_PINK); }
+      else if (e[5] === 1) { if (audible) sfx.launch(1); if (Math.random() < 0.4) floater(e[1], e[2], 'Et que ça tourne !', LAUNCH_PINK); }
+      break;
     case 'shear': // « Le Jardinier » (iteration 86): [cx, cy, tankId, what] 0 its shears open on that hedge, 1 clic clac, 2 dropped
       renderer.shear(e[1], e[2], e[3], e[4]);
       if (e[4] === 0) { if (audible) sfx.shear(0); if (Math.random() < 0.5) floater(e[1] + 0.5, e[2] + 0.5, Math.random() < 0.5 ? 'Je te vois !' : 'Un brin de taille…', SHEAR_HANDLE); }
@@ -1712,6 +1719,12 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'top': { // « Les toupies » (iteration 87): [x, y, what, tankId] 0 a shell kicks a top, 1 a top dazes a tank, 2 a clack, 3 the stars fade
       const what = e[3], who = e[4];
       if (what === 3) break;
+      if (what === 4) { // « Le Lanceur » (iteration 88): a launched top ran down and falls over (who: the top's id)
+        renderer.topFall(e[1], e[2], who);
+        if (Math.random() < 0.5) floater(e[1], e[2], 'Toc… toc… tac.', 0xe8d6b0);
+        if (audible) sfx.top(4);
+        break;
+      }
       const me = online && who === myTankId;
       const col = what === 0 ? (online ? infos.get(who)?.color : attract?.tankById(who)?.color) : undefined;
       renderer.topHit(e[1], e[2], what, col);
@@ -3848,7 +3861,7 @@ function attractFrame(dt: number) {
   }
   if (g.crown) renderer.syncCrown({ x: g.crown.x, y: g.crown.y, holder: g.crown.holder, state: g.crown.state, left: CROWN_RETURN - g.crown.dropT });
   if (g.ball) renderer.syncBall(lerp(attractBallPrev[0], g.ball.x, u), lerp(attractBallPrev[1], g.ball.y, u), dt);
-  renderer.syncTops(g.tops.map((p) => { const o = attractPrev.get(p.id); return { id: p.id, x: o ? lerp(o.x, p.x, u) : p.x, y: o ? lerp(o.y, p.y, u) : p.y, fast: Math.hypot(p.vx, p.vy) > TOP_SPEED + 0.4 }; }), dt); // « Les toupies » (iteration 87)
+  renderer.syncTops(g.tops.map((p) => { const o = attractPrev.get(p.id); return { id: p.id, x: o ? lerp(o.x, p.x, u) : p.x, y: o ? lerp(o.y, p.y, u) : p.y, fast: Math.hypot(p.vx, p.vy) > TOP_SPEED + 0.4, tired: p.life !== undefined && p.life < TOP_TIRED }; }), dt); // « Les toupies » (iteration 87), « Le Lanceur » (iteration 88)
   if (g.mills.length) renderer.syncMills(g.mills.map((m, i) => lerpAng(attractMillPrev[i] ?? m.a, m.a, u)), dt); // « Les moulins » (iteration 63)
   if (g.beacons.length) renderer.syncBeacons(g.beacons.map((b, i) => lerpAng(attractBeaconPrev[i] ?? b.a, b.a, u)), dt); // « Le phare » (iteration 73)
   const lobs: RLob[] = g.lobs.map((l) => ({ id: l.id, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, t: l.t + u * DT, dur: l.dur, k: l.cracker ? 1 : 0 }));
@@ -4279,6 +4292,7 @@ const BESTIARY: [TankKind, string][] = [
   ['fisher', 'de temps en temps, son canon lance un filet lent au lieu d’un obus : pris dedans, tu restes figé un instant sous le feu de ses amis ; un obus déchire le filet en vol'],
   ['bowler', 'de temps en temps, son canon fait rouler une grosse boule de bois qui rebondit trois fois et renverse tous ceux qu’elle croise ; tes obus s’y écrasent, une mine la fend'],
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
+  ['launcher', 'de temps en temps, il tire sur sa ficelle et lâche une grosse toupie droit devant lui : elle t’étourdit si elle te percute, puis s’essouffle et tombe ; tire dessus pour la relancer vers lui'],
   ['beaver', 'le liège, c’est du bois pour lui : quand un bloc lui barre la route, il le ronge au lieu de faire le tour ; pendant qu’il ronge, il ne bouge plus et ne tire plus'],
   ['yoyo', 'son canon lance un gros yo-yo au bout d’une ficelle : il file tout droit et revient par le même chemin ; il ne bouge plus tant que son yo-yo est parti, et un obus coupe la ficelle'],
   ['artificer', 'lance des pétards allumés par-dessus les murs ; collé sur ton dos, refile-le en fonçant dans un ennemi avant qu’il n’éclate'],
@@ -4367,6 +4381,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'trawler' ? '<g stroke="#e8d6a2" stroke-width="1" fill="none"><path d="M10 18 L5 15 M10 30 L5 33"/><path d="M5 15 L1 20 L1 28 L5 33 Z" fill="#e8d6a2" fill-opacity=".25"/><path d="M1 22 L5 18 M1 26 L5 22 M1 30 L5 26 M3 17 V31"/></g><circle cx="5" cy="15" r="1.6" fill="#ff6a2e"/><circle cx="5" cy="33" r="1.6" fill="#ff6a2e"/><rect x="11" y="17" width="10" height="14" rx="1.5" fill="#f4efe2" stroke="#2a1d12" stroke-width="1"/><rect x="18.5" y="19" width="1.8" height="10" fill="#2a1d12" opacity=".7"/><circle cx="15" cy="24" r="3" fill="#d33a2c" stroke="#2a1d12" stroke-width=".9"/><circle cx="15" cy="24" r="1.3" fill="#2a1d12"/>'
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
+    : kind === 'launcher' ? '<path d="M14 12 V36 M30 12 V36" stroke="#fff3f8" stroke-width="3" opacity=".9"/><circle cx="22" cy="24" r="8.5" fill="none" stroke="#d8a640" stroke-width="2.2"/><circle cx="22" cy="24" r="6" fill="#e0b07a"/><circle cx="22" cy="24" r="4.2" fill="#ff7eb6"/><circle cx="22" cy="24" r="1.6" fill="#ffc93a"/><path d="M22 32 V42" stroke="#fbf3e0" stroke-width="1"/><rect x="16" y="41" width="12" height="3.4" rx="1.5" fill="#e2453c" stroke="#2a1d12" stroke-width=".8"/>'
     : kind === 'gardener' ? '<circle cx="9" cy="24" r="6.5" fill="#c4643c" stroke="#2a1d12" stroke-width="1"/><circle cx="9" cy="24" r="4.4" fill="#3a7d3c"/><circle cx="7.5" cy="22.5" r="1.6" fill="#5aa04f"/><path d="M33 22 L46 15 M33 26 L46 33" stroke="#d5dde2" stroke-width="2.4" stroke-linecap="round"/><circle cx="32" cy="24" r="1.8" fill="#2a1d12"/>'
     : kind === 'beaver' ? '<ellipse cx="6" cy="24" rx="5.5" ry="8" fill="#3b2a20" stroke="#2a1d12" stroke-width="1"/><path d="M2.5 19 l7 10 M2.5 29 l7 -10 M1.5 24 h9" stroke="#6a5240" stroke-width=".9"/><rect x="38.5" y="27" width="3.2" height="6" rx="1" fill="#f0a23a" stroke="#2a1d12" stroke-width=".8"/><rect x="42" y="27" width="3.2" height="6" rx="1" fill="#f0a23a" stroke="#2a1d12" stroke-width=".8"/><circle cx="20" cy="14" r="3" fill="' + c + '" stroke="#2a1d12" stroke-width=".9"/><circle cx="20" cy="34" r="3" fill="' + c + '" stroke="#2a1d12" stroke-width=".9"/>'
     : kind === 'yoyo' ? '<path d="M38 24 Q41 29 41 33" stroke="#fbf3e0" stroke-width="1.1" fill="none"/><circle cx="41" cy="37" r="6.5" fill="#e2453c" stroke="#2a1d12" stroke-width="1"/><path d="M34.5 37 H47.5" stroke="#8e1f18" stroke-width="1.4"/><circle cx="41" cy="37" r="1.8" fill="#fbf3e0"/>'
@@ -4408,6 +4423,7 @@ function enemySheet(kind: string) {
   if (kind === 'fisher') tags.push('Filets lents', 'Te fige sur place');
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
+  if (kind === 'launcher') tags.push('Lance des toupies', 'Immobile en tirant la ficelle');
   if (kind === 'beaver') tags.push('Ronge le liège', 'Immobile en rongeant');
   if (kind === 'yoyo') tags.push('Yo-yo à ficelle', 'Aller et retour', 'Immobile au lancer');
   if (kind === 'artificer') tags.push('Pétards collants', 'Par-dessus les murs');
@@ -6051,6 +6067,23 @@ if (params.has('demo')) {
      * « Le Jardinier » (iteration 86): every Jardinier at rest opens its shears on the whole hedge within reach closest to
      * its nearest hero (the one hiding that hero first). Returns how many.
      */
+    /** « Le Lanceur » (iteration 88): every Lanceur turns to its nearest hero and pulls its cord now (a top flies LAUNCH_WARN later). Returns how many. */
+    launch() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const a of g.tanks) {
+        if (!a.alive || !a.launch || a.launch.warn > 0 || a.chill !== undefined) continue;
+        if (g.tops.filter((p) => p.owner === a.id).length >= LAUNCH_OWN) continue;
+        const hero = g.tanks.filter((t) => t.alive && t.kind === 'player').sort((p, q) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(q.x - a.x, q.y - a.y))[0];
+        if (!hero) continue;
+        a.turret = Math.atan2(hero.y - a.y, hero.x - a.x);
+        a.fireCd = 0;
+        a.launch.cd = 0;
+        if (g.startLaunch(a)) n++;
+      }
+      return n;
+    },
     shear() {
       const g = attract;
       if (!g) return 0;

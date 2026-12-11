@@ -212,6 +212,11 @@ export const sfx = {
     if (!ctx) return;
     const t = ctx.currentTime;
     if (what === 2) { tone(t, 0.05, 900 + Math.random() * 200, 700, 0.035, 'triangle'); noise(t, 0.02, 3200, 3, 0.03, 'bandpass'); return; }
+    if (what === 4) { // « Le Lanceur » (iteration 88): a launched top runs down and falls over, « toc… toc… tac »
+      for (let k = 0; k < 3; k++) tone(t + k * (0.16 - k * 0.04), 0.05, 760 - k * 60, 600 - k * 60, 0.045 - k * 0.01, 'triangle');
+      noise(t + 0.3, 0.05, 1400, 3, 0.05, 'bandpass');
+      return;
+    }
     if (what === 0) {
       tone(t, 0.06, 640, 520, 0.09, 'triangle');
       noise(t, 0.035, 1800, 4, 0.08, 'bandpass');
@@ -332,6 +337,19 @@ export const sfx = {
     noise(t, 0.22, 3200, 1, 0.12, 'bandpass', 2400);
     noise(t + 0.03, 0.12, 5200, 2, 0.06, 'highpass');
     tone(t, 0.03, 1500, 900, 0.03, 'triangle');
+  },
+  /** « Le Lanceur » (iteration 88): 0 the cord is pulled (a rising ratchet, « zzziiip »), 1 the top flies (a spring and a whir). */
+  launch(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      for (let k = 0; k < 7; k++) noise(t + k * 0.075, 0.025, 1800 + k * 260, 6, 0.05, 'bandpass'); // the ratchet clicks
+      tone(t, 0.55, 260, 900, 0.035, 'sawtooth');
+      return;
+    }
+    tone(t, 0.08, 520, 1400, 0.07, 'triangle'); // the spring lets go
+    noise(t, 0.05, 2400, 3, 0.06, 'bandpass');
+    tone(t + 0.05, 0.5, 1400, 2100, 0.03, 'sine'); // and the top whirs away
   },
   /** « Le Jardinier » (iteration 86): 0 the shears open (a steely little scrape), 1 they snap shut twice, « clic clac ! », with a burst of leaves. */
   shear(what: number) {

@@ -33,9 +33,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher',
 };
 
 export interface LevelDef {
@@ -480,6 +480,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 88: « Le Lanceur ». A schoolyard at playtime: two Lanceurs behind the low walls of the far side pull their
+  // cords now and then, and their tops come spinning down the yard; a grey and a pink tank cover them, a brown one keeps
+  // the gate. Side-step the tops, or shoot them back up the yard: a top that runs down falls over, a shell sets it going
+  102: {
+    name: 'La cour de récré',
+    map: [
+      '......................',
+      '.1.........#......W...',
+      '...........#..........',
+      '...oo......#....###...',
+      '......................',
+      '.......##........a....',
+      '..........oo..........',
+      '.2..............##..b.',
+      '..........HH..........',
+      '...............p......',
+      '..........oo..........',
+      '.......##.............',
+      '.................###..',
+      '...oo......#..........',
+      '...........#......W...',
+      '...........#..........',
+      '......................',
+    ],
+  },
   // iteration 87: « Les toupies ». A playroom: three big wooden spinning tops let loose between low walls and two tall
   // ones in the middle. Two brown tanks keep watch, a grey, a violet, a green and a yellow one roam. A top that runs
   // into a tank leaves it seeing stars, defenceless: shoot a top to send it at a foe, then shoot the foe
@@ -2606,6 +2631,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 99 && enemies.length >= 3) {
       const rj = rng(mission * 8821 + 153), hedgy = tiles.some((c) => c === Tile.Hedge);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black') && rj() < (hedgy ? 0.3 : 0.1)) { e.kind = 'gardener'; break; }
+    }
+    // the Lanceur (iteration 88) lets tops loose from the 103rd: at most one, in place of a plain tank
+    if (opt.seed === undefined && mission > 102 && enemies.length >= 3) {
+      const rl = rng(mission * 8893 + 157);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white') && rl() < 0.12) { e.kind = 'launcher'; break; }
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {

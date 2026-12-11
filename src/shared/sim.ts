@@ -27,10 +27,11 @@ import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF,
 import { HEDGE_REGROW, HEDGE_SIGHT, cellOf, inHedge } from './haie';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
-import { FLAG_DIZZY, TOP_BLAST, TOP_CALM, TOP_DAZE, TOP_FAST, TOP_KNOCK, TOP_MAX, TOP_R, TOP_SAFE, TOP_SPEED, TOP_WOBBLE, TOP_WOBBLE_ANG, topStart, type Top } from './toupie';
+import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE, TOP_FAST, TOP_KNOCK, TOP_MAX, TOP_R, TOP_SAFE, TOP_SPEED, TOP_WOBBLE, TOP_WOBBLE_ANG, topStart, type Top } from './toupie';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
+import { LAUNCH_ALL, LAUNCH_EVERY, LAUNCH_FIRST, LAUNCH_OWN, LAUNCH_SAFE, LAUNCH_WARN, TOP_LIFE, TOP_RELAUNCH, TOP_SLOW, TOP_TIRED, type LaunchState } from './lanceur';
 import { GARDEN_EVERY, GARDEN_FIRST, GARDEN_MAX, GARDEN_SPROUT, SHEAR_COOL, SHEAR_REACH, SHEAR_TIME, type GardenState } from './jardinier';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
@@ -94,6 +95,7 @@ export interface Tank {
   art?: ArtState; // « L’Artificier » (iteration 71)
   fish?: FishState; // « Le Pêcheur » (iteration 74)
   bowl?: BowlState; // « Le Quilleur » (iteration 77)
+  launch?: LaunchState; // « Le Lanceur » (iteration 88)
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
   dizzy?: boolean; // « Les toupies » (iteration 87): knocked by a spinning top (with chill: the seconds it sees stars)
   trawl?: TrawlState; // « Le Chalutier » (iteration 75): the far end of its trawl, its sweeps
@@ -342,7 +344,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -563,8 +565,10 @@ export class Game {
   /** « Les toupies » (iteration 87): the spinning tops on the table, and the tanks a top cannot daze again yet (id -> seconds). */
   tops: Top[] = [];
   private topSafe = new Map<number, number>();
-  /** Tanks the tops dazed so far (the tests read it). */
+  /** Tanks the tops dazed so far, tops the Lanceurs launched, and launched tops that ran down and fell (the tests read them). */
   topDazes = 0;
+  topsLaunched = 0;
+  topsFallen = 0;
   tick = 0;
   frozen = true;
   private nextId = 1;
@@ -627,6 +631,7 @@ export class Game {
     if (kind === 'scrap') t.crane = { mine: 0, held: 0, t: 0, look: SCRAP_LOOK };
     if (kind === 'fisher') t.fish = { cd: NET_FIRST + Math.random() };
     if (kind === 'bowler') t.bowl = { cd: BOWL_FIRST + Math.random() };
+    if (kind === 'launcher') t.launch = { cd: LAUNCH_FIRST + Math.random(), warn: 0 };
     if (kind === 'artificer') t.art = { t: ART_FIRST + Math.random() * 1.2, warn: 0, x, y };
     if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
     if (kind === 'conjurer') t.conj = { t: CONJ_FIRST + Math.random(), warn: 0, lx: x, ly: y };
@@ -758,6 +763,15 @@ export class Game {
       if (t.flour) this.updateMiller(t);
       if (t.fish && t.fish.cd > 0) t.fish.cd -= DT; // « Le Pêcheur » (iteration 74): its next net
       if (t.bowl && t.bowl.cd > 0) t.bowl.cd -= DT; // « Le Quilleur » (iteration 77): its next ball
+      if (t.launch) { // « Le Lanceur » (iteration 88): its next top, or the cord pulled, holding still
+        if (t.launch.cd > 0) t.launch.cd -= DT;
+        if (t.launch.warn > 0) {
+          this.pullCord(t);
+          if (this.ice) this.driveTank(t, 0, 0, DT);
+          this.rideBelt(t);
+          continue;
+        }
+      }
       if (t.art && this.updateArtificer(t)) { // « L’Artificier » (iteration 71): the lit firecracker raised, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
@@ -1990,7 +2004,7 @@ export class Game {
    */
   stepTops(dt: number) {
     for (const [id, left] of this.topSafe) { if (left > dt) this.topSafe.set(id, left - dt); else this.topSafe.delete(id); }
-    let shot = false;
+    let shot = false, fell = false;
     for (const p of this.tops) {
       // shells (checked along their last step, fast ones cannot slip through)
       for (const s of this.bullets) {
@@ -2032,7 +2046,12 @@ export class Game {
       // a kick wears off (back to cruising speed); a wobble now and then
       let sp = Math.hypot(p.vx, p.vy);
       if (sp < 1e-6) { p.vx = TOP_SPEED; p.vy = 0; sp = TOP_SPEED; }
-      const want = Math.max(TOP_SPEED, sp - TOP_CALM * dt);
+      let want = Math.max(TOP_SPEED, sp - TOP_CALM * dt);
+      if (p.life !== undefined) { // « Le Lanceur » (iteration 88): a launched top runs down, slows, and falls over
+        p.life -= dt;
+        if (p.life <= 0) { p.life = 0; fell = true; this.topsFallen++; this.events.push(['top', r2(p.x), r2(p.y), 4, p.id]); continue; }
+        if (p.life < TOP_TIRED) want = Math.min(want, TOP_SLOW + (TOP_SPEED - TOP_SLOW) * (p.life / TOP_TIRED));
+      }
       p.vx *= want / sp; p.vy *= want / sp; sp = want;
       p.wob -= dt;
       if (p.wob <= 0) {
@@ -2059,6 +2078,7 @@ export class Game {
       }
     }
     if (shot) this.bullets = this.bullets.filter((s) => !s.dead);
+    if (fell) this.tops = this.tops.filter((p) => p.life === undefined || p.life > 0);
     // two tops that meet swap their speeds along the line between them (same weight)
     for (let i = 0; i < this.tops.length; i++) {
       for (let j = i + 1; j < this.tops.length; j++) {
@@ -2086,6 +2106,7 @@ export class Game {
     const k = Math.hypot(kx, ky) || 1;
     p.vx = (kx / k) * TOP_FAST; p.vy = (ky / k) * TOP_FAST;
     p.last = by;
+    if (p.life !== undefined) p.life = Math.max(p.life, TOP_RELAUNCH); // « Le Lanceur » (iteration 88): spinning again
   }
 
   /** A blast throws the tops around it away. */
@@ -2102,7 +2123,7 @@ export class Game {
   netTops(): number[] | undefined {
     if (!this.tops.length) return undefined;
     const out: number[] = [];
-    for (const p of this.tops) out.push(p.id, r2(p.x), r2(p.y), Math.hypot(p.vx, p.vy) > TOP_SPEED + 0.4 ? 1 : 0);
+    for (const p of this.tops) out.push(p.id, r2(p.x), r2(p.y), Math.hypot(p.vx, p.vy) > TOP_SPEED + 0.4 ? TOP_NET_FAST : p.life !== undefined && p.life < TOP_TIRED ? TOP_NET_TIRED : 0);
     return out;
   }
 
@@ -4477,6 +4498,7 @@ export class Game {
     if (t.fireCd > 0 || this.ownBullets(t) >= t.spec.maxBullets) return false;
     if (t.fish && t.fish.cd <= 0 && this.netLine(t)) return this.castNet(t); // « Le Pêcheur » (iteration 74): a net this time
     if (t.bowl && t.bowl.cd <= 0 && this.rollBall(t)) return true; // « Le Quilleur » (iteration 77): a bowling ball this time
+    if (t.launch && t.launch.cd <= 0 && this.startLaunch(t)) return true; // « Le Lanceur » (iteration 88): a top this time
     if (t.kind === 'yoyo') return this.throwYoyo(t); // « Le Yo-yo » (iteration 80): never a shell, always its yo-yo
     if (yoyoGun(t)) { // « Le yo-yo de poche » (iteration 81): a player's yo-yo, one at a time
       if (this.bullets.some((b) => b.yoyo && b.owner === t.id && !b.dead)) return false;
@@ -4704,6 +4726,49 @@ export class Game {
     this.events.push(['shot', r2(x), r2(y), r2(t.turret), SHELL_BOWL, t.id]);
     this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * BOWL_SPEED, vy: dy * BOWL_SPEED, bounces: BOWL_BOUNCES, rocket: false, dead: false, bowl: true, struck: [] });
     return true;
+  }
+
+  // -------------------------------------------------------------- « Le Lanceur » (iteration 88)
+
+  /** Where a top launched from t's turret starts (and whether it has room there). */
+  private launchSpot(t: Tank): [number, number, boolean] {
+    const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
+    const tip = t.r + TOP_R + 0.06;
+    const x = t.x + dx * tip, y = t.y + dy * tip;
+    const free = inTable(x, y) && !this.ballBlocked(x, y, TOP_R) && !this.ballBlocked(t.x + dx * t.r * 0.8, t.y + dy * t.r * 0.8, TOP_R * 0.8);
+    return [x, y, free];
+  }
+
+  /** It pulls the cord instead of firing (false, and a plain shell, when the table is full of tops or the way is blocked). */
+  startLaunch(t: Tank): boolean {
+    const st = t.launch!;
+    if (this.tops.length >= LAUNCH_ALL || this.tops.filter((p) => p.owner === t.id).length >= LAUNCH_OWN) return false;
+    const [x, y, free] = this.launchSpot(t);
+    if (!free) return false;
+    st.warn = LAUNCH_WARN;
+    st.cd = LAUNCH_EVERY;
+    t.fireCd = t.spec.fireCd;
+    t.vx = t.vy = 0;
+    this.events.push(['launch', r2(x), r2(y), t.id, r2(t.turret), 0]);
+    return true;
+  }
+
+  /** The cord is pulled: it holds still, and when the time is up the top flies down its gun's line, fast. */
+  pullCord(t: Tank) {
+    const st = t.launch!;
+    t.vx = t.vy = 0;
+    st.warn -= DT;
+    if (st.warn > 0) return;
+    st.warn = 0;
+    const [x, y, free] = this.launchSpot(t);
+    if (!free || this.tops.length >= LAUNCH_ALL) { this.events.push(['launch', r2(x), r2(y), t.id, r2(t.turret), 2]); return; } // the top falls in its cradle
+    const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
+    this.tops.push({ id: this.nextId++, x, y, vx: dx * TOP_FAST, vy: dy * TOP_FAST, wob: TOP_WOBBLE[0] + Math.random(), last: t.id, life: TOP_LIFE, owner: t.id });
+    this.topSafe.set(t.id, Math.max(this.topSafe.get(t.id) ?? 0, LAUNCH_SAFE));
+    this.topsLaunched++;
+    t.reveal = NIGHT_REVEAL;
+    this.events.push(['launch', r2(x), r2(y), t.id, r2(t.turret), 1]);
+    if (t.ai) { t.ai.stuckT = 0; t.ai.lastX = t.x; t.ai.lastY = t.y; }
   }
 
   /** The ball rolls into the tank o: its own side lets it past; a foe is knocked down (once), and the ball rolls on. */
@@ -5556,7 +5621,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }

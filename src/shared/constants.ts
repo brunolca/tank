@@ -128,6 +128,7 @@ export type TankKind =
   | 'yoyo'
   | 'beaver'
   | 'gardener'
+  | 'launcher'
   | 'magus'
   | 'windmill'
   | 'trawler'
@@ -229,6 +230,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 86: « Le Jardinier », a fir-green tank with garden shears: the cell it drives out of sprouts a hedge every
   // few seconds, and it trims the hedge a foe hides in when it gets close (holding still meanwhile); plain shells (jardinier.ts)
   gardener: { speed: 1.75, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.5, turretSpeed: 2.3, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, label: 'Jardinier' },
+  // iteration 88: « Le Lanceur », a candy-pink tank with a spring-loaded top launcher on its turret: now and then it pulls
+  // the cord and lets a big spinning top loose down its gun's line instead of a shell; plain shells otherwise (lanceur.ts)
+  launcher: { speed: 1.6, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.7, turretSpeed: 2.4, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, label: 'Lanceur' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
   // drive it, never the AI (speed 0 here: nothing pushes it about either).
@@ -303,6 +307,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   yoyo: 0xf2e641,
   beaver: 0x7a3f22,
   gardener: 0x1f5e3d,
+  launcher: 0xff7eb6,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
   trawler: 0x1f7f7a,

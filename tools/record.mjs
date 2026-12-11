@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 101, seconds: 22, hud: true, toughen: 3, toughenKind: 'violet', topRams: [3, 9.5, 16], topShots: [6, 12.5, 19], caption: 'Itération 87 : les toupies', sub: 'De grosses toupies en bois filent sur la table et rebondissent partout' },
-  { mission: 101, seconds: 14, toughen: 3, toughenKind: 'ash', topShots: [1.5, 5, 8.5, 12], caption: 'Tac !', sub: 'Tire sur une toupie : elle repart dans le sens de ton obus… droit sur l’ennemi' },
-  { mission: 107, seconds: 13, toughen: 2, toughenKind: 'violet', topRams: [2, 7], topShots: [4.5, 10], caption: 'Bing ! Trente-six chandelles', sub: 'Un tank percuté est étourdi : il ne roule plus et ne tire plus un instant' },
-  { atelier: 7, atelierMission: 101, seconds: 7, caption: 'La salle de jeux, 101ᵉ mission', sub: 'Trois toupies, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'La toupie rejoint la page « Terrain »' },
+  { mission: 102, seconds: 22, hud: true, toughen: 3, toughenKind: 'launcher', launches: [2, 8, 14, 19.5], topShots: [11, 17], caption: 'Itération 88 : le Lanceur', sub: 'Un tank rose bonbon tire sur sa ficelle… et lâche une grosse toupie droit devant lui' },
+  { mission: 102, seconds: 15, toughen: 3, toughenKind: 'launcher', launches: [1.2, 6.5], topShots: [4], caption: 'Toc… toc… tac.', sub: 'Ses toupies s’essoufflent et tombent sur le flanc ; un obus les relance' },
+  { mission: 152, seconds: 12, toughen: 2, toughenKind: 'launcher', launches: [1.5, 7], topShots: [4.5, 9.5], caption: 'Dans les missions générées', sub: 'Dès la 103ᵉ, un Lanceur se glisse parfois parmi les ennemis' },
+  { atelier: 7, atelierMission: 102, seconds: 7, caption: 'La cour de récré, 102ᵉ mission', sub: 'Deux Lanceurs, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['bestiaire']], seconds: 7, caption: 'Au bestiaire', sub: 'Le Lanceur rejoint la collection' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -110,6 +110,7 @@ try {
       for (const s of shot.yoyos ?? []) setTimeout(() => d.yoyo?.(), s * 1000);
       for (const s of shot.topShots ?? []) setTimeout(() => d.topShot?.(), s * 1000); // « Les toupies » (iteration 87): a hero fires at a top, which heads for a foe
       for (const s of shot.topRams ?? []) setTimeout(() => d.topRam?.(), s * 1000); // and a top spins straight at the nearest foe
+      for (const s of shot.launches ?? []) setTimeout(() => d.launch?.(), s * 1000); // « Le Lanceur » (iteration 88): every Lanceur pulls its cord, aimed at its nearest hero
       for (const s of shot.shears ?? []) setTimeout(() => d.shear?.(), s * 1000); // « Le Jardinier » (iteration 86): every Jardinier opens its shears on a hedge near its nearest hero
       for (const s of shot.gnaws ?? []) setTimeout(() => d.gnaw?.(), s * 1000); // « Le Castor » (iteration 83): every Castor against a cork block sinks its teeth in
       for (const s of shot.pocketYoyos ?? []) setTimeout(() => d.pocketYoyo?.(), s * 1000); // « Le yo-yo de poche » (iteration 81): every hero throws its yo-yo down the most crowded line

@@ -1,7 +1,7 @@
 {
-  "iteration": 87,
+  "iteration": 88,
   "date": "2026-12-11",
-  "title": "Les toupies",
+  "title": "Le Lanceur",
   "journal": [
     {
       "iteration": 1,
@@ -1062,6 +1062,18 @@
         "Tire sur une toupie, « Tac ! » : elle repart plus vite, dans le sens de ton obus. Envoie-la sur un ennemi, puis tire pendant qu’il voit des étoiles ! Elle fait aussi sauter les mines qu’elle croise.",
         "Nouvelle mission faite main, la 101ᵉ : « La salle de jeux », trois toupies lâchées entre des murets. À partir de la 102ᵉ, environ une mission sur cinq a ses toupies.",
         "La toupie rejoint la page « Terrain » du manuel et la palette de l’atelier."
+      ]
+    },
+    {
+      "iteration": 88,
+      "date": "2026-12-11",
+      "title": "Le Lanceur",
+      "notes": [
+        "Un nouvel ennemi rose bonbon, rayé de blanc : le Lanceur. Sur sa tourelle, une petite toupie tourne dans un berceau de laiton, avec une ficelle et sa poignée rouge.",
+        "De temps en temps, il tire sur la ficelle, « Zzziiip ! » : il s’arrête un instant… et lâche une grosse toupie droit devant lui. Écarte-toi de son canon, elle t’étourdirait !",
+        "Ses toupies ne tournent pas éternellement : au bout de quelques secondes, elles ralentissent, vacillent… et tombent sur le flanc : « Toc… toc… tac. » Un obus les relance, de préférence droit sur lui.",
+        "Une nouvelle mission faite main, la 102ᵉ, « La cour de récré », avec deux Lanceurs. Dès la 103ᵉ, un Lanceur se glisse parfois dans les missions générées, et dans les vagues du siège.",
+        "Le Lanceur rejoint le bestiaire du manuel, et l’atelier a un nouveau pinceau pour le poser sur tes cartes."
       ]
     }
   ]
