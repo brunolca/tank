@@ -207,6 +207,21 @@ export const sfx = {
     tone(t + 0.05, 0.25, f * 5.04, f * 5.04, 0.04, 'triangle');
     noise(t, 0.03, 2500, 2, 0.08, 'bandpass');
   },
+  /** « Les toupies » (iteration 87): what 0 a shell knocks a top (« Tac ! », wood on wood), 1 a top knocks a tank (« Bing ! » and a dizzy warble), 2 a clack against a wall. */
+  top(what: number, mine = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 2) { tone(t, 0.05, 900 + Math.random() * 200, 700, 0.035, 'triangle'); noise(t, 0.02, 3200, 3, 0.03, 'bandpass'); return; }
+    if (what === 0) {
+      tone(t, 0.06, 640, 520, 0.09, 'triangle');
+      noise(t, 0.035, 1800, 4, 0.08, 'bandpass');
+      tone(t + 0.02, 0.35, 1200, 1900, 0.025, 'sine'); // the top whirs up
+      return;
+    }
+    tone(t, 0.09, 980, 980, mine ? 0.1 : 0.06, 'sine');
+    tone(t, 0.3, 1470, 1470, mine ? 0.05 : 0.03, 'triangle');
+    for (let k = 0; k < 4; k++) tone(t + 0.1 + k * 0.11, 0.1, k % 2 ? 880 : 1180, k % 2 ? 1180 : 880, mine ? 0.035 : 0.02, 'sine'); // the stars spin
+  },
   /** « Le flipper » (iteration 72): the counter ticks up (a bell, higher along the shell's run: rank 1 to 5). */
   flipDing(rank: number) {
     if (!ctx) return;

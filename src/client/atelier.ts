@@ -208,6 +208,17 @@ function drawCell(g: CanvasRenderingContext2D, px: number, py: number, s: number
     g.fillStyle = '#d9803a'; g.beginPath(); g.moveTo(cx, py + s * 0.04); g.lineTo(cx + s * 0.09, py + s * 0.2); g.lineTo(cx - s * 0.09, py + s * 0.2); g.fill();
     g.strokeStyle = '#9fd0ff'; g.lineWidth = Math.max(1, s * 0.05); g.beginPath(); g.moveTo(px + s * 0.78, py + s * 0.08); g.lineTo(px + s * 0.66, py + s * 0.2); g.lineTo(px + s * 0.76, py + s * 0.22); g.lineTo(px + s * 0.64, py + s * 0.36); g.stroke();
     g.lineWidth = 1;
+  } else if (c === '6') {
+    // a spinning top (iteration 87): a round of turned wood seen from above, two painted rings, its knob, a swirl
+    const cx = px + s / 2, cy = py + s / 2;
+    g.fillStyle = 'rgba(60,40,20,0.25)'; g.beginPath(); g.arc(cx + s * 0.04, cy + s * 0.05, s * 0.34, 0, 7); g.fill();
+    g.fillStyle = '#e0b07a'; g.beginPath(); g.arc(cx, cy, s * 0.34, 0, 7); g.fill();
+    g.strokeStyle = '#e2453c'; g.lineWidth = Math.max(1.5, s * 0.08); g.beginPath(); g.arc(cx, cy, s * 0.27, 0, 7); g.stroke();
+    g.strokeStyle = '#3d7bff'; g.beginPath(); g.arc(cx, cy, s * 0.16, 0, 7); g.stroke();
+    g.fillStyle = '#ffc93a'; g.beginPath(); g.arc(cx, cy, s * 0.07, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(42,29,18,0.7)'; g.lineWidth = Math.max(1, s * 0.035); g.beginPath(); g.arc(cx, cy, s * 0.42, -0.4, 0.9); g.stroke();
+    g.beginPath(); g.arc(cx, cy, s * 0.42, Math.PI - 0.4, Math.PI + 0.9); g.stroke();
+    g.lineWidth = 1;
   } else if (c === ';') {
     // a hedge (iteration 85): a dark green square of box, rounded, with a few lighter leafy puffs
     g.fillStyle = '#2f6b34'; rr(px + 1, py + 1, s - 2, s - 2, s * 0.22); g.fill();

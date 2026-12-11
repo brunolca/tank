@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 99, seconds: 24, hud: true, toughen: 5, toughenKind: 'gardener', shears: [7, 13, 19], newcomers: [[1.2, ['gardener']]], caption: 'Itération 86 : le Jardinier', sub: 'Derrière lui, une haie pousse toutes les quelques secondes' },
-  { mission: 99, seconds: 14, toughen: 4, toughenKind: 'gardener', shears: [2, 6.5, 11], hedgeShots: [4, 9], caption: 'Clic clac !', sub: 'Caché dans une haie près de lui ? Il la taille d’un coup de cisailles' },
-  { mission: 107, seconds: 12, toughen: 3, toughenKind: 'gardener', shears: [4, 9], hedgeShots: [2.5, 7], caption: 'Dans les missions générées', sub: 'À partir de la 100ᵉ, un Jardinier vient planter ses haies' },
-  { atelier: 7, atelierMission: 99, seconds: 7, caption: 'Le potager, 99ᵉ mission', sub: 'Deux Jardiniers, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['bestiaire'], 'gardener'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Jardinier, ses cisailles et son pot de buis' },
+  { mission: 101, seconds: 22, hud: true, toughen: 3, toughenKind: 'violet', topRams: [3, 9.5, 16], topShots: [6, 12.5, 19], caption: 'Itération 87 : les toupies', sub: 'De grosses toupies en bois filent sur la table et rebondissent partout' },
+  { mission: 101, seconds: 14, toughen: 3, toughenKind: 'ash', topShots: [1.5, 5, 8.5, 12], caption: 'Tac !', sub: 'Tire sur une toupie : elle repart dans le sens de ton obus… droit sur l’ennemi' },
+  { mission: 107, seconds: 13, toughen: 2, toughenKind: 'violet', topRams: [2, 7], topShots: [4.5, 10], caption: 'Bing ! Trente-six chandelles', sub: 'Un tank percuté est étourdi : il ne roule plus et ne tire plus un instant' },
+  { atelier: 7, atelierMission: 101, seconds: 7, caption: 'La salle de jeux, 101ᵉ mission', sub: 'Trois toupies, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'La toupie rejoint la page « Terrain »' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -108,6 +108,8 @@ try {
       for (const s of shot.sweeps ?? []) setTimeout(() => d.haul?.(true), s * 1000); // and a run past a hero, its trawl behind it
       for (const s of shot.bowls ?? []) setTimeout(() => d.bowl?.(), s * 1000);
       for (const s of shot.yoyos ?? []) setTimeout(() => d.yoyo?.(), s * 1000);
+      for (const s of shot.topShots ?? []) setTimeout(() => d.topShot?.(), s * 1000); // « Les toupies » (iteration 87): a hero fires at a top, which heads for a foe
+      for (const s of shot.topRams ?? []) setTimeout(() => d.topRam?.(), s * 1000); // and a top spins straight at the nearest foe
       for (const s of shot.shears ?? []) setTimeout(() => d.shear?.(), s * 1000); // « Le Jardinier » (iteration 86): every Jardinier opens its shears on a hedge near its nearest hero
       for (const s of shot.gnaws ?? []) setTimeout(() => d.gnaw?.(), s * 1000); // « Le Castor » (iteration 83): every Castor against a cork block sinks its teeth in
       for (const s of shot.pocketYoyos ?? []) setTimeout(() => d.pocketYoyo?.(), s * 1000); // « Le yo-yo de poche » (iteration 81): every hero throws its yo-yo down the most crowded line

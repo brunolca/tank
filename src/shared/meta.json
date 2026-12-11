@@ -1,7 +1,7 @@
 {
-  "iteration": 86,
-  "date": "2026-12-10",
-  "title": "Le Jardinier",
+  "iteration": 87,
+  "date": "2026-12-11",
+  "title": "Les toupies",
   "journal": [
     {
       "iteration": 1,
@@ -1050,6 +1050,18 @@
         "Pendant qu’il taille, il ne bouge plus et ne tire plus : c’est le moment de le viser.",
         "Nouvelle mission faite main, la 99ᵉ : « Le potager », deux Jardiniers au fond du jardin. À partir de la 100ᵉ, un Jardinier se glisse parfois parmi les ennemis, et il rejoint les vagues du « siège ».",
         "Le Jardinier rejoint le bestiaire du manuel et les pinceaux de l’atelier."
+      ]
+    },
+    {
+      "iteration": 87,
+      "date": "2026-12-11",
+      "title": "Les toupies",
+      "notes": [
+        "De grosses toupies en bois arrivent sur la table : elles filent tout droit, rebondissent sur les murs et ne s’arrêtent jamais.",
+        "Une toupie qui percute un tank le bouscule et lui fait voir trente-six chandelles : un instant, il ne roule plus et ne tire plus. Elle ne détruit personne… mais un tank étourdi est une cible facile.",
+        "Tire sur une toupie, « Tac ! » : elle repart plus vite, dans le sens de ton obus. Envoie-la sur un ennemi, puis tire pendant qu’il voit des étoiles ! Elle fait aussi sauter les mines qu’elle croise.",
+        "Nouvelle mission faite main, la 101ᵉ : « La salle de jeux », trois toupies lâchées entre des murets. À partir de la 102ᵉ, environ une mission sur cinq a ses toupies.",
+        "La toupie rejoint la page « Terrain » du manuel et la palette de l’atelier."
       ]
     }
   ]

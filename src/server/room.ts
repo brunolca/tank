@@ -495,6 +495,7 @@ export class Room extends DurableObject<Env> {
     this.council = undefined;
     const game = new Game(this.level.tiles, this.level.belts);
     game.setRail(this.level.rail); // « Le Tortillard » (iteration 49), before its train is put on the table
+    game.setTops(this.level.tops); // « Les toupies » (iteration 87)
     const spawns = this.level.spawns.slice();
     const used: [number, number][] = [];
     const rivals = this.versusRivals().slice(0, Math.max(0, MAX_PLAYERS - participants.length));
@@ -925,10 +926,10 @@ export class Room extends DurableObject<Env> {
     }
     game.step(inputs);
 
-    const T = game.netTanks(), B = game.netBullets(), M = game.netMines(), P = game.netBonuses(), F = game.netFlags(), I = game.netFrost(), L = game.netLobs(), H = game.netHunt(), N = game.netSnow(), C = game.netCrown(), O = game.netBall(), Q = game.netPetard(), G = game.netPaint(game.tick % 30 === 0), R = game.netMills(), K = game.netBeacons(), Wp = game.netPlanks(), Z = game.netFlip(), U = game.netClouds(), V = game.netSacks(), S = game.netRescues(), D = game.netDecoys(), J = game.netRally(), E = game.events;
+    const T = game.netTanks(), B = game.netBullets(), M = game.netMines(), P = game.netBonuses(), F = game.netFlags(), I = game.netFrost(), L = game.netLobs(), H = game.netHunt(), N = game.netSnow(), C = game.netCrown(), O = game.netBall(), Q = game.netPetard(), G = game.netPaint(game.tick % 30 === 0), R = game.netMills(), K = game.netBeacons(), Wp = game.netPlanks(), Z = game.netFlip(), U = game.netClouds(), V = game.netSacks(), S = game.netRescues(), D = game.netDecoys(), J = game.netRally(), E = game.events, Y = game.netTops();
     game.events = [];
     for (const p of this.players.values()) {
-      if (p.ws) this.send(p.ws, { t: 'snap', k: game.tick, a: p.ack, T, B, M, E, P, F, I, L, H, N, C, O, D, Q, R, U, V, S, G, Z, K, W: Wp, J });
+      if (p.ws) this.send(p.ws, { t: 'snap', k: game.tick, a: p.ack, T, B, M, E, P, F, I, L, H, N, C, O, Y, D, Q, R, U, V, S, G, Z, K, W: Wp, J });
     }
 
     this.phaseTimer -= DT;

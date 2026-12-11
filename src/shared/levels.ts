@@ -1,6 +1,7 @@
 import { MILL_CHAR } from './moulin';
 import { BEACON_CHAR } from './phare';
 import { DOMINO_CHAR } from './domino';
+import { TOP_CHAR } from './toupie';
 import { HEDGE_CHAR } from './haie';
 import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, BUMPER_CHAR, ROD_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
 
@@ -479,6 +480,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 87: « Les toupies ». A playroom: three big wooden spinning tops let loose between low walls and two tall
+  // ones in the middle. Two brown tanks keep watch, a grey, a violet, a green and a yellow one roam. A top that runs
+  // into a tank leaves it seeing stars, defenceless: shoot a top to send it at a foe, then shoot the foe
+  101: {
+    name: 'La salle de jeux',
+    map: [
+      '......................',
+      '.1........#.......b...',
+      '..........#...........',
+      '...6......#.....6.....',
+      '..........#...........',
+      '....###.......###..a..',
+      '......................',
+      '.2.......HHHH.........',
+      '...........6......v...',
+      '.........HHHH.........',
+      '......................',
+      '....###.......###.....',
+      '...........#.......g..',
+      '...........#..........',
+      '...........#....y.....',
+      '...........#.......b..',
+      '......................',
+    ],
+  },
   // iteration 86: « Le Jardinier ». A kitchen garden: a few beds of box hedges, two Jardiniers on the far side, a grey, a
   // violet and a yellow tank between them and a brown one at the gate. Every few seconds a Jardinier leaves a sapling
   // behind it, and its hedgerow soon swallows your shells; hide in a hedge near one and its shears find you out
@@ -2277,6 +2303,8 @@ export interface ParsedLevel {
   rail?: number[];
   /** Only these kinds of bonus crates fall here, and more often (iteration 52, see LevelDef.crates). */
   crates?: BonusKind[];
+  /** « Les toupies » (iteration 87): where the spinning tops start (the middle of their cells). */
+  tops?: [number, number][];
 }
 
 export function parseLevel(def: LevelDef): ParsedLevel {
@@ -2284,6 +2312,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
   const spawns: [number, number][] = [];
   const enemies: ParsedLevel['enemies'] = [];
   let belts: number[] | undefined;
+  let tops: [number, number][] | undefined;
   for (let y = 0; y < H; y++) {
     const row = (def.map[y] ?? '').padEnd(W, '.');
     for (let x = 0; x < W; x++) {
@@ -2318,6 +2347,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c === SNOW_CHAR) (belts ??= new Array(W * H).fill(0))[i] = SNOW;
       else if (c === QUICK_CHAR) (belts ??= new Array(W * H).fill(0))[i] = QUICK; // « Les sables mouvants » (iteration 59)
       else if (c >= '1' && c <= '4') spawns[+c - 1] = [x + 0.5, y + 0.5];
+      else if (c === TOP_CHAR) (tops ??= []).push([x + 0.5, y + 0.5]); // « Les toupies » (iteration 87): bare floor under it
       else if (ENEMY_CHARS[c]) enemies.push({ kind: ENEMY_CHARS[c], x: x + 0.5, y: y + 0.5 });
     }
   }
@@ -2343,7 +2373,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       }
     }
   }
-  return { name: def.name, tiles, spawns: spawns.filter(Boolean), enemies, night: def.night, storm: def.storm, belts, wind: def.wind === undefined ? undefined : (def.wind * Math.PI) / 180, fog: def.fog, blizzard: def.blizzard && def.wind !== undefined ? true : undefined, crates: def.crates };
+  return { name: def.name, tiles, spawns: spawns.filter(Boolean), enemies, night: def.night, storm: def.storm, belts, wind: def.wind === undefined ? undefined : (def.wind * Math.PI) / 180, fog: def.fog, blizzard: def.blizzard && def.wind !== undefined ? true : undefined, crates: def.crates, tops };
 }
 
 // ---------- procedural missions (endless mode after the handmade campaign) ----------
@@ -2774,7 +2804,25 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
         }
       }
     }
-    return { name: opt.name ?? name, tiles, spawns, enemies, night, storm, wind, fog, belts };
+    // « Les toupies » (iteration 87): from the 102nd, about one mission in five has one or two spinning tops, set down on
+    // open floor away from the players' corner and the enemies; own stream (the walls stay the same with or without them)
+    let tops: [number, number][] | undefined;
+    if (opt.seed === undefined && mission > 101) {
+      const rt = rng(mission * 7919 + 87);
+      if (rt() < 0.2) {
+        const n = 1 + Math.floor(rt() * 2);
+        for (let tries = 0; tries < 80 && (tops?.length ?? 0) < n; tries++) {
+          const x = 3 + Math.floor(rt() * (W - 6)), y = 2 + Math.floor(rt() * (H - 4));
+          const ok = (cx: number, cy: number) => tiles[cy * W + cx] === Tile.Empty && !belts?.[cy * W + cx];
+          if (![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => ok(x + dx, y + dy))) continue;
+          if (spawns.some(([sx, sy]) => Math.hypot(sx - x - 0.5, sy - y - 0.5) < 4.5)) continue;
+          if (enemies.some((e) => Math.hypot(e.x - x - 0.5, e.y - y - 0.5) < 1.6)) continue;
+          if (tops?.some(([tx, ty]) => Math.hypot(tx - x - 0.5, ty - y - 0.5) < 3)) continue;
+          (tops ??= []).push([x + 0.5, y + 0.5]);
+        }
+      }
+    }
+    return { name: opt.name ?? name, tiles, spawns, enemies, night, storm, wind, fog, belts, tops };
   }
   return parseLevel(LEVELS[0]);
 }

@@ -5,6 +5,7 @@ import { applyTwist, DAILY_STAGES, DAILY_TWISTS, dailyLevel, dailyTwist, dayLabe
 import { EXTRA_LEVELS, LEVELS, getMission, nearestFree, versusArena, type ParsedLevel } from '../shared/levels';
 import { CTF_RESPAWN, CTF_ROUND, CTF_TARGET, TEAM_COLORS, TEAM_NAMES, TEAM_TANK_COLORS, ctfArena, ctfTeam, newFlags, type NetFlag } from '../shared/drapeau';
 import { GOLD_COLOR, HUNT_GOLD, HUNT_GOLD_AT, HUNT_HURRY, HUNT_RESPAWN, HUNT_ROUND, HUNT_TARGET, huntArena, newHunt, HUNT_CRATES } from '../shared/caisses';
+import { TOP_SPEED, type Top } from '../shared/toupie';
 import { CROWN_COLOR, CROWN_HOLD, CROWN_HURRY, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, CROWN_TARGET, crownArena, newCrown } from '../shared/couronne';
 import { RALLY_COLOR, RALLY_HURRY, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TARGET, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader, rallyNext } from '../shared/rallye';
 import { FLIP_COLOR, FLIP_HURRY, FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROUND, FLIP_TARGET, decodeFlip, flipArena, flipFmt, flipLeader, newFlip } from '../shared/flipper';
@@ -227,7 +228,7 @@ setInterval(() => send({ t: 'ping', c: performance.now() }), 2000);
 
 // ------------------------------------------------------------------ online game state
 
-interface Snap { W?: number[]; K?: number[]; S?: number[]; U?: number[]; V?: number[]; R?: number[]; k: number; a: number; T: Map<number, NetTank>; B: Map<number, NetBullet>; M: NetMine[]; P: NetBonus[]; F: NetFlag[]; L: number[][]; C?: number[]; O?: number[]; D: Map<number, number[]>; at: number } // D: « L’Illusionniste » (iteration 58), its mirages by id: [owner, x, y, body, turret]
+interface Snap { W?: number[]; K?: number[]; S?: number[]; U?: number[]; V?: number[]; R?: number[]; k: number; a: number; T: Map<number, NetTank>; B: Map<number, NetBullet>; M: NetMine[]; P: NetBonus[]; F: NetFlag[]; L: number[][]; C?: number[]; O?: number[]; Y?: number[]; D: Map<number, number[]>; at: number } // D: « L’Illusionniste » (iteration 58), its mirages by id: [owner, x, y, body, turret]
 
 let online = false;
 let tiles: number[] = [];
@@ -256,6 +257,7 @@ let snowCells: number[] = [];
 /** « Le Givré » (iteration 31): frost cells currently laid over the floor layer (they are ICE in `belts` while they last). */
 let frostCells: number[] = [];
 let offset = { x: 0, y: 0 };
+let topsHinted = false; // « Les toupies » (iteration 87): the hint shows when the first tops of a mission come in
 let tunnelHinted = false; // the « hidden in the tunnel » hint shows once per mission
 let netHinted = false; // « Le Pêcheur » (iteration 74): the « caught in the net » hint shows once per page
 let bowlHinted = false; // « Le Quilleur » (iteration 77): the « knocked down by the ball » hint shows once per page
@@ -416,6 +418,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   evq = [];
   pending = [];
   tunnelHinted = false;
+  topsHinted = false;
   latestK = renderTick = msg.tick;
   offset = { x: 0, y: 0 };
   lives = msg.lives;
@@ -863,10 +866,33 @@ function netDecoys(d: unknown): Map<number, number[]> {
   }
   return out;
 }
+/** « Les toupies » (iteration 87), the videos: a top a hero's shell kicks before this tick heads for the nearest foe. */
+let topAimUntil = 0;
+function topSteer(g: Game) {
+  for (const e of g.events) {
+    if (e[0] !== 'top' || e[3] !== 0 || g.tankById(e[4])?.kind !== 'player') continue;
+    const p = g.tops.slice().sort((a, b) => Math.hypot(a.x - e[1], a.y - e[2]) - Math.hypot(b.x - e[1], b.y - e[2]))[0];
+    const foe = p && g.tanks.filter((t) => t.alive && t.kind !== 'player' && !t.boss).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (p && foe) g.kickTop(p, foe.x - p.x, foe.y - p.y, e[4]);
+    topAimUntil = 0;
+  }
+}
+/** « Les toupies » (iteration 87): the tops of two snapshots, flat [id, x, y, fast…], blended at u (a top that just appeared stays put). */
+function netTopList(ya: number[] | undefined, yb: number[] | undefined, u: number) {
+  const out: { id: number; x: number; y: number; fast: boolean }[] = [];
+  if (!ya) return out;
+  for (let i = 0; i + 3 < ya.length; i += 4) {
+    let x = ya[i + 1], y = ya[i + 2];
+    if (yb) for (let j = 0; j + 3 < yb.length; j += 4) if (yb[j] === ya[i]) { x = lerp(x, yb[j + 1], u); y = lerp(y, yb[j + 2], u); break; }
+    out.push({ id: ya[i], x, y, fast: ya[i + 3] === 1 });
+  }
+  return out;
+}
 function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
-  const s: Snap = { k: msg.k, a: msg.a, T: new Map(msg.T.map((t) => [t[0], t])), B: new Map(msg.B.map((b) => [b[0], b])), M: msg.M, P: msg.P ?? [], F: Array.isArray(msg.F) ? msg.F : [], L: Array.isArray(msg.L) ? msg.L.filter((l) => Array.isArray(l) && l.length >= 7) : [], C: Array.isArray(msg.C) && msg.C.length >= 5 ? msg.C : undefined, O: Array.isArray(msg.O) && msg.O.length >= 4 && msg.O.every(Number.isFinite) ? msg.O : undefined, D: netDecoys(msg.D), R: Array.isArray(msg.R) && msg.R.every(Number.isFinite) ? msg.R : undefined, K: Array.isArray(msg.K) && msg.K.every(Number.isFinite) ? msg.K : undefined, U: Array.isArray(msg.U) && msg.U.every(Number.isFinite) ? msg.U : undefined, V: Array.isArray(msg.V) && msg.V.every(Number.isFinite) ? msg.V : undefined, S: Array.isArray(msg.S) && msg.S.every(Number.isFinite) ? msg.S : undefined, W: Array.isArray(msg.W) && msg.W.length >= 2 && msg.W.every(Number.isFinite) ? msg.W : undefined, at: performance.now() };
+  const s: Snap = { k: msg.k, a: msg.a, T: new Map(msg.T.map((t) => [t[0], t])), B: new Map(msg.B.map((b) => [b[0], b])), M: msg.M, P: msg.P ?? [], F: Array.isArray(msg.F) ? msg.F : [], L: Array.isArray(msg.L) ? msg.L.filter((l) => Array.isArray(l) && l.length >= 7) : [], C: Array.isArray(msg.C) && msg.C.length >= 5 ? msg.C : undefined, O: Array.isArray(msg.O) && msg.O.length >= 4 && msg.O.every(Number.isFinite) ? msg.O : undefined, Y: Array.isArray(msg.Y) && msg.Y.every(Number.isFinite) ? msg.Y : undefined, D: netDecoys(msg.D), R: Array.isArray(msg.R) && msg.R.every(Number.isFinite) ? msg.R : undefined, K: Array.isArray(msg.K) && msg.K.every(Number.isFinite) ? msg.K : undefined, U: Array.isArray(msg.U) && msg.U.every(Number.isFinite) ? msg.U : undefined, V: Array.isArray(msg.V) && msg.V.every(Number.isFinite) ? msg.V : undefined, S: Array.isArray(msg.S) && msg.S.every(Number.isFinite) ? msg.S : undefined, W: Array.isArray(msg.W) && msg.W.length >= 2 && msg.W.every(Number.isFinite) ? msg.W : undefined, at: performance.now() };
   snaps.push(s);
   if (snaps.length > 40) snaps.shift();
+  if (s.Y?.length && !topsHinted && myTankId >= 0) { topsHinted = true; setTimeout(() => toast('Les toupies ! Celle qui te percute te laisse étourdi un instant, sans rouler ni tirer. Tire dessus, « Tac ! » : elle repart plus vite dans le sens de ton obus. Envoie-la sur un ennemi !', 5600), 2600); }
   latestK = msg.k;
   applyFrost(msg.I);
   applySnow(msg.N);
@@ -1310,6 +1336,8 @@ function onlineFrame(dt: number) {
     const o = b.O ?? a.O;
     renderer.syncBall(lerp(a.O[0], o[0], u), lerp(a.O[1], o[1], u), dt);
   }
+  // « Les toupies » (iteration 87): they spin between two snapshots like the ball rolls
+  renderer.syncTops(netTopList(a.Y, b.Y, u), dt);
   // « Les moulins » (iteration 63): the sails turn between two snapshots like the turrets do
   if (a.R) { const rb = b.R ?? a.R; renderer.syncMills(a.R.map((v, i) => lerpAng(v, rb[i] ?? v, u)), dt); }
   // « Le phare » (iteration 73): the beams turn between two snapshots too
@@ -1681,6 +1709,20 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (e[3] === 0) floater(e[1] + 0.5, e[2] + 0.5, 'Tchink !', 0xffd27a);
       if (audible) (e[3] === 0 ? sfx.lampBreak() : e[3] === 2 ? sfx.lampBuzz() : sfx.lampOn());
       break;
+    case 'top': { // « Les toupies » (iteration 87): [x, y, what, tankId] 0 a shell kicks a top, 1 a top dazes a tank, 2 a clack, 3 the stars fade
+      const what = e[3], who = e[4];
+      if (what === 3) break;
+      const me = online && who === myTankId;
+      const col = what === 0 ? (online ? infos.get(who)?.color : attract?.tankById(who)?.color) : undefined;
+      renderer.topHit(e[1], e[2], what, col);
+      if (what === 0 && Math.random() < 0.6) floater(e[1], e[2], 'Tac !', 0xffe2a8);
+      if (what === 1) {
+        floater(e[1], e[2] - 0.4, me ? 'Tu vois trente-six chandelles !' : 'Bing !', 0xffd34a);
+        if (me) controls.rumble(0.5, 180);
+      }
+      if (audible && (what !== 2 || Math.random() < 0.6)) sfx.top(what, me);
+      break;
+    }
     case 'bump': // « Les champignons » (iteration 69): a bumper throws a shell back
       renderer.bump(e[3], e[4], e[1], e[2]);
       if (Math.random() < 0.55 && currentMode !== 'flipper' && !(attract && attractVs?.flip)) floater(e[1], e[2], 'Boing !', 0xffcf4a); // (« Le flipper »: the points say it already)
@@ -3117,6 +3159,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
   const lvl: ParsedLevel = sl ? sl : opts.atelier ? atelierLevel(opts.atelier) : opts.taupe ? taupeLevel(opts.taupe.seed, opts.taupe.stage) : opts.daily ? dailyLevel(opts.daily.day, opts.daily.stage) : opts.rush ? rushLevel(opts.rush.week, opts.rush.stage) : getMission(opts.mission ?? attractMission()); // now and then, the Maçon's building site or the tunnels
   const g = new Game(lvl.tiles, lvl.belts);
   g.setRail(lvl.rail); // « Le Tortillard » (iteration 49)
+  g.setTops(lvl.tops); // « Les toupies » (iteration 87)
   g.bonusOn = true;
   // the home-screen background sometimes plays in the dark, as a teaser
   g.night = opts.night ?? (!!lvl.night || (!opts.heroes && opts.mission === undefined && Math.random() < 0.25));
@@ -3749,6 +3792,7 @@ function attractFrame(dt: number) {
     for (const t of g.tanks) attractPrev.set(t.id, { x: t.x, y: t.y, body: t.body, turret: t.turret });
     for (const d of g.decoys) attractPrev.set(d.id, { x: d.x, y: d.y, body: d.body, turret: d.turret });
     if (g.ball) attractBallPrev = [g.ball.x, g.ball.y];
+    for (const p of g.tops) attractPrev.set(p.id, { x: p.x, y: p.y, body: 0, turret: 0 }); // « Les toupies » (iteration 87)
     if (g.mills.length) attractMillPrev = g.mills.map((m) => m.a);
     if (g.beacons.length) attractBeaconPrev = g.beacons.map((b) => b.a);
     g.step(new Map());
@@ -3756,6 +3800,7 @@ function attractFrame(dt: number) {
       attractTally.ticks++;
       for (const e of g.events) if (e[0] === 'shot' && g.tankById(e[5] as number)?.team === 1) attractTally.shots++;
     }
+    if (topAimUntil && g.tick <= topAimUntil) topSteer(g); // « Les toupies » (iteration 87): the videos' kick goes at a foe
     for (const e of g.events) handleEvent(e, false);
     g.events = [];
     if (bridgeTrapUntil && g.tick <= bridgeTrapUntil) bridgeTrap(g);
@@ -3803,6 +3848,7 @@ function attractFrame(dt: number) {
   }
   if (g.crown) renderer.syncCrown({ x: g.crown.x, y: g.crown.y, holder: g.crown.holder, state: g.crown.state, left: CROWN_RETURN - g.crown.dropT });
   if (g.ball) renderer.syncBall(lerp(attractBallPrev[0], g.ball.x, u), lerp(attractBallPrev[1], g.ball.y, u), dt);
+  renderer.syncTops(g.tops.map((p) => { const o = attractPrev.get(p.id); return { id: p.id, x: o ? lerp(o.x, p.x, u) : p.x, y: o ? lerp(o.y, p.y, u) : p.y, fast: Math.hypot(p.vx, p.vy) > TOP_SPEED + 0.4 }; }), dt); // « Les toupies » (iteration 87)
   if (g.mills.length) renderer.syncMills(g.mills.map((m, i) => lerpAng(attractMillPrev[i] ?? m.a, m.a, u)), dt); // « Les moulins » (iteration 63)
   if (g.beacons.length) renderer.syncBeacons(g.beacons.map((b, i) => lerpAng(attractBeaconPrev[i] ?? b.a, b.a, u)), dt); // « Le phare » (iteration 73)
   const lobs: RLob[] = g.lobs.map((l) => ({ id: l.id, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, t: l.t + u * DT, dur: l.dur, k: l.cracker ? 1 : 0 }));
@@ -4439,8 +4485,9 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['O', 'Champignon', 'Un champignon de flipper. Il arrête les tanks, mais un obus qui touche son chapeau rond rebondit, « Boing ! », et repart plus vite. Les trois premiers rebonds sur les champignons ne coûtent aucun ricochet : de quoi tirer en bande… ou se faire surprendre.'],
   ['Z', 'Phare', 'Sa tour arrête les tanks et les obus. Son faisceau tourne au-dessus de la table, par-dessus les murs : tous ceux qu’il balaie sont vus de partout un instant, même la nuit, dans la brume ou la farine. Seul un tunnel t’en cache. Tire dans la tour, « Clong ! », et il tourne dans l’autre sens.'],
   ['T', 'Paratonnerre', 'Il arrête les tanks et les obus. Sous l’orage, toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe de cuivre : personne n’est touché, c’est un abri. Mais le courant court dans le sol et fait sauter les mines posées à son pied… pose-en une, attire un ennemi, et attends l’éclair !'],
-  [';', 'Haie', 'Une haie de buis bien taillée : les tanks roulent dedans et s’y cachent. Les ennemis ne t’y voient que de tout près, ou quand tu tires. Un obus qui y entre est avalé, « Frrt ! », et la taille en petit buisson que les obus survolent, le temps qu’elle repousse. Tire depuis le bord de la haie : l’obus traverse ta case, mais pas la suivante. Une mine taille toutes les haies autour d’elle.', true],
+  [';', 'Haie', 'Une haie de buis bien taillée : les tanks roulent dedans et s’y cachent. Les ennemis ne t’y voient que de tout près, ou quand tu tires. Un obus qui y entre est avalé, « Frrt ! », et la taille en petit buisson que les obus survolent, le temps qu’elle repousse. Tire depuis le bord de la haie : l’obus traverse ta case, mais pas la suivante. Une mine taille toutes les haies autour d’elle.'],
   ['|', 'Domino', 'Un domino géant debout sur la tranche : il arrête les tanks et les obus. Tire dedans et il tombe, sur le suivant, qui tombe à son tour… Le dernier de la ligne écrase ce qu’il y a au bout : tank, mine ou liège. Une mine ou une boule de bowling les renverse aussi. Couché, on roule dessus, et il se relève au bout de quatorze secondes.'],
+  ['6', 'Toupie', 'Une grosse toupie en bois qui file tout droit et rebondit partout. Un tank qu’elle percute est bousculé et voit trente-six chandelles : il ne roule plus et ne tire plus un instant. Tire dessus, « Tac ! » : elle repart plus vite dans le sens de ton obus. Vise un ennemi avec ! Elle fait aussi sauter les mines.', true],
   ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.'],
 ];
 /** « Le temps qu’il fait » (iteration 41): the weathers of the table, on the same page as the terrain. */
@@ -5963,6 +6010,38 @@ if (params.has('demo')) {
         if (g.rollBall(a)) n++;
       }
       return n;
+    },
+    /** « Les toupies » (iteration 87): the hero nearest a top fires at it (leading it), and the kicked top heads for the nearest foe. */
+    topShot() {
+      const g = attract;
+      if (!g || !g.tops.length) return 0;
+      let best: [Tank, Top, number] | undefined;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player' || h.chill !== undefined) continue;
+        for (const p of g.tops) { const d = Math.hypot(p.x - h.x, p.y - h.y); if (d > 1.2 && d < 9 && (!best || d < best[2])) best = [h, p, d]; }
+      }
+      if (!best) return 0;
+      const [h, p, d] = best;
+      const lead = d / BULLET_SPEED;
+      h.turret = Math.atan2(p.y + p.vy * lead - h.y, p.x + p.vx * lead - h.x);
+      h.fireCd = 0;
+      g.tryFire(h);
+      topAimUntil = g.tick + 60;
+      return 1;
+    },
+    /** « Les toupies »: the top nearest a foe spins straight at it, fast. */
+    topRam() {
+      const g = attract;
+      if (!g || !g.tops.length) return 0;
+      let best: [Top, Tank, number] | undefined;
+      for (const p of g.tops) for (const t of g.tanks) {
+        if (!t.alive || t.kind === 'player' || t.boss) continue;
+        const d = Math.hypot(t.x - p.x, t.y - p.y);
+        if (!best || d < best[2]) best = [p, t, d];
+      }
+      if (!best) return 0;
+      g.kickTop(best[0], best[1].x - best[0].x, best[1].y - best[0].y, 0);
+      return 1;
     },
     /**
      * « Le Castor » (iteration 83): every Castor at rest with a cork block right against it sinks its teeth into it now

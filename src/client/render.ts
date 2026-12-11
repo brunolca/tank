@@ -20,6 +20,7 @@ import { FOG_BANKS, FOG_HIDE, FOG_SIGHT, fogBanks, fogDensity, type FogBank } fr
 import { FLOUR_R } from '../shared/farine';
 import { DOMINO_DIRS, DOMINO_FALL, dominoAxis } from '../shared/domino';
 import { HEDGE_SIGHT } from '../shared/haie';
+import { FLAG_DIZZY, TOP_COLORS, TOP_R } from '../shared/toupie';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
@@ -723,6 +724,12 @@ const rodGeo = {
   shock: new THREE.RingGeometry(ROD_SHOCK - 0.04, ROD_SHOCK, 48),
 };
 const rodCopper = new THREE.MeshStandardMaterial({ color: 0xc8743a, roughness: 0.35, metalness: 0.8 });
+// « Les toupies » (iteration 87): the turned wood of a spinning top, its painted rings (one material per colour, shared)
+const topGeo: { body?: THREE.LatheGeometry; cap?: THREE.LatheGeometry; ring?: THREE.TorusGeometry; stem?: THREE.CylinderGeometry; knob?: THREE.SphereGeometry; stripe?: THREE.BoxGeometry } = {};
+const topWood = new THREE.MeshStandardMaterial({ color: 0xe0b07a, roughness: 0.55, metalness: 0.02 });
+const topPaints = new Map<number, THREE.MeshStandardMaterial>();
+const topPaint = (c: number) => { let m = topPaints.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.05 }); topPaints.set(c, m); } return m; };
+
 // « Les haies » (iteration 85): a box hedge cut square, a rounded block of dark leaves crowned with a few leafy puffs.
 // Around your own tank (and your teammates') it turns see-through, so you always see where you are in it.
 const HEDGE_H = 0.74, HEDGE_STUMP = 0.26;
@@ -3536,6 +3543,7 @@ export class Renderer {
     this.dominoes.clear();
     for (const hg of this.hedges.values()) this.levelGroup.remove(hg.root);
     this.hedges.clear();
+    this.syncTops([], 0); // « Les toupies » (iteration 87)
     this.hedgeLast.clear();
     for (const r of this.repairs.values()) this.scene.remove(r.ring);
     this.repairs.clear();
@@ -7406,8 +7414,8 @@ export class Renderer {
    */
   private tankIce(v: TankView, t: RTank, dt: number) {
     const frozen = t.alive && !!((t.fx ?? 0) & FLAG_FROZEN) && !v.under && !this.lostInFog(t, v);
-    if (this.petardOn) {
-      // « Le pétard » (iteration 61): no ice cube, a dazed tank sees stars (a little ring of them spins round its turret)
+    if (this.petardOn || (frozen && !!((t.fx ?? 0) & FLAG_DIZZY))) {
+      // « Le pétard » (iteration 61), « Les toupies » (iteration 87): no ice cube, a dazed tank sees stars (a little ring of them spins round its turret)
       if (frozen && v.root.visible) {
         for (let k = 0; k < 2; k++) {
           const a = this.time * 9 + t.id + k * Math.PI;
@@ -9036,6 +9044,81 @@ export class Renderer {
   }
 
   /** Put the ball where it is (it rolls on itself as it goes), and let the nets and the bounce of a kick fade. */
+  // « Les toupies » (iteration 87): the big wooden spinning tops, by id
+  private tops = new Map<number, { root: THREE.Group; tilt: THREE.Group; spin: THREE.Group; x: number; y: number; fast: number; pop: number; seen: boolean }>();
+
+  /** A wooden spinning top: a turned body on its point, a painted shoulder with a thick ring round its edge, a knob on its stem, white stripes on top so the spin shows (its own colours, from its id). */
+  private buildTop(id: number) {
+    const root = new THREE.Group(), tilt = new THREE.Group(), spin = new THREE.Group();
+    const k = TOP_R / 0.3 * 1.12; // a little wider than its hull, so it reads from above
+    const lower = [[0.001, 0], [0.05, 0.04], [0.17, 0.14], [0.27, 0.25], [0.3, 0.3]].map(([r, h]) => new THREE.Vector2(r * k, h * 1.1));
+    const upper = [[0.3, 0.3], [0.28, 0.35], [0.2, 0.41], [0.1, 0.45], [0.001, 0.46]].map(([r, h]) => new THREE.Vector2(r * k, h * 1.1));
+    const c0 = TOP_COLORS[id % TOP_COLORS.length];
+    let c1 = TOP_COLORS[(id * 7 + 3) % TOP_COLORS.length];
+    if (c1 === c0) c1 = TOP_COLORS[(id + 1) % TOP_COLORS.length];
+    spin.add(new THREE.Mesh(topGeo.body ??= new THREE.LatheGeometry(lower, 20), topWood));
+    spin.add(new THREE.Mesh(topGeo.cap ??= new THREE.LatheGeometry(upper, 20), topPaint(c0)));
+    const ring = new THREE.Mesh(topGeo.ring ??= new THREE.TorusGeometry(0.3 * k, 0.045, 6, 24), topPaint(c1));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.3 * 1.1;
+    spin.add(ring);
+    const stem = new THREE.Mesh(topGeo.stem ??= new THREE.CylinderGeometry(0.045, 0.055, 0.2, 8), topWood);
+    stem.position.y = 0.5 * 1.1 + 0.04;
+    spin.add(stem);
+    const knob = new THREE.Mesh(topGeo.knob ??= new THREE.SphereGeometry(0.075, 10, 8), topPaint(c1));
+    knob.position.y = 0.5 * 1.1 + 0.15;
+    spin.add(knob);
+    // white stripes painted on the shoulder, from the stem to the rim: the spin shows from above
+    for (let q = 0; q < 3; q++) {
+      const a = (q * Math.PI * 2) / 3;
+      const st = new THREE.Mesh(topGeo.stripe ??= new THREE.BoxGeometry(0.2 * k, 0.02, 0.05), topPaint(0xfff6e4));
+      st.position.set(Math.cos(a) * 0.17 * k, 0.385 * 1.1, Math.sin(a) * 0.17 * k);
+      st.rotation.set(0, -a, 0.42);
+      spin.add(st);
+    }
+    spin.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    tilt.add(spin);
+    root.add(tilt);
+    this.levelGroup.add(root);
+    return { root, tilt, spin, x: 0, y: 0, fast: 0, pop: 0, seen: false };
+  }
+
+  /** The tops where the snapshots (or the demo) put them: spinning, leaning and circling on their point, faster when kicked. */
+  syncTops(list: { id: number; x: number; y: number; fast: boolean }[], dt: number) {
+    const live = new Set<number>();
+    for (const o of list) {
+      live.add(o.id);
+      let v = this.tops.get(o.id);
+      if (!v) { v = this.buildTop(o.id); this.tops.set(o.id, v); v.x = o.x; v.y = o.y; }
+      const moved = Math.hypot(o.x - v.x, o.y - v.y);
+      if (moved > 0.0001 && moved < 1.5) v.root.rotation.y = Math.atan2(-(o.y - v.y), o.x - v.x); // the lean follows the way it goes
+      v.x = o.x; v.y = o.y;
+      v.fast += ((o.fast ? 1 : 0) - v.fast) * Math.min(1, dt * 6);
+      v.pop = Math.max(0, v.pop - dt * 3);
+      v.spin.rotation.y += dt * (24 + 26 * v.fast);
+      // a slow wobble on its point (precession), wider when it was just knocked
+      const lean = 0.07 + 0.05 * v.fast + 0.25 * v.pop;
+      v.tilt.rotation.set(Math.sin(this.time * 5 + o.id) * lean, 0, Math.cos(this.time * 5 + o.id) * lean);
+      v.root.position.set(o.x, Math.sin(v.pop * Math.PI) * 0.12, o.y);
+      if (v.fast > 0.4 && Math.random() < dt * 30) this.smoke.emit({ x: o.x, y: 0.04, z: o.y, vx: (Math.random() - 0.5) * 0.6, vy: 0.3, vz: (Math.random() - 0.5) * 0.6, life: 0.35, s0: 0.06, s1: 0.14, c0: 0xcbb08a, c1: 0xe8dcc8, drag: 2 });
+    }
+    for (const [id, v] of this.tops) if (!live.has(id)) { this.levelGroup.remove(v.root); this.tops.delete(id); }
+  }
+
+  /** A top's moment (what 0 kicked by a shell, 1 it knocks a tank, 2 a clack): a hop, a wobble, chips of paint and sparks. */
+  topHit(x: number, y: number, what: number, color?: number) {
+    let best: { pop: number } | undefined, d0 = 1.2;
+    for (const v of this.tops.values()) { const d = Math.hypot(v.x - x, v.y - y); if (d < d0) { d0 = d; best = v; } }
+    if (best) best.pop = what === 2 ? Math.max(best.pop, 0.4) : 1;
+    if (what === 2) { this.spark(x, y); return; }
+    const c = color ?? (what === 1 ? 0xffd34a : 0xffffff);
+    for (let i = 0; i < (what === 1 ? 12 : 8); i++) {
+      const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 2.2;
+      this.glow.emit({ x, y: 0.35, z: y, vx: Math.cos(a) * s, vy: 0.6 + Math.random() * 1.6, vz: Math.sin(a) * s, life: 0.25 + Math.random() * 0.25, s0: 0.09, s1: 0.01, c0: 0xffffff, c1: c, drag: 3, grav: 2 });
+    }
+    if (what === 1) this.shake = Math.max(this.shake, 0.12);
+  }
+
   syncBall(x: number, y: number, dt: number) {
     const v = this.ballView;
     if (!v) return;

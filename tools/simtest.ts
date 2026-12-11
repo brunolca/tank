@@ -31,6 +31,7 @@ import { DOMINO_RESET } from '../src/shared/domino';
 import { HEDGE_REGROW } from '../src/shared/haie';
 import { SHELL_YOYO, YOYO_REACH, YOYO_SPEED } from '../src/shared/yoyo';
 import { BEAVER_GNAW } from '../src/shared/castor';
+import { FLAG_DIZZY, TOP_FAST, TOP_SPEED } from '../src/shared/toupie';
 import { GARDEN_MAX, GARDEN_SPROUT, SHEAR_TIME } from '../src/shared/jardinier';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_DAZE, PLOW_RUN, PLOW_WARN, plowLane } from '../src/shared/chasse';
 import { KO_PLOW } from '../src/shared/constants';
@@ -7328,4 +7329,151 @@ console.log('total', Date.now() - t0, 'ms');
   if (!planted) fail('le Jardinier ne plante jamais pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Jardinier OK (${cleared} partie(s) gagnée(s) par l’IA, ${planted} pousse(s), ${sheared} coup(s) de cisailles, ${gen} mission(s) générée(s) avec un Jardinier, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Les toupies » (iteration 87): tops bounce round the table, daze the tanks they run into (never destroy them), are
+// kicked by shells, set off mines and are thrown by blasts; the 101st mission has three, later generated ones some, the daily none
+{
+  const fail = (m: string) => { console.error('TOUPIES:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    tiles[8 * W + 11] = Tile.Wall;
+    return tiles;
+  };
+  // it rolls for a minute without ever leaving the table or getting stuck in a wall
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    g.setTops([[5.5, 5.5], [15.5, 11.5]]);
+    if (g.tops.length !== 2) fail(`${g.tops.length} toupie(s) posée(s) au lieu de 2`);
+    let moved = 0;
+    const x0 = g.tops[0].x, y0 = g.tops[0].y;
+    for (let i = 0; i < 30 * 60; i++) {
+      g.step(new Map());
+      g.events = [];
+      for (const p of g.tops) {
+        if (p.x < 1.2 || p.y < 1.2 || p.x > W - 1.2 || p.y > H - 1.2) { fail(`une toupie sort de la table (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`); i = 1e9; break; }
+        if (Math.hypot(p.vx, p.vy) < TOP_SPEED - 0.01) { fail('une toupie ralentit sous sa vitesse de croisière'); i = 1e9; break; }
+      }
+      moved = Math.max(moved, Math.hypot(g.tops[0].x - x0, g.tops[0].y - y0));
+    }
+    if (moved < 5) fail(`la toupie ne parcourt pas la table (${moved.toFixed(1)} cases au plus loin)`);
+    const net = g.netTops();
+    if (!net || net.length !== 8) fail(`instantané des toupies mal formé (${JSON.stringify(net)})`);
+  }
+  // a tank in its way: dazed (no driving, no shooting), knocked aside, alive; the stars fade after TOP_DAZE
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 8.5, 4.5, 0x3d7bff, 'p1', 'P');
+    g.setTops([[4.5, 4.5]]);
+    const top = g.tops[0];
+    top.vx = TOP_SPEED; top.vy = 0; top.wob = 99;
+    let hit = -1;
+    const still = new Map([['p1', { s: 1, mx: 0, my: 0, a: 0, f: 0, m: 0 }]]);
+    for (let i = 0; i < 90 && hit < 0; i++) {
+      g.step(still);
+      if (g.events.some((e) => e[0] === 'top' && e[3] === 1 && e[4] === p.id)) hit = i;
+      g.events = [];
+    }
+    if (hit < 0) fail('la toupie traverse le tank sans l’étourdir');
+    else {
+      if (!p.alive) fail('la toupie a détruit le tank');
+      if (p.chill === undefined || !p.dizzy) fail('le tank percuté n’est pas étourdi');
+      const fl = g.netTanks().find((n) => n[0] === p.id)![5];
+      if (!(fl & FLAG_FROZEN) || !(fl & FLAG_DIZZY)) fail('l’instantané ne dit pas que le tank est étourdi');
+      if (top.vx > 0) fail('la toupie ne rebondit pas sur le tank');
+      const x = p.x, y = p.y, cd = p.fireCd;
+      p.fireCd = 0;
+      g.step(new Map([['p1', { s: 2, mx: 1, my: 0, a: 0, f: 1, m: 0 }]]));
+      if (Math.hypot(p.x - x, p.y - y) > 0.01) fail('le tank étourdi roule encore');
+      if (g.bullets.some((b) => b.owner === p.id)) fail('le tank étourdi tire encore');
+      void cd;
+      for (let i = 0; i < 30 * 2; i++) { g.step(still); g.events = []; }
+      if (p.chill !== undefined || p.dizzy) fail('le tank reste étourdi');
+    }
+    // a boss only shrugs
+    const g2 = new Game(box());
+    g2.frozen = false;
+    const boss = g2.addTank('boss', 99, 10.5, 12.5, 0);
+    g2.setTops([[6.5, 12.5]]);
+    g2.tops[0].vx = TOP_SPEED; g2.tops[0].vy = 0; g2.tops[0].wob = 99;
+    for (let i = 0; i < 60; i++) { g2.step(new Map()); g2.events = []; if (boss.chill !== undefined) break; }
+    if (boss.chill !== undefined) fail('un boss est étourdi par une toupie');
+  }
+  // a shell stops dead on it and sends it off faster in its direction; a mine it rolls over goes off, its blast throws it
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 3.5, 13.5, 0x3d7bff, 'p1', 'P');
+    g.setTops([[8.5, 13.5]]);
+    const top = g.tops[0];
+    top.vx = -TOP_SPEED; top.vy = 0; top.wob = 99;
+    p.turret = 0; p.fireCd = 0;
+    g.tryFire(p);
+    let kicked = false;
+    for (let i = 0; i < 40 && !kicked; i++) {
+      g.step(new Map());
+      if (g.events.some((e) => e[0] === 'top' && e[3] === 0 && e[4] === p.id)) kicked = true;
+      g.events = [];
+    }
+    if (!kicked) fail('l’obus ne touche pas la toupie');
+    else {
+      if (g.bullets.some((b) => b.owner === p.id)) fail('l’obus continue sa route après la toupie');
+      if (top.vx < TOP_SPEED) fail(`la toupie ne part pas dans le sens de l’obus (${top.vx.toFixed(2)}, ${top.vy.toFixed(2)})`);
+      if (Math.hypot(top.vx, top.vy) < TOP_FAST - 0.3) fail('la toupie frappée ne file pas plus vite');
+    }
+    const g2 = new Game(box());
+    g2.frozen = false;
+    const q = g2.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    g2.setTops([[14.5, 3.5]]);
+    g2.tops[0].vx = TOP_SPEED; g2.tops[0].vy = 0; g2.tops[0].wob = 99;
+    const mine = g2.layMineAt(q, 17.5, 3.5);
+    {
+      mine.t = 1;
+      let boom = false;
+      for (let i = 0; i < 90 && !boom; i++) { g2.step(new Map()); if (g2.events.some((e) => e[0] === 'mboom')) boom = true; g2.events = []; }
+      if (!boom) fail('la toupie ne fait pas sauter la mine');
+      else if (Math.hypot(g2.tops[0].vx, g2.tops[0].vy) < TOP_FAST - 0.5) fail('le souffle de la mine ne projette pas la toupie');
+    }
+  }
+  // the missions: the 101st has three tops, AI duos clear it, the tick stays cheap; some generated ones, never the daily
+  const m101 = getMission(101);
+  if (m101.tops?.length !== 3) fail(`la 101ᵉ mission a ${m101.tops?.length ?? 0} toupie(s) au lieu de 3`);
+  let gen = 0;
+  for (let m = 102; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).tops?.length) gen++;
+  if (gen < 20 || gen > 110) fail(`${gen} mission(s) générée(s) avec des toupies entre la 102ᵉ et la 399ᵉ`);
+  for (let d = 0; d < 30; d++) for (let st = 0; st < DAILY_STAGES; st++) if (dailyLevel(20000 + d, st).tops?.length) { fail('le défi du jour a des toupies'); d = 99; break; }
+  const am = { name: 'Toupies', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + 'b' + am.map[8].slice(19);
+  am.map[4] = am.map[4].slice(0, 10) + '6' + am.map[4].slice(11);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[4][10] !== '6') fail('la toupie se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).tops?.length !== 1) fail('l’atelier ne pose pas la toupie');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec une toupie (${checkAtelier(am.map)})`);
+  let cleared = 0, spent = 0, steps = 0, dazed = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(101);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.setTops(l.tops);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netTops();
+      spent += performance.now() - t1; steps++;
+      s2.events = [];
+    }
+    dazed += s2.topDazes;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La salle de jeux »');
+  if (!dazed) fail('les toupies n’étourdissent personne pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Toupies OK (${cleared} partie(s) gagnée(s) par l’IA, ${dazed} tank(s) étourdi(s), ${gen} mission(s) générée(s) avec des toupies, ${per.toFixed(3)} ms par tick)`);
 }

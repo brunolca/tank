@@ -27,6 +27,7 @@ import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF,
 import { HEDGE_REGROW, HEDGE_SIGHT, cellOf, inHedge } from './haie';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
+import { FLAG_DIZZY, TOP_BLAST, TOP_CALM, TOP_DAZE, TOP_FAST, TOP_KNOCK, TOP_MAX, TOP_R, TOP_SAFE, TOP_SPEED, TOP_WOBBLE, TOP_WOBBLE_ANG, topStart, type Top } from './toupie';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
@@ -94,6 +95,7 @@ export interface Tank {
   fish?: FishState; // « Le Pêcheur » (iteration 74)
   bowl?: BowlState; // « Le Quilleur » (iteration 77)
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
+  dizzy?: boolean; // « Les toupies » (iteration 87): knocked by a spinning top (with chill: the seconds it sees stars)
   trawl?: TrawlState; // « Le Chalutier » (iteration 75): the far end of its trawl, its sweeps
   slip?: number; // seconds before the Chalutier's trawl can catch this tank again
   cracker?: CrackerState; // a lit firecracker of the Artificier on this tank's back (iteration 71)
@@ -558,6 +560,11 @@ export class Game {
   rail?: Rail;
   /** « L’Illusionniste » (iteration 58): the mirages on the table. */
   decoys: Decoy[] = [];
+  /** « Les toupies » (iteration 87): the spinning tops on the table, and the tanks a top cannot daze again yet (id -> seconds). */
+  tops: Top[] = [];
+  private topSafe = new Map<number, number>();
+  /** Tanks the tops dazed so far (the tests read it). */
+  topDazes = 0;
   tick = 0;
   frozen = true;
   private nextId = 1;
@@ -733,6 +740,7 @@ export class Game {
         if (t.chill <= 0) {
           t.chill = undefined;
           if (t.netted) { t.netted = undefined; this.events.push(['unnet', r2(t.x), r2(t.y), t.id]); } // « Le Pêcheur » (iteration 74): out of the net
+          else if (t.dizzy) { t.dizzy = undefined; this.events.push(['top', r2(t.x), r2(t.y), 3, t.id]); } // « Les toupies » (iteration 87): the stars fade
           else this.events.push(['thaw', r2(t.x), r2(t.y), t.id]);
         }
         else { t.vx = t.vy = 0; this.rideBelt(t); continue; }
@@ -825,6 +833,7 @@ export class Game {
     if (this.hedgeGrow.size) this.stepHedges(DT);
     const sdt = DT / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) this.stepBullets(sdt);
+    if (this.tops.length) this.stepTops(DT); // « Les toupies » (iteration 87)
     if (this.gates) this.stepGates(DT);
     if (this.lampOut.size) this.stepLamps(DT);
     this.stepMines(DT);
@@ -928,7 +937,7 @@ export class Game {
       site.hp = site.maxHp;
       site.buffs.invuln = 0.6;
       site.fireCd = 0.8;
-      site.chill = site.netted = site.cracker = undefined;
+      site.chill = site.netted = site.dizzy = site.cracker = undefined;
       this.events.push(['plank', r2(site.x), r2(site.y), site.id, this.plankStock, 1]);
       return;
     }
@@ -1713,7 +1722,7 @@ export class Game {
     p.holder = 0; p.wait = PETARD_RELIGHT; p.bangs++;
     this.events.push(['petard', r2(x), r2(y), t.id, 6, p.last]);
     t.alive = false;
-    t.chill = t.netted = undefined;
+    t.chill = t.netted = t.dizzy = undefined;
     this.events.push(['boom', r2(x), r2(y), t.id]);
     this.events.push(['ko', t.id, p.last, KO_PETARD, 0]);
     const by = p.last ? this.tankById(p.last) : undefined;
@@ -1885,12 +1894,12 @@ export class Game {
   }
 
   /** Would the ball at (x, y) overlap something solid for the tanks (walls, cork, holes, the edge of the table)? */
-  private ballBlocked(x: number, y: number): boolean {
-    for (let cy = Math.floor(y - BALL_R); cy <= Math.floor(y + BALL_R); cy++)
-      for (let cx = Math.floor(x - BALL_R); cx <= Math.floor(x + BALL_R); cx++) {
+  private ballBlocked(x: number, y: number, R = BALL_R): boolean {
+    for (let cy = Math.floor(y - R); cy <= Math.floor(y + R); cy++)
+      for (let cx = Math.floor(x - R); cx <= Math.floor(x + R); cx++) {
         if (!isSolidTank(tileAt(this.tiles, cx, cy))) continue;
         const px = Math.max(cx, Math.min(x, cx + 1)), py = Math.max(cy, Math.min(y, cy + 1));
-        if ((px - x) ** 2 + (py - y) ** 2 < BALL_R * BALL_R) return true;
+        if ((px - x) ** 2 + (py - y) ** 2 < R * R) return true;
       }
     return false;
   }
@@ -1959,6 +1968,142 @@ export class Game {
   private mateInLine(t: Tank, x: number, y: number): boolean {
     const seg = { x0: t.x, y0: t.y, x1: x, y1: y };
     return this.tanks.some((o) => o !== t && o.alive && o.team === t.team && segCircle(seg, o.x, o.y, o.r + 0.12) >= 0);
+  }
+
+  // -------------------------------------------------------------- « Les toupies » (iteration 87)
+
+  /** Puts the level's spinning tops on the table (none: undefined), each one off along its own diagonal. */
+  setTops(at?: [number, number][]) {
+    this.tops = [];
+    this.topSafe.clear();
+    if (!at) return;
+    at.slice(0, TOP_MAX).forEach(([x, y], k) => {
+      const a = topStart(k);
+      this.tops.push({ id: this.nextId++, x, y, vx: Math.cos(a) * TOP_SPEED, vy: Math.sin(a) * TOP_SPEED, wob: TOP_WOBBLE[0] + k * 0.7, last: 0 });
+    });
+  }
+
+  /**
+   * The tops spin across the table: a shell that hits one is stopped and sends it off faster in its own direction, a
+   * tank it runs into is knocked aside and sees stars (TOP_DAZE: no driving, no shooting), it bounces off whatever stops
+   * a tank and off the other tops, wobbles now and then, and sets off the mines it rolls over.
+   */
+  stepTops(dt: number) {
+    for (const [id, left] of this.topSafe) { if (left > dt) this.topSafe.set(id, left - dt); else this.topSafe.delete(id); }
+    let shot = false;
+    for (const p of this.tops) {
+      // shells (checked along their last step, fast ones cannot slip through)
+      for (const s of this.bullets) {
+        if (s.dead || s.yoyo || s.bowl || s.ghost === 2) continue;
+        const sx = s.x - s.vx * dt, sy = s.y - s.vy * dt;
+        if (segPointDist(sx, sy, s.x, s.y, p.x, p.y) >= TOP_R + BULLET_R) continue;
+        if (s.mirage) { this.poofShell(s); continue; }
+        const sp = Math.hypot(s.vx, s.vy) || 1, dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1;
+        this.kickTop(p, (s.vx / sp) * 0.7 + (dx / d) * 0.3, (s.vy / sp) * 0.7 + (dy / d) * 0.3, s.owner);
+        s.dead = true;
+        shot = true;
+        this.events.push(['top', r2(s.x), r2(s.y), 0, s.owner]);
+      }
+      // tanks: the top bounces off the hull, and the tank sees stars (bosses, forts and trains only shrug)
+      for (const t of this.tanks) {
+        if (!t.alive || under(t) || (t.hop && t.hop.air >= 0)) continue;
+        let nx = t.x - p.x, ny = t.y - p.y;
+        const d = Math.hypot(nx, ny), min = t.r + TOP_R;
+        if (d >= min) continue;
+        if (d < 1e-6) { nx = 1; ny = 0; } else { nx /= d; ny /= d; }
+        const vn = p.vx * nx + p.vy * ny;
+        if (vn > 0) { p.vx -= 2 * vn * nx; p.vy -= 2 * vn * ny; }
+        [p.x, p.y] = resolveCircle(this.tiles, t.x - nx * min, t.y - ny * min, TOP_R);
+        const big = !!t.boss || t.kind === 'fort' || t.kind === 'turret' || !!t.rail || !!t.car || t.r > 0.5;
+        if (big || t.chill !== undefined || this.topSafe.has(t.id)) {
+          // pinned against a wall: the tank is held back instead
+          const ex = t.x - p.x, ey = t.y - p.y, e = Math.hypot(ex, ey) || 1;
+          if (e < min && !big) [t.x, t.y] = resolveCircle(this.tiles, p.x + (ex / e) * min, p.y + (ey / e) * min, t.r);
+          continue;
+        }
+        t.chill = TOP_DAZE; t.dizzy = true; t.vx = t.vy = 0;
+        if (t.ai) t.ai.dodgeT = 0;
+        this.topSafe.set(t.id, TOP_DAZE + TOP_SAFE);
+        [t.x, t.y] = resolveCircle(this.tiles, t.x + nx * TOP_KNOCK, t.y + ny * TOP_KNOCK, t.r);
+        this.topDazes++;
+        this.events.push(['top', r2(p.x + nx * TOP_R), r2(p.y + ny * TOP_R), 1, t.id]);
+        if (t.ai && t.kind === 'player' && Math.random() < 0.4) this.botSay(t, EMOTE_OUPS); // an AI teammate or rival: « Oups ! »
+      }
+      // a kick wears off (back to cruising speed); a wobble now and then
+      let sp = Math.hypot(p.vx, p.vy);
+      if (sp < 1e-6) { p.vx = TOP_SPEED; p.vy = 0; sp = TOP_SPEED; }
+      const want = Math.max(TOP_SPEED, sp - TOP_CALM * dt);
+      p.vx *= want / sp; p.vy *= want / sp; sp = want;
+      p.wob -= dt;
+      if (p.wob <= 0) {
+        p.wob = TOP_WOBBLE[0] + Math.random() * (TOP_WOBBLE[1] - TOP_WOBBLE[0]);
+        const a = (Math.random() * 2 - 1) * TOP_WOBBLE_ANG, c = Math.cos(a), s = Math.sin(a);
+        [p.vx, p.vy] = [p.vx * c - p.vy * s, p.vx * s + p.vy * c];
+      }
+      // rolling in short steps, bouncing off what stops a tank without losing speed
+      let clack = 0;
+      const steps = Math.max(1, Math.ceil((sp * dt) / (TOP_R * 0.5)));
+      for (let i = 0; i < steps; i++) {
+        const h = dt / steps;
+        const nx = p.x + p.vx * h;
+        if (this.ballBlocked(nx, p.y, TOP_R)) { clack = Math.max(clack, Math.abs(p.vx)); p.vx = -p.vx; } else p.x = nx;
+        const ny = p.y + p.vy * h;
+        if (this.ballBlocked(p.x, ny, TOP_R)) { clack = Math.max(clack, Math.abs(p.vy)); p.vy = -p.vy; } else p.y = ny;
+      }
+      [p.x, p.y] = resolveCircle(this.tiles, p.x, p.y, TOP_R);
+      if (clack > TOP_SPEED + 0.8) this.events.push(['top', r2(p.x), r2(p.y), 2, 0]);
+      // mines: it sets them off like a tank would
+      for (const m of this.mines) {
+        if (m.dead || m.fuse >= 0 || m.t < 0.4 || m.seed !== undefined || m.remote) continue;
+        if (Math.hypot(m.x - p.x, m.y - p.y) < TOP_R + MINE_R + 0.05) { m.fuse = 0.55; m.by ??= p.last || undefined; }
+      }
+    }
+    if (shot) this.bullets = this.bullets.filter((s) => !s.dead);
+    // two tops that meet swap their speeds along the line between them (same weight)
+    for (let i = 0; i < this.tops.length; i++) {
+      for (let j = i + 1; j < this.tops.length; j++) {
+        const a = this.tops[i], b = this.tops[j];
+        let nx = b.x - a.x, ny = b.y - a.y;
+        const d = Math.hypot(nx, ny);
+        if (d >= TOP_R * 2 || d < 1e-6) continue;
+        nx /= d; ny /= d;
+        const va = a.vx * nx + a.vy * ny, vb = b.vx * nx + b.vy * ny;
+        if (va - vb > 0) { a.vx += (vb - va) * nx; a.vy += (vb - va) * ny; b.vx += (va - vb) * nx; b.vy += (va - vb) * ny; }
+        for (const [o, sg] of [[a, -1], [b, 1]] as const) { // a top never stops: at least its cruising speed, away from the other
+          const v = Math.hypot(o.vx, o.vy);
+          if (v < 0.2) { o.vx = sg * nx * TOP_SPEED; o.vy = sg * ny * TOP_SPEED; } else if (v < TOP_SPEED) { o.vx *= TOP_SPEED / v; o.vy *= TOP_SPEED / v; }
+        }
+        const push = (TOP_R * 2 - d) / 2 + 0.005;
+        [a.x, a.y] = resolveCircle(this.tiles, a.x - nx * push, a.y - ny * push, TOP_R);
+        [b.x, b.y] = resolveCircle(this.tiles, b.x + nx * push, b.y + ny * push, TOP_R);
+        this.events.push(['top', r2((a.x + b.x) / 2), r2((a.y + b.y) / 2), 2, 0]);
+      }
+    }
+  }
+
+  /** The top spins off along (kx, ky), at TOP_FAST. */
+  kickTop(p: Top, kx: number, ky: number, by: number) {
+    const k = Math.hypot(kx, ky) || 1;
+    p.vx = (kx / k) * TOP_FAST; p.vy = (ky / k) * TOP_FAST;
+    p.last = by;
+  }
+
+  /** A blast throws the tops around it away. */
+  blastTops(x: number, y: number, R: number) {
+    for (const p of this.tops) {
+      const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy);
+      if (d > R + TOP_BLAST) continue;
+      const a = d > 1e-3 ? Math.atan2(dy, dx) : Math.random() * Math.PI * 2;
+      this.kickTop(p, Math.cos(a), Math.sin(a), p.last);
+    }
+  }
+
+  /** The tops for the snapshots, flat [id, x, y, 1 when kicked (spinning fast) or 0…] (undefined when there are none). */
+  netTops(): number[] | undefined {
+    if (!this.tops.length) return undefined;
+    const out: number[] = [];
+    for (const p of this.tops) out.push(p.id, r2(p.x), r2(p.y), Math.hypot(p.vx, p.vy) > TOP_SPEED + 0.4 ? 1 : 0);
+    return out;
   }
 
   /** The ball for the snapshots: [x, y, vx, vy]. */
@@ -2567,7 +2712,7 @@ export class Game {
       this.events.push(['snag', r2(o.x), r2(o.y), r2(t.body)]);
       return;
     }
-    o.chill = TRAWL_TIME;
+    o.chill = TRAWL_TIME; o.dizzy = undefined;
     o.netted = true;
     o.vx = o.vy = 0;
     if (o.ai) { o.ai.dodgeT = 0; o.ai.path = []; }
@@ -3427,7 +3572,7 @@ export class Game {
     w.fixable = false;
     w.hp = 1;
     w.vx = w.vy = 0;
-    w.chill = undefined;
+    w.chill = w.dizzy = undefined;
     w.buffs.shield = false;
     w.buffs.bounce = w.buffs.turbo = w.buffs.fan = 0;
     w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = undefined;
@@ -3748,7 +3893,7 @@ export class Game {
     w.helped = false;
     w.hp = 1;
     w.vx = w.vy = 0;
-    w.chill = w.sink = undefined;
+    w.chill = w.sink = w.dizzy = undefined;
     w.sinkWarned = false;
     w.buffs.shield = false;
     w.buffs.bounce = w.buffs.turbo = w.buffs.fan = 0;
@@ -4419,7 +4564,7 @@ export class Game {
       this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]);
       return true;
     }
-    o.chill = Math.max(o.chill ?? 0, NET_TIME);
+    o.chill = Math.max(o.chill ?? 0, NET_TIME); o.dizzy = undefined;
     o.netted = true;
     o.vx = o.vy = 0;
     if (o.ai) { o.ai.dodgeT = 0; o.ai.path = []; }
@@ -5153,6 +5298,7 @@ export class Game {
     }
     for (const d of this.decoys) if (d.life > 0 && Math.hypot(d.x - m.x, d.y - m.y) < R + TANK_R * 0.4) this.poofDecoy(d);
     if (this.ball) this.blastBall(m.x, m.y, R, m.by ?? m.owner);
+    if (this.tops.length) this.blastTops(m.x, m.y, R); // « Les toupies » (iteration 87)
     if (this.frost.size) this.meltFrost(m.x, m.y, R); // the blast melts the Givré's frost (iteration 31)
     if (this.clouds.length) this.blowFlour(m.x, m.y, R); // and blows the flour away (iteration 64)
     if (this.snowy) this.clearSnow(m.x, m.y, R); // and blows the snow away (iteration 42)
@@ -5228,7 +5374,7 @@ export class Game {
     if (this.petard && t.kind === 'player' && cause !== KO_FALL && cause !== KO_QUICK) { this.petardHit(t, killer, cause, n); return; } // « Le pétard » (iteration 61): only dazed
     if (t.rail) this.derail(t, killer); // first, so the locomotive's own blast is the last one (the replay shows it)
     t.alive = false;
-    t.chill = t.netted = undefined;
+    t.chill = t.netted = t.dizzy = undefined;
     if (t.garden && t.garden.snip > 0) { this.events.push(['shear', t.garden.cell % W, (t.garden.cell / W) | 0, t.id, 2]); t.garden.snip = 0; t.garden.cell = -1; } // « Le Jardinier »: the shears drop
     if (t.gnaw && t.gnaw.cell >= 0) { this.events.push(['gnaw', t.gnaw.cell % W, (t.gnaw.cell / W) | 0, t.id, 2]); t.gnaw.cell = -1; } // « Le Castor »: the block is left half-gnawed
     if (t.conj) { t.conj.warn = 0; for (const d of this.decoys) if (d.owner === t.id) this.poofDecoy(d); } // the trick ends with it
@@ -5409,7 +5555,7 @@ export class Game {
     const b = t.buffs;
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
-      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) : 0)
+      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
@@ -5423,7 +5569,7 @@ export class Game {
     for (const o of this.tanks) {
       if (!o.alive || o.team === t.team || under(o)) continue;
       o.chill = Math.max(o.chill ?? 0, o.boss ? FREEZE_BOSS : FREEZE_TIME);
-      o.netted = undefined; // the ice takes over from a net
+      o.netted = o.dizzy = undefined; // the ice takes over from a net (or from the stars of a top)
       if (o.ai) o.ai.dodgeT = 0;
       n++;
     }
@@ -5995,4 +6141,11 @@ export class Game {
     path.reverse();
     ai.path = path;
   }
+}
+
+/** Distance from (px, py) to the segment from (ax, ay) to (bx, by). */
+function segPointDist(ax: number, ay: number, bx: number, by: number, px: number, py: number): number {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  const u = l > 1e-9 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+  return Math.hypot(ax + dx * u - px, ay + dy * u - py);
 }

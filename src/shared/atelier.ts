@@ -1,5 +1,6 @@
 // The workshop (iteration 14): missions drawn by the players in the browser, shared by link, played in coop online.
 // The room checks every map it is sent with `checkAtelier` before playing it: the client's own check is only a courtesy.
+import { TOP_MAX } from './toupie';
 import { H, W, Tile, isBossKind, type TankKind } from './constants';
 import { parseLevel, type LevelDef, type ParsedLevel } from './levels';
 import { tunnelAxis } from './physics';
@@ -120,6 +121,8 @@ export const BRUSHES: Brush[] = [
   { ch: ';', label: 'Haie', group: 'sol' },
   // iteration 86: « Le Jardinier » (share code ~P)
   { ch: 'J', label: 'Jardinier', group: 'tank' },
+  // iteration 87: « Les toupies » (share code ~Q)
+  { ch: '6', label: 'Toupie', group: 'sol' },
 ];
 /** The showcase mission of the videos (and a good first example). */
 export const ATELIER_SAMPLE: AtelierMap = {
@@ -183,6 +186,7 @@ export function checkAtelier(map: unknown): string | undefined {
   if (!lvl.enemies.length) return 'Ajoute au moins un tank ennemi.';
   if (lvl.enemies.length > ATELIER_MAX_ENEMIES) return `Pas plus de ${ATELIER_MAX_ENEMIES} tanks ennemis.`;
   if (lvl.enemies.filter((e) => isBossKind(e.kind)).length > 1) return 'Un seul boss par mission.';
+  if ((lvl.tops?.length ?? 0) > TOP_MAX) return `Pas plus de ${TOP_MAX} toupies.`;
   for (const [c, label] of [['*', 'bleu'], ['+', 'rose']]) {
     const n = count(c);
     if (n !== 0 && n !== 2) return `Il faut exactement deux portails ${label}s (ou aucun).`;
