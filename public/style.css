@@ -680,13 +680,13 @@ textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 18
 
 /* arsenal (iteration 7): pick a cannon in the lobby */
 .arsenal { display: grid; gap: 6px; }
-.weapons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.weapons { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
 .weapons button {
-  display: grid; justify-items: center; gap: 2px; padding: 8px 4px 7px; border-radius: 12px;
+  display: grid; justify-items: center; gap: 2px; padding: 8px 2px 7px; border-radius: 12px;
   border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); color: var(--muted);
-  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.15s;
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
-.weapons button svg { width: 44px; height: 30px; }
+.weapons button svg { width: 40px; height: 27px; }
 .weapons button small { font-size: 10.5px; font-weight: 400; line-height: 1.25; text-align: center; opacity: 0.85; }
 .weapons button:hover { background: rgba(255, 255, 255, 0.06); }
 .weapons button.on { color: var(--text); border-color: var(--accent); background: rgba(255, 180, 61, 0.12); transform: translateY(-1px); }
@@ -1733,6 +1733,8 @@ svg.ico { width: 1em; height: 1em; vertical-align: -0.14em; flex: none; overflow
 .modes li > i { color: #7a4a24; }
 .modes li > i svg.ico { width: 26px; height: 26px; }
 .weather li > i.wx { color: #ffe9b8; }
+.arsenal-list li > i { flex: none; width: 46px; height: 32px; display: grid; place-items: center; border-radius: 5px; background: #e9d6b0; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); margin-top: 2px; }
+.arsenal-list li > i svg { width: 42px; height: 29px; }
 .weather li > i.wx svg.ico { width: 20px; height: 20px; }
 #skills .br-head .ico svg.ico { width: 18px; height: 18px; vertical-align: -0.2em; }
 #hud-role svg.ico { vertical-align: -0.16em; margin-right: 2px; }

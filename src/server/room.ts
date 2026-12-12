@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { BOOM_MAX, BOOM_MIN } from '../shared/boomerang';
 import META from '../shared/meta.json';
 import { BOSS_HP_PER_PLAYER, DT, TICK_RATE, PLAYER_COLORS, SETTLE_MAX, TankKind, Weapon, isCheckpoint, isWeapon, Tile } from '../shared/constants';
 import { ATELIER_LIVES, atelierLevel, checkAtelier, cleanName } from '../shared/atelier';
@@ -324,6 +325,7 @@ export class Room extends DurableObject<Env> {
               a: Number.isFinite(+i.a) ? +i.a : 0,
               f: i.f ? 1 : 0,
               m: i.m ? 1 : 0,
+              d: typeof i.d === 'number' && Number.isFinite(i.d) ? clamp(i.d, BOOM_MIN, BOOM_MAX) : undefined, // « Le Boomerang » (iteration 89)
             });
           }
           p.queue.sort((a, b) => a.s - b.s);
@@ -669,6 +671,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 60) tanks = tanks.map((t) => (t.kind === 'magus' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 49 draw the Tortillard as a Colosse and its wagons as grey tanks (gliding round the table)
     if (!att?.v || att.v < 49) tanks = tanks.map((t) => (t.kind === 'train' ? { ...t, kind: 'boss' } : t.kind === 'wagon' ? { ...t, kind: 'ash' } : t));
+    // tabs older than iteration 89 do not know the boomerang: a plain cannon for them (its boomerangs fly as plain shells)
+    if (!att?.v || att.v < 89) tanks = tanks.map((t) => (t.w === 'boomerang' ? { ...t, w: undefined } : t));
     this.send(ws, {
       t: 'level',
       mode: this.mode,
@@ -1290,7 +1294,14 @@ export class Room extends DurableObject<Env> {
   }
 
   private broadcastLobby() {
-    this.broadcast({ t: 'lobby', players: this.lobbyPlayers(), mode: this.mode, phase: this.phase, from: this.from, atelier: this.atelier });
+    const msg = { t: 'lobby' as const, players: this.lobbyPlayers(), mode: this.mode, phase: this.phase, from: this.from, atelier: this.atelier };
+    // « Le Boomerang » (iteration 89): tabs older than it would choke on a cannon they do not know; a plain cannon for them
+    const old = msg.players.some((p) => p.weapon === 'boomerang') ? JSON.stringify({ ...msg, players: msg.players.map((p) => (p.weapon === 'boomerang' ? { ...p, weapon: 'canon' as Weapon } : p)) }) : undefined;
+    const s = JSON.stringify(msg);
+    for (const p of this.players.values()) {
+      if (!p.ws) continue;
+      try { p.ws.send(old && !((p.v ?? 0) >= 89) ? old : s); } catch {}
+    }
   }
 
   private broadcast(msg: ServerMsg) {

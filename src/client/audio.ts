@@ -338,6 +338,23 @@ export const sfx = {
     noise(t + 0.03, 0.12, 5200, 2, 0.06, 'highpass');
     tone(t, 0.03, 1500, 900, 0.03, 'triangle');
   },
+  /** « Le Boomerang » (iteration 89): 0 thrown (a woody whoosh that whirls), 1 it turns home (a soft whirr), 2 caught (a dry wooden « clac » in the hand). */
+  boomerang(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      for (let k = 0; k < 4; k++) noise(t + k * 0.06, 0.07, 900 + k * 180, 5, 0.05 - k * 0.008, 'bandpass', 1500 + k * 200); // vrr-vrr-vrr
+      tone(t, 0.06, 320, 240, 0.07, 'triangle');
+      return;
+    }
+    if (what === 1) {
+      for (let k = 0; k < 3; k++) noise(t + k * 0.07, 0.06, 1300 - k * 150, 5, 0.03, 'bandpass', 900);
+      return;
+    }
+    tone(t, 0.05, 700, 480, 0.1, 'triangle');
+    noise(t, 0.035, 2600, 3, 0.1, 'bandpass', 1700);
+    tone(t + 0.05, 0.12, 880, 1320, 0.04, 'sine'); // and a little « ting » of satisfaction
+  },
   /** « Le Lanceur » (iteration 88): 0 the cord is pulled (a rising ratchet, « zzziiip »), 1 the top flies (a spring and a whir). */
   launch(what: number) {
     if (!ctx) return;

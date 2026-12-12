@@ -16,6 +16,7 @@ import { CRACKER_COLOR } from '../shared/artificier';
 import { FLOAT_COLOR, NET_COLOR, NET_SPEED, NET_TIME, SHELL_NET } from '../shared/peche';
 import { BOWL_SPEED, PIN_RED, SHELL_BOWL } from '../shared/quille';
 import { SHELL_YOYO, YOYO_REACH, YOYO_RED, YOYO_SPEED } from '../shared/yoyo';
+import { BOOM_MAX, BOOM_TIP, SHELL_BOOM } from '../shared/boomerang';
 import { BEAVER_REACH, BEAVER_TOOTH } from '../shared/castor';
 import { SHEAR_HANDLE, SHEAR_REACH, SHEAR_TIME } from '../shared/jardinier';
 import { PLOW_BEACON } from '../shared/chasse';
@@ -410,6 +411,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   myTankId = msg.tanks.find((t) => t.pid === pid)?.id ?? -1;
   const myInfo = msg.tanks.find((t) => t.id === myTankId);
   mySpec = trainSpec(playerSpec(myInfo?.w ?? 'canon'), myInfo?.sk); // skills of the campaign tree count too (more shells)
+  myBoom = myInfo?.w === 'boomerang'; // « Le Boomerang » (iteration 89): the cannon of this mission (the lobby's pick may differ until the next one)
   enemiesLeft = -1;
   if (msg.mode === 'coop' && msg.mission > bestMission) {
     bestMission = msg.mission;
@@ -1068,6 +1070,8 @@ function clientTick() {
     toast('Caché dans le tunnel : l’ennemi te perd de vue… mais ton canon touche le plafond.', 3200);
   }
   const inp: Input = { s: ++seq, mx: +s.mx.toFixed(3), my: +s.my.toFixed(3), a: +aimAng.toFixed(3), f: s.fire && playing ? 1 : 0, m: s.mine && playing ? 1 : 0 };
+  // « Le Boomerang » (iteration 89): with the mouse, the boomerang turns where it points
+  if (myBoom && s.aimAng === null && s.aimX !== null && s.aimY !== null) inp.d = +Math.hypot(s.aimX - px, s.aimY - py).toFixed(2);
   send({ t: 'in', i: [inp] });
   pending.push(inp);
   if (pending.length > 90) pending.shift();
@@ -1083,7 +1087,7 @@ function clientTick() {
       else if (own < mySpec.maxBullets && shellsOut() < mySpec.maxBullets) {
         localFireCd = mySpec.fireCd;
         localShots.push(performance.now());
-        if (yoyoOn) sfx.yoyo(0); else if (meNet[5] & BONUS_INFO.heavy.flag) sfx.heavyShot(); else sfx.shot(mySpec.rocket);
+        if (yoyoOn) sfx.yoyo(0); else if (myBoom) sfx.boomerang(0); else if (meNet[5] & BONUS_INFO.heavy.flag) sfx.heavyShot(); else sfx.shot(mySpec.rocket);
         if (meNet[5] & BONUS_INFO.ghost.flag) sfx.ghostShot(); // « Passe-muraille » (iteration 52)
         const tip = TANK_R + 0.22;
         renderer.muzzle(px + Math.cos(aimAng) * tip, py + Math.sin(aimAng) * tip, aimAng, mySpec.rocket, myTankId);
@@ -1174,7 +1178,7 @@ function updateReticleOnline(latest: Snap) {
       const mine = t[0] === myTankId;
       others.push({ id: t[0], x: mine ? pred.x : t[1], y: mine ? pred.y : t[2], r: tankRadius(ti.kind), foe: ti.team !== info.team || ti.kind === 'fort' || ti.kind === 'turret' }); // (« Le siège »: the fort and its turrets only stop the shell, no warning)
     }
-    friend = friendlyAim(pred.x, pred.y, aimAng, mySpec.bounces, myTankId, others);
+    friend = !myBoom && friendlyAim(pred.x, pred.y, aimAng, mySpec.bounces, myTankId, others); // (a boomerang curves: no straight-line warning)
   }
   // and a soft double beep when it turns red (iteration 54), at most every second and a half
   const now = performance.now();
@@ -1297,14 +1301,14 @@ function onlineFrame(dt: number) {
   const ahead = Math.min(0.15, (performance.now() - latest.at) / 1000 + ping / 2000);
   for (const bl of latest.B.values()) {
     if (bl[6] !== myTankId) continue;
-    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), owner: bl[6], color: shellColor(bl[6]) });
+    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), owner: bl[6], color: shellColor(bl[6]) });
   }
   for (const ba of a.B.values()) {
     if (ba[6] === myTankId) continue;
     const bb = b.B.get(ba[0]);
-    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), owner: ba[6], color: shellColor(ba[6]) }); continue; }
+    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), owner: ba[6], color: shellColor(ba[6]) }); continue; }
     const bw = jumped(ba[1], ba[2], bb[1], bb[2], u);
-    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), owner: ba[6], color: shellColor(ba[6]) });
+    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), owner: ba[6], color: shellColor(ba[6]) });
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
@@ -1381,6 +1385,9 @@ function syncPlanks(W: number[] | undefined) {
 }
 
 const crateTips = new Set<BonusKind>();
+let boomHinted = false; // « Le Boomerang » (iteration 89): the first catch explains it
+let myBoom = false; // and my tank throws boomerangs this mission
+const CATCH_WORDS = ['Rattrapé !', 'Hop !', 'Au bercail !', 'Retour à l’envoyeur !'];
 function handleEvent(e: GameEvent, audible: boolean) {
   if (!reel) film.event(e); // « Le ralenti » (iteration 32): everything that happens goes on film
   if (online) { eventLog.push([Math.round(renderTick), ...e]); if (eventLog.length > 60) eventLog.shift(); }
@@ -1388,7 +1395,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'shot':
       if (e[5] === myTankId && online) break;
       renderer.muzzle(e[1], e[2], e[3], !!(e[4] & 1), e[5]);
-      if (audible) { if (e[4] & SHELL_YOYO) sfx.yoyo(0); else if (e[4] & SHELL_BOWL) sfx.bowl(); else if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
+      if (audible) { if (e[4] & SHELL_BOOM) sfx.boomerang(0); else if (e[4] & SHELL_YOYO) sfx.yoyo(0); else if (e[4] & SHELL_BOWL) sfx.bowl(); else if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
       if (e[4] & SHELL_BOWL) floater(e[1], e[2], 'Et une boule !', enemyColor('bowler')); // « Le Quilleur » (iteration 77)
       if (e[4] & SHELL_YOYO && Math.random() < 0.35) floater(e[1], e[2], Math.random() < 0.5 ? 'Yo !' : 'Yo-yo !', YOYO_RED); // « Le Yo-yo » (iteration 80)
       if (e[4] & SHELL_NET) { const trawl = renderer.tankKind(e[5]) === 'trawler'; floater(e[1], e[2], trawl ? 'Coup de filet !' : 'Hop, le filet !', enemyColor(trawl ? 'trawler' : 'fisher')); }
@@ -1449,6 +1456,15 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (audible) sfx.yoyo(e[4] === 1 ? 2 : 1);
       if (e[4] === 0) renderer.yoyoTurn(e[1], e[2]);
       break;
+    case 'boomerang': { // « Le Boomerang » (iteration 89): [x, y, tankId, what] 0 it turns home, 1 its tank catches it
+      const me = online && e[3] === myTankId;
+      if (e[4] === 0) { renderer.boomTurn(e[1], e[2]); if (audible) sfx.boomerang(1); break; }
+      renderer.boomCatch(e[1], e[2], renderer.tankColor(e[3]));
+      if (audible) sfx.boomerang(2);
+      if (me || !online || Math.random() < 0.3) floater(e[1], e[2] - 0.4, me && !boomHinted ? 'Rattrapé !' : CATCH_WORDS[Math.floor(Math.random() * CATCH_WORDS.length)], BOOM_TIP);
+      if (me && !boomHinted) { boomHinted = true; setTimeout(() => toast('Rattrapé ! Ton boomerang revient toujours vers toi, et il ne peut pas te toucher. Vise avec la souris : il part un peu sur le côté, décrit une courbe et passe exactement sous ton viseur avant de rentrer. Parfait pour frapper derrière un mur !', 6400), 500); }
+      break;
+    }
     case 'tonk':
       renderer.tonk(e[1], e[2]);
       floater(e[1], e[2] - 0.3, 'Tonk !', enemyColor('bowler'));
@@ -2819,6 +2835,7 @@ function weaponIcon(w: Weapon, color: number) {
     ricochet: `<rect x="18" y="13.5" width="21" height="3" rx="1.2" fill="${dark}"/><rect x="25" y="12" width="2" height="6" rx="1" fill="#ffb43d"/><rect x="31" y="12" width="2" height="6" rx="1" fill="#ffb43d"/><path d="M38 9 l3 3 -3 3" fill="none" stroke="#ffb43d" stroke-width="1.6" stroke-linecap="round"/>`,
     fusee: `<rect x="17" y="11.5" width="17" height="7" rx="3" fill="${dark}"/><path d="M34 11.5 l6 3.5 -6 3.5z" fill="#ff7a1a"/>`,
     sapeur: `<rect x="18" y="13" width="13" height="4" rx="1.5" fill="${dark}"/><circle cx="5" cy="9.5" r="2.6" fill="#f4c542"/><circle cx="5" cy="15" r="2.6" fill="#f4c542"/><circle cx="5" cy="20.5" r="2.6" fill="#f4c542"/>`,
+    boomerang: `<rect x="18" y="13.5" width="12" height="3" rx="1.2" fill="${dark}"/><path d="M31 4.5 Q41 7 40 15 Q39 23 31 25.5" fill="none" stroke="#7a4a22" stroke-width="5" stroke-linecap="round"/><path d="M31 4.5 Q41 7 40 15 Q39 23 31 25.5" fill="none" stroke="#c98a4b" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="4.5" r="1.6" fill="#ffb43d"/><circle cx="31" cy="25.5" r="1.6" fill="#ffb43d"/>`,
   };
   return `<svg viewBox="0 0 44 30" aria-hidden="true">${hull}${parts[w]}${dome}</svg>`;
 }
@@ -3838,7 +3855,7 @@ function attractFrame(dt: number) {
   updateBoss(tanks, (id) => g.tankById(id)?.hp ?? 0, (id) => g.tankById(id)?.maxHp ?? 0);
   const bullets: RBullet[] = g.bullets.map((b) => {
     const o = g.tankById(b.owner);
-    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined };
+    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined };
   });
   renderer.syncBullets(bullets, dt);
   const mines: RMine[] = g.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, blink: m.fuse >= 0 || (m.seed !== undefined && m.t > m.seed - SEED_BLINK), seed: m.seed !== undefined ? m.t : undefined, remote: !!m.remote }));
@@ -4452,6 +4469,14 @@ const MODES: [string, string, string, string][] = [
   ['mask', 'La taupe', `${TAUPE_MIN_PLAYERS} ou 4`, 'Une campagne coop… avec un traître tiré au sort en secret. Après chaque mission, le conseil vote pour le démasquer.'],
   ['hammer', 'L’atelier', '1 à 4', 'Dessine ta mission case par case (murs, liège, tunnels, portails, ennemis, météo), puis jouez-la ensemble.'],
 ];
+/** « Le Boomerang » (iteration 89): the five cannons, told in the manual. */
+const ARSENAL_LINES: Record<Weapon, string> = {
+  canon: 'Le canon de série : cinq obus à la fois, qui ricochent une fois, et deux mines. Bon partout.',
+  ricochet: 'Long et fin : trois obus seulement, mais chacun rebondit deux fois. Le roi des tirs par la bande.',
+  fusee: 'Trois missiles presque deux fois plus rapides qu’un obus… qui éclatent au premier mur.',
+  sapeur: 'Trois obus et cinq mines : de quoi piéger les couloirs et tenir une position.',
+  boomerang: 'Deux boomerangs en bois : ils partent un peu sur le côté, passent pile sous ton viseur et reviennent vers toi. Ils ne te touchent jamais, et un boomerang rattrapé repart aussitôt.',
+};
 const KEYS: [string, [string, string][]][] = [
   ['Clavier et souris', [
     ['<kbd>ZQSD</kbd> <kbd>WASD</kbd> <kbd>↑←↓→</kbd>', 'rouler'],
@@ -4516,7 +4541,9 @@ const WEATHER: [string, string, string, boolean?][] = [
 ];
 function manualPage(tab: ManualTab) {
   if (tab === 'commandes') return `<div class="keys">${KEYS.map(([h, rows]) => `<section><h3>${escapeHtml(h)}</h3><ul>${rows.map(([k, v]) => `<li><span>${k}</span><b>${escapeHtml(v)}</b></li>`).join('')}</ul></section>`).join('')}</div>
-    <p class="tip">Les obus rebondissent une fois sur les murs : attention à tes propres ricochets !</p>`;
+    <h3 class="weather-h">L’arsenal</h3>
+    <ul class="terrain arsenal-list">${WEAPONS.map((w) => `<li class="${w === 'boomerang' ? 'new' : ''}"><i>${weaponIcon(w, PLAYER_COLORS[0])}</i><div><b>${escapeHtml(WEAPON_INFO[w].label)}</b><span>${escapeHtml(ARSENAL_LINES[w])}</span></div></li>`).join('')}</ul>
+    <p class="tip">Les obus rebondissent une fois sur les murs : attention à tes propres ricochets ! Ton canon se choisit dans le salon, avant chaque partie.</p>`;
   if (tab === 'modes') return `<ul class="modes">${MODES.map(([i, n, p, d]) => `<li><i>${icon(i)}</i><div><b>${escapeHtml(n)}</b><small>${escapeHtml(p)} joueurs</small><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <p class="tip">Crée une salle, choisis le mode dans le salon et partage le code : tes amis n’ont qu’à le taper.</p>`;
   if (tab === 'caisses') return `<ul class="crates">${CRATES.map(([k, line]) => `<li style="--c:${hex(BONUS_INFO[k].color)}"><i></i><div><b>${escapeHtml(BONUS_INFO[k].label)}</b><span>${escapeHtml(line)}</span></div></li>`).join('')}</ul>
@@ -5310,6 +5337,7 @@ if (params.has('demo')) {
         const page = $('#manual-page');
         // the bestiary jumps to the newest card (« Le Tortillard », iteration 49), the terrain page rolls down to the weather
         if (t === 'bestiaire') later(() => page.querySelector(`[data-k="${focusKind}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900);
+        else if (t === 'commandes') later(() => page.querySelector('.arsenal-list li.new')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // « Le Boomerang » (iteration 89): the arsenal
         else if (t === 'modes') later(() => [...page.querySelectorAll('.modes li')].find((li) => /siège/i.test(li.textContent ?? ''))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // the newest mode (« Le siège », iteration 76)
         else if (t === 'terrain') {
           // the newest cell (« Les ponts-levis », iteration 48) comes into view; without one, the page rolls down to the weather
@@ -6148,6 +6176,31 @@ if (params.has('demo')) {
         a.turret = Math.atan2(h.y + Math.sin(h.body) * lead - a.y, h.x + Math.cos(h.body) * lead - a.x);
         a.fireCd = 0;
         if (g.tryFire(a)) n++;
+      }
+      return n;
+    },
+    /**
+     * « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve that passes right over its nearest foe
+     * within reach (as a player would, the mouse on that foe), whatever its cannon. A foe hidden behind a wall is preferred:
+     * that is what the curve is for. `straight`: out and back in a line instead.
+     */
+    boomerang(straight = false) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player' || g.bullets.filter((b) => b.boom && b.owner === h.id && !b.dead).length >= 2) continue;
+        let best: { f: Tank; score: number } | undefined;
+        for (const f of g.tanks) {
+          if (!f.alive || f.team === h.team || f.kind === 'fort') continue;
+          const d = Math.hypot(f.x - h.x, f.y - h.y);
+          if (d > BOOM_MAX + 0.5 || d < 1.5) continue;
+          const score = (g.lineClear(h.x, h.y, f.x, f.y) ? 0 : 4) - d * 0.5;
+          if (!best || score > best.score) best = { f, score };
+        }
+        if (!best) continue;
+        const ang = Math.atan2(best.f.y - h.y, best.f.x - h.x);
+        if (g.throwBoomerang(h, ang, Math.hypot(best.f.x - h.x, best.f.y - h.y), !straight)) n++;
       }
       return n;
     },

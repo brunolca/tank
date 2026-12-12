@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 102, seconds: 22, hud: true, toughen: 3, toughenKind: 'launcher', launches: [2, 8, 14, 19.5], topShots: [11, 17], caption: 'Itération 88 : le Lanceur', sub: 'Un tank rose bonbon tire sur sa ficelle… et lâche une grosse toupie droit devant lui' },
-  { mission: 102, seconds: 15, toughen: 3, toughenKind: 'launcher', launches: [1.2, 6.5], topShots: [4], caption: 'Toc… toc… tac.', sub: 'Ses toupies s’essoufflent et tombent sur le flanc ; un obus les relance' },
-  { mission: 152, seconds: 12, toughen: 2, toughenKind: 'launcher', launches: [1.5, 7], topShots: [4.5, 9.5], caption: 'Dans les missions générées', sub: 'Dès la 103ᵉ, un Lanceur se glisse parfois parmi les ennemis' },
-  { atelier: 7, atelierMission: 102, seconds: 7, caption: 'La cour de récré, 102ᵉ mission', sub: 'Deux Lanceurs, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['bestiaire']], seconds: 7, caption: 'Au bestiaire', sub: 'Le Lanceur rejoint la collection' },
+  { mission: 6, seconds: 22, hud: true, arms: ['boomerang', 'boomerang', 'boomerang', 'boomerang'], toughen: 3, toughenKind: 'ash', booms: [1.5, 4, 6.5, 9, 11.5, 14, 16.5, 19], caption: 'Itération 89 : le Boomerang', sub: 'Un cinquième canon : il part en courbe, passe sous ton viseur… et revient dans tes mains' },
+  { mission: 9, seconds: 14, arms: ['boomerang', 'boomerang', 'boomerang', 'boomerang'], toughen: 2, toughenKind: 'marine', booms: [1.2, 3.8, 6.4, 9, 11.6], caption: 'Derrière les murs', sub: 'Sa courbe contourne les obstacles pour frapper l’ennemi caché' },
+  { arsenal: 7, seconds: 7, caption: 'Au salon', sub: 'Choisis ton canon : le Boomerang rejoint l’arsenal' },
+  { mission: 14, seconds: 12, arms: ['boomerang', 'boomerang', 'boomerang', 'boomerang'], toughen: 2, toughenKind: 'green', booms: [1, 3.5, 6, 8.5], caption: 'Rattrapé !', sub: 'Il ne touche jamais son lanceur, et repart aussitôt' },
+  { manual: [7, ['commandes']], seconds: 7, caption: 'Au manuel', sub: 'Les cinq canons de l’arsenal, expliqués' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -110,6 +110,7 @@ try {
       for (const s of shot.yoyos ?? []) setTimeout(() => d.yoyo?.(), s * 1000);
       for (const s of shot.topShots ?? []) setTimeout(() => d.topShot?.(), s * 1000); // « Les toupies » (iteration 87): a hero fires at a top, which heads for a foe
       for (const s of shot.topRams ?? []) setTimeout(() => d.topRam?.(), s * 1000); // and a top spins straight at the nearest foe
+      for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
       for (const s of shot.launches ?? []) setTimeout(() => d.launch?.(), s * 1000); // « Le Lanceur » (iteration 88): every Lanceur pulls its cord, aimed at its nearest hero
       for (const s of shot.shears ?? []) setTimeout(() => d.shear?.(), s * 1000); // « Le Jardinier » (iteration 86): every Jardinier opens its shears on a hedge near its nearest hero
       for (const s of shot.gnaws ?? []) setTimeout(() => d.gnaw?.(), s * 1000); // « Le Castor » (iteration 83): every Castor against a cork block sinks its teeth in

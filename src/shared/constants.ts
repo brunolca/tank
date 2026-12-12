@@ -719,14 +719,17 @@ export const FAN_SPREAD = 0.2;
 
 // ------------------------------------------------------------------ arsenal (iteration 7)
 // Each player picks a cannon in the lobby. The index in WEAPONS is the wire order: append, never reorder.
-export const WEAPONS = ['canon', 'ricochet', 'fusee', 'sapeur'] as const;
+export const WEAPONS = ['canon', 'ricochet', 'fusee', 'sapeur', 'boomerang'] as const;
 export type Weapon = (typeof WEAPONS)[number];
 export const WEAPON_INFO: Record<Weapon, { label: string; desc: string; spec: Partial<TankSpec> }> = {
   canon: { label: 'Canon', desc: '5 obus · 1 rebond · 2 mines', spec: {} },
   ricochet: { label: 'Ricocheur', desc: '3 obus · 2 rebonds · 2 mines', spec: { maxBullets: 3, bounces: 2, fireCd: 0.2 } },
   fusee: { label: 'Fusée', desc: '3 missiles rapides · sans rebond', spec: { maxBullets: 3, bounces: 0, rocket: true, fireCd: 0.22 } },
   sapeur: { label: 'Sapeur', desc: '3 obus · 1 rebond · 5 mines', spec: { maxBullets: 3, mines: 5 } },
+  boomerang: { label: 'Boomerang', desc: '2 boomerangs · retour · 2 mines', spec: { maxBullets: 2, fireCd: 0.25 } }, // « Le Boomerang » (iteration 89): see boomerang.ts
 };
+/** The cannons the AI picks for its rivals and teammates (the boomerang curves: their aim follows straight lines). */
+export const BOT_WEAPONS: readonly Weapon[] = ['canon', 'ricochet', 'fusee', 'sapeur'];
 export function isWeapon(w: unknown): w is Weapon {
   return typeof w === 'string' && (WEAPONS as readonly string[]).includes(w);
 }

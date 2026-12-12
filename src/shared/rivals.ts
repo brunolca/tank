@@ -1,6 +1,6 @@
 // Rivals (iteration 17): AI-driven tanks that fill the versus mode, so a lone player (or two) can still play a full free-for-all.
 // The room owns them like players (name, colour, cannon, score), but their tank gets a brain from the shared AI.
-import { WEAPONS, type TankSpec, type Weapon } from './constants';
+import { BOT_WEAPONS, type TankSpec, type Weapon } from './constants';
 import type { Mode } from './protocol';
 import type { Game, Tank } from './sim';
 
@@ -42,7 +42,7 @@ export function rivalBrain(level: number, base: TankSpec): Partial<TankSpec> {
 }
 
 export function randomWeapon(): Weapon {
-  return WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
+  return BOT_WEAPONS[Math.floor(Math.random() * BOT_WEAPONS.length)];
 }
 
 /** Turn an armed player tank into a rival of that level (the room, the demo and the tests share this). */

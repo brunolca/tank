@@ -50,6 +50,7 @@ export interface Input {
   a: number; // turret angle
   f: 0 | 1; // fire
   m: 0 | 1; // mine
+  d?: number; // « Le Boomerang » (iteration 89): how far the mouse points (tiles), where a boomerang turns (older tabs omit it)
 }
 
 // tank: [id, x, y, body, turret, flags, hp?]  flags: 1 alive, 2 invisible, then BONUS_INFO[*].flag (4 shield, 8 turbo, 16 bounce, 32 fan),
@@ -137,6 +138,7 @@ export type GameEvent =
   | ['unnet', number, number, number] // x y tankId: it gets out of the net (older tabs ignore it)
   | ['strike', number, number, number, number] // x y tankId n: « Le Quilleur » (iteration 77), its bowling ball rolls into that tank (n: how many it has knocked down so far, 0 when that one held: a shield, the fort's palisade…; older tabs ignore it)
   | ['split', number, number] // x y: a bowling ball stops and rolls apart (older tabs ignore it)
+  | ['boomerang', number, number, number, number] // x y tankId what: « Le Boomerang » (iteration 89), 0 that tank's boomerang turns home there, 1 its tank catches it there (older tabs ignore it)
   | ['tonk', number, number] // x y: a shell is spent on a bowling ball, which rolls on (older tabs ignore it)
   | ['yoyo', number, number, number, number] // x y tankId what: « Le Yo-yo » (iteration 80), what 0: that tank's yo-yo turns round on its string, 1: it is back in the barrel, 2: it hooks a bonus crate, 3: a Yo-yo brings its crate home and swallows it (iteration 81; older tabs ignore it)
   | ['plow', number, number, number, number, number] // x y tankId angle what: « Le Chasse-neige » (iteration 84), what 0: it revs up, its lane down `angle`; 1: it charges; 2: it hits a wall, dazed; 3: it brakes; 4: it comes to (older tabs ignore it)

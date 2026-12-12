@@ -1,3 +1,4 @@
+import { BOOM_TIP, BOOM_WOOD } from '../shared/boomerang';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PETARD_WARN } from '../shared/petard';
@@ -33,7 +34,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; owner?: number; color?: number } // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; owner?: number; color?: number } // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -232,6 +233,7 @@ interface TankView {
   shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
   launcher?: { mini: THREE.Group; handle: THREE.Group; cord: THREE.Mesh; gone: number; pull: number }; // « Le Lanceur » (iteration 88): the little top in its cradle, its pull cord
   sack?: THREE.Group; // the Pilleur (iteration 15): its loot sack swells with each crate it steals
+  boomRest?: THREE.Object3D; // « Le Boomerang » (iteration 89): the boomerang waiting on the back deck
   yoyo?: THREE.Object3D; // « Le Yo-yo » (iteration 80): the yo-yo hanging at its muzzle (hidden while it is out on its string)
   key?: THREE.Group; // a versus rival (iteration 17): its wind-up key
   cloud?: THREE.Group; // the Grondeur (iteration 18): its own little storm cloud, floating above
@@ -1566,6 +1568,29 @@ const rivetMat = new THREE.MeshStandardMaterial({ color: 0x3c4552, roughness: 0.
 const brassMat = new THREE.MeshStandardMaterial({ color: 0xffb43d, roughness: 0.35, metalness: 0.6, emissive: 0x3a2000, emissiveIntensity: 0.3 });
 const rocketTipMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.4, emissive: 0x7a2a00, emissiveIntensity: 0.5 });
 const rackMineMat = new THREE.MeshStandardMaterial({ color: 0xf4c542, roughness: 0.5, metalness: 0.2 });
+// « Le Boomerang » (iteration 89): a little varnished wooden boomerang, its tips painted
+const boomGeo = { arm: new THREE.BoxGeometry(0.27, 0.035, 0.075), tip: new THREE.BoxGeometry(0.06, 0.04, 0.08) };
+const boomWoodMat = new THREE.MeshStandardMaterial({ color: BOOM_WOOD, roughness: 0.45, metalness: 0.05, emissive: 0x2a1406, emissiveIntensity: 0.25 });
+const boomTipMats = new Map<number, THREE.MeshStandardMaterial>();
+/** A boomerang lying flat (its elbow at the origin, both arms swept back along −x), `s` times the size of a thrown one. */
+function buildBoomerang(s = 1, tip = BOOM_TIP) {
+  const g = new THREE.Group();
+  let tm = boomTipMats.get(tip);
+  if (!tm) { tm = new THREE.MeshStandardMaterial({ color: tip, roughness: 0.4 }); boomTipMats.set(tip, tm); }
+  for (const side of [-1, 1]) {
+    const a = side * 0.95; // the two arms open ~110° apart
+    const arm = new THREE.Mesh(boomGeo.arm, boomWoodMat);
+    arm.rotation.y = a;
+    arm.position.set(-Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12);
+    const end = new THREE.Mesh(boomGeo.tip, tm);
+    end.rotation.y = a;
+    end.position.set(-Math.cos(a) * 0.245, 0.002, Math.sin(a) * 0.245);
+    g.add(arm, end);
+  }
+  g.scale.setScalar(s);
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+  return g;
+}
 const goldMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.3, metalness: 0.75, emissive: 0x3a2400, emissiveIntensity: 0.4 });
 
 const treadMat = new THREE.MeshStandardMaterial({ color: 0x24252b, roughness: 0.9 });
@@ -1627,6 +1652,7 @@ function buildTank(info: TankInfo): TankView {
   muzzle.rotation.z = Math.PI / 2;
   muzzle.position.set(0.56, 0.09, 0);
   const w = info.kind === 'player' ? info.w : undefined;
+  let boomRest: THREE.Group | undefined;
   if (w === 'ricochet') {
     // long thin barrel with two brass collars
     barrel.geometry = geo.longBarrel;
@@ -1652,6 +1678,14 @@ function buildTank(info: TankInfo): TankView {
       f.position.set(0.14, 0.09, s * 0.1);
       turret.add(f);
     }
+  } else if (w === 'boomerang') {
+    // « Le Boomerang » (iteration 89): a short barrel, and a boomerang waiting on the back deck (it hides while its twins are out)
+    barrel.geometry = geo.shortBarrel;
+    barrel.position.x = 0.26;
+    muzzle.position.x = 0.42;
+    boomRest = buildBoomerang(0.95, info.color);
+    boomRest.position.set(-0.26, 0.4, 0);
+    hull.add(boomRest);
   } else if (w === 'sapeur') {
     // stubby barrel, and a rack of spare mines on the back deck
     barrel.geometry = geo.shortBarrel;
@@ -1705,7 +1739,7 @@ function buildTank(info: TankInfo): TankView {
     if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; }
   });
   const scale = tankRadius(info.kind) / TANK_R;
-  const view: TankView = { info, root, hull, turret, lastMarkX: NaN, lastMarkY: NaN, wasAlive: true, recoil: 0, materials: [bodyMat, topMat, barrelMat], scale, hit: 0, lamp, lampMat, alertT: 0, key: rivalKey };
+  const view: TankView = { info, root, hull, turret, lastMarkX: NaN, lastMarkY: NaN, wasAlive: true, recoil: 0, materials: [bodyMat, topMat, barrelMat], scale, hit: 0, lamp, lampMat, alertT: 0, key: rivalKey, boomRest };
   if (info.kind !== 'player') {
     const alert = new THREE.Sprite(alertMat);
     alert.position.y = 0.95 * scale + 0.35;
@@ -7889,13 +7923,59 @@ export class Renderer {
     }
   }
 
+  // « Le Boomerang » (iteration 89): the boomerangs in flight, spinning flat, a wisp of air behind
+  private booms = new Map<number, THREE.Group>();
+  private boomOwners = new Set<number>();
+  private syncBooms(list: RBullet[], dt: number) {
+    const seen = new Set<number>();
+    const owners = new Set<number>();
+    for (const b of list) {
+      if (!b.boom) continue;
+      seen.add(b.id);
+      if (b.owner !== undefined) owners.add(b.owner);
+      let g = this.booms.get(b.id);
+      if (!g) {
+        g = buildBoomerang(1.25, b.color ?? BOOM_TIP);
+        this.scene.add(g);
+        this.booms.set(b.id, g);
+      }
+      g.position.set(b.x, 0.42 + Math.sin(this.time * 9 + b.id) * 0.03, b.y);
+      g.rotation.y += dt * 24;
+      g.rotation.x = Math.sin(this.time * 5 + b.id) * 0.12; // a slight wobble, like a real one
+      if (Math.random() < 40 * dt) this.smoke.emit({ x: b.x, y: 0.42, z: b.y, life: 0.3, s0: 0.05, s1: 0.015, c0: 0xf3e6cc, c1: b.color ?? BOOM_TIP });
+    }
+    for (const [id, g] of this.booms) if (!seen.has(id)) { this.scene.remove(g); this.booms.delete(id); }
+    if (owners.size || this.boomOwners.size) {
+      for (const id of new Set([...owners, ...this.boomOwners])) {
+        const tv = this.tanks.get(id);
+        if (tv?.boomRest) tv.boomRest.visible = !owners.has(id);
+      }
+    }
+    this.boomOwners = owners;
+  }
+  /** A boomerang turns home: a little swirl of air. */
+  boomTurn(x: number, y: number) {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      this.glow.emit({ x: x + Math.cos(a) * 0.2, y: 0.42, z: y + Math.sin(a) * 0.2, vx: -Math.sin(a) * 1.4, vy: 0.3, vz: Math.cos(a) * 1.4, life: 0.3, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: 0xf3e6cc, drag: 3 });
+    }
+  }
+  /** Caught: a burst of wood-coloured sparks in the thrower's colour. */
+  boomCatch(x: number, y: number, color = BOOM_TIP) {
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 1.6;
+      this.glow.emit({ x, y: 0.45, z: y, vx: Math.cos(a) * sp, vy: 0.9 + Math.random(), vz: Math.sin(a) * sp, life: 0.35, s0: 0.08, s1: 0.01, c0: 0xffffff, c1: i % 2 ? color : BOOM_WOOD, drag: 3 });
+    }
+  }
+
   syncBullets(list: RBullet[], dt: number) {
     this.syncNets(list, dt);
     this.syncBalls(list);
     this.syncYoyos(list, dt);
+    this.syncBooms(list, dt);
     const seen = new Set<number>();
     for (const b of list) {
-      if (b.net || b.bowl || b.yoyo) continue;
+      if (b.net || b.bowl || b.yoyo || b.boom) continue;
       seen.add(b.id);
       let m = this.bullets.get(b.id);
       if (!m) {

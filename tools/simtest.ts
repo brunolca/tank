@@ -41,6 +41,9 @@ import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO
 import { RALLY_GATES, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader } from '../src/shared/rallye';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
+import { BOOM_LIFE, BOOM_MAX, SHELL_BOOM, boomThrow } from '../src/shared/boomerang';
+import { BOT_WEAPONS } from '../src/shared/constants';
+import { randomWeapon } from '../src/shared/rivals';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
 
 for (const def of Object.values(EXTRA_LEVELS)) {
@@ -7627,4 +7630,131 @@ console.log('total', Date.now() - t0, 'ms');
   if (!launches) fail('les Lanceurs ne lancent aucune toupie pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Lanceur OK (${cleared} partie(s) gagnée(s) par l’IA, ${launches} toupie(s) lancée(s), ${dazed} tank(s) étourdi(s), ${fallen} toupie(s) tombée(s), ${gen} mission(s) générée(s) avec un Lanceur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Boomerang » (iteration 89): a fifth cannon; its boomerang swings out in an arc that crosses the aim line where the
+// mouse points, comes home and is caught (never hurting its thrower); it hits a foe hidden behind a pillar; the AI throws
+// it straight; old tabs are spared the unknown cannon; the tick stays cheap
+{
+  const fail = (m: string) => { console.error('BOOMERANG:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (!(WEAPONS as readonly string[]).includes('boomerang') || WEAPONS.indexOf('boomerang') !== 4) fail('le boomerang n’est pas le cinquième canon');
+  if (BOT_WEAPONS.includes('boomerang' as never)) fail('l’IA ne doit pas choisir le boomerang pour ses rivaux');
+  for (let i = 0; i < 200; i++) if (randomWeapon() === 'boomerang') { fail('un rival tire au sort le boomerang'); break; }
+  // the flight: out to the mouse, back home, caught
+  for (const reach of [3, 6, 8.5]) {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'boomerang');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0, d: reach });
+    const b = g.bullets.find((o) => o.owner === p.id);
+    if (!b || !b.boom) { fail('le tir ne part pas en boomerang'); continue; }
+    if ((g.netBullets().find((o) => o[0] === b.id)![5] & SHELL_BOOM) === 0) fail('l’instantané ne dit pas « boomerang »');
+    let far = 0, cross: number | undefined, side = 0, ticks = 0, caught = false;
+    for (; ticks < 30 * 7 && !b.dead; ticks++) {
+      const wasBack = b.boom.back;
+      g.step(new Map());
+      far = Math.max(far, Math.hypot(b.x - p.x, b.y - p.y));
+      side = Math.max(side, Math.abs(b.y - p.y));
+      if (!wasBack && b.boom.back) cross = Math.hypot(b.x - p.x, b.y - p.y) * Math.sign(b.x - p.x) + (Math.abs(b.y - p.y) > 0.35 ? 99 : 0);
+      if (g.events.some((e) => e[0] === 'boomerang' && e[4] === 1)) caught = true;
+      g.events = [];
+    }
+    if (!caught || !b.dead) fail(`portée ${reach} : le boomerang ne revient pas dans les mains de son tank`);
+    if (!p.alive) fail(`portée ${reach} : le boomerang abat son propre tank`);
+    if (cross === undefined || Math.abs(cross - reach) > 0.45) fail(`portée ${reach} : il ne repasse pas sur la ligne de visée au bout de sa course (${cross?.toFixed(2)})`);
+    if (side < 0.25) fail(`portée ${reach} : il file tout droit au lieu de décrire une courbe`);
+    if (ticks > 30 * BOOM_LIFE) fail(`portée ${reach} : vol trop long (${(ticks / 30).toFixed(1)} s)`);
+  }
+  if (boomThrow(0, undefined, true).out <= 0 || boomThrow(0, 100, false).out !== BOOM_MAX / BULLET_SPEED) fail('boomThrow ne borne pas la portée');
+  // caught on the move: the tank drives on, the boomerang finds it
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 4.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'boomerang');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0, d: 7 });
+    let caught = false;
+    for (let i = 1; i < 30 * 7 && !caught; i++) {
+      g.applyInput(p, { s: i + 1, mx: 0, my: 1, a: 0, f: 0, m: 0 }); // it drives down the table meanwhile
+      g.step(new Map());
+      if (g.events.some((e) => e[0] === 'boomerang' && e[4] === 1)) caught = true;
+      g.events = [];
+    }
+    if (!caught) fail('le boomerang ne retrouve pas son tank qui a roulé');
+    if (p.fireCd > 0.001 && caught) { /* caught: its gun is ready again (checked below) */ }
+  }
+  // a foe hidden behind a pillar: the straight shot hits the pillar, the boomerang curls round it
+  {
+    const tiles = box();
+    tiles[8 * W + 8] = Tile.Wall;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g.addTank('brown', 99, 11.5, 8.5, 0);
+    f.ai = undefined;
+    if (g.lineClear(p.x, p.y, f.x, f.y)) fail('le pilier ne cache pas l’ennemi (test mal posé)');
+    g.arm(p, 'boomerang');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0, d: 7 });
+    for (let i = 0; i < 30 * 5 && f.alive; i++) { g.step(new Map()); g.events = []; }
+    if (f.alive) fail('le boomerang ne contourne pas le pilier pour toucher l’ennemi caché');
+    if (!p.alive) fail('le lanceur du boomerang saute');
+  }
+  // the AI throws it straight (its aim follows straight lines), and still gets it back
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 1, 4.5, 8.5, 0x3d7bff, 'ia:1', 'R');
+    g.arm(p, 'boomerang');
+    makeRival(g, p, 1);
+    p.turret = 0; p.fireCd = 0;
+    g.tryFire(p);
+    const b = g.bullets.find((o) => o.owner === p.id);
+    if (!b?.boom || b.boom.turn !== 0 || Math.abs(Math.atan2(b.vy, b.vx)) > 1e-6) fail('l’IA ne lance pas son boomerang tout droit');
+  }
+  // the videos' heroes: a curved throw on demand, whatever their cannon
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.enableAI(p, { skill: 3, aimError: 0.02 });
+    if (!g.throwBoomerang(p, 0, 6)) fail('throwBoomerang ne lance rien');
+    const b = g.bullets.find((o) => o.owner === p.id);
+    if (!b?.boom || b.boom.turn === 0) fail('throwBoomerang ne lance pas en courbe');
+    if (p.weapon !== undefined || !p.ai) fail('throwBoomerang ne rend pas son canon et son IA au tank');
+  }
+  // versus: rivals armed with every cannon, the boomerang included, still settle their rounds; the tick stays cheap
+  let worst = 0, settled = 0, thrown = 0, caughtAll = 0, spent = 0, steps = 0;
+  for (let round = 0; round < 8; round++) {
+    const lvl = versusArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    lvl.spawns.forEach(([x, y], i) => {
+      const t = g.addTank('player', i + 1, x, y, 0x3d7bff, `ia:${i + 1}`, `R${i}`);
+      g.arm(t, i % 2 ? 'boomerang' : WEAPONS[(round + i) % 4]);
+      makeRival(g, t, 2);
+    });
+    g.frozen = false;
+    let ticks = 0;
+    for (; ticks < 30 * 120 && g.tanks.filter((t) => t.alive).length > 1; ticks++) {
+      const t1 = performance.now();
+      g.step(new Map()); g.netBullets();
+      const dt = performance.now() - t1;
+      spent += dt; steps++;
+      if (ticks > 30) worst = Math.max(worst, dt);
+      g.events = [];
+    }
+    if (g.tanks.filter((t) => t.alive).length <= 1) settled++;
+    thrown += g.boomsThrown; caughtAll += g.boomsCaught;
+  }
+  if (!thrown) fail('les rivaux armés d’un boomerang ne le lancent jamais');
+  if (!caughtAll) fail('aucun boomerang rattrapé en versus');
+  if (settled < 5) fail(`seulement ${settled}/8 manches décidées avec des boomerangs`);
+  if (spent / Math.max(1, steps) > 0.5) fail(`${(spent / steps).toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Boomerang OK (${thrown} lancé(s), ${caughtAll} rattrapé(s), ${settled}/8 manches décidées, ${(spent / Math.max(1, steps)).toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

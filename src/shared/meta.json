@@ -1,7 +1,7 @@
 {
-  "iteration": 88,
-  "date": "2026-12-11",
-  "title": "Le Lanceur",
+  "iteration": 89,
+  "date": "2026-12-12",
+  "title": "Le Boomerang",
   "journal": [
     {
       "iteration": 1,
@@ -1074,6 +1074,18 @@
         "Ses toupies ne tournent pas éternellement : au bout de quelques secondes, elles ralentissent, vacillent… et tombent sur le flanc : « Toc… toc… tac. » Un obus les relance, de préférence droit sur lui.",
         "Une nouvelle mission faite main, la 102ᵉ, « La cour de récré », avec deux Lanceurs. Dès la 103ᵉ, un Lanceur se glisse parfois dans les missions générées, et dans les vagues du siège.",
         "Le Lanceur rejoint le bestiaire du manuel, et l’atelier a un nouveau pinceau pour le poser sur tes cartes."
+      ]
+    },
+    {
+      "iteration": 89,
+      "date": "2026-12-12",
+      "title": "Le Boomerang",
+      "notes": [
+        "Un cinquième canon rejoint l’arsenal du salon : le Boomerang. Ton tank lance deux petits boomerangs en bois, peints à ta couleur.",
+        "Le boomerang part un peu sur le côté, décrit une belle courbe, passe pile sous ton viseur… puis fait demi-tour et revient vers toi, où que tu sois allé.",
+        "Il ne peut jamais te toucher : quand il rentre, ton tank le rattrape au vol, « Rattrapé ! », et peut le relancer aussitôt.",
+        "Sa courbe contourne les piliers et les coins de mur : parfait pour atteindre un ennemi caché. À l’aller comme au retour, il touche tout ce qu’il croise, coéquipiers compris !",
+        "Le manuel présente maintenant les cinq canons de l’arsenal, sur la page « Commandes »."
       ]
     }
   ]

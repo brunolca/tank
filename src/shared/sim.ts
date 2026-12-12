@@ -28,6 +28,7 @@ import { HEDGE_REGROW, HEDGE_SIGHT, cellOf, inHedge } from './haie';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE, TOP_FAST, TOP_KNOCK, TOP_MAX, TOP_R, TOP_SAFE, TOP_SPEED, TOP_WOBBLE, TOP_WOBBLE_ANG, topStart, type Top } from './toupie';
+import { BOOM_HOME, BOOM_LIFE, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
@@ -96,6 +97,7 @@ export interface Tank {
   fish?: FishState; // « Le Pêcheur » (iteration 74)
   bowl?: BowlState; // « Le Quilleur » (iteration 77)
   launch?: LaunchState; // « Le Lanceur » (iteration 88)
+  aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
   dizzy?: boolean; // « Les toupies » (iteration 87): knocked by a spinning top (with chill: the seconds it sees stars)
   trawl?: TrawlState; // « Le Chalutier » (iteration 75): the far end of its trawl, its sweeps
@@ -274,6 +276,7 @@ export interface Bullet {
   bowl?: boolean; // « Le Quilleur » (iteration 77): a bowling ball, wide and slow, it knocks down every foe in its way
   struck?: number[]; // the tanks that ball already knocked into (each one counts once)
   yoyo?: YoyoState; // « Le Yo-yo » (iteration 80): a yo-yo on its string, out and back
+  boom?: BoomState; // « Le Boomerang » (iteration 89): it swings out and comes home
 }
 
 /** A lightning strike announced on the floor (storm missions): it falls when t reaches BOLT_WARN. */
@@ -4453,6 +4456,7 @@ export class Game {
     if (len > 1) { mx /= len; my /= len; }
     this.driveTank(t, mx, my, DT);
     if (Number.isFinite(inp.a)) t.turret = inp.a;
+    if (inp.d !== undefined && Number.isFinite(inp.d)) t.aimD = inp.d; // « Le Boomerang » (iteration 89): where the mouse points
     if (inp.f) this.tryFire(t);
     if (inp.m) this.tryMine(t);
   }
@@ -4510,7 +4514,7 @@ export class Game {
     const tip = t.r + 0.22;
     const x = t.x + dx * tip, y = t.y + dy * tip;
     const sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
-    this.events.push(['shot', r2(x), r2(y), r2(t.turret), (t.spec.rocket ? 1 : 0) | (t.buffs.heavy ? SHELL_HEAVY : 0) | (ghostGun(t) ? SHELL_GHOST : 0), t.id]);
+    this.events.push(['shot', r2(x), r2(y), r2(t.turret), (t.spec.rocket ? 1 : 0) | (t.buffs.heavy ? SHELL_HEAVY : 0) | (ghostGun(t) ? SHELL_GHOST : 0) | (t.weapon === 'boomerang' ? SHELL_BOOM : 0), t.id]);
     if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) {
       this.events.push(['pop', r2(x), r2(y)]);
       return true;
@@ -4521,6 +4525,7 @@ export class Game {
     const ghost = ghostGun(t) ? 1 : undefined;
     const main: Bullet = { id: this.nextId++, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces, rocket: t.spec.rocket, dead: false, cork, heavy, ghost };
     this.bullets.push(main);
+    if (t.weapon === 'boomerang') this.boomify(main, t, t.turret, sp); // « Le Boomerang » (iteration 89)
     if (t.buffs.fan > 0) {
       main.volley = main.id;
       // two extra shells on each side of the main one (they may push past the ammo cap)
@@ -4528,11 +4533,79 @@ export class Game {
         const a = t.turret + da, ex = Math.cos(a), ey = Math.sin(a);
         const fx = t.x + ex * tip, fy = t.y + ey * tip;
         if (bulletBlocked(this.tiles, fx, fy, BULLET_R)) continue;
-        this.bullets.push({ id: this.nextId++, owner: t.id, x: fx, y: fy, vx: ex * sp, vy: ey * sp, bounces, rocket: t.spec.rocket, dead: false, volley: main.id, cork, heavy, ghost });
+        const extra: Bullet = { id: this.nextId++, owner: t.id, x: fx, y: fy, vx: ex * sp, vy: ey * sp, bounces, rocket: t.spec.rocket, dead: false, volley: main.id, cork, heavy, ghost };
+        this.bullets.push(extra);
+        if (main.boom) this.boomify(extra, t, a, sp);
       }
     }
     if (t.conj) this.decoysFire(t, bounces);
     return true;
+  }
+
+  // -------------------------------------------------------------- « Le Boomerang » (iteration 89)
+
+  /** Boomerangs thrown so far, and caught back by their tank (for the tests). */
+  boomsThrown = 0;
+  boomsCaught = 0;
+
+  /**
+   * Make a shell just fired along `aim` a boomerang: a player swings it out in an arc that crosses the aim line where the
+   * mouse points; the AI throws it straight out and back (its aim follows straight lines).
+   */
+  boomify(b: Bullet, t: Tank, aim: number, sp: number, curved = !t.ai) {
+    const th = boomThrow(aim, t.aimD, curved, sp, Math.hypot(b.x - t.x, b.y - t.y));
+    b.vx = Math.cos(th.ang) * sp;
+    b.vy = Math.sin(th.ang) * sp;
+    b.boom = { age: 0, turn: th.turn, out: th.out, back: false };
+    this.boomsThrown++;
+  }
+
+  /** Throw a boomerang from tank t along `aim`, `reach` tiles out, whatever its cannon (the videos' heroes). */
+  throwBoomerang(t: Tank, aim: number, reach: number, curved = true): boolean {
+    if (!t.alive) return false;
+    const keepW = t.weapon, keepD = t.aimD, keepAi = t.ai;
+    t.weapon = 'boomerang'; t.aimD = reach; t.turret = aim; t.fireCd = 0;
+    if (curved) t.ai = undefined;
+    const n = this.bullets.length;
+    const ok = this.tryFire(t);
+    t.weapon = keepW; t.aimD = keepD; t.ai = keepAi;
+    return ok && this.bullets.length > n;
+  }
+
+  /** A boomerang steers: a steady arc on the way out, then home to its tank. True when it dropped (too old). */
+  boomSteer(b: Bullet, dt: number): boolean {
+    const st = b.boom!;
+    st.age += dt;
+    if (st.age > BOOM_LIFE) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); return true; }
+    let rot = 0;
+    if (!st.back) {
+      rot = st.turn * dt;
+      if (st.age >= st.out) { st.back = true; this.events.push(['boomerang', r2(b.x), r2(b.y), b.owner, 0]); }
+    } else {
+      const o = this.tankById(b.owner);
+      if (o && o.alive) {
+        const sp = Math.hypot(b.vx, b.vy);
+        const dist = Math.hypot(o.x - b.x, o.y - b.y);
+        const want = angDiff(Math.atan2(b.vy, b.vx), Math.atan2(o.y - b.y, o.x - b.x));
+        const max = Math.max(BOOM_HOME, (1.6 * sp) / Math.max(0.4, dist)) * dt;
+        rot = Math.max(-max, Math.min(max, want));
+      }
+    }
+    if (rot) {
+      const c = Math.cos(rot), s = Math.sin(rot);
+      const vx = b.vx * c - b.vy * s;
+      b.vy = b.vx * s + b.vy * c;
+      b.vx = vx;
+    }
+    return false;
+  }
+
+  /** Home: its tank catches it, and may throw it again at once. */
+  catchBoom(t: Tank, b: Bullet) {
+    b.dead = true;
+    t.fireCd = 0;
+    this.boomsCaught++;
+    this.events.push(['boomerang', r2(b.x), r2(b.y), t.id, 1]);
   }
 
   // -------------------------------------------------------------- « Le Pêcheur » (iteration 74)
@@ -5000,6 +5073,7 @@ export class Game {
     for (const b of this.bullets) {
       if (b.dead) continue;
       if (b.yoyo) { this.yoyoStep(b, dt); continue; } // « Le Yo-yo » (iteration 80): on its string, nothing else moves it
+      if (b.boom && this.boomSteer(b, dt)) continue; // « Le Boomerang » (iteration 89): it swings round and comes home
       if (windy && !b.bowl) [b.vx, b.vy] = bend(b.vx, b.vy, gx, gy, dt); // the wind bends it, never speeds it up (not the heavy bowling ball)
       let bounced = false;
       const ox = b.x, oy = b.y;
@@ -5078,6 +5152,10 @@ export class Game {
         if (!t.alive || under(t)) continue;
         const rr = t.r + (b.net ? NET_R : b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R);
         if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < rr * rr) {
+          if (b.boom && t.id === b.owner) { // « Le Boomerang » (iteration 89): never its own tank's end; home, it is caught
+            if (b.boom.back || b.boom.age > BOOM_SAFE) { this.catchBoom(t, b); break; }
+            continue;
+          }
           if (b.yoyo) { this.yoyoTank(t, b); if (b.dead) break; continue; } // « Le Yo-yo » (iteration 80): struck, and back it comes
           if (b.bowl) { this.bowlTank(t, b); continue; } // « Le Quilleur » (iteration 77): strike! and it rolls on
           if (b.mirage) { this.poofShell(b); break; } // « L’Illusionniste » (iteration 58): only stars
@@ -5651,7 +5729,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {
