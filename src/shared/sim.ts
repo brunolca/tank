@@ -28,7 +28,8 @@ import { HEDGE_REGROW, HEDGE_SIGHT, cellOf, inHedge } from './haie';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE, TOP_FAST, TOP_KNOCK, TOP_MAX, TOP_R, TOP_SAFE, TOP_SPEED, TOP_WOBBLE, TOP_WOBBLE_ANG, topStart, type Top } from './toupie';
-import { BOOM_HOME, BOOM_LIFE, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
+import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
+import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
@@ -97,6 +98,7 @@ export interface Tank {
   fish?: FishState; // « Le Pêcheur » (iteration 74)
   bowl?: BowlState; // « Le Quilleur » (iteration 77)
   launch?: LaunchState; // « Le Lanceur » (iteration 88)
+  roo?: RooState; // « Le Kangourou » (iteration 90)
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
   dizzy?: boolean; // « Les toupies » (iteration 87): knocked by a spinning top (with chill: the seconds it sees stars)
@@ -336,6 +338,7 @@ interface AIState {
   prowlT: number;
   escape?: number; // direction to leave a mine just laid (iteration 13)
   seed?: Mine; // AI-driven players (iteration 25): a seed of the Semeur worth a shot, right next to it
+  arc?: RooArc; // « Le Kangourou » (iteration 90): the curved throw it found
   pin?: number; // « Le flipper » (iteration 72): the angle of a shot at the golden bumper (a glancing one, never back at itself)
   rescue?: number; // « La relève » (iteration 66): the teammate's wreck it is heading for (tank id, 0: none)
   rescueLook?: number; // seconds before it looks around for wrecks again
@@ -347,7 +350,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -635,6 +638,7 @@ export class Game {
     if (kind === 'fisher') t.fish = { cd: NET_FIRST + Math.random() };
     if (kind === 'bowler') t.bowl = { cd: BOWL_FIRST + Math.random() };
     if (kind === 'launcher') t.launch = { cd: LAUNCH_FIRST + Math.random(), warn: 0 };
+    if (kind === 'kangaroo') t.roo = { side: Math.random() < 0.5 ? 1 : -1, thrown: 0 };
     if (kind === 'artificer') t.art = { t: ART_FIRST + Math.random() * 1.2, warn: 0, x, y };
     if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
     if (kind === 'conjurer') t.conj = { t: CONJ_FIRST + Math.random(), warn: 0, lx: x, ly: y };
@@ -4514,7 +4518,7 @@ export class Game {
     const tip = t.r + 0.22;
     const x = t.x + dx * tip, y = t.y + dy * tip;
     const sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
-    this.events.push(['shot', r2(x), r2(y), r2(t.turret), (t.spec.rocket ? 1 : 0) | (t.buffs.heavy ? SHELL_HEAVY : 0) | (ghostGun(t) ? SHELL_GHOST : 0) | (t.weapon === 'boomerang' ? SHELL_BOOM : 0), t.id]);
+    this.events.push(['shot', r2(x), r2(y), r2(t.turret), (t.spec.rocket ? 1 : 0) | (t.buffs.heavy ? SHELL_HEAVY : 0) | (ghostGun(t) ? SHELL_GHOST : 0) | (t.weapon === 'boomerang' || t.roo ? SHELL_BOOM : 0), t.id]);
     if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) {
       this.events.push(['pop', r2(x), r2(y)]);
       return true;
@@ -4525,7 +4529,7 @@ export class Game {
     const ghost = ghostGun(t) ? 1 : undefined;
     const main: Bullet = { id: this.nextId++, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces, rocket: t.spec.rocket, dead: false, cork, heavy, ghost };
     this.bullets.push(main);
-    if (t.weapon === 'boomerang') this.boomify(main, t, t.turret, sp); // « Le Boomerang » (iteration 89)
+    if (t.weapon === 'boomerang' || t.roo) this.boomify(main, t, t.turret, sp); // « Le Boomerang » (iteration 89), « Le Kangourou » (iteration 90)
     if (t.buffs.fan > 0) {
       main.volley = main.id;
       // two extra shells on each side of the main one (they may push past the ammo cap)
@@ -4552,8 +4556,8 @@ export class Game {
    * Make a shell just fired along `aim` a boomerang: a player swings it out in an arc that crosses the aim line where the
    * mouse points; the AI throws it straight out and back (its aim follows straight lines).
    */
-  boomify(b: Bullet, t: Tank, aim: number, sp: number, curved = !t.ai) {
-    const th = boomThrow(aim, t.aimD, curved, sp, Math.hypot(b.x - t.x, b.y - t.y));
+  boomify(b: Bullet, t: Tank, aim: number, sp: number, curved = !t.ai || !!t.roo) {
+    const th = boomThrow(aim, t.aimD, curved, sp, Math.hypot(b.x - t.x, b.y - t.y), t.roo ? t.roo.side : 1); // « Le Kangourou » (iteration 90): its side of the swing
     b.vx = Math.cos(th.ang) * sp;
     b.vy = Math.sin(th.ang) * sp;
     b.boom = { age: 0, turn: th.turn, out: th.out, back: false };
@@ -4606,6 +4610,80 @@ export class Game {
     t.fireCd = 0;
     this.boomsCaught++;
     this.events.push(['boomerang', r2(b.x), r2(b.y), t.id, 1]);
+  }
+
+  // -------------------------------------------------------------- « Le Kangourou » (iteration 90)
+
+  /** Boomerangs the Kangourous threw (the tests read it). */
+  rooThrows = 0;
+
+  /** It looks for a curved throw at one of its nearest foes; none: it turns its gun toward the nearest and keeps driving. */
+  private rooThink(t: Tank, foe: Tank) {
+    const ai = t.ai!;
+    ai.arc = this.rooArc(t);
+    if (ai.arc) { ai.aim = ai.arc.aim; ai.aimValid = true; }
+    else { ai.aimValid = false; ai.aim = Math.atan2(foe.y - t.y, foe.x - t.x); }
+  }
+
+  /**
+   * A curved throw that reaches a foe: for each of its nearest foes in sight (between ROO_MIN and BOOM_MAX tiles), the arc
+   * swinging out on its favourite side first, then the other one. Undefined: no clean arc this time.
+   */
+  rooArc(t: Tank): RooArc | undefined {
+    const st = t.roo;
+    if (!st) return undefined;
+    const foes: [Tank, number][] = [];
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o)) continue;
+      if (this.petard && !this.petardFoe(t, o)) continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d >= ROO_MIN && d <= BOOM_MAX) foes.push([o, d]);
+    }
+    foes.sort((a, b) => a[1] - b[1]);
+    for (const [o, d] of foes.slice(0, ROO_TRIES)) {
+      const aim = Math.atan2(o.y - t.y, o.x - t.x);
+      for (const side of [st.side, -st.side]) if (this.arcClear(t, aim, d, side)) return { aim, side, reach: d, foe: o.id };
+    }
+    return undefined;
+  }
+
+  /** Does a boomerang thrown from t along `aim`, `reach` tiles out, swinging to `side`, meet a foe before a wall or a friend? */
+  arcClear(t: Tank, aim: number, reach: number, side: number): boolean {
+    const tip = t.r + 0.22;
+    let x = t.x + Math.cos(aim) * tip, y = t.y + Math.sin(aim) * tip;
+    if (bulletBlocked(this.tiles, x, y, BULLET_R)) return false;
+    const th = boomThrow(aim, reach, true, BULLET_SPEED, tip, side);
+    let ang = th.ang;
+    const step = BULLET_SPEED * ROO_STEP;
+    for (let s = 0; s < th.out + 0.3; s += ROO_STEP) {
+      x += Math.cos(ang) * step; y += Math.sin(ang) * step;
+      ang += th.turn * ROO_STEP;
+      if (!inTable(x, y) || bulletBlocked(this.tiles, x, y, BULLET_R)) return false;
+      for (const o of this.tanks) {
+        if (!o.alive || o === t || under(o)) continue;
+        const r = o.r + BULLET_R;
+        if ((o.x - x) ** 2 + (o.y - y) ** 2 < r * r) return o.team !== t.team;
+      }
+    }
+    return false;
+  }
+
+  /** It throws along the arc it found (a little shaky), then swings the next one to the other side. */
+  rooThrow(t: Tank, arc: RooArc): boolean {
+    const st = t.roo!;
+    const keep = t.turret;
+    t.aimD = arc.reach;
+    st.side = arc.side;
+    t.turret = arc.aim + (Math.random() * 2 - 1) * t.spec.aimError;
+    const n = this.bullets.length;
+    this.tryFire(t);
+    t.turret = keep;
+    t.aimD = undefined;
+    if (this.bullets.length <= n) return false;
+    st.thrown++;
+    st.side = -st.side;
+    this.rooThrows++;
+    return true;
   }
 
   // -------------------------------------------------------------- « Le Pêcheur » (iteration 74)
@@ -5855,7 +5933,8 @@ export class Game {
     if (ai.think <= 0) {
       ai.think = spec.skill >= 2 ? 0.18 : 0.3;
       ai.snow = undefined;
-      this.aiThinkAim(t, foe);
+      if (t.roo) this.rooThink(t, foe); // « Le Kangourou » (iteration 90): curved throws only
+      else this.aiThinkAim(t, foe);
       ai.seed = t.kind === 'player' ? this.seedTarget(t) : undefined;
       if (ai.seed) { ai.aim = Math.atan2(ai.seed.y - t.y, ai.seed.x - t.x); ai.aimValid = true; }
       // « Le flipper » (iteration 72): the golden bumper in a clear line, when there is no shot at a rival (and now and then anyway)
@@ -5907,6 +5986,13 @@ export class Game {
       } else if (ai.snow && aligned && !res?.hit) {
         // a snowman in the way (iteration 53): an unhurried shot to clear it
         if (this.tryFire(t)) { ai.snow = undefined; ai.hesitate = 0.5 + Math.random() * 0.5; }
+      } else if (t.roo) {
+        // « Le Kangourou » (iteration 90): an arc to a foe in its sights, a moment to make up its mind, and the boomerang flies
+        const arc = ai.arc;
+        if (arc && Math.abs(angDiff(t.turret, arc.aim)) < 0.06) {
+          if (!ai.locked) { ai.locked = true; ai.hesitate = spec.reaction * (0.6 + Math.random() * 0.8); }
+          else { this.rooThrow(t, arc); ai.locked = false; ai.arc = undefined; ai.hesitate = ROO_REST + Math.random() * 0.5; }
+        } else if (!arc) ai.locked = false;
       } else if (res?.hit && res.hit.team !== t.team && this.canSee(t, res.hit) && (!yoyoGun(t) || Math.hypot(res.hit.x - t.x, res.hit.y - t.y) < YOYO_REACH + 0.8)) { // the Yo-yo (iteration 80): only within its string's reach
         if (!ai.locked) {
           // spotted a shot: take a human-ish moment before pulling the trigger

@@ -7,11 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 6, seconds: 22, hud: true, arms: ['boomerang', 'boomerang', 'boomerang', 'boomerang'], toughen: 3, toughenKind: 'ash', booms: [1.5, 4, 6.5, 9, 11.5, 14, 16.5, 19], caption: 'Itération 89 : le Boomerang', sub: 'Un cinquième canon : il part en courbe, passe sous ton viseur… et revient dans tes mains' },
-  { mission: 9, seconds: 14, arms: ['boomerang', 'boomerang', 'boomerang', 'boomerang'], toughen: 2, toughenKind: 'marine', booms: [1.2, 3.8, 6.4, 9, 11.6], caption: 'Derrière les murs', sub: 'Sa courbe contourne les obstacles pour frapper l’ennemi caché' },
-  { arsenal: 7, seconds: 7, caption: 'Au salon', sub: 'Choisis ton canon : le Boomerang rejoint l’arsenal' },
-  { mission: 14, seconds: 12, arms: ['boomerang', 'boomerang', 'boomerang', 'boomerang'], toughen: 2, toughenKind: 'green', booms: [1, 3.5, 6, 8.5], caption: 'Rattrapé !', sub: 'Il ne touche jamais son lanceur, et repart aussitôt' },
-  { manual: [7, ['commandes']], seconds: 7, caption: 'Au manuel', sub: 'Les cinq canons de l’arsenal, expliqués' },
+  { mission: 103, seconds: 22, hud: true, toughen: 3, toughenKind: 'kangaroo', roos: [2, 5.5, 9, 12.5, 16, 19.5], caption: 'Itération 90 : le Kangourou', sub: 'Un tank rouge qui avance par bonds… et lance des boomerangs en courbe' },
+  { mission: 103, seconds: 14, toughen: 3, toughenKind: 'kangaroo', roos: [1.2, 4.5, 8, 11.5], caption: 'Autour des murs', sub: 'Sa courbe contourne les obstacles pour te frapper, puis le boomerang rentre au bercail' },
+  { daily: [2, 'kangourous'], seconds: 12, toughen: 2, toughenKind: 'kangaroo', roos: [1.5, 5, 8.5], caption: 'Défi du jour : « Retour à l’envoyeur »', sub: 'Une nouvelle consigne : un ennemi sur trois est un Kangourou' },
+  { atelier: 7, atelierMission: 103, seconds: 7, caption: 'Le bush, 103ᵉ mission', sub: 'Deux Kangourous, et un nouveau pinceau dans l’atelier' },
+  { manual: [7, ['bestiaire']], seconds: 7, caption: 'Au bestiaire', sub: 'Le Kangourou rejoint la collection' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -111,6 +111,7 @@ try {
       for (const s of shot.topShots ?? []) setTimeout(() => d.topShot?.(), s * 1000); // « Les toupies » (iteration 87): a hero fires at a top, which heads for a foe
       for (const s of shot.topRams ?? []) setTimeout(() => d.topRam?.(), s * 1000); // and a top spins straight at the nearest foe
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
+      for (const s of shot.roos ?? []) setTimeout(() => d.roo?.(), s * 1000); // « Le Kangourou » (iteration 90): every Kangourou throws a boomerang in a curve, round a wall if it can
       for (const s of shot.launches ?? []) setTimeout(() => d.launch?.(), s * 1000); // « Le Lanceur » (iteration 88): every Lanceur pulls its cord, aimed at its nearest hero
       for (const s of shot.shears ?? []) setTimeout(() => d.shear?.(), s * 1000); // « Le Jardinier » (iteration 86): every Jardinier opens its shears on a hedge near its nearest hero
       for (const s of shot.gnaws ?? []) setTimeout(() => d.gnaw?.(), s * 1000); // « Le Castor » (iteration 83): every Castor against a cork block sinks its teeth in

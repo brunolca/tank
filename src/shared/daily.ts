@@ -8,7 +8,7 @@ export const DAILY_STAGES = 5;
 export const DAILY_LIVES = 3;
 
 // The index in DAILY_TWISTS is derived from the day: append new twists, never reorder (yesterday's board must keep its twist).
-export const DAILY_TWISTS = ['nuit', 'portails', 'caisses', 'ricochets', 'colosse', 'orage', 'blindes', 'spectres'] as const;
+export const DAILY_TWISTS = ['nuit', 'portails', 'caisses', 'ricochets', 'colosse', 'orage', 'blindes', 'spectres', 'kangourous'] as const;
 export type DailyTwist = (typeof DAILY_TWISTS)[number];
 export const TWIST_INFO: Record<DailyTwist, { label: string; desc: string }> = {
   nuit: { label: 'Nuit noire', desc: 'Les cinq étapes se jouent de nuit.' },
@@ -19,6 +19,7 @@ export const TWIST_INFO: Record<DailyTwist, { label: string; desc: string }> = {
   orage: { label: 'Jour d’orage', desc: 'La foudre tombe sur les cinq étapes.' },
   blindes: { label: 'Blindés', desc: 'La moitié des ennemis sont des tanks d’acier, qu’il faut toucher deux fois.' },
   spectres: { label: 'Nuit des spectres', desc: 'Les cinq étapes se jouent de nuit, et un ennemi sur trois est un Spectre : ses obus traversent les murs.' },
+  kangourous: { label: 'Retour à l’envoyeur', desc: 'Un ennemi sur trois est un Kangourou : ses boomerangs contournent les murs et reviennent.' },
 };
 
 /** Days since 1970-01-01, in UTC: the challenge changes at midnight UTC. */
@@ -35,12 +36,16 @@ export const SEVEN_TWISTS_FROM = 20760;
 /** First day of the eight-twist rotation (2026-11-26, « Nuit des spectres », iteration 56): the days before keep their rotation. */
 export const EIGHT_TWISTS_FROM = 20783;
 
+/** First day of the nine-twist rotation (2026-12-13, « Retour à l’envoyeur », iteration 90): the days before keep their rotation. */
+export const NINE_TWISTS_FROM = 20800;
+
 export function dailyTwist(day: number): DailyTwist {
   const wrap = (v: number, n: number) => ((v % n) + n) % n;
   if (day < SIX_TWISTS_FROM) return DAILY_TWISTS[wrap(day, 5)];
   if (day < SEVEN_TWISTS_FROM) return DAILY_TWISTS[wrap(day - SIX_TWISTS_FROM + 5, 6)];
   if (day < EIGHT_TWISTS_FROM) return DAILY_TWISTS[wrap(day - SEVEN_TWISTS_FROM + 6, 7)];
-  return DAILY_TWISTS[wrap(day - EIGHT_TWISTS_FROM + 7, 8)];
+  if (day < NINE_TWISTS_FROM) return DAILY_TWISTS[wrap(day - EIGHT_TWISTS_FROM + 7, 8)];
+  return DAILY_TWISTS[wrap(day - NINE_TWISTS_FROM + 8, 9)];
 }
 
 /** « vendredi 30 octobre », « dimanche 1er novembre » */
@@ -102,6 +107,7 @@ export function dailyLevel(day: number, stage: number): ParsedLevel {
     portals: twist === 'portails' ? true : undefined,
     armored: twist === 'blindes' ? 0.5 : 0,
     spectres: twist === 'spectres' ? 0.34 : 0,
+    kangaroos: twist === 'kangourous' ? 0.34 : 0,
     name: stageName(day, stage),
   });
 }

@@ -355,6 +355,13 @@ export const sfx = {
     noise(t, 0.035, 2600, 3, 0.1, 'bandpass', 1700);
     tone(t + 0.05, 0.12, 880, 1320, 0.04, 'sine'); // and a little « ting » of satisfaction
   },
+  /** « Le Kangourou » (iteration 90): it bounds up to throw, a springy « boing ». */
+  roo() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.16, 180, 560, 0.06, 'sine');
+    tone(t + 0.1, 0.18, 560, 260, 0.045, 'triangle');
+  },
   /** « Le Lanceur » (iteration 88): 0 the cord is pulled (a rising ratchet, « zzziiip »), 1 the top flies (a spring and a whir). */
   launch(what: number) {
     if (!ctx) return;

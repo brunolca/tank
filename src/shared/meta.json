@@ -1,7 +1,7 @@
 {
-  "iteration": 89,
+  "iteration": 90,
   "date": "2026-12-12",
-  "title": "Le Boomerang",
+  "title": "Le Kangourou",
   "journal": [
     {
       "iteration": 1,
@@ -1086,6 +1086,18 @@
         "Il ne peut jamais te toucher : quand il rentre, ton tank le rattrape au vol, « Rattrapé ! », et peut le relancer aussitôt.",
         "Sa courbe contourne les piliers et les coins de mur : parfait pour atteindre un ennemi caché. À l’aller comme au retour, il touche tout ce qu’il croise, coéquipiers compris !",
         "Le manuel présente maintenant les cinq canons de l’arsenal, sur la page « Commandes »."
+      ]
+    },
+    {
+      "iteration": 90,
+      "date": "2026-12-12",
+      "title": "Le Kangourou",
+      "notes": [
+        "Un nouvel ennemi rouge terre avance par bonds, oreilles au vent : le Kangourou. Son canon ne tire que des boomerangs.",
+        "Ses boomerangs partent sur le côté et décrivent une courbe : ils contournent les murs pour te frapper là où un obus ne passerait pas, puis rentrent vers lui. Un mur ne suffit plus pour t’abriter : regarde de quel côté il s’envole.",
+        "Nouvelle mission faite main, la 103ᵉ, « Le bush » : deux Kangourous derrière des clôtures et des piliers. Dès la 104ᵉ, un Kangourou se glisse parfois dans les missions générées, et il rejoint les vagues du siège.",
+        "Une nouvelle consigne pour le défi du jour, « Retour à l’envoyeur » : un ennemi sur trois est un Kangourou. La première tombe dès demain.",
+        "Le Kangourou a sa fiche au bestiaire et son pinceau dans l’atelier."
       ]
     }
   ]

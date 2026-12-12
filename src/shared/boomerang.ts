@@ -42,13 +42,14 @@ export function boomReach(d: number | undefined) {
 
 /**
  * The throw along `aim` towards a spot `reach` tiles away: the angle it leaves at, its turn rate on the way out, and how
- * long the way out lasts. `reach` is counted from the tank's centre, `from` tiles behind the throw. Curved: it leaves BOOM_SWING off the aim and turns at a steady rate, so that the arc crosses
+ * long the way out lasts (`side` −1: the mirror arc, on the other side of the aim). `reach` is counted from the tank's centre, `from` tiles behind the throw. Curved: it leaves BOOM_SWING off the aim and turns at a steady rate, so that the arc crosses
  * the aim line exactly `reach` tiles out. Straight (the AI): along the aim, out to `reach`.
  */
-export function boomThrow(aim: number, reach: number | undefined, curved: boolean, speed = BULLET_SPEED, from = 0) {
+export function boomThrow(aim: number, reach: number | undefined, curved: boolean, speed = BULLET_SPEED, from = 0, side = 1) {
   const d = Math.max(1, boomReach(reach) - from); // (from: it leaves the barrel's tip, that far ahead of the tank's centre)
   if (!curved) return { ang: aim, turn: 0, out: d / speed };
   const radius = d / (2 * Math.sin(BOOM_SWING));
   const rate = speed / radius;
-  return { ang: aim + BOOM_SWING, turn: -rate, out: (2 * BOOM_SWING) / rate };
+  const k = side < 0 ? -1 : 1; // « Le Kangourou » (iteration 90): −1 swings out to the other side
+  return { ang: aim + k * BOOM_SWING, turn: -k * rate, out: (2 * BOOM_SWING) / rate };
 }

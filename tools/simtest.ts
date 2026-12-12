@@ -5,7 +5,7 @@ import { TallyCount, cleanTally, parSeconds, shotBudget, starCount } from '../sr
 import { RUSH_BOSSES, RUSH_DUO_HP, RUSH_DUO_HP_PER_PLAYER, RUSH_DUOS, RUSH_STAGES, rushDuo, rushLevel, rushOrder, rushStageBosses, weekNumber, weekStart } from '../src/shared/rush';
 import { ATELIER_SAMPLE, atelierLevel, blankMap, checkAtelier, cleanName, decodeAtelier, encodeAtelier } from '../src/shared/atelier';
 import { councilVerdict, taupeLevel, TAUPE_STAGES } from '../src/shared/taupe';
-import { applyTwist, DAILY_STAGES, DAILY_TWISTS, EIGHT_TWISTS_FROM, SEVEN_TWISTS_FROM, SIX_TWISTS_FROM, dailyLevel, dailyTwist, dayNumber, formatTicks } from '../src/shared/daily';
+import { applyTwist, DAILY_STAGES, DAILY_TWISTS, EIGHT_TWISTS_FROM, NINE_TWISTS_FROM, SEVEN_TWISTS_FROM, SIX_TWISTS_FROM, dailyLevel, dailyTwist, dayNumber, formatTicks } from '../src/shared/daily';
 import { EXTRA_LEVELS, VERSUS_ARENAS, bossOf, getMission, isBossMission, LEVELS, parseLevel, versusArena } from '../src/shared/levels';
 import { floorSpeed, onQuick } from '../src/shared/physics';
 import { KO_QUICK, QUICK, QUICK_MINE, QUICK_SINK, QUICK_SLOW, TANK_R } from '../src/shared/constants';
@@ -473,7 +473,7 @@ console.log('total', Date.now() - t0, 'ms');
       }
     }
   }
-  if (seen.size !== DAILY_TWISTS.length) fail(`consignes vues sur 30 jours : ${[...seen].join(', ')}`);
+  if (seen.size !== DAILY_TWISTS.length - 1) fail(`consignes vues sur 30 jours : ${[...seen].join(', ')}`); // (all but « Retour à l’envoyeur », iteration 90, which comes later)
   if (dailyLevel(today, 1).name === dailyLevel(today + 1, 1).name && JSON.stringify(dailyLevel(today, 1).tiles) === JSON.stringify(dailyLevel(today + 1, 1).tiles)) fail('deux jours de suite identiques');
   // « ricochets fous »: player shells get one more bounce
   const g = new Game(new Array(W * H).fill(Tile.Empty));
@@ -553,7 +553,7 @@ console.log('total', Date.now() - t0, 'ms');
     seen.add(dailyTwist(day));
     for (let st = 1; st <= DAILY_STAGES; st++) if (!!dailyLevel(day, st).storm !== (dailyTwist(day) === 'orage')) fail(`jour ${day} étape ${st} : orage mal réglé`);
   }
-  if (seen.size !== DAILY_TWISTS.length - 1) fail('une consigne manque à la rotation'); // (all but « Nuit des spectres », iteration 56, which comes later)
+  if (seen.size !== DAILY_TWISTS.length - 2) fail('une consigne manque à la rotation'); // (all but « Nuit des spectres », iteration 56, and « Retour à l’envoyeur », iteration 90, which come later)
   for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).storm) fail('orage dans la taupe');
   // a strike: announced first, nobody hurt during the warning, then everything in reach goes
   const tiles = new Array(W * H).fill(Tile.Empty);
@@ -766,7 +766,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 104; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 110; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -975,7 +975,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, 'j'))],
+    ['caractère inconnu', edit((m) => set(m, 0, 0, 'q'))], // ('j' since iteration 90: the Kangourou)
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -2730,7 +2730,7 @@ console.log('total', Date.now() - t0, 'ms');
   // the missions: two handmade ones, dunes in some generated missions from the 47th, never in the daily challenge
   for (const n of [46, 48]) if (!getMission(n).belts?.includes(SAND)) fail(`la mission ${n} devrait avoir du sable`);
   const dunes: number[] = [];
-  for (let n = 41; n <= 145; n++) { // up to the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
+  for (let n = 41; n <= 150; n++) { // up to the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
     const lvl = getMission(n);
     if (EXTRA_LEVELS[n] || isBossMission(n) || !lvl.belts?.includes(SAND)) continue;
     if (n < 47) fail(`du sable trop tôt (mission ${n})`);
@@ -3835,7 +3835,7 @@ console.log('total', Date.now() - t0, 'ms');
       if (tw !== 'spectres' && n > 0) fail(`jour ${day} : Spectre sans la consigne`);
     }
   }
-  if (seen.size !== DAILY_TWISTS.length) fail('une consigne manque à la rotation à huit');
+  if (seen.size !== DAILY_TWISTS.length - 1) fail('une consigne manque à la rotation à huit'); // (all but « Retour à l’envoyeur », iteration 90, which comes later)
   for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'spectre')) fail('Spectre dans la taupe');
   // the atelier knows it (and its share code round-trips)
   const am = { name: 'Hanté', map: blankMap() };
@@ -7757,4 +7757,130 @@ console.log('total', Date.now() - t0, 'ms');
   if (settled < 5) fail(`seulement ${settled}/8 manches décidées avec des boomerangs`);
   if (spent / Math.max(1, steps) > 0.5) fail(`${(spent / steps).toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Boomerang OK (${thrown} lancé(s), ${caughtAll} rattrapé(s), ${settled}/8 manches décidées, ${(spent / Math.max(1, steps)).toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Kangourou » (iteration 90): an enemy whose gun throws boomerangs, always in a curve: it finds an arc round a pillar
+// to a foe no straight shot can reach, its boomerang comes home and is caught, never a plain shell; the 103rd mission, the
+// generated ones from the 104th, the workshop, the siege, the daily twist « Retour à l’envoyeur » (from 2026-12-13, the
+// days before keep theirs); the AI beats « Le bush »; the tick stays cheap
+{
+  const fail = (m: string) => { console.error('KANGOUROU:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  // round the corner: a pillar between them, no straight line, yet an arc that gets there
+  {
+    const tiles = box();
+    tiles[8 * W + 11] = Tile.Wall; tiles[9 * W + 11] = Tile.Wall;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const k = g.addTank('kangaroo', 99, 16.5, 8.5, 0);
+    const p = g.addTank('player', 0, 8.5, 8.5, 0x3d7bff, 'p1', 'P');
+    if (!k.roo) fail('le Kangourou n’a pas de boomerang');
+    if (g.lineClear(k.x, k.y, p.x, p.y)) fail('le pilier ne cache pas le joueur (test mal posé)');
+    const arc = g.rooArc(k);
+    if (!arc) fail('le Kangourou ne trouve aucune courbe autour du pilier');
+    else {
+      if (arc.foe !== p.id) fail('la courbe vise quelqu’un d’autre');
+      k.fireCd = 0;
+      if (!g.rooThrow(k, arc)) fail('le Kangourou ne lance pas');
+      const b = g.bullets.find((o) => o.owner === k.id);
+      if (!b || !b.boom) fail('le Kangourou tire un obus ordinaire');
+      else if ((g.netBullets().find((o) => o[0] === b.id)![5] & SHELL_BOOM) === 0) fail('l’instantané ne dit pas « boomerang »');
+      if (!g.events.some((e) => e[0] === 'shot' && e[5] === k.id && (e[4] as number) & SHELL_BOOM)) fail('le tir du Kangourou n’est pas annoncé comme un boomerang');
+      for (let i = 0; i < 30 * 4 && p.alive; i++) { g.step(new Map()); g.events = []; }
+      if (p.alive) fail('le boomerang ne contourne pas le pilier');
+      if (!k.alive) fail('le Kangourou s’est touché lui-même');
+    }
+    // and its own AI does it, by itself, against a player that stays put
+    const g2 = new Game(tiles);
+    g2.frozen = false;
+    const k2 = g2.addTank('kangaroo', 99, 16.5, 8.5, 0);
+    k2.fireCd = 0.5;
+    const p2 = g2.addTank('player', 0, 8.5, 8.5, 0x3d7bff, 'p1', 'P');
+    let ticks = 0;
+    for (; ticks < 30 * 25 && p2.alive; ticks++) { g2.step(new Map()); g2.events = []; }
+    if (p2.alive) fail('l’IA du Kangourou ne vient pas à bout d’un joueur caché derrière un pilier');
+    if (!g2.rooThrows) fail('l’IA du Kangourou ne lance jamais');
+  }
+  // nobody there: out, home, caught; then the side of the next swing is the other one
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('kangaroo', 99, 16.5, 8.5, 0);
+    k.fireCd = 0;
+    const side0 = k.roo!.side;
+    if (!g.rooThrow(k, { aim: Math.PI, side: side0, reach: 7, foe: 0 })) fail('le Kangourou ne lance pas dans le vide');
+    if (k.roo!.side !== -side0) fail('le Kangourou ne change pas de côté après un lancer');
+    let caught = false;
+    for (let i = 0; i < 30 * 6 && !caught; i++) { g.step(new Map()); caught = g.boomsCaught > 0; g.events = []; }
+    if (!caught) fail('le Kangourou ne rattrape pas son boomerang');
+    if (!k.alive) fail('le boomerang a touché son Kangourou');
+    // a friend in the curve: no throw
+    const g3 = new Game(box());
+    const k3 = g3.addTank('kangaroo', 99, 16.5, 8.5, 0);
+    g3.addTank('player', 0, 8.5, 8.5, 0x3d7bff, 'p1', 'P');
+    if (!g3.rooArc(k3)) fail('le Kangourou ne trouve pas de courbe en terrain dégagé');
+    // a friend in the bulge of each arc: no throw
+    g3.addTank('ash', 99, 12.2, 7.1, 0);
+    g3.addTank('ash', 99, 12.2, 9.9, 0);
+    if (g3.rooArc(k3)) fail('le Kangourou lance à travers ses amis');
+  }
+  // the missions: the 103rd, the generated ones, the workshop, the siege, the experience
+  const m103 = getMission(103);
+  if (m103.enemies.filter((e) => e.kind === 'kangaroo').length !== 2) fail('la 103ᵉ mission n’a pas ses deux Kangourous');
+  let gen = 0;
+  for (let m = 104; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'kangaroo')) gen++;
+  if (gen < 10 || gen > 120) fail(`${gen} mission(s) générée(s) avec un Kangourou entre la 104ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 104; m++) if (m !== 103 && getMission(m).enemies.some((e) => e.kind === 'kangaroo')) { fail(`un Kangourou dès la mission ${m}`); break; }
+  const am = { name: 'Kangourou', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + 'j' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== 'j') fail('le Kangourou se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'kangaroo') fail('l’atelier ne pose pas le Kangourou');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Kangourou (${checkAtelier(am.map)})`);
+  if (killXp('kangaroo') !== 2) fail('le Kangourou ne rapporte pas deux galons');
+  // the daily twist: the days before keep theirs, the 13th of December is the first « Retour à l’envoyeur »
+  if (dailyTwist(NINE_TWISTS_FROM) !== 'kangourous') fail('le 13 décembre devrait être « Retour à l’envoyeur »');
+  for (let day = EIGHT_TWISTS_FROM; day < NINE_TWISTS_FROM; day++) if (dailyTwist(day) !== DAILY_TWISTS[(day - EIGHT_TWISTS_FROM + 7) % 8]) { fail(`le jour passé ${day} a changé de consigne`); break; }
+  const seen = new Set<string>();
+  for (let day = NINE_TWISTS_FROM; day < NINE_TWISTS_FROM + 18; day++) {
+    const tw = dailyTwist(day);
+    seen.add(tw);
+    for (let st = 1; st <= DAILY_STAGES; st++) {
+      const l = dailyLevel(day, st);
+      const n = l.enemies.filter((e) => e.kind === 'kangaroo').length;
+      if (tw === 'kangourous' && n === 0) fail(`jour ${day} « Retour à l’envoyeur » : étape ${st} sans Kangourou`);
+      if (tw !== 'kangourous' && n > 0) fail(`jour ${day} : Kangourou sans la consigne`);
+    }
+  }
+  if (seen.size !== DAILY_TWISTS.length) fail('une consigne manque à la rotation à neuf');
+  for (let day = NINE_TWISTS_FROM - 30; day < NINE_TWISTS_FROM; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'kangaroo')) fail(`jour passé ${day} : un Kangourou est apparu`);
+  // the AI beats « Le bush »
+  let cleared = 0, spent = 0, steps = 0, throws = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(103);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    throws += s2.rooThrows;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du « bush »');
+  if (!throws) fail('les Kangourous ne lancent aucun boomerang pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Kangourou OK (${cleared} partie(s) gagnée(s) par l’IA, ${throws} boomerang(s) lancé(s), ${gen} mission(s) générée(s) avec un Kangourou, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

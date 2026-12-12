@@ -129,6 +129,7 @@ export type TankKind =
   | 'beaver'
   | 'gardener'
   | 'launcher'
+  | 'kangaroo'
   | 'magus'
   | 'windmill'
   | 'trawler'
@@ -233,6 +234,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 88: « Le Lanceur », a candy-pink tank with a spring-loaded top launcher on its turret: now and then it pulls
   // the cord and lets a big spinning top loose down its gun's line instead of a shell; plain shells otherwise (lanceur.ts)
   launcher: { speed: 1.6, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.7, turretSpeed: 2.4, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, label: 'Lanceur' },
+  // iteration 90: « Le Kangourou », an outback-red tank with tall ears and a long tail that hops along: its gun throws
+  // boomerangs in a curve, round the corner of a wall, and they come home (kangourou.ts); never a plain shell
+  kangaroo: { speed: 2.0, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.55, aimError: 0.05, label: 'Kangourou' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
   // drive it, never the AI (speed 0 here: nothing pushes it about either).
@@ -308,6 +312,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   beaver: 0x7a3f22,
   gardener: 0x1f5e3d,
   launcher: 0xff7eb6,
+  kangaroo: 0xc4572e,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
   trawler: 0x1f7f7a,

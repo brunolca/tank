@@ -17,6 +17,7 @@ import { FLOAT_COLOR, NET_COLOR, NET_SPEED, NET_TIME, SHELL_NET } from '../share
 import { BOWL_SPEED, PIN_RED, SHELL_BOWL } from '../shared/quille';
 import { SHELL_YOYO, YOYO_REACH, YOYO_RED, YOYO_SPEED } from '../shared/yoyo';
 import { BOOM_MAX, BOOM_TIP, SHELL_BOOM } from '../shared/boomerang';
+import { ROO_RED } from '../shared/kangourou';
 import { BEAVER_REACH, BEAVER_TOOTH } from '../shared/castor';
 import { SHEAR_HANDLE, SHEAR_REACH, SHEAR_TIME } from '../shared/jardinier';
 import { PLOW_BEACON } from '../shared/chasse';
@@ -584,6 +585,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (enemies.some((e) => e.kind === 'kangaroo')) setTimeout(() => toast('Le Kangourou : ses boomerangs partent sur le côté, décrivent une courbe… et contournent les murs ! Un mur ne te protège plus : regarde de quel côté le boomerang s’envole, et écarte-toi de sa courbe. Il revient ensuite vers son lanceur : gare au retour.', 6400), 2200); // « Le Kangourou » (iteration 90)
   else if (enemies.some((e) => e.kind === 'launcher')) setTimeout(() => toast('Le Lanceur : quand il tire sur la ficelle, « Zzziiip ! », il s’arrête un instant… et lâche une grosse toupie droit devant lui. Écarte-toi de son canon ! Une toupie qui te percute t’étourdit. Les siennes s’essoufflent et tombent au bout de quelques secondes ; tire dessus pour les relancer, droit sur lui.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'gardener')) setTimeout(() => toast('Le Jardinier : derrière lui, une haie pousse toutes les quelques secondes, et elle avale tes obus ! Ne te cache pas dans une haie près de lui : il la taille d’un coup de cisailles, « Clic clac ! ». Pendant qu’il taille, il ne bouge plus et ne tire plus : vise-le !', 6600), 2200); // « Le Jardinier » (iteration 86)
   else if (tiles.includes(Tile.Hedge)) setTimeout(() => toast('Les haies : roule dedans pour t’y cacher, les ennemis ne te voient plus… sauf de tout près, ou quand tu tires. Une haie avale les obus et se fait tailler : elle repousse au bout de douze secondes.', 5600), 2200);
@@ -1385,6 +1387,8 @@ function syncPlanks(W: number[] | undefined) {
 }
 
 const crateTips = new Set<BonusKind>();
+/** « Le Kangourou » (iteration 90): what it shouts as it throws. */
+const ROO_SHOUTS = ['Boing !', 'Hop là !', 'Et hop !', 'Attrape !'];
 let boomHinted = false; // « Le Boomerang » (iteration 89): the first catch explains it
 let myBoom = false; // and my tank throws boomerangs this mission
 const CATCH_WORDS = ['Rattrapé !', 'Hop !', 'Au bercail !', 'Retour à l’envoyeur !'];
@@ -1397,6 +1401,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.muzzle(e[1], e[2], e[3], !!(e[4] & 1), e[5]);
       if (audible) { if (e[4] & SHELL_BOOM) sfx.boomerang(0); else if (e[4] & SHELL_YOYO) sfx.yoyo(0); else if (e[4] & SHELL_BOWL) sfx.bowl(); else if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
       if (e[4] & SHELL_BOWL) floater(e[1], e[2], 'Et une boule !', enemyColor('bowler')); // « Le Quilleur » (iteration 77)
+      if (e[4] & SHELL_BOOM && renderer.tankKind(e[5]) === 'kangaroo') { renderer.rooThrow(e[5]); if (audible) sfx.roo(); if (Math.random() < 0.45) floater(e[1], e[2], ROO_SHOUTS[Math.floor(Math.random() * ROO_SHOUTS.length)], ROO_RED); } // « Le Kangourou » (iteration 90)
       if (e[4] & SHELL_YOYO && Math.random() < 0.35) floater(e[1], e[2], Math.random() < 0.5 ? 'Yo !' : 'Yo-yo !', YOYO_RED); // « Le Yo-yo » (iteration 80)
       if (e[4] & SHELL_NET) { const trawl = renderer.tankKind(e[5]) === 'trawler'; floater(e[1], e[2], trawl ? 'Coup de filet !' : 'Hop, le filet !', enemyColor(trawl ? 'trawler' : 'fisher')); }
       break;
@@ -4309,6 +4314,7 @@ const BESTIARY: [TankKind, string][] = [
   ['fisher', 'de temps en temps, son canon lance un filet lent au lieu d’un obus : pris dedans, tu restes figé un instant sous le feu de ses amis ; un obus déchire le filet en vol'],
   ['bowler', 'de temps en temps, son canon fait rouler une grosse boule de bois qui rebondit trois fois et renverse tous ceux qu’elle croise ; tes obus s’y écrasent, une mine la fend'],
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
+  ['kangaroo', 'il avance par bonds et lance des boomerangs en courbe : ils contournent les murs pour te frapper, puis reviennent vers lui ; un mur ne t’abrite plus, écarte-toi de la courbe'],
   ['launcher', 'de temps en temps, il tire sur sa ficelle et lâche une grosse toupie droit devant lui : elle t’étourdit si elle te percute, puis s’essouffle et tombe ; tire dessus pour la relancer vers lui'],
   ['beaver', 'le liège, c’est du bois pour lui : quand un bloc lui barre la route, il le ronge au lieu de faire le tour ; pendant qu’il ronge, il ne bouge plus et ne tire plus'],
   ['yoyo', 'son canon lance un gros yo-yo au bout d’une ficelle : il file tout droit et revient par le même chemin ; il ne bouge plus tant que son yo-yo est parti, et un obus coupe la ficelle'],
@@ -4398,6 +4404,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'trawler' ? '<g stroke="#e8d6a2" stroke-width="1" fill="none"><path d="M10 18 L5 15 M10 30 L5 33"/><path d="M5 15 L1 20 L1 28 L5 33 Z" fill="#e8d6a2" fill-opacity=".25"/><path d="M1 22 L5 18 M1 26 L5 22 M1 30 L5 26 M3 17 V31"/></g><circle cx="5" cy="15" r="1.6" fill="#ff6a2e"/><circle cx="5" cy="33" r="1.6" fill="#ff6a2e"/><rect x="11" y="17" width="10" height="14" rx="1.5" fill="#f4efe2" stroke="#2a1d12" stroke-width="1"/><rect x="18.5" y="19" width="1.8" height="10" fill="#2a1d12" opacity=".7"/><circle cx="15" cy="24" r="3" fill="#d33a2c" stroke="#2a1d12" stroke-width=".9"/><circle cx="15" cy="24" r="1.3" fill="#2a1d12"/>'
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
+    : kind === 'kangaroo' ? '<path d="M14 20 L4 11 L9 22 Z M14 28 L4 37 L9 26 Z" fill="' + c + '" stroke="#2a1d12" stroke-width="1"/><path d="M12 20 L7 15 M12 28 L7 33" stroke="#f2d9b8" stroke-width="1.6" stroke-linecap="round"/><path d="M7 24 Q-1 24 1 33" fill="none" stroke="#2a1d12" stroke-width="3.2" stroke-linecap="round"/><path d="M34 31 Q41 34 44 29 Q41 38 34 36 Z" fill="#c98a4b" stroke="#7a4a22" stroke-width="1"/><circle cx="44" cy="29" r="1.4" fill="#ffb43d"/>'
     : kind === 'launcher' ? '<path d="M14 12 V36 M30 12 V36" stroke="#fff3f8" stroke-width="3" opacity=".9"/><circle cx="22" cy="24" r="8.5" fill="none" stroke="#d8a640" stroke-width="2.2"/><circle cx="22" cy="24" r="6" fill="#e0b07a"/><circle cx="22" cy="24" r="4.2" fill="#ff7eb6"/><circle cx="22" cy="24" r="1.6" fill="#ffc93a"/><path d="M22 32 V42" stroke="#fbf3e0" stroke-width="1"/><rect x="16" y="41" width="12" height="3.4" rx="1.5" fill="#e2453c" stroke="#2a1d12" stroke-width=".8"/>'
     : kind === 'gardener' ? '<circle cx="9" cy="24" r="6.5" fill="#c4643c" stroke="#2a1d12" stroke-width="1"/><circle cx="9" cy="24" r="4.4" fill="#3a7d3c"/><circle cx="7.5" cy="22.5" r="1.6" fill="#5aa04f"/><path d="M33 22 L46 15 M33 26 L46 33" stroke="#d5dde2" stroke-width="2.4" stroke-linecap="round"/><circle cx="32" cy="24" r="1.8" fill="#2a1d12"/>'
     : kind === 'beaver' ? '<ellipse cx="6" cy="24" rx="5.5" ry="8" fill="#3b2a20" stroke="#2a1d12" stroke-width="1"/><path d="M2.5 19 l7 10 M2.5 29 l7 -10 M1.5 24 h9" stroke="#6a5240" stroke-width=".9"/><rect x="38.5" y="27" width="3.2" height="6" rx="1" fill="#f0a23a" stroke="#2a1d12" stroke-width=".8"/><rect x="42" y="27" width="3.2" height="6" rx="1" fill="#f0a23a" stroke="#2a1d12" stroke-width=".8"/><circle cx="20" cy="14" r="3" fill="' + c + '" stroke="#2a1d12" stroke-width=".9"/><circle cx="20" cy="34" r="3" fill="' + c + '" stroke="#2a1d12" stroke-width=".9"/>'
@@ -4440,6 +4447,7 @@ function enemySheet(kind: string) {
   if (kind === 'fisher') tags.push('Filets lents', 'Te fige sur place');
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
+  if (kind === 'kangaroo') tags.push('Boomerangs en courbe', 'Contourne les murs', 'Ils reviennent');
   if (kind === 'launcher') tags.push('Lance des toupies', 'Immobile en tirant la ficelle');
   if (kind === 'beaver') tags.push('Ronge le liège', 'Immobile en rongeant');
   if (kind === 'yoyo') tags.push('Yo-yo à ficelle', 'Aller et retour', 'Immobile au lancer');
@@ -6201,6 +6209,27 @@ if (params.has('demo')) {
         if (!best) continue;
         const ang = Math.atan2(best.f.y - h.y, best.f.x - h.x);
         if (g.throwBoomerang(h, ang, Math.hypot(best.f.x - h.x, best.f.y - h.y), !straight)) n++;
+      }
+      return n;
+    },
+    /**
+     * « Le Kangourou » (iteration 90): every Kangourou with a boomerang at hand throws one now: along the arc it would pick
+     * (round a wall, at a foe in sight), or else in a curve at its nearest hero within reach. Returns how many.
+     */
+    roo() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const a of g.tanks) {
+        if (!a.alive || !a.roo || a.chill !== undefined || g.ownBullets(a) >= a.spec.maxBullets) continue;
+        let arc = g.rooArc(a);
+        if (!arc) {
+          const hero = g.tanks.filter((t) => t.alive && t.kind === 'player').map((t) => ({ t, d: Math.hypot(t.x - a.x, t.y - a.y) })).filter((o) => o.d <= BOOM_MAX && o.d >= 2).sort((p, q) => p.d - q.d)[0];
+          if (!hero) continue;
+          arc = { aim: Math.atan2(hero.t.y - a.y, hero.t.x - a.x), side: a.roo.side, reach: hero.d, foe: hero.t.id };
+        }
+        a.fireCd = 0;
+        if (g.rooThrow(a, arc)) n++;
       }
       return n;
     },

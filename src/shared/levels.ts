@@ -33,9 +33,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo',
 };
 
 export interface LevelDef {
@@ -480,6 +480,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 90: « Le Kangourou ». A sheep run of short fences and pillars: two Kangourous hop about the far side and
+  // throw their boomerangs round the corners, where no straight shot gets through; a grey tank and a brown one hold the
+  // middle, a pink one roams. The fences do not shelter you from a boomerang: watch which side it leaves from
+  103: {
+    name: 'Le bush',
+    map: [
+      '......................',
+      '.1....................',
+      '..........#...........',
+      '....##....#.....j.....',
+      '..........#...........',
+      '......................',
+      '.....oo.......###.....',
+      '..........HH..........',
+      '.2........HH.......b..',
+      '..........HH..........',
+      '.....oo.......###.....',
+      '......................',
+      '..........#.......p...',
+      '....##....#.....j.....',
+      '..........#...........',
+      '.................a....',
+      '......................',
+    ],
+  },
   // iteration 88: « Le Lanceur ». A schoolyard at playtime: two Lanceurs behind the low walls of the far side pull their
   // cords now and then, and their tops come spinning down the yard; a grey and a pink tank cover them, a brown one keeps
   // the gate. Side-step the tops, or shoot them back up the yard: a top that runs down falls over, a shell sets it going
@@ -2431,6 +2456,8 @@ export interface GenOptions {
   armored?: number;
   /** Share of the enemies swapped for Spectres (iteration 56): the daily twist « Nuit des spectres » only. */
   spectres?: number;
+  /** Share of the enemies swapped for Kangourous (iteration 90): the daily twist « Retour à l’envoyeur » only. */
+  kangaroos?: number;
 }
 
 export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLevel {
@@ -2636,6 +2663,17 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 102 && enemies.length >= 3) {
       const rl = rng(mission * 8893 + 157);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white') && rl() < 0.12) { e.kind = 'launcher'; break; }
+    }
+    // the Kangourou (iteration 90) throws boomerangs round corners from the 104th: at most one, in place of a plain tank
+    if (opt.seed === undefined && mission > 103 && enemies.length >= 3) {
+      const rk = rng(mission * 9029 + 163);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white') && rk() < 0.12) { e.kind = 'kangaroo'; break; }
+    }
+    // the daily twist « Retour à l’envoyeur » (iteration 90): a share of the enemies (never the steel ones) are Kangourous, at least one
+    if ((opt.kangaroos ?? 0) > 0 && enemies.length) {
+      const rk = rng((opt.seed ?? mission) * 4639 + 109);
+      for (const e of enemies) if (e.kind !== 'steel' && rk() < opt.kangaroos!) e.kind = 'kangaroo';
+      if (!enemies.some((e) => e.kind === 'kangaroo')) enemies[Math.floor(rk() * enemies.length)].kind = 'kangaroo';
     }
     // the daily twist « Nuit des spectres » (iteration 56): a share of the enemies (never the steel ones), at least one
     if ((opt.spectres ?? 0) > 0 && enemies.length) {

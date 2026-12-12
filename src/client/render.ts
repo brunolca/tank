@@ -23,6 +23,7 @@ import { DOMINO_DIRS, DOMINO_FALL, dominoAxis } from '../shared/domino';
 import { HEDGE_SIGHT } from '../shared/haie';
 import { FLAG_DIZZY, TOP_COLORS, TOP_R } from '../shared/toupie';
 import { LAUNCH_BRASS, LAUNCH_HANDLE, LAUNCH_PINK, LAUNCH_STRIPE } from '../shared/lanceur';
+import { ROO_CREAM, ROO_HOP, ROO_NOSE, ROO_RED, ROO_STRIDE } from '../shared/kangourou';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
@@ -231,6 +232,7 @@ interface TankView {
   tail?: THREE.Group; // and its flat tail (it wags, and slaps the floor while it gnaws)
   shears?: THREE.Group[]; // « Le Jardinier » (iteration 86): its two blades (they open wide on a hedge, then snap shut)
   shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
+  roo?: { ears: THREE.Group[]; tail: THREE.Group; phase: number; amp: number; lx: number; ly: number; flick: number; landed: boolean }; // « Le Kangourou » (iteration 90): its ears, its tail, its hops
   launcher?: { mini: THREE.Group; handle: THREE.Group; cord: THREE.Mesh; gone: number; pull: number }; // « Le Lanceur » (iteration 88): the little top in its cradle, its pull cord
   sack?: THREE.Group; // the Pilleur (iteration 15): its loot sack swells with each crate it steals
   boomRest?: THREE.Object3D; // « Le Boomerang » (iteration 89): the boomerang waiting on the back deck
@@ -750,6 +752,19 @@ const launchBrassMat = new THREE.MeshStandardMaterial({ color: LAUNCH_BRASS, rou
 const launchHandleMat = new THREE.MeshStandardMaterial({ color: LAUNCH_HANDLE, roughness: 0.45 });
 const launchCordMat = new THREE.MeshStandardMaterial({ color: 0xfbf3e0, roughness: 0.8 });
 const launchStripeMat = new THREE.MeshStandardMaterial({ color: LAUNCH_STRIPE, roughness: 0.5 });
+
+// « Le Kangourou » (iteration 90): two tall ears on the turret (cream inside), two little black eyes, a long thick tail
+// trailing from the back of the hull, a cream pouch on its nose and a boomerang waiting on the back deck
+const rooGeo = {
+  ear: new THREE.ConeGeometry(0.09, 0.42, 10),
+  inner: new THREE.ConeGeometry(0.055, 0.32, 8),
+  eye: new THREE.SphereGeometry(0.026, 8, 6),
+  tail: new THREE.ConeGeometry(0.075, 0.56, 10),
+  pouch: new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+};
+const rooRedMat = new THREE.MeshStandardMaterial({ color: ROO_RED, roughness: 0.6 });
+const rooCreamMat = new THREE.MeshStandardMaterial({ color: ROO_CREAM, roughness: 0.7 });
+const rooNoseMat = new THREE.MeshStandardMaterial({ color: ROO_NOSE, roughness: 0.3 });
 
 // « Les haies » (iteration 85): a box hedge cut square, a rounded block of dark leaves crowned with a few leafy puffs.
 // Around your own tank (and your teammates') it turns see-through, so you always see where you are in it.
@@ -2400,6 +2415,48 @@ function buildTank(info: TankInfo): TankView {
     handle.add(new THREE.Mesh(launchGeo.tbar, launchHandleMat));
     turret.add(handle);
     view.launcher = { mini, handle, cord, gone: 0, pull: 0 };
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'kangaroo') {
+    // « Le Kangourou » (iteration 90): tall ears and little eyes on the turret, a tail trailing behind, a pouch on its nose,
+    // a boomerang on the back deck (it hides while its boomerangs are out, like the players')
+    const ears: THREE.Group[] = [];
+    for (const side of [-1, 1]) {
+      const g = new THREE.Group();
+      g.position.set(-0.06, 0.15, side * 0.09);
+      const ear = new THREE.Mesh(rooGeo.ear, rooRedMat);
+      ear.scale.z = 0.5;
+      ear.position.y = 0.2;
+      const inner = new THREE.Mesh(rooGeo.inner, rooCreamMat);
+      inner.scale.z = 0.35;
+      inner.position.set(0.03, 0.18, 0);
+      g.add(ear, inner);
+      g.userData.side = side;
+      g.rotation.set(side * 0.62, 0, 0.35); // splayed out and swept back, so they show from above
+      turret.add(g);
+      ears.push(g);
+      const eye = new THREE.Mesh(rooGeo.eye, rooNoseMat);
+      eye.position.set(0.13, 0.13, side * 0.075);
+      turret.add(eye);
+    }
+    const tail = new THREE.Group();
+    tail.position.set(-0.4, 0.3, 0);
+    const tl = new THREE.Mesh(rooGeo.tail, rooRedMat);
+    tl.rotation.z = Math.PI / 2;
+    tl.position.x = -0.26;
+    tail.add(tl);
+    tail.rotation.z = 0.3;
+    hull.add(tail);
+    const pouch = new THREE.Mesh(rooGeo.pouch, rooCreamMat);
+    pouch.rotation.z = -Math.PI / 2;
+    pouch.scale.set(0.75, 0.55, 1.1);
+    pouch.position.set(0.38, 0.2, 0);
+    hull.add(pouch);
+    const rest = buildBoomerang(0.9);
+    rest.position.set(-0.2, 0.4, 0);
+    hull.add(rest);
+    view.boomRest = rest;
+    view.roo = { ears, tail, phase: 0, amp: 0, lx: NaN, ly: NaN, flick: 0, landed: true };
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'beaver') {
@@ -6437,6 +6494,7 @@ export class Renderer {
       if (v.fort) this.tankFort(v, t, dt);
       v.root.position.set(t.x, 0, t.y);
       if (this.quickCells.size) this.tankSink(v, t, dt, visible);
+      if (v.roo) this.tankKangaroo(v, t, dt, visible);
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
       v.recoil = Math.max(0, v.recoil - dt * 4);
@@ -6614,6 +6672,38 @@ export class Renderer {
     });
     f.shown = hp;
     void dt;
+  }
+
+  // -------------------------------------------------------------- « Le Kangourou » (iteration 90)
+
+  /** The Kangourou bounds along as it drives (on the screen only): its tail swings, its ears flop, a puff of dust as it lands. */
+  private tankKangaroo(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const r = v.roo!;
+    if (Number.isNaN(r.lx)) { r.lx = t.x; r.ly = t.y; }
+    const moved = Math.hypot(t.x - r.lx, t.y - r.ly);
+    r.lx = t.x; r.ly = t.y;
+    const going = t.alive && moved > 0.002 && moved < 0.5 && !((t.fx ?? 0) & FLAG_FROZEN);
+    r.amp += ((going ? 1 : 0) - r.amp) * Math.min(1, dt * 6);
+    if (going) r.phase += moved * ROO_STRIDE * Math.PI;
+    else if (r.amp < 0.05) r.phase = 0;
+    r.flick = Math.max(0, r.flick - dt * 3);
+    const s = Math.abs(Math.sin(r.phase));
+    const h = t.alive ? s * ROO_HOP * r.amp + r.flick * r.flick * 0.12 : 0;
+    v.root.position.y += h;
+    r.tail.rotation.z = 0.3 - s * 0.45 * r.amp + Math.sin(this.time * 2 + t.id) * 0.05;
+    for (const e of r.ears) e.rotation.x = (e.userData.side as number) * (0.62 + s * 0.2 * r.amp + r.flick * 0.35) + Math.sin(this.time * 3.3 + t.id) * 0.04;
+    // a puff of dust each time it lands
+    const low = s < 0.2;
+    if (low && !r.landed && r.amp > 0.5 && visible) {
+      for (let k = 0; k < 3; k++) this.smoke.emit({ x: t.x + (Math.random() - 0.5) * 0.4, y: 0.06, z: t.y + (Math.random() - 0.5) * 0.4, vx: (Math.random() - 0.5) * 0.9, vy: 0.3, vz: (Math.random() - 0.5) * 0.9, life: 0.45, s0: 0.06, s1: 0.16, c0: 0xd9c4a0, c1: 0xe8dcc8, drag: 2.5 });
+    }
+    r.landed = low;
+  }
+
+  /** It throws: a little jump, its ears flick back. */
+  rooThrow(id: number) {
+    const v = this.tanks.get(id);
+    if (v?.roo) v.roo.flick = 1;
   }
 
   // -------------------------------------------------------------- « Le Lanceur » (iteration 88)
