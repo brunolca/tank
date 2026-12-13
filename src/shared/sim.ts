@@ -34,6 +34,7 @@ import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } fr
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
+import { SPIN_STAGGER, SPIN_ALL, SPIN_DAZE, SPIN_EVERY, SPIN_FAN, SPIN_FIRST, SPIN_OWN, SPIN_SAFE, SPIN_WARN, fanAngles } from './manege';
 import { LAUNCH_ALL, LAUNCH_EVERY, LAUNCH_FIRST, LAUNCH_OWN, LAUNCH_SAFE, LAUNCH_WARN, TOP_LIFE, TOP_RELAUNCH, TOP_SLOW, TOP_TIRED, type LaunchState } from './lanceur';
 import { GARDEN_EVERY, GARDEN_FIRST, GARDEN_MAX, GARDEN_SPROUT, SHEAR_COOL, SHEAR_REACH, SHEAR_TIME, type GardenState } from './jardinier';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
@@ -351,7 +352,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -577,6 +578,8 @@ export class Game {
   /** Tanks the tops dazed so far, tops the Lanceurs launched, and launched tops that ran down and fell (the tests read them). */
   topDazes = 0;
   topsLaunched = 0;
+  /** « Le Grand Lanceur » (iteration 92): tops sent back into it (the tests read it). */
+  spinHits = 0;
   topsFallen = 0;
   tick = 0;
   frozen = true;
@@ -627,7 +630,7 @@ export class Game {
       buffs: { shield: false, bounce: 0, turbo: 0, fan: 0, invuln: 0 },
       r: spec.size ?? TANK_R, hp: spec.hp ?? 1, maxHp: spec.hp ?? 1, reveal: 0, alert: false, vx: 0, vy: 0,
     };
-    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
+    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : kind === 'spinner' ? SPIN_FIRST + Math.random() : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
     if (kind === 'beaver') t.gnaw = { cell: -1, t: 0, rest: 0 };
     if (kind === 'gardener') t.garden = { t: GARDEN_FIRST + Math.random(), cells: [], last: cellOf(x, y), back: -1, cool: 1 + Math.random(), snip: 0, cell: -1 };
     if (kind === 'plow') t.plow = { phase: 0, t: PLOW_FIRST + Math.random(), dir: t.body, run: 0, foe: 0 };
@@ -2083,6 +2086,7 @@ export class Game {
         const vn = p.vx * nx + p.vy * ny;
         if (vn > 0) { p.vx -= 2 * vn * nx; p.vy -= 2 * vn * ny; }
         [p.x, p.y] = resolveCircle(this.tiles, t.x - nx * min, t.y - ny * min, TOP_R);
+        if (t.kind === 'spinner' && p.last && p.last !== t.id && t.chill === undefined && !this.topSafe.has(t.id) && this.tankById(p.last)?.team !== t.team) { this.spinHit(t, p); continue; } // « Le Grand Lanceur » (iteration 92): sent back at it!
         const big = !!t.boss || t.kind === 'fort' || t.kind === 'turret' || !!t.rail || !!t.car || t.r > 0.5;
         if (big || t.chill !== undefined || this.topSafe.has(t.id)) {
           // pinned against a wall: the tank is held back instead
@@ -2608,12 +2612,16 @@ export class Game {
     if (bs.warn > 0) {
       bs.warn -= DT;
       if (bombard) t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 5 * DT); // its big barrel swings toward the row
+      if (t.kind === 'spinner') { // « Le Grand Lanceur » (iteration 92): its turret swings toward the nearest foe while the giant top spins up
+        const f = this.nearestFoe(t);
+        if (f) t.turret = rotateToward(t.turret, Math.atan2(f.y - t.y, f.x - t.x), 3.2 * DT);
+      }
       if (trawler) { // « Le Chalutier » (iteration 75): its derrick swings toward the foe it picked while the horn sounds
         const f = this.nearestFoe(t);
         if (f) { bs.tx = f.x; bs.ty = f.y; }
         t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 4 * DT);
       }
-      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else this.bossVolley(t); }
+      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else this.bossVolley(t); }
       return;
     }
     if (trawler) this.trawlSweep(t);
@@ -2630,6 +2638,12 @@ export class Game {
         if (tr.run > 0 && t.ai) { tr.run = 0; t.ai.goal = undefined; t.ai.path = []; t.ai.pathT = 0; }
         this.events.push(['horn', r2(t.x), r2(t.y), t.id]);
       }
+      if (t.kind === 'spinner') {
+        // « Le Grand Lanceur » (iteration 92): only when a foe is in sight and the table has room for more tops
+        const f = this.nearestFoe(t);
+        if (!f || this.tops.length >= SPIN_ALL || this.tops.filter((p) => p.owner === t.id).length >= SPIN_OWN) { bs.volleyT = 0.5; return; }
+        this.events.push(['launch', r2(t.x), r2(t.y), t.id, r2(t.turret), 0]);
+      }
       if (bombard) {
         // the Bombardier picks its foe now (night, fog and tunnels hide them as usual) and aims while it charges
         const f = this.barrageFoe(t);
@@ -2637,8 +2651,9 @@ export class Game {
         bs.tx = r2(f.x); bs.ty = r2(f.y);
       }
       const mill = t.kind === 'windmill';
-      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : BOSS_VOLLEY_WARN;
-      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
+      const spin = t.kind === 'spinner';
+      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : spin ? SPIN_WARN : BOSS_VOLLEY_WARN;
+      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : spin ? SPIN_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
     }
   }
 
@@ -2809,6 +2824,50 @@ export class Game {
       this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces: 0, rocket: false, dead: false });
     }
     this.events.push(['volley', r2(t.x), r2(t.y), t.id]);
+  }
+
+  /**
+   * « Le Grand Lanceur » (iteration 92): the giant top has spun up, a fan of tops flies along its gun's line (three, five
+   * enraged), cut short when the table is full of tops or a spot is blocked. Returns the tops launched.
+   */
+  spinFan(t: Tank): number {
+    const rage = t.boss!.rage ? 1 : 0;
+    const room = Math.min(SPIN_ALL - this.tops.length, SPIN_OWN - this.tops.filter((p) => p.owner === t.id).length);
+    let n = 0;
+    const fan = fanAngles(t.turret, SPIN_FAN[rage]);
+    for (let k = 0; k < fan.length; k++) {
+      if (n >= room) break;
+      // every other top of the fan starts a step further out (a V), so two neighbours never start on top of each other
+      const a = fan[k], dx = Math.cos(a), dy = Math.sin(a), tip = t.r + TOP_R + 0.06, far = Math.round(Math.abs(k - (fan.length - 1) / 2)) % 2 ? SPIN_STAGGER : 0;
+      const x = t.x + dx * (tip + far), y = t.y + dy * (tip + far);
+      if (!inTable(x, y) || this.ballBlocked(x, y, TOP_R) || this.ballBlocked(t.x + dx * tip, t.y + dy * tip, TOP_R) || this.ballBlocked(t.x + dx * t.r * 0.8, t.y + dy * t.r * 0.8, TOP_R * 0.8)) continue;
+      if (this.tops.some((p) => Math.hypot(p.x - x, p.y - y) < TOP_R * 2)) continue;
+      this.tops.push({ id: this.nextId++, x, y, vx: dx * TOP_FAST, vy: dy * TOP_FAST, wob: TOP_WOBBLE[0] + Math.random(), last: t.id, life: TOP_LIFE, owner: t.id });
+      this.events.push(['launch', r2(x), r2(y), t.id, r2(a), n ? 3 : 1]); // 3: one more top of the fan (sparks only)
+      n++;
+    }
+    if (!n) this.events.push(['launch', r2(t.x), r2(t.y), t.id, r2(t.turret), 2]);
+    this.topSafe.set(t.id, Math.max(this.topSafe.get(t.id) ?? 0, LAUNCH_SAFE));
+    this.topsLaunched += n;
+    t.reveal = NIGHT_REVEAL;
+    return n;
+  }
+
+  /**
+   * A top that a foe's shell sent spinning runs into the Grand Lanceur (iteration 92): one hit point off (credited to
+   * whoever kicked it), and it sees stars SPIN_DAZE seconds, its fan cancelled if it was spinning one up.
+   */
+  spinHit(t: Tank, p: Top) {
+    const by = this.tankById(p.last);
+    this.spinHits++;
+    this.killTank(t, by, KO_SHELL);
+    this.topSafe.set(t.id, SPIN_DAZE + SPIN_SAFE);
+    if (!t.alive) return;
+    if (t.boss && t.boss.warn > 0) { t.boss.warn = 0; this.events.push(['launch', r2(t.x), r2(t.y), t.id, r2(t.turret), 2]); }
+    t.chill = SPIN_DAZE; t.dizzy = true; t.vx = t.vy = 0;
+    if (t.ai) t.ai.dodgeT = 0;
+    this.topDazes++;
+    this.events.push(['top', r2((t.x + p.x) / 2), r2((t.y + p.y) / 2), 1, t.id]);
   }
 
   /**
@@ -5972,7 +6031,7 @@ export class Game {
     }
     ai.seenX = foe.x; ai.seenY = foe.y; ai.seenT = 5;
     // the boss holds still (and holds its fire) while its volley charges
-    if (t.boss && t.boss.warn > 0) { if (t.kind !== 'bombard' && t.kind !== 'trawler') t.turret += DT * 2.5; return; }
+    if (t.boss && t.boss.warn > 0) { if (t.kind !== 'bombard' && t.kind !== 'trawler' && t.kind !== 'spinner') t.turret += DT * 2.5; return; }
     if (t.mortar && t.mortar.warn > 0) return; // the Mortier holds still while it aims (updateMortar turns its barrel)
     if (t.flour && t.flour.warn > 0) return; // and the Meunier while it raises its sack (iteration 64)
 
@@ -6090,7 +6149,7 @@ export class Game {
   /** Night, nobody in sight: sweep the turret and creep toward the last sighting, or prowl around. */
   private aiProwl(t: Tank) {
     const ai = t.ai!;
-    if (t.boss && t.boss.warn > 0) { if (t.kind !== 'bombard' && t.kind !== 'trawler') t.turret += DT * 2.5; return; }
+    if (t.boss && t.boss.warn > 0) { if (t.kind !== 'bombard' && t.kind !== 'trawler' && t.kind !== 'spinner') t.turret += DT * 2.5; return; }
     ai.locked = false;
     ai.aimValid = false;
     ai.seenT -= DT;

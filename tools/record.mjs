@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { puzzle: [0, [2, 2, 2, 2], 3, 0], seconds: 21, arms: ['canon', 'ricochet', 'fusee', 'sapeur'], traps: [12, 16], caption: 'Itération 91 : le puzzle', sub: 'Un nouveau mode : la table est un puzzle en bois, et ses pièces tombent une à une' },
-  { puzzle: [1, [2, 2, 2, 2], 1, 16], seconds: 16, arms: ['ricochet', 'canon', 'sapeur', 'fusee'], traps: [5, 9, 13], caption: 'Une pièce qui tremble va tomber', sub: 'Quitte-la vite : elle part dans le noir avec tout ce qu’il y a dessus' },
-  { puzzle: [3, [2, 1, 2, 2], 0.6, 46], seconds: 15, arms: ['canon', 'fusee', 'ricochet', 'canon'], traps: [4, 8], caption: 'Le dernier debout gagne', sub: 'Plus la table rétrécit, plus les pièces tombent vite' },
-  { manual: [7, ['modes']], seconds: 7, caption: 'Au manuel', sub: 'Le puzzle rejoint les modes de jeu, de 2 à 4 tanks' },
+  { mission: 104, seconds: 24, hud: true, toughen: 20, toughenKind: 'spinner', spinFans: [3, 10, 17], spinBacks: [5.6, 12.6, 19.6], newcomers: [[1.2, ['spinner']]], caption: 'Itération 92 : le Grand Lanceur', sub: 'Onzième boss : sa toupie géante s’emballe, et il lâche des gerbes de toupies' },
+  { mission: 210, seconds: 15, toughen: 14, spinFans: [2.5, 9], spinBacks: [4.8, 11.3], caption: 'Renvoie-lui ses toupies !', sub: 'Une toupie relancée par ton obus le blesse, et il voit trente-six chandelles' },
+  { mission: 210, seconds: 10, bossHp: 3, spinFans: [1.5], spinBacks: [3.6], hits: [6, 7.2, 8.4], caption: 'Une pluie d’éclats peints', sub: 'À la 104ᵉ mission, puis à la 210ᵉ, à la 410ᵉ… et à la 25ᵉ vague du siège' },
+  { manual: [7, ['bestiaire'], 'spinner'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Grand Lanceur rejoint les boss, et l’atelier a son pinceau' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -110,6 +110,8 @@ try {
       for (const s of shot.yoyos ?? []) setTimeout(() => d.yoyo?.(), s * 1000);
       for (const s of shot.topShots ?? []) setTimeout(() => d.topShot?.(), s * 1000); // « Les toupies » (iteration 87): a hero fires at a top, which heads for a foe
       for (const s of shot.topRams ?? []) setTimeout(() => d.topRam?.(), s * 1000); // and a top spins straight at the nearest foe
+      for (const s of shot.spinFans ?? []) setTimeout(() => d.spinFan?.(), s * 1000); // « Le Grand Lanceur » (iteration 92): its giant top spins up, a fan of tops flies
+      for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
       for (const s of shot.roos ?? []) setTimeout(() => d.roo?.(), s * 1000); // « Le Kangourou » (iteration 90): every Kangourou throws a boomerang in a curve, round a wall if it can
       for (const s of shot.launches ?? []) setTimeout(() => d.launch?.(), s * 1000); // « Le Lanceur » (iteration 88): every Lanceur pulls its cord, aimed at its nearest hero

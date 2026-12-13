@@ -33,6 +33,7 @@ import { SHELL_YOYO, YOYO_REACH, YOYO_SPEED } from '../src/shared/yoyo';
 import { BEAVER_GNAW } from '../src/shared/castor';
 import { FLAG_DIZZY, TOP_FAST, TOP_SPEED } from '../src/shared/toupie';
 import { LAUNCH_ALL, LAUNCH_OWN, LAUNCH_WARN, TOP_LIFE, TOP_RELAUNCH, TOP_TIRED } from '../src/shared/lanceur';
+import { SPIN_ALL, SPIN_OWN } from '../src/shared/manege';
 import { GARDEN_MAX, GARDEN_SPROUT, SHEAR_TIME } from '../src/shared/jardinier';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_DAZE, PLOW_RUN, PLOW_WARN, plowLane } from '../src/shared/chasse';
 import { KO_PLOW } from '../src/shared/constants';
@@ -686,7 +687,7 @@ console.log('total', Date.now() - t0, 'ms');
 // the Foreur (iteration 11): the boss of even tens; it digs, burrows toward a foe, shakes the ground, then bursts out
 {
   const fail = (m: string) => { console.error('FOREUR:', m); process.exitCode = 1; };
-  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'plow'], [150, 'bombard'], [200, 'plow'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'boss'], [220, 'drill']] as const) {
+  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'plow'], [150, 'bombard'], [200, 'plow'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'spinner'], [310, 'boss'], [220, 'drill']] as const) {
     if (!getMission(mission).enemies.some((e) => e.kind === kind)) fail(`la mission ${mission} devrait opposer ${kind}`);
   }
   if (getMission(20).night || getMission(120).night || getMission(20).storm) fail('le Foreur se bat de jour, sans orage');
@@ -7966,4 +7967,133 @@ console.log('total', Date.now() - t0, 'ms');
   if (early > ROUNDS) fail(`${early} chute(s) alors que la moitié de la table est encore là : l’IA ne quitte pas les pièces qui tremblent`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`puzzle OK (${ended}/${ROUNDS} manches finies en ${Math.round(secs / Math.max(1, ended))} s en moyenne, ${falls} chute(s) dont ${early} tôt, ${shots} tank(s) touché(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Grand Lanceur » (iteration 92): the eleventh boss lets fans of tops loose (three, five enraged) after spinning its
+// giant top up (it holds still, aiming at its foe); its own tops bounce off it, but a top a foe's shell kicked costs it a
+// hit point and dazes it (its fan cancelled); it holds 210, 410…, the 104th mission and the 25th wave of the siege; the
+// AI beats it and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('GRAND LANCEUR :', m); process.exitCode = 1; };
+  const open = () => new Array(W * H).fill(Tile.Empty);
+  if (!isBossKind('spinner') || killXp('spinner') !== 8 || SPECS.spinner.hp !== 8) fail('le Grand Lanceur devrait être un boss à 8 PV');
+  for (const [m, k] of [[210, 'spinner'], [410, 'spinner'], [610, 'spinner'], [10, 'boss'], [110, 'boss'], [310, 'boss'], [510, 'boss'], [60, 'train'], [160, 'train'], [260, 'train']] as const) {
+    if (bossOf(m) !== k) fail(`la mission ${m} devrait opposer ${k} (et pas ${bossOf(m)})`);
+    if (!getMission(m).enemies.some((e) => e.kind === k)) fail(`la mission ${m} n’a pas son boss ${k}`);
+  }
+  if (getMission(210).night || getMission(210).enemies.filter((e) => e.kind === 'spinner').length !== 1 || getMission(210).enemies.length !== 3) fail('la 210ᵉ mission : un Grand Lanceur de jour et deux escortes');
+  for (let m = 10; m < 200; m += 10) if (getMission(m).enemies.some((e) => e.kind === 'spinner')) fail(`Grand Lanceur trop tôt (${m})`);
+  if (getMission(104).enemies.filter((e) => e.kind === 'spinner').length !== 1) fail('la 104ᵉ mission n’a pas son Grand Lanceur');
+  for (let m = 1; m < 400; m++) if (m !== 104 && !isBossMission(m) && getMission(m).enemies.some((e) => e.kind === 'spinner')) { fail(`un Grand Lanceur hors des boss à la mission ${m}`); break; }
+  if (RUSH_BOSSES.includes('spinner' as never) || RUSH_DUOS.some((d) => d.includes('spinner' as never))) fail('la ronde des boss a changé en cours de semaine');
+  for (let day = SEVEN_TWISTS_FROM; day < SEVEN_TWISTS_FROM + 40; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'spinner')) fail('Grand Lanceur dans le défi du jour');
+  for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'spinner')) fail('Grand Lanceur dans la taupe');
+  if (siegeWave(25)[0] !== 'spinner' || siegeWave(5)[0] !== 'boss' || siegeWave(20)[0] !== 'trawler') fail('le siège : le Grand Lanceur mène la 25ᵉ vague, les autres boss gardent la leur');
+  const flagsOf = (g: Game, id: number) => g.netTanks().find((n) => n[0] === id)![5] as number;
+  // the fan: it spins up (holding still, turning toward its foe), then three tops fly, five once enraged
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const c = g.addTank('spinner', 99, 15.5, 6.5, 0);
+    c.ai = undefined; c.turret = 0; c.boss!.volleyT = 0.01;
+    g.frozen = false;
+    const whats: number[] = [];
+    let warned = false, x0 = c.x;
+    for (let i = 0; i < 30 * 2.5; i++) {
+      g.step(new Map());
+      for (const ev of g.events) if (ev[0] === 'launch' && ev[3] === c.id) whats.push(ev[5] as number);
+      g.events = [];
+      if (c.boss!.warn > 0 && (flagsOf(g, c.id) & FLAG_CHARGING)) warned = true;
+      if (g.tops.length) break;
+    }
+    if (!warned) fail('pas d’alerte (FLAG_CHARGING) pendant que la toupie géante s’emballe');
+    if (whats[0] !== 0 || whats.filter((w) => w === 1).length !== 1 || whats.filter((w) => w === 3).length !== 2) fail(`mauvais événements de gerbe : ${whats.join(',')}`);
+    if (g.tops.length !== 3 || g.tops.some((t) => t.owner !== c.id || t.life === undefined)) fail(`la gerbe calme devrait lâcher trois toupies à lui (${g.tops.length})`);
+    const aim = Math.atan2(p.y - c.y, p.x - c.x);
+    if (Math.cos(c.turret - aim) < 0.97) fail('la tourelle ne s’est pas tournée vers sa cible');
+    const mid = g.tops.map((t) => Math.atan2(t.vy, t.vx));
+    if (Math.max(...mid) - Math.min(...mid) < 0.5) fail('les toupies ne partent pas en éventail');
+    if (Math.abs(c.x - x0) > 0.01) fail('il roule pendant la gerbe');
+    // enraged: five tops
+    g.tops = [];
+    g.setHp(c, 3, 8);
+    c.buffs.invuln = 0;
+    g.killTank(c, p);
+    if (!c.boss!.rage) fail('pas de colère sous la moitié de ses PV');
+    c.boss!.volleyT = 0.01; c.boss!.warn = 0;
+    for (let i = 0; i < 30 * 2.5 && !g.tops.length; i++) { g.step(new Map()); g.events = []; }
+    if (g.tops.length !== 5) fail(`en colère, la gerbe devrait compter cinq toupies (${g.tops.length})`);
+    // the cap: never more than SPIN_OWN of its own
+    for (let k = 0; k < 4; k++) { c.boss!.volleyT = 0.01; c.boss!.warn = 0; c.chill = undefined; for (let i = 0; i < 30 * 1.5; i++) { g.step(new Map()); g.events = []; } }
+    if (g.tops.filter((t) => t.owner === c.id).length > SPIN_OWN || g.tops.length > SPIN_ALL) fail(`trop de toupies (${g.tops.length})`);
+  }
+  // sent back: its own top bounces off it, a top kicked by a foe's shell hurts it and dazes it, once per bounce
+  {
+    const g = new Game(open());
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const c = g.addTank('spinner', 99, 15.5, 8.5, 0);
+    c.ai = undefined; c.boss!.volleyT = 99;
+    g.setHp(c, 8, 8);
+    g.frozen = false;
+    g.tops.push({ id: 9001, x: 13.2, y: 8.5, vx: TOP_FAST, vy: 0, wob: 99, last: c.id, life: 9, owner: c.id });
+    for (let i = 0; i < 30; i++) { g.step(new Map()); g.events = []; }
+    if (c.hp !== 8 || c.chill !== undefined) fail('sa propre toupie le blesse');
+    g.tops = [];
+    // the player fires at a top that sits between them: the kicked top flies into the boss
+    g.tops.push({ id: 9002, x: 9.5, y: 8.5, vx: -TOP_SPEED, vy: 0, wob: 99, last: c.id, life: 9, owner: c.id });
+    p.turret = 0; p.fireCd = 0;
+    g.tryFire(p);
+    let dazedAt = -1, hurt = false, star = false;
+    for (let i = 0; i < 30 * 3; i++) {
+      g.step(new Map());
+      for (const ev of g.events) { if (ev[0] === 'hurt' && ev[3] === c.id) hurt = true; if (ev[0] === 'top' && ev[3] === 1 && ev[4] === c.id) star = true; }
+      g.events = [];
+      if (dazedAt < 0 && c.chill !== undefined) dazedAt = i;
+    }
+    if (!hurt || c.hp !== 7) fail(`la toupie renvoyée ne le blesse pas (PV ${c.hp})`);
+    if (dazedAt < 0 || !star) fail('la toupie renvoyée ne l’étourdit pas');
+    if (g.spinHits !== 1) fail(`un seul coup par rebond (${g.spinHits})`);
+    // dazed while it spins up: the fan is cancelled
+    c.chill = undefined; c.dizzy = undefined; c.buffs.invuln = 0;
+    g.tops = [];
+    c.boss!.warn = 0.6;
+    for (let i = 0; i < 30 * 4; i++) { g.step(new Map()); g.events = []; } // (topSafe runs out)
+    g.tops = [{ id: 9003, x: c.x - 1.2, y: c.y, vx: TOP_FAST, vy: 0, wob: 99, last: p.id }];
+    c.boss!.warn = 0.6; c.boss!.volleyT = 99;
+    for (let i = 0; i < 30; i++) { g.step(new Map()); g.events = []; }
+    if (c.hp !== 6 || c.boss!.warn > 0 || g.tops.some((t) => t.owner === c.id)) fail(`étourdi en pleine alerte, sa gerbe devrait tomber à l’eau (PV ${c.hp}, alerte ${c.boss!.warn.toFixed(2)}, toupies ${g.tops.map((t) => t.owner).join(',')})`);
+    // the last hit point: the top sent back finishes it, credited to the player
+    for (let i = 0; i < 30 * 4; i++) { g.step(new Map()); g.events = []; }
+    g.setHp(c, 1); c.buffs.invuln = 0; c.chill = undefined; c.dizzy = undefined;
+    g.tops = [{ id: 9004, x: c.x - 1.2, y: c.y, vx: TOP_FAST, vy: 0, wob: 99, last: p.id }];
+    let killer = -1;
+    for (let i = 0; i < 30; i++) { g.step(new Map()); for (const ev of g.events) if (ev[0] === 'ko' && ev[1] === c.id) killer = ev[2] as number; g.events = []; }
+    if (c.alive || killer !== p.id) fail('sa dernière toupie renvoyée devrait l’achever, au crédit du joueur');
+  }
+  // its fights: AI duos beat it, it throws fans, the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, fans = 0, backs = 0, worst = 0;
+  for (let run = 0; run < 10 && cleared < 2; run++) {
+    const l = getMission(run % 2 ? 104 : 210);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns.slice(0, 2)) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) { const t = s2.addTank(en.kind, 99, en.x, en.y, 0); if (en.kind === 'spinner') s2.setHp(t, 11); }
+    s2.setTops(l.tops);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netTanks(); s2.netBullets(); s2.netTops();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      for (const e of s2.events) if (e[0] === 'launch' && e[5] === 1) fans++;
+      s2.events = [];
+    }
+    backs += s2.spinHits;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (cleared === 0) fail('l’IA ne vient jamais à bout du Grand Lanceur');
+  if (!fans) fail('pas de gerbe pendant les parties');
+  if (process.exitCode !== 1) console.log(`Grand Lanceur OK (${cleared} partie(s) gagnée(s) par l’IA, ${fans} gerbe(s), ${backs} toupie(s) renvoyée(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

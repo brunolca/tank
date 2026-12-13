@@ -665,6 +665,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 71) tanks = tanks.map((t) => (t.kind === 'artificer' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 64 draw the Meunier as a plain grey tank (they never see its flour)
     if (!att?.v || att.v < 64) tanks = tanks.map((t) => (t.kind === 'miller' ? { ...t, kind: 'ash' } : t));
+    // tabs older than iteration 92 draw the Grand Lanceur as a Colosse (its tops spin as the Lanceur's do)
+    if (!att?.v || att.v < 92) tanks = tanks.map((t) => (t.kind === 'spinner' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 84 draw the Chasse-neige as a Colosse (it simply slides fast down its lane)
     if (!att?.v || att.v < 84) tanks = tanks.map((t) => (t.kind === 'plow' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 75 draw the Chalutier as a Colosse (its nets fly as shells, a caught tank sits in an ice cube)

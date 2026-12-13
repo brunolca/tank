@@ -115,7 +115,7 @@ const TIERS: [number, TankKind[]][] = [
   [12, ['fisher', 'artificer', 'rampart', 'bowler', 'yoyo', 'beaver', 'gardener', 'launcher', 'kangaroo']],
   [16, ['magnet', 'scrap', 'white']],
 ];
-const BOSSES: TankKind[] = ['boss', 'bombard', 'sower', 'trawler'];
+const BOSSES: TankKind[] = ['boss', 'bombard', 'sower', 'trawler', 'spinner']; // the Grand Lanceur (iteration 92) leads the 25th, 50th… waves
 
 export const isSiegeBossWave = (wave: number) => wave % SIEGE_BOSS_EVERY === 0;
 /** Night falls on the third wave of every five (3, 8, 13…): the enemies only see up close, and so do you. */

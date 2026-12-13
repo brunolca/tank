@@ -541,6 +541,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   const millFight = enemies.some((e) => e.kind === 'windmill');
   const trawlFight = enemies.some((e) => e.kind === 'trawler');
   const plowFight = enemies.some((e) => e.kind === 'plow');
+  const spinFight = enemies.some((e) => e.kind === 'spinner');
   if (online && coopLike(msg.mode)) meetEnemies(enemies.map((e) => e.kind));
   if (coopLike(msg.mode)) {
     // « Le bilan » (iteration 45): a full-screen briefing, as in the original, instead of the banner
@@ -549,11 +550,11 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
       ? { kicker: 'Défi du jour · étape', big: `${msg.daily.stage}/${msg.daily.stages}`, sub: TWIST_INFO[msg.daily.twist]?.label ?? '', cls: 'daily' }
       : msg.mode === 'rush'
       ? (rushSt >= RUSH_STAGES ? { kicker: 'Ronde des boss · le bouquet final', big: `${rushSt}/${RUSH_STAGES}`, sub: 'Deux boss à la fois : sépare-les, et garde un œil sur chacun !', cls: 'boss rush' }
-        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight), cls: 'boss rush' })
+        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight), cls: 'boss rush' })
       : msg.mode === 'taupe' ? { kicker: 'La taupe · étape', big: `${msg.mission}/${TAUPE_STAGES}`, sub: '', cls: 'mole' }
       : msg.mode === 'atelier' ? { kicker: 'Atelier · mission maison', big: '', sub: `${ATELIER_LIVES} vies pour en venir à bout`, cls: 'atelier' }
-      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
-      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight), cls: 'boss' }
+      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
+      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight), cls: 'boss' }
       : { kicker: 'Mission', big: String(msg.mission), sub: '', cls: '' };
     hideBanner();
     hideSheet();
@@ -591,6 +592,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   }
   if (myTankId < 0) toast('Partie en cours : tu rejoindras à la prochaine manche.', 4000);
   else if (msg.mode === 'siege' && msg.mission === 1) setTimeout(() => toast('Le siège : les ennemis arrivent par les bords de la table et foncent sur le fort. Chaque obus qui le touche lui coûte un point de vie, et s’il tombe, c’est fini ! Toi, tu reviens près du fort quelques secondes après avoir sauté. Tes obus ne lui font rien.', 6400), 2200);
+  else if (spinFight) setTimeout(() => toast('Le Grand Lanceur : quand la grosse toupie de sa tourelle s’emballe, « Zzzziiiiip ! », il lâche toute une gerbe de toupies en éventail. Écarte-toi de son canon ! Ses toupies ne lui font rien… sauf celles que TU lui renvoies : tire sur une toupie pour l’envoyer sur lui, elle lui coûte un point de vie et il voit trente-six chandelles.', 7200), 2200);
   else if (plowFight) setTimeout(() => toast('Le Chasse-neige : quand son moteur gronde, « Vroum ! », son couloir s’allume en orange sur la neige… et il fonce tout droit, sans freiner ! Écarte-toi sur le côté. De face, sa lame renvoie tes obus : vise-le de côté, par-derrière, ou attire-le contre un mur, il en reste sonné. Une mine sur son chemin le blesse aussi.', 7000), 2200);
   else if (trawlFight) setTimeout(() => toast('Le Chalutier : il traîne son grand chalut derrière lui, et quand il passe tout près, le filet te ramasse au passage. Ne reste pas dans son sillage ! Quand sa corne sonne, « Tuuut ! », il lance une gerbe de filets droit devant : écarte-toi, ou déchire-les d’un obus.', 6400), 2200);
   else if (millFight) setTimeout(() => toast('Le Grand Moulin : ses quatre grandes ailes renvoient tes obus, « Tac ! ». Vise entre deux ailes, quand elles passent : seule la tour compte. Quand ses ailes grincent, il lâche un obus du bout de chacune. Et ses sacs de farine, abats-les en plein vol !', 6400), 2200);
@@ -735,8 +737,9 @@ function siegeFortLine(tanks: TankInfo[], hp: unknown): string {
 }
 
 /** One line on how to beat the boss of the table (the intro banner of a boss fight). */
-function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false) {
-  return plow ? 'Quand son moteur gronde, il fonce tout droit dans son couloir orange : écarte-toi ! Sa lame renvoie les obus, mais contre un mur, il est sonné.'
+function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false, spin = false) {
+  return spin ? 'Il lâche des gerbes de toupies. Tire sur une toupie pour la lui renvoyer : elle le blesse et l’étourdit !'
+    : plow ? 'Quand son moteur gronde, il fonce tout droit dans son couloir orange : écarte-toi ! Sa lame renvoie les obus, mais contre un mur, il est sonné.'
     : trawl ? 'Son chalut traîne derrière lui et ramasse qui passe dans son sillage. À sa corne, gare à la gerbe de filets !'
     : mill ? 'Ses grandes ailes renvoient tes obus. Tire entre deux ailes, et file quand elles grincent !'
     : magus ? 'Il devient quatre d’un coup de baguette, et chaque coup reçu l’échange avec un mirage. Garde l’œil sur le vrai !'
@@ -889,13 +892,15 @@ function netDecoys(d: unknown): Map<number, number[]> {
 }
 /** « Les toupies » (iteration 87), the videos: a top a hero's shell kicks before this tick heads for the nearest foe. */
 let topAimUntil = 0;
+let topAtBoss = false; // « Le Grand Lanceur » (iteration 92): the videos' kick goes at the boss instead
 function topSteer(g: Game) {
   for (const e of g.events) {
     if (e[0] !== 'top' || e[3] !== 0 || g.tankById(e[4])?.kind !== 'player') continue;
     const p = g.tops.slice().sort((a, b) => Math.hypot(a.x - e[1], a.y - e[2]) - Math.hypot(b.x - e[1], b.y - e[2]))[0];
-    const foe = p && g.tanks.filter((t) => t.alive && t.kind !== 'player' && !t.boss).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    const foe = p && g.tanks.filter((t) => t.alive && t.kind !== 'player' && (topAtBoss ? t.kind === 'spinner' : !t.boss)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
     if (p && foe) g.kickTop(p, foe.x - p.x, foe.y - p.y, e[4]);
     topAimUntil = 0;
+    topAtBoss = false;
   }
 }
 /** « Les toupies » (iteration 87): the tops of two snapshots, flat [id, x, y, fast…], blended at u (a top that just appeared stays put). */
@@ -1454,7 +1459,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'launch': // « Le Lanceur » (iteration 88): [x, y, tankId, angle, what] 0 it pulls the cord, 1 the top flies, 2 it had no room
       renderer.launchFx(e[1], e[2], e[3], e[5]);
       if (e[5] === 0) { if (audible) sfx.launch(0); if (Math.random() < 0.6) floater(e[1], e[2], 'Zzziiip !', LAUNCH_PINK); }
-      else if (e[5] === 1) { if (audible) sfx.launch(1); if (Math.random() < 0.4) floater(e[1], e[2], 'Et que ça tourne !', LAUNCH_PINK); }
+      else if (e[5] === 1) { if (audible) sfx.launch(1); if (Math.random() < 0.4 || renderer.tankKind(e[3]) === 'spinner') floater(e[1], e[2], renderer.tankKind(e[3]) === 'spinner' ? 'Et que ça tourne… en gerbe !' : 'Et que ça tourne !', LAUNCH_PINK); }
       break;
     case 'shear': // « Le Jardinier » (iteration 86): [cx, cy, tankId, what] 0 its shears open on that hedge, 1 clic clac, 2 dropped
       renderer.shear(e[1], e[2], e[3], e[4]);
@@ -1569,7 +1574,8 @@ function handleEvent(e: GameEvent, audible: boolean) {
         // the boss goes down in a chain of blasts
         const kind = renderer.tankKind(e[3])!;
         renderer.explosion(e[1], e[2], true, renderer.tankColor(e[3]));
-        for (let i = 1; i <= 3; i++) setTimeout(() => renderer.explosion(e[1] + (Math.random() - 0.5) * 1.4, e[2] + (Math.random() - 0.5) * 1.4, false, kind === 'drill' ? 0x8a5a33 : kind === 'thunder' ? 0x8fc0ff : kind === 'sower' ? 0x7fd05a : kind === 'bombard' ? 0xc9a66b : kind === 'train' ? 0x8a8a8a : kind === 'magus' ? 0xc9a7f2 : kind === 'windmill' ? 0xf2e6c6 : kind === 'trawler' ? 0x9fd8e8 : kind === 'plow' ? 0xffffff : 0xf2c14e), i * 180);
+        for (let i = 1; i <= 3; i++) setTimeout(() => renderer.explosion(e[1] + (Math.random() - 0.5) * 1.4, e[2] + (Math.random() - 0.5) * 1.4, false, kind === 'drill' ? 0x8a5a33 : kind === 'thunder' ? 0x8fc0ff : kind === 'sower' ? 0x7fd05a : kind === 'bombard' ? 0xc9a66b : kind === 'train' ? 0x8a8a8a : kind === 'magus' ? 0xc9a7f2 : kind === 'windmill' ? 0xf2e6c6 : kind === 'trawler' ? 0x9fd8e8 : kind === 'plow' ? 0xffffff : kind === 'spinner' ? 0x3d7bff : 0xf2c14e), i * 180);
+        if (kind === 'spinner') { renderer.spinnerFall(e[1], e[2]); if (audible) setTimeout(() => sfx.top(4), 300); } // « Le Grand Lanceur » (iteration 92): its tops scatter, the giant one rolls away
         if (kind === 'plow') { renderer.plowFall(e[1], e[2]); if (audible) setTimeout(() => sfx.plow(3), 250); } // « Le Chasse-neige » (iteration 84): its blade and cab fly apart in the snow
         if (kind === 'trawler') { renderer.trawlerFall(e[1], e[2]); if (audible) setTimeout(() => sfx.horn(true), 300); } // « Le Chalutier » (iteration 75): its floats fly, a last sad toot
         if (kind === 'windmill') { renderer.millFall(e[1], e[2]); if (audible) setTimeout(() => sfx.flour(false), 300); } // « Le Grand Moulin » (iteration 65): its sails fly off, a great puff of flour
@@ -1772,7 +1778,8 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.topHit(e[1], e[2], what, col);
       if (what === 0 && Math.random() < 0.6) floater(e[1], e[2], 'Tac !', 0xffe2a8);
       if (what === 1) {
-        floater(e[1], e[2] - 0.4, me ? 'Tu vois trente-six chandelles !' : 'Bing !', 0xffd34a);
+        const back = renderer.tankKind(who) === 'spinner'; // « Le Grand Lanceur » (iteration 92): its own top, sent back at it
+        floater(e[1], e[2] - 0.4, me ? 'Tu vois trente-six chandelles !' : back ? 'Retour à l’envoyeur !' : 'Bing !', back ? 0xff7eb6 : 0xffd34a);
         if (me) controls.rumble(0.5, 180);
       }
       if (audible && (what !== 2 || Math.random() < 0.6)) sfx.top(what, me);
@@ -2321,6 +2328,7 @@ function updateBoss(tanks: RTank[], hpOf: (id: number) => number, maxOf: (id: nu
   bar.classList.toggle('windmill', bossKind === 'windmill');
   bar.classList.toggle('trawler', bossKind === 'trawler');
   bar.classList.toggle('plow', bossKind === 'plow');
+  bar.classList.toggle('spinner', bossKind === 'spinner');
   $('#boss-hp').textContent = `${hp} / ${max}`;
   $('#boss-fill').style.width = `${(100 * hp) / max}%`;
 }
@@ -3301,7 +3309,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
     g.frozen = true;
     attractBriefUntil = performance.now() + 3000;
     const boss = foes.some((t) => !!t.boss);
-    showBrief({ kicker: boss ? 'Mission · Boss' : 'Mission', big: String(opts.mission ?? 1), name: lvl.name, sub: boss ? bossTip(foes.some((t) => t.kind === 'thunder'), foes.some((t) => t.kind === 'sower'), foes.some((t) => t.kind === 'drill'), foes.some((t) => t.kind === 'bombard'), foes.some((t) => t.kind === 'train'), foes.some((t) => t.kind === 'magus'), foes.some((t) => t.kind === 'windmill'), foes.some((t) => t.kind === 'trawler'), foes.some((t) => t.kind === 'plow')) : '',
+    showBrief({ kicker: boss ? 'Mission · Boss' : 'Mission', big: String(opts.mission ?? 1), name: lvl.name, sub: boss ? bossTip(foes.some((t) => t.kind === 'thunder'), foes.some((t) => t.kind === 'sower'), foes.some((t) => t.kind === 'drill'), foes.some((t) => t.kind === 'bombard'), foes.some((t) => t.kind === 'train'), foes.some((t) => t.kind === 'magus'), foes.some((t) => t.kind === 'windmill'), foes.some((t) => t.kind === 'trawler'), foes.some((t) => t.kind === 'plow'), foes.some((t) => t.kind === 'spinner')) : '',
       wx: weatherWords(g.night, g.storm, g.belts, g.wind, g.fog), kinds: kindCounts(foes.map((t) => t.kind)), total: foes.length, cls: `${boss ? 'boss' : ''}${g.night ? ' night' : ''}${g.storm ? ' storm' : ''}` }, briefArt, kindLabel);
   }
   attractEnd = 0;
@@ -4395,6 +4403,7 @@ const BESTIARY: [TankKind, string][] = [
   ['wagon', 'accroché derrière le Tortillard, son petit canon tire sur les côtés de la voie'],
   ['train', 'boss : fait le tour de la table sur ses rails et écrase tout ce qui est sur la voie ; de face, son chasse-pierres renvoie les obus'],
   ['magus', 'boss : devient quatre d’un coup de baguette, et chaque coup reçu l’échange avec un de ses mirages'],
+  ['spinner', 'boss : la grosse toupie de sa tourelle s’emballe, et il lâche une gerbe de toupies en éventail ; ses toupies ne lui font rien, sauf celles que tes obus lui renvoient : elles le blessent et l’étourdissent'],
   ['plow', 'boss : quand son moteur gronde, il fonce tout droit dans son couloir et renverse tout ce qui s’y trouve ; sa lame renvoie les obus de face, et contre un mur, il reste sonné'],
   ['trawler', 'boss : traîne derrière lui un grand chalut qui ramasse ceux qui croisent son sillage ; à sa corne, il lance une gerbe de filets'],
   ['windmill', 'boss : ses quatre grandes ailes renvoient les obus ; du bout de chacune, il lâche un obus en tournant, et il se cache dans sa farine'],
@@ -4472,6 +4481,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'kangaroo' ? '<path d="M14 20 L4 11 L9 22 Z M14 28 L4 37 L9 26 Z" fill="' + c + '" stroke="#2a1d12" stroke-width="1"/><path d="M12 20 L7 15 M12 28 L7 33" stroke="#f2d9b8" stroke-width="1.6" stroke-linecap="round"/><path d="M7 24 Q-1 24 1 33" fill="none" stroke="#2a1d12" stroke-width="3.2" stroke-linecap="round"/><path d="M34 31 Q41 34 44 29 Q41 38 34 36 Z" fill="#c98a4b" stroke="#7a4a22" stroke-width="1"/><circle cx="44" cy="29" r="1.4" fill="#ffb43d"/>'
+    : kind === 'spinner' ? '<path d="M12 10 V38 M19 9 V39 M33 10 V38" stroke="#f2c14e" stroke-width="2.6" opacity=".9"/><circle cx="23" cy="24" r="10" fill="none" stroke="#d8a640" stroke-width="2.4"/><circle cx="23" cy="24" r="7.2" fill="#e0b07a"/><circle cx="23" cy="24" r="5" fill="#3d7bff"/><circle cx="23" cy="24" r="2" fill="#ffc93a"/><circle cx="42" cy="12" r="3" fill="#ff7eb6" stroke="#2a1d12" stroke-width=".8"/><circle cx="44" cy="24" r="3" fill="#ffc93a" stroke="#2a1d12" stroke-width=".8"/><circle cx="42" cy="36" r="3" fill="#3fbf6a" stroke="#2a1d12" stroke-width=".8"/>'
     : kind === 'launcher' ? '<path d="M14 12 V36 M30 12 V36" stroke="#fff3f8" stroke-width="3" opacity=".9"/><circle cx="22" cy="24" r="8.5" fill="none" stroke="#d8a640" stroke-width="2.2"/><circle cx="22" cy="24" r="6" fill="#e0b07a"/><circle cx="22" cy="24" r="4.2" fill="#ff7eb6"/><circle cx="22" cy="24" r="1.6" fill="#ffc93a"/><path d="M22 32 V42" stroke="#fbf3e0" stroke-width="1"/><rect x="16" y="41" width="12" height="3.4" rx="1.5" fill="#e2453c" stroke="#2a1d12" stroke-width=".8"/>'
     : kind === 'gardener' ? '<circle cx="9" cy="24" r="6.5" fill="#c4643c" stroke="#2a1d12" stroke-width="1"/><circle cx="9" cy="24" r="4.4" fill="#3a7d3c"/><circle cx="7.5" cy="22.5" r="1.6" fill="#5aa04f"/><path d="M33 22 L46 15 M33 26 L46 33" stroke="#d5dde2" stroke-width="2.4" stroke-linecap="round"/><circle cx="32" cy="24" r="1.8" fill="#2a1d12"/>'
     : kind === 'beaver' ? '<ellipse cx="6" cy="24" rx="5.5" ry="8" fill="#3b2a20" stroke="#2a1d12" stroke-width="1"/><path d="M2.5 19 l7 10 M2.5 29 l7 -10 M1.5 24 h9" stroke="#6a5240" stroke-width=".9"/><rect x="38.5" y="27" width="3.2" height="6" rx="1" fill="#f0a23a" stroke="#2a1d12" stroke-width=".8"/><rect x="42" y="27" width="3.2" height="6" rx="1" fill="#f0a23a" stroke="#2a1d12" stroke-width=".8"/><circle cx="20" cy="14" r="3" fill="' + c + '" stroke="#2a1d12" stroke-width=".9"/><circle cx="20" cy="34" r="3" fill="' + c + '" stroke="#2a1d12" stroke-width=".9"/>'
@@ -4520,6 +4530,7 @@ function enemySheet(kind: string) {
   if (kind === 'yoyo') tags.push('Yo-yo à ficelle', 'Aller et retour', 'Immobile au lancer');
   if (kind === 'artificer') tags.push('Pétards collants', 'Par-dessus les murs');
   if (kind === 'magus') tags.push('Trois mirages', 'Escamotage');
+  if (kind === 'spinner') tags.push('Gerbes de toupies', 'Renvoie-lui ses toupies', 'Étourdi au retour');
   if (kind === 'plow') tags.push('Charge en ligne droite', 'Lame qui renvoie', 'Sonné contre un mur');
   if (kind === 'trawler') tags.push('Chalut traînant', 'Coup de filet', 'Corne de brume');
   if (kind === 'windmill') tags.push('Ailes qui renvoient', 'La moisson', 'Sacs de farine');
@@ -6180,7 +6191,28 @@ if (params.has('demo')) {
       h.fireCd = 0;
       g.tryFire(h);
       topAimUntil = g.tick + 60;
+      topAtBoss = false;
       return 1;
+    },
+    /** « Le Grand Lanceur » (iteration 92): the hero nearest a top fires at it, and the kicked top heads back for the Grand Lanceur. */
+    spinBack() {
+      const g = attract;
+      if (!g || !g.tops.length || !g.tanks.some((t) => t.alive && t.kind === 'spinner')) return 0;
+      const n = this.topShot();
+      if (n) topAtBoss = true;
+      return n;
+    },
+    /** « Le Grand Lanceur » (iteration 92): every Grand Lanceur spins its giant top up now (the fan flies SPIN_WARN later). Returns how many. */
+    spinFan() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || t.kind !== 'spinner' || !t.boss || t.boss.warn > 0 || t.chill !== undefined) continue;
+        t.boss.volleyT = 0;
+        n++;
+      }
+      return n;
     },
     /** « Les toupies »: the top nearest a foe spins straight at it, fast. */
     topRam() {

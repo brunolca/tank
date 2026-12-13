@@ -1,7 +1,7 @@
 {
-  "iteration": 91,
+  "iteration": 92,
   "date": "2026-12-13",
-  "title": "Le puzzle",
+  "title": "Le Grand Lanceur",
   "journal": [
     {
       "iteration": 1,
@@ -1110,6 +1110,18 @@
         "Une pièce qui tremble, bordée d’orange, tombe dans le noir un instant plus tard, avec tout ce qu’il y a dessus : murs, mines, caisses… et tanks. Même un bouclier ne te retient pas au-dessus du vide.",
         "Les obus détruisent toujours : le dernier tank debout gagne la manche, et le premier à trois manches remporte le puzzle. Seul ? Les rivaux savent sauter d’une pièce qui tremble.",
         "Le puzzle rejoint la page « Modes » du manuel ; il a son compteur de pièces en haut de l’écran, et il passe de temps en temps en fond d’écran de l’accueil."
+      ]
+    },
+    {
+      "iteration": 92,
+      "date": "2026-12-13",
+      "title": "Le Grand Lanceur",
+      "notes": [
+        "Un onzième boss entre en scène : le Grand Lanceur, grand frère fuchsia et or du Lanceur, avec une toupie géante qui tourne sur sa tourelle et trois toupies de rechange sur le dos.",
+        "Quand sa toupie géante s’emballe, « Zzzziiiiip ! », il s’arrête, se tourne vers toi… et lâche toute une gerbe de toupies en éventail : trois d’un coup, cinq quand il se met en colère.",
+        "Ses toupies ne lui font rien… sauf celles que tu lui renvoies ! Tire sur une toupie pour l’envoyer sur lui : elle lui coûte un point de vie et il voit trente-six chandelles, sa gerbe tombe à l’eau.",
+        "Tu le rencontres dès la 104ᵉ mission, « La fête foraine », puis à la 210ᵉ, à la 410ᵉ… et il mène la 25ᵉ vague du siège.",
+        "Le Grand Lanceur a sa fiche au bestiaire, sa barre de vie rayée fuchsia et or, et il part en une pluie d’éclats peints quand on en vient à bout."
       ]
     }
   ]

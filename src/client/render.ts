@@ -23,6 +23,7 @@ import { DOMINO_DIRS, DOMINO_FALL, dominoAxis } from '../shared/domino';
 import { HEDGE_SIGHT } from '../shared/haie';
 import { FLAG_DIZZY, TOP_COLORS, TOP_R } from '../shared/toupie';
 import { LAUNCH_BRASS, LAUNCH_HANDLE, LAUNCH_PINK, LAUNCH_STRIPE } from '../shared/lanceur';
+import { SPIN_FUCHSIA, SPIN_GOLD, SPIN_TOP } from '../shared/manege';
 import { ROO_CREAM, ROO_HOP, ROO_NOSE, ROO_RED, ROO_STRIDE } from '../shared/kangourou';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
@@ -234,7 +235,7 @@ interface TankView {
   shears?: THREE.Group[]; // « Le Jardinier » (iteration 86): its two blades (they open wide on a hedge, then snap shut)
   shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
   roo?: { ears: THREE.Group[]; tail: THREE.Group; phase: number; amp: number; lx: number; ly: number; flick: number; landed: boolean }; // « Le Kangourou » (iteration 90): its ears, its tail, its hops
-  launcher?: { mini: THREE.Group; handle: THREE.Group; cord: THREE.Mesh; gone: number; pull: number }; // « Le Lanceur » (iteration 88): the little top in its cradle, its pull cord
+  launcher?: { mini: THREE.Group; handle: THREE.Group; cord: THREE.Mesh; gone: number; pull: number; base?: number }; // « Le Lanceur » (iteration 88): the little top in its cradle, its pull cord
   sack?: THREE.Group; // the Pilleur (iteration 15): its loot sack swells with each crate it steals
   boomRest?: THREE.Object3D; // « Le Boomerang » (iteration 89): the boomerang waiting on the back deck
   yoyo?: THREE.Object3D; // « Le Yo-yo » (iteration 80): the yo-yo hanging at its muzzle (hidden while it is out on its string)
@@ -753,6 +754,7 @@ const launchBrassMat = new THREE.MeshStandardMaterial({ color: LAUNCH_BRASS, rou
 const launchHandleMat = new THREE.MeshStandardMaterial({ color: LAUNCH_HANDLE, roughness: 0.45 });
 const launchCordMat = new THREE.MeshStandardMaterial({ color: 0xfbf3e0, roughness: 0.8 });
 const launchStripeMat = new THREE.MeshStandardMaterial({ color: LAUNCH_STRIPE, roughness: 0.5 });
+const spinGoldMat = new THREE.MeshStandardMaterial({ color: SPIN_GOLD, roughness: 0.3, metalness: 0.7 }); // « Le Grand Lanceur » (iteration 92)
 
 // « Le Kangourou » (iteration 90): two tall ears on the turret (cream inside), two little black eyes, a long thick tail
 // trailing from the back of the hull, a cream pouch on its nose and a boomerang waiting on the back deck
@@ -2376,11 +2378,14 @@ function buildTank(info: TankInfo): TankView {
     view.shrub = shrub;
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
-  if (info.kind === 'launcher') {
+  if (info.kind === 'launcher' || info.kind === 'spinner') {
     // « Le Lanceur » (iteration 88): candy stripes across the deck, a brass gear cradle on the turret with a little top in
-    // it (pink cap, blue ring), and the pull cord coming out of the cradle's side, a red T-handle at its end
-    for (const x of [-0.2, 0.2]) {
-      const st = new THREE.Mesh(launchGeo.stripe, launchStripeMat);
+    // it (pink cap, blue ring), and the pull cord coming out of the cradle's side, a red T-handle at its end.
+    // « Le Grand Lanceur » (iteration 92): golden stripes, a giant top (blue cap, pink band) under a golden crown, and
+    // three spare tops waiting on its back deck
+    const grand = info.kind === 'spinner';
+    for (const x of grand ? [-0.26, -0.13, 0.13] : [-0.2, 0.2]) {
+      const st = new THREE.Mesh(launchGeo.stripe, grand ? spinGoldMat : launchStripeMat);
       st.position.set(x, 0.385, 0);
       hull.add(st);
     }
@@ -2397,8 +2402,8 @@ function buildTank(info: TankInfo): TankView {
       cradle.add(tt);
     }
     const mini = new THREE.Group();
-    mini.add(new THREE.Mesh(launchGeo.miniBody, topWood), new THREE.Mesh(launchGeo.miniCap, topPaint(LAUNCH_PINK)));
-    const band = new THREE.Mesh(launchGeo.ring, topPaint(0x3d7bff));
+    mini.add(new THREE.Mesh(launchGeo.miniBody, topWood), new THREE.Mesh(launchGeo.miniCap, topPaint(grand ? SPIN_TOP : LAUNCH_PINK)));
+    const band = new THREE.Mesh(launchGeo.ring, topPaint(grand ? LAUNCH_PINK : 0x3d7bff));
     band.rotation.x = Math.PI / 2;
     band.scale.set(1.2, 1.2, 0.6);
     band.position.y = 0.125;
@@ -2409,13 +2414,29 @@ function buildTank(info: TankInfo): TankView {
     mini.position.y = -0.03;
     cradle.add(mini);
     turret.add(cradle);
+    if (grand) {
+      for (let i = 0; i < 6; i++) { // a golden crown of spikes round the cradle
+        const a = (i / 6) * Math.PI * 2;
+        const sp = new THREE.Mesh(geo.spike, spinGoldMat);
+        sp.scale.setScalar(0.7);
+        sp.position.set(Math.cos(a) * 0.17, 0.08, Math.sin(a) * 0.17);
+        cradle.add(sp);
+      }
+      [LAUNCH_PINK, 0xffc93a, 0x3fbf6a].forEach((c, i) => { // three spare tops on the back deck
+        const spare = new THREE.Group();
+        spare.add(new THREE.Mesh(launchGeo.miniBody, topWood), new THREE.Mesh(launchGeo.miniCap, topPaint(c)));
+        spare.scale.setScalar(0.7);
+        spare.position.set(-0.36, 0.37, (i - 1) * 0.19);
+        hull.add(spare);
+      });
+    }
     const cord = new THREE.Mesh(launchGeo.cord, launchCordMat);
     cord.rotation.x = Math.PI / 2;
     turret.add(cord);
     const handle = new THREE.Group();
     handle.add(new THREE.Mesh(launchGeo.tbar, launchHandleMat));
     turret.add(handle);
-    view.launcher = { mini, handle, cord, gone: 0, pull: 0 };
+    view.launcher = { mini, handle, cord, gone: 0, pull: 0, base: grand ? 1.35 : 1 };
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'kangaroo') {
@@ -5686,6 +5707,18 @@ export class Renderer {
     for (let i = 0; i < 10; i++) this.smoke.emit({ x: x + (Math.random() - 0.5), y: 0.3, z: y + (Math.random() - 0.5), vx: 0, vy: 0.8, vz: 0, life: 1.2, s0: 0.2, s1: 0.6, c0: 0xffffff, c1: 0xe6eef4, drag: 2 });
   }
 
+  /** « Le Grand Lanceur » (iteration 92) falls: its tops scatter in a burst of fuchsia, gold and painted splinters. */
+  spinnerFall(x: number, y: number) {
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1.2 + Math.random() * 2.6;
+      this.debris.emit({ x, y: 0.4, z: y, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * sp, life: 0.8 + Math.random() * 0.6, s0: 0.06 + Math.random() * 0.04, s1: 0.03, c0: TOP_COLORS[i % TOP_COLORS.length], c1: i % 2 ? SPIN_FUCHSIA : SPIN_GOLD, grav: 7, drag: 0.5 });
+    }
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      this.glow.emit({ x, y: 0.35, z: y, vx: Math.cos(a) * 3, vy: 0.6, vz: Math.sin(a) * 3, life: 0.5, s0: 0.1, s1: 0.02, c0: 0xffffff, c1: SPIN_GOLD, drag: 2.5, grav: 1 });
+    }
+  }
+
   /** « Le Grand Moulin » (iteration 65) falls: its sails fly apart in splinters and a great cloud of flour bursts out. */
   millFall(x: number, y: number) {
     this.flourBurst(x, y, false);
@@ -6865,7 +6898,7 @@ export class Renderer {
     l.pull += ((on ? 1 : 0) - l.pull) * Math.min(1, dt * (on ? 5 : 14)); // pulled slowly, snaps back
     l.gone = Math.max(0, l.gone - dt);
     l.mini.visible = l.gone <= 0;
-    l.mini.scale.setScalar(l.gone > 0 ? 0.01 : Math.min(1, 0.6 + (1 - l.gone) * 0.4));
+    l.mini.scale.setScalar(l.gone > 0 ? 0.01 : (l.base ?? 1) * Math.min(1, 0.6 + (1 - l.gone) * 0.4));
     l.mini.rotation.y += dt * (on ? 40 : 3);
     l.mini.rotation.z = on ? Math.sin(this.time * 31) * 0.06 : 0;
     // the cord runs from the cradle out of the turret's right side; the handle hangs at its end
@@ -6879,8 +6912,8 @@ export class Renderer {
   /** A Lanceur's moment (what 0 it pulls the cord, 1 the top flies from (x, y), 2 it drops back): a burst of brass sparks. */
   launchFx(x: number, y: number, by: number, what: number) {
     const v = this.tanks.get(by);
-    if (what === 1) {
-      if (v?.launcher) v.launcher.gone = 1.4;
+    if (what === 1 || what === 3) { // 3: « Le Grand Lanceur » (iteration 92), one more top of its fan
+      if (v?.launcher) v.launcher.gone = v.info.kind === 'spinner' ? 0.7 : 1.4;
       for (let i = 0; i < 12; i++) {
         const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2;
         this.glow.emit({ x, y: 0.3, z: y, vx: Math.cos(a) * sp, vy: 0.5 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.25 + Math.random() * 0.2, s0: 0.08, s1: 0.01, c0: 0xffffff, c1: i % 2 ? LAUNCH_PINK : LAUNCH_BRASS, drag: 3, grav: 2 });

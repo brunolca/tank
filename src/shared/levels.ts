@@ -33,9 +33,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner',
 };
 
 export interface LevelDef {
@@ -480,6 +480,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 92: « Le Grand Lanceur ». A fairground: the Grand Lanceur, a boss, waits behind its stalls of cork with a
+  // grey tank and a pink one; tall posts and cork stalls make the tops bounce all over. Its own tops do not hurt it,
+  // but shoot one back at it: a top sent by your shell knocks a hit point off it and leaves it seeing stars
+  104: {
+    name: 'La fête foraine',
+    map: [
+      '......................',
+      '.1..........#.........',
+      '............#.....a...',
+      '....oo................',
+      '..........H.....oo....',
+      '......................',
+      '.......o..........#...',
+      '.......o..............',
+      '.2..............x.....',
+      '.......o..............',
+      '.......o..........#...',
+      '......................',
+      '..........H.....oo....',
+      '....oo................',
+      '............#.....p...',
+      '............#.........',
+      '......................',
+    ],
+  },
   // iteration 90: « Le Kangourou ». A sheep run of short fences and pillars: two Kangourous hop about the far side and
   // throw their boomerangs round the corners, where no straight shot gets through; a grey tank and a brown one hold the
   // middle, a pink one roams. The fences do not shelter you from a boomerang: watch which side it leaves from
@@ -3325,7 +3350,28 @@ const PLOW_ARENA: string[] = [
   '......................',
 ];
 
-export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill' | 'trawler' | 'plow';
+/** « Le Grand Lanceur » (iteration 92): its fairground, a merry-go-round of tall posts and cork stalls for the tops to bounce round. */
+const SPIN_ARENA: string[] = [
+  '......................',
+  '.1....................',
+  '......##......##......',
+  '.2....................',
+  '...........o..........',
+  '.....H.....o.....H....',
+  '......................',
+  '...oo...H.....H...oo..',
+  '......................',
+  '...oo...H.....H...oo..',
+  '......................',
+  '.....H.....o.....H....',
+  '...........o..........',
+  '......................',
+  '......##......##......',
+  '......................',
+  '......................',
+];
+
+export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill' | 'trawler' | 'plow' | 'spinner';
 /**
  * Which boss holds a boss mission, in turn: the Colosse (10, 110, 210…), the Foreur (20, 120, 220…), the Grondeur
  * (30, 80, 130…), the Semeur (40, 90, 140…), since iteration 35 the Bombardier (50, 100, 150…) and, since
@@ -3333,7 +3379,8 @@ export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'tra
  * Grand Illusionniste, which took over every other Foreur (70, 170, 270…), and since iteration 65 the Grand Moulin,
  * which took over every other Grondeur (80, 180, 280…), and since iteration 75 the Chalutier, which took over every
  * other Semeur (90, 190, 290…), and since iteration 84 the Chasse-neige, which took over every other Bombardier (100,
- * 200, 300…; the Bombardier keeps 50, 150, 250…).
+ * 200, 300…; the Bombardier keeps 50, 150, 250…), and since iteration 92 the Grand Lanceur, which took over every other
+ * daytime Colosse (210, 410, 610…; the Colosse keeps 10, 110, 310…).
  */
 export function bossOf(mission: number): BossKind {
   const k = Math.round(mission / 10) % 5;
@@ -3342,6 +3389,7 @@ export function bossOf(mission: number): BossKind {
   if (k === 3 && Math.floor(mission / 50) % 2 === 1) return 'windmill';
   if (k === 4 && Math.floor(mission / 50) % 2 === 1) return 'trawler';
   if (k === 0 && mission >= 100 && Math.floor(mission / 50) % 2 === 0) return 'plow';
+  if (k === 1 && mission >= 200 && Math.floor(mission / 100) % 2 === 0) return 'spinner';
   return k === 2 ? 'drill' : k === 3 ? 'thunder' : k === 4 ? 'sower' : k === 0 ? 'bombard' : 'boss';
 }
 
@@ -3403,6 +3451,14 @@ export function bossLevel(mission: number, who: BossKind = bossOf(mission)): Par
     const lvl = parseLevel({ name: `${storm ? 'Le Chasse-neige dans le blizzard' : 'Le Chasse-neige'} · ${mission}`, map: PLOW_ARENA });
     if (storm) { lvl.wind = Math.PI; lvl.blizzard = true; }
     lvl.enemies.push({ kind: 'plow', x: 16.5, y: 8.5 });
+    const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
+    lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
+    return lvl;
+  }
+  if (who === 'spinner') {
+    // « Le Grand Lanceur » (iteration 92): its fairground, by day (it is a party)
+    const lvl = parseLevel({ name: `Le Grand Lanceur · ${mission}`, map: SPIN_ARENA });
+    lvl.enemies.push({ kind: 'spinner', x: 16.5, y: 8.5 });
     const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
     lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
     return lvl;

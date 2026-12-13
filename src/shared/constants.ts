@@ -134,6 +134,7 @@ export type TankKind =
   | 'windmill'
   | 'trawler'
   | 'plow'
+  | 'spinner'
   | 'train'
   | 'wagon'
   | 'fort'
@@ -253,6 +254,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 84: « Le Chasse-neige », the tenth boss: a toy snowplough that charges straight down a lane, knocking over
   // whoever stands in it; its blade sends shells back, a wall dazes it (see chasse.ts)
   plow: { speed: 1.2, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 2.2, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, hp: 8, size: 0.62, label: 'Chasse-neige' },
+  // iteration 92: « Le Grand Lanceur », the eleventh boss: the Lanceur's big brother, it lets whole fans of tops loose,
+  // and a top a foe's shell sends back at it hurts it and dazes it (see manege.ts)
+  spinner: { speed: 1.3, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.7, turretSpeed: 2.3, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, hp: 8, size: 0.62, label: 'Grand Lanceur' },
   train: { speed: 0, maxBullets: 0, bounces: 0, rocket: false, fireCd: 9, turretSpeed: 0, mines: 0, skill: 0, reaction: 0.5, aimError: 0.1, hp: 8, size: TRAIN_R, label: 'Tortillard' },
   // its wagons: a little cannon on a flat car, hooked behind the locomotive (one hit each)
   wagon: { speed: 0, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.7, turretSpeed: 1.7, mines: 0, skill: 1, reaction: 0.6, aimError: 0.09, size: WAGON_R, label: 'Wagon' },
@@ -317,6 +321,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   windmill: 0xc0603a,
   trawler: 0x1f7f7a,
   plow: 0xf2b705,
+  spinner: 0xd6338f,
   train: 0x2f7a4d,
   wagon: 0xd9a63a,
   fort: 0xc99a5b,
@@ -360,7 +365,7 @@ export const DRILL_RING_SHOTS = 8;
 /** Flags bit: the Foreur is under the table (nothing can touch it, it touches nothing). */
 export const FLAG_BURROW = 512;
 /** The five bosses that take turns every ten missions (the Bombardier since iteration 35). */
-export const isBossKind = (k: string) => k === 'boss' || k === 'drill' || k === 'thunder' || k === 'sower' || k === 'bombard' || k === 'train' || k === 'magus' || k === 'windmill' || k === 'trawler' || k === 'plow';
+export const isBossKind = (k: string) => k === 'boss' || k === 'drill' || k === 'thunder' || k === 'sower' || k === 'bombard' || k === 'train' || k === 'magus' || k === 'windmill' || k === 'trawler' || k === 'plow' || k === 'spinner';
 
 // ------------------------------------------------------------------ « Le Tortillard » (iteration 49): the boss on rails
 /** Cruising speed along the rails, tiles per second (calm, then enraged), and how fast it speeds up or brakes. */
