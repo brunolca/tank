@@ -162,6 +162,24 @@ export const sfx = {
     for (let i = 0; i < 4; i++) tone(t + 0.42 + i * 0.09 + Math.random() * 0.03, 0.06, 520 - i * 60, 300 - i * 30, 0.1 - i * 0.015, 'triangle');
     noise(t + 0.4, 0.4, 700, 0.6, 0.18, 'lowpass', 150);
   },
+  /**
+   * « Le puzzle » (iteration 91): 0 a piece comes loose (a dry wooden creak and a rattle), 1 it falls into the dark (a
+   * hollow « clonk », then the knock of wood far below).
+   */
+  puzzle(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      tone(t, 0.32, 150 + Math.random() * 30, 95, 0.09, 'sawtooth');
+      for (let i = 0; i < 5; i++) noise(t + 0.05 + i * 0.07, 0.04, 2400 - i * 150, 2, 0.12, 'bandpass');
+      return;
+    }
+    noise(t, 0.08, 2600, 1.4, 0.3, 'bandpass', 900);
+    tone(t, 0.3, 330, 140, 0.18, 'triangle');
+    tone(t + 0.02, 0.5, 110, 55, 0.14, 'sine');
+    tone(t + 0.5, 0.08, 260, 220, 0.05, 'triangle');
+    noise(t + 0.48, 0.18, 500, 0.8, 0.08, 'lowpass', 200);
+  },
   /** « Les interrupteurs » (iteration 40): a shell hits a switch, a big wooden « clac » and a two-note chime (up for red, down for blue). */
   flip(phase: number) {
     if (!ctx) return;

@@ -312,6 +312,32 @@ try {
   if (rs.moved < 0.3) fail(`rallye : les rivaux ne bougent pas (${rs.moved})`);
   await rac.context().close();
 
+  // « Le puzzle » (iteration 91): alone against two rivals on a jigsaw table, the pieces come loose and fall (pits in the
+  // tiles), the HUD counts the pieces left
+  const pz = await page('puzzle', server.url + '/');
+  await sleep(1500);
+  await pz.click('#btn-create');
+  await pz.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await pz.click('#mode-select button[data-mode="puzzle"]');
+  await pz.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  if (!/puzzle/.test(await pz.locator('#mode-desc').innerText())) fail('puzzle : le salon ne décrit pas le mode');
+  await pz.click('#btn-rival');
+  await sleep(500);
+  await pz.click('#btn-rival');
+  await sleep(1000);
+  await pz.click('#btn-start');
+  await sleep(4000);
+  let pzs = await state(pz);
+  const holes0 = pzs.puzzle?.holes ?? 0, left0 = pzs.puzzle?.left ?? 0;
+  for (let i = 0; i < 40 && (pzs.puzzle?.left ?? 0) >= left0 && pzs.phase === 'playing'; i++) { await sleep(500); pzs = await state(pz); }
+  if (!pzs.online) fail(`puzzle : pas en partie (écran ${pzs.screen}, phase ${pzs.phase})`);
+  if (!pzs.puzzle?.on) fail('puzzle : le mode n’est pas reconnu par le client');
+  if (left0 < 60) fail(`puzzle : ${left0} pièces au départ`);
+  if (pzs.phase === 'playing' && !((pzs.puzzle?.left ?? 0) < left0 && (pzs.puzzle?.holes ?? 0) > holes0)) fail(`puzzle : aucune pièce ne tombe en 20 secondes (${JSON.stringify(pzs.puzzle)}, ${holes0} trous au départ)`);
+  if (!/pièce/.test(pzs.puzzle?.hud ?? '')) fail(`puzzle : le HUD ne compte pas les pièces (${pzs.puzzle?.hud})`);
+  await pz.context().close();
+
   // « Le ballon » (iteration 55): alone with three rivals, Bleus against Rouges, the ball leaves the kick-off spot
   const foot = await page('ballon', server.url + '/');
   await sleep(1500);
@@ -407,5 +433,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
 process.exit(0);

@@ -1,7 +1,7 @@
 {
-  "iteration": 90,
-  "date": "2026-12-12",
-  "title": "Le Kangourou",
+  "iteration": 91,
+  "date": "2026-12-13",
+  "title": "Le puzzle",
   "journal": [
     {
       "iteration": 1,
@@ -1098,6 +1098,18 @@
         "Nouvelle mission faite main, la 103ᵉ, « Le bush » : deux Kangourous derrière des clôtures et des piliers. Dès la 104ᵉ, un Kangourou se glisse parfois dans les missions générées, et il rejoint les vagues du siège.",
         "Une nouvelle consigne pour le défi du jour, « Retour à l’envoyeur » : un ennemi sur trois est un Kangourou. La première tombe dès demain.",
         "Le Kangourou a sa fiche au bestiaire et son pinceau dans l’atelier."
+      ]
+    },
+    {
+      "iteration": 91,
+      "date": "2026-12-13",
+      "title": "Le puzzle",
+      "notes": [
+        "Un nouveau mode de 2 à 4 tanks, « Le puzzle » : la table est découpée comme un puzzle en bois, avec ses petites attaches rondes.",
+        "Après quelques secondes de calme, les pièces se détachent une à une, du bord vers le centre, ou des côtés vers le milieu selon la manche. Plus la table rétrécit, plus elles tombent vite !",
+        "Une pièce qui tremble, bordée d’orange, tombe dans le noir un instant plus tard, avec tout ce qu’il y a dessus : murs, mines, caisses… et tanks. Même un bouclier ne te retient pas au-dessus du vide.",
+        "Les obus détruisent toujours : le dernier tank debout gagne la manche, et le premier à trois manches remporte le puzzle. Seul ? Les rivaux savent sauter d’une pièce qui tremble.",
+        "Le puzzle rejoint la page « Modes » du manuel ; il a son compteur de pièces en haut de l’écran, et il passe de temps en temps en fond d’écran de l’accueil."
       ]
     }
   ]

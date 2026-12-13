@@ -25,6 +25,7 @@ import { ART_EVERY, ART_FIRST, ART_HOME, ART_FLIGHT, ART_FLIGHT_PER, ART_LEAD, A
 import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NET, type FishState } from './peche';
 import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
 import { HEDGE_REGROW, HEDGE_SIGHT, cellOf, inHedge } from './haie';
+import { PUZZLE_WARN, pieceAt, pieceCells, pieceEmpty, puzzleGap, type PuzzleState } from './puzzle';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE, TOP_FAST, TOP_KNOCK, TOP_MAX, TOP_R, TOP_SAFE, TOP_SPEED, TOP_WOBBLE, TOP_WOBBLE_ANG, topStart, type Top } from './toupie';
@@ -517,6 +518,8 @@ export class Game {
   flip?: FlipState;
   /** « Le rallye » (iteration 82): the race of the round, its checkpoints (undefined in every other mode). */
   race?: RallyState;
+  /** « Le puzzle » (iteration 91): the pieces of the table coming loose (undefined in every other mode). */
+  puzzle?: PuzzleState;
   /** Where each tank stood last tick (« Le ballon »: how fast it drives into the ball). */
   private ballPrev = new Map<number, [number, number]>();
   /**
@@ -871,8 +874,53 @@ export class Game {
     if (this.paint) this.stepPaint(DT);
     if (this.flip) this.stepFlip(DT);
     if (this.race) this.stepRally(DT);
+    if (this.puzzle) this.stepPuzzle(DT);
     if (this.siege) this.ctfRespawn(DT, SIEGE_RESPAWN); // « Le siège » (iteration 76): back beside the fort
     if (this.siege && this.siteIds.length) this.stepPlanks(DT); // « Les renforts » (iteration 78)
+  }
+
+  // -------------------------------------------------------------- « Le puzzle » (iteration 91)
+
+  /** The pieces come loose on schedule, wobble a moment, then fall. */
+  stepPuzzle(dt: number) {
+    const p = this.puzzle!;
+    p.time += dt;
+    while (p.next < p.order.length && p.time >= p.nextAt) {
+      const i = p.order[p.next++];
+      p.nextAt += puzzleGap(p.next);
+      if (pieceEmpty(this.tiles, i)) { p.gone.add(i); continue; } // nothing left on it to drop
+      p.loose.set(i, PUZZLE_WARN);
+      this.events.push(['piece', i, 0]);
+      for (const t of this.tanks) if (t.ai && t.alive && p.loose.has(pieceAt(t.x, t.y))) { t.ai.path = []; t.ai.pathT = 0; } // replan off it
+    }
+    for (const [i, left] of p.loose) {
+      if (left > dt) { p.loose.set(i, left - dt); continue; }
+      p.loose.delete(i);
+      this.dropPiece(i);
+    }
+  }
+
+  /** A piece falls: its cells become pits; tanks, mines and crates on it fall with it, its walls too. */
+  dropPiece(i: number) {
+    const p = this.puzzle!;
+    p.gone.add(i);
+    const cells = pieceCells(i);
+    for (const c of cells) this.tiles[c] = Tile.Hole;
+    this.events.push(['piece', i, 1]);
+    const on = (x: number, y: number) => cells.includes(cellOf(x, y));
+    for (const t of this.tanks) {
+      if (!t.alive || under(t)) continue;
+      if (on(t.x, t.y)) { t.buffs.shield = false; t.buffs.invuln = 0; this.killTank(t, undefined, KO_FALL); } // no shield holds you over the void
+      else [t.x, t.y] = resolveCircle(this.tiles, t.x, t.y, t.r); // half over the edge: pushed back onto the floor
+    }
+    for (const o of this.mines) if (!o.dead && on(o.x, o.y)) o.dead = true;
+    for (const c of this.bonuses) if (!c.dead && on(c.x, c.y)) c.dead = true;
+  }
+
+  /** Is that cell on a loose piece (about to fall)? */
+  looseCell(c: number): boolean {
+    const p = this.puzzle;
+    return !!p && p.loose.size > 0 && p.loose.has(pieceAt((c % W) + 0.5, Math.floor(c / W) + 0.5));
   }
 
   // -------------------------------------------------------------- « Les renforts » (iteration 78)
@@ -6214,6 +6262,21 @@ export class Game {
       const d = Math.hypot(dx, dy);
       if (d < DRILL_BLAST + t.r + 0.5) { threat = true; ax += dx / (d + 0.01) * 2; ay += dy / (d + 0.01) * 2; }
     }
+    // « Le puzzle » (iteration 91): the piece under it wobbles: nothing else matters, off it by the shortest way to firm floor
+    if (this.puzzle?.loose.size && this.looseCell(Math.floor(t.y) * W + Math.floor(t.x))) {
+      const end = ai.path[ai.path.length - 1];
+      if (!ai.path.length || end === undefined || this.looseCell(end)) ai.path = this.firmPath(t);
+      ai.pathT = 0.5;
+      ai.dodgeT = 0;
+      const c = ai.path[0];
+      if (c !== undefined) {
+        const dx = (c % W) + 0.5 - t.x, dy = Math.floor(c / W) + 0.5 - t.y;
+        const d = Math.hypot(dx, dy);
+        if (d < 0.3) ai.path.shift();
+        else this.driveTank(t, dx / d, dy / d, DT);
+      }
+      return;
+    }
     if (threat) {
       const l = Math.hypot(ax, ay) || 1;
       ai.dodgeX = ax / l; ai.dodgeY = ay / l; ai.dodgeT = 0.25;
@@ -6253,6 +6316,34 @@ export class Game {
     }
   }
 
+  /** « Le puzzle » (iteration 91): the shortest way from a loose piece to the nearest firm floor (cells, start excluded). */
+  private firmPath(t: Tank): number[] {
+    const start = Math.floor(t.y) * W + Math.floor(t.x);
+    const prev = new Int32Array(W * H).fill(-2);
+    prev[start] = -1;
+    const q = [start];
+    const free = (c: number) => !isSolidTank(this.tiles[c]);
+    for (let qi = 0; qi < q.length; qi++) {
+      const c = q[qi];
+      if (c !== start && !this.looseCell(c)) {
+        const path: number[] = [];
+        for (let k = c; k !== -1 && k !== start; k = prev[k]) path.push(k);
+        return path.reverse();
+      }
+      const x = c % W, y = (c / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const n = ny * W + nx;
+        if (prev[n] !== -2 || !free(n)) continue;
+        if (dx && dy && (!free(y * W + nx) || !free(ny * W + x))) continue;
+        prev[n] = c;
+        q.push(n);
+      }
+    }
+    return [];
+  }
+
   private aiPlan(t: Tank, foe: Pt) {
     const ai = t.ai!;
     const start = Math.floor(t.y) * W + Math.floor(t.x);
@@ -6274,6 +6365,11 @@ export class Game {
           if (nx < 0 || ny < 0 || nx >= W || ny >= H || solid[ny * W + nx]) { blocked[y * W + x] = 1; break; }
         }
       }
+    }
+    if (this.puzzle) {
+      // « Le puzzle » (iteration 91): never onto a loose piece, nor onto the next ones to come loose
+      const p = this.puzzle;
+      for (const i of [...p.loose.keys(), ...p.order.slice(p.next, p.next + 3)]) for (const c of pieceCells(i)) if (c !== start) blocked[c] = 1;
     }
     for (const m of this.mines) {
       if (m.seed !== undefined && m.owner === t.id) continue;
@@ -6362,6 +6458,7 @@ export class Game {
         for (const m of this.mines) if (!this.hiddenMine(m, t)) score += Math.min(4, Math.hypot(m.x - cx, m.y - cy)) * 0.8;
         for (const o of this.tanks) if (o.alive && o !== t && o.team === t.team && Math.hypot(o.x - cx, o.y - cy) < 1.5) score -= 2;
         if (t.kind === 'frost' && !this.frost.has(c)) score += 1.5; // the Givré loves fresh floor to frost (iteration 31)
+        if (this.puzzle) score += this.puzzle.safe[c] * 6; // « Le puzzle » (iteration 91): the pieces that fall last
         if (score > bestScore) { bestScore = score; best = c; }
       }
     }

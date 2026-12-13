@@ -38,6 +38,7 @@ import { FLAG_DAZED, FLAG_PLOW, PLOW_DAZE, PLOW_RUN, PLOW_WARN, plowLane } from 
 import { KO_PLOW } from '../src/shared/constants';
 import { KO_YOYO } from '../src/shared/constants';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO, isSolidBullet } from '../src/shared/constants';
+import { PUZZLE_CALM, PUZZLE_N, PUZZLE_WARN, newPuzzle, pieceAt, pieceCells, pieceEmpty, pieceRect, piecesLeft, puzzleArena, puzzleGap, puzzleOrder, puzzleStyle } from '../src/shared/puzzle';
 import { RALLY_GATES, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader } from '../src/shared/rallye';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
@@ -7883,4 +7884,86 @@ console.log('total', Date.now() - t0, 'ms');
   if (!throws) fail('les Kangourous ne lancent aucun boomerang pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Kangourou OK (${cleared} partie(s) gagnée(s) par l’IA, ${throws} boomerang(s) lancé(s), ${gen} mission(s) générée(s) avec un Kangourou, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le puzzle » (iteration 91): the pieces tile the table exactly; every arena is stripped to wood and pits with four
+// free corners; the order is the outermost first; a loose piece wobbles PUZZLE_WARN seconds, then its cells become pits,
+// whatever stands on it falls (shield or not); AI rivals step off loose pieces, rounds end with one tank (or none)
+// standing, and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('PUZZLE:', m); process.exitCode = 1; };
+  const seen = new Uint8Array(W * H);
+  for (let i = 0; i < PUZZLE_N; i++) for (const c of pieceCells(i)) { seen[c]++; if (pieceAt((c % W) + 0.5, Math.floor(c / W) + 0.5) !== i) fail(`la case ${c} n’est pas dans la pièce ${i}`); }
+  if (seen.some((n) => n !== 1)) fail('les pièces ne pavent pas la table une fois et une seule');
+  for (let r = 0; r < VERSUS_ARENAS * 2; r++) {
+    const lvl = puzzleArena(r);
+    if (lvl.tiles.some((t) => t !== Tile.Empty && t !== Tile.Wall && t !== Tile.Tall && t !== Tile.Cork && t !== Tile.Hole)) fail(`manche ${r} : une case qui flotterait dans le vide`);
+    if (lvl.belts?.length || lvl.night || lvl.storm || lvl.fog !== undefined || lvl.wind !== undefined) fail(`manche ${r} : sol spécial ou météo`);
+    for (const [x, y] of lvl.spawns.slice(0, 4)) if (lvl.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.Empty) fail(`manche ${r} : un coin de départ occupé`);
+    const order = puzzleOrder(r);
+    if (new Set(order).size !== PUZZLE_N) fail(`manche ${r} : l’ordre ne contient pas chaque pièce une fois`);
+    const mid = pieceAt(W / 2, H / 2);
+    if (puzzleStyle(r) === 0 && order.indexOf(mid) < PUZZLE_N - 8) fail(`manche ${r} : la pièce du centre tombe trop tôt (${order.indexOf(mid)})`);
+    const corner = pieceAt(0.5, 0.5);
+    if (puzzleStyle(r) !== 2 && order.indexOf(corner) > 34) fail(`manche ${r} : le coin tombe trop tard (${order.indexOf(corner)})`);
+  }
+  {
+    // the rules, on a bare table
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    const g = new Game(tiles);
+    g.puzzle = newPuzzle(0);
+    const first = g.puzzle.order[0];
+    const [x0, y0] = pieceRect(first);
+    const a = g.addTank('player', 1, x0 + 0.6, y0 + 0.6, 0x3d7bff, 'a', 'A');
+    a.buffs.shield = true;
+    const b = g.addTank('player', 2, W / 2, H / 2, 0xff4d5e, 'b', 'B');
+    g.mines.push({ id: 7001, owner: b.id, team: 2, x: x0 + 1.5, y: y0 + 1.5, t: 0, fuse: -1, dead: false });
+    g.frozen = false;
+    const hold = (sec: number) => { for (let i = 0; i < Math.round(sec * 30); i++) { a.x = x0 + 0.6; a.y = y0 + 0.6; g.step(new Map()); } };
+    hold(PUZZLE_CALM - 0.2);
+    if (g.puzzle.loose.size || g.events.some((e) => e[0] === 'piece')) fail('une pièce se détache pendant le calme');
+    hold(0.3);
+    if (!g.puzzle.loose.has(first) || !g.events.some((e) => e[0] === 'piece' && e[1] === first && e[2] === 0)) fail('la première pièce ne se détache pas après le calme');
+    if (!g.looseCell(Math.floor(y0) * W + Math.floor(x0))) fail('looseCell ne voit pas la pièce qui tremble');
+    if (!a.alive || g.tiles[y0 * W + x0] !== Tile.Empty) fail('la pièce tombe sans trembler');
+    g.events = [];
+    hold(PUZZLE_WARN + 0.1);
+    if (pieceCells(first).some((c) => g.tiles[c] !== Tile.Hole)) fail('les cases de la pièce tombée ne sont pas des trous');
+    if (!g.events.some((e) => e[0] === 'piece' && e[1] === first && e[2] === 1)) fail('pas d’événement de chute');
+    if (a.alive) fail('le tank posé sur la pièce ne tombe pas (même avec un bouclier)');
+    if (!g.events.some((e) => e[0] === 'ko' && e[1] === a.id && e[3] === KO_FALL)) fail('la chute n’est pas une chute');
+    if (g.mines.some((m) => m.id === 7001 && !m.dead)) fail('la mine posée sur la pièce reste');
+    if (!b.alive) fail('le tank du milieu tombe');
+    if (pieceEmpty(g.tiles, first) !== true || piecesLeft(g.tiles) !== PUZZLE_N - 1) fail('mauvais compte des pièces');
+    // all the way: every piece falls, b with the last one
+    for (let i = 0; i < 30 * 200 && b.alive; i++) { b.x = W / 2; b.y = H / 2; g.step(new Map()); g.events = []; }
+    if (b.alive || piecesLeft(g.tiles) !== 0) fail(`la table ne finit pas par tomber entièrement (${piecesLeft(g.tiles)} pièces)`);
+    if (puzzleGap(0) <= puzzleGap(PUZZLE_N)) fail('le rythme ne s’accélère pas');
+  }
+  // AI rounds: the rivals step off the loose pieces (few falls while the table is still wide), one tank or none left
+  let spent = 0, steps = 0, worst = 0, ended = 0, falls = 0, shots = 0, early = 0, secs = 0;
+  const ROUNDS = 9;
+  for (let round = 0; round < ROUNDS; round++) {
+    const lvl = puzzleArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12];
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
+    g.puzzle = newPuzzle(round);
+    lvl.spawns.slice(0, 4).forEach(([x, y], i) => { const t = g.addTank('player', i + 1, x, y, 0, `ia:${i + 1}`, `R${i}`); makeRival(g, t, 2); });
+    g.frozen = false;
+    for (let i = 0; i < 30 * 160 && g.tanks.filter((t) => t.alive).length > 1; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      const dt = performance.now() - t1;
+      spent += dt; steps++; worst = Math.max(worst, dt);
+      for (const e of g.events) if (e[0] === 'ko') { if (e[3] === KO_FALL) { falls++; if (piecesLeft(g.tiles) > PUZZLE_N / 2) early++; } else shots++; }
+      g.events = [];
+    }
+    if (g.tanks.filter((t) => t.alive).length <= 1) { ended++; secs += g.puzzle.time; }
+  }
+  const per = spent / Math.max(1, steps);
+  if (ended < ROUNDS) fail(`${ROUNDS - ended} manche(s) sans fin`);
+  if (early > ROUNDS) fail(`${early} chute(s) alors que la moitié de la table est encore là : l’IA ne quitte pas les pièces qui tremblent`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`puzzle OK (${ended}/${ROUNDS} manches finies en ${Math.round(secs / Math.max(1, ended))} s en moyenne, ${falls} chute(s) dont ${early} tôt, ${shots} tank(s) touché(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

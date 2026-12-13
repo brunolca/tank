@@ -17,7 +17,8 @@ import type { NetFlag } from './drapeau';
 // 'ballon' (« Le ballon »: a match, Bleus against Rouges, with a ball and two goals) came with iteration 55, the same way.
 // 'flipper' (« Le flipper »: score on the bumpers, the golden one is the jackpot) came with iteration 72, the same way.
 // 'rallye' (« Le rallye »: a race through four checkpoints, three laps, shells and mines allowed) came with iteration 82, the same way.
-export type Mode = 'coop' | 'versus' | 'daily' | 'taupe' | 'atelier' | 'drapeau' | 'rush' | 'caisses' | 'couronne' | 'ballon' | 'petard' | 'peinture' | 'flipper' | 'siege' | 'rallye'; // « Le rallye » (iteration 82) // « Le siège » (iteration 76)
+// 'puzzle' (« Le puzzle »: the pieces of the table fall one by one, the last tank standing wins) came with iteration 91, the same way.
+export type Mode = 'coop' | 'versus' | 'daily' | 'taupe' | 'atelier' | 'drapeau' | 'rush' | 'caisses' | 'couronne' | 'ballon' | 'petard' | 'peinture' | 'flipper' | 'siege' | 'rallye' | 'puzzle'; // « Le rallye » (iteration 82) // « Le siège » (iteration 76)
 export type Phase = 'lobby' | 'intro' | 'playing' | 'cleared' | 'failed' | 'roundEnd' | 'council' | 'gameover';
 
 export interface PlayerInfo {
@@ -148,6 +149,7 @@ export type GameEvent =
   | ['unload', number, number, number, number] // x y tankId shells: the Aimant throws back the shells it caught (iteration 27; older clients ignore it)
   | ['emote', number, number, number, number] // x y tankId line: « Les bulles » (iteration 30), a quick-chat bubble (index in EMOTES) above that tank; older clients ignore it
   | ['hunt', number, number, number, number, number] // x y tankId points total: « La chasse aux caisses » (iteration 37), a crate picked up (points 1 or 3), dropped by a destroyed tank (-1), or the golden crate drops (tankId 0)
+  | ['piece', number, number] // piece what: « Le puzzle » (iteration 91), that piece of the table comes loose and wobbles (what 0), or falls, its cells become pits (1) (older tabs ignore it)
   | ['race', number, number, number, number, number] // x y tankId what passed: « Le rallye » (iteration 82), a checkpoint passed (what 0), a lap (1), the finish line (2); passed: checkpoints so far (older tabs ignore it)
   | ['pinball', number, number, number, number, number] // x y tankId points what: « Le flipper » (iteration 72), 0 a bumper, 1 the jackpot, 2 a tank destroyed (older tabs ignore it)
   | ['splat', number, number, number, number] // x y tankId what: « La peinture » (iteration 67), a splash of that tank's colour, 0 a ricochet, 1 a mine, 2 a tank it destroyed (older tabs ignore it)
@@ -234,6 +236,7 @@ export type ServerMsg =
       daily?: DailyState;
       rush?: RushState; // « La ronde des boss » (iteration 28)
       bases?: number[]; // « Drapeaux » (iteration 24): x1 y1 x2 y2, the bases of the Bleus (team 1) and the Rouges (team 2)
+      puzzle?: number; // « Le puzzle » (iteration 91): how the pieces fall this round (see puzzleStyle)
       gates?: number[]; // « Le rallye » (iteration 82): x y of the four checkpoints, clockwise from the top left
       crown?: number[]; // « La couronne » (iteration 50): x y of the crown's cushion
       ball?: 1; // « Le ballon » (iteration 55): there is a ball and two goals on the table

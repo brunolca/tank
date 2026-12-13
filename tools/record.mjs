@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 103, seconds: 22, hud: true, toughen: 3, toughenKind: 'kangaroo', roos: [2, 5.5, 9, 12.5, 16, 19.5], caption: 'Itération 90 : le Kangourou', sub: 'Un tank rouge qui avance par bonds… et lance des boomerangs en courbe' },
-  { mission: 103, seconds: 14, toughen: 3, toughenKind: 'kangaroo', roos: [1.2, 4.5, 8, 11.5], caption: 'Autour des murs', sub: 'Sa courbe contourne les obstacles pour te frapper, puis le boomerang rentre au bercail' },
-  { daily: [2, 'kangourous'], seconds: 12, toughen: 2, toughenKind: 'kangaroo', roos: [1.5, 5, 8.5], caption: 'Défi du jour : « Retour à l’envoyeur »', sub: 'Une nouvelle consigne : un ennemi sur trois est un Kangourou' },
-  { atelier: 7, atelierMission: 103, seconds: 7, caption: 'Le bush, 103ᵉ mission', sub: 'Deux Kangourous, et un nouveau pinceau dans l’atelier' },
-  { manual: [7, ['bestiaire']], seconds: 7, caption: 'Au bestiaire', sub: 'Le Kangourou rejoint la collection' },
+  { puzzle: [0, [2, 2, 2, 2], 3, 0], seconds: 21, arms: ['canon', 'ricochet', 'fusee', 'sapeur'], traps: [12, 16], caption: 'Itération 91 : le puzzle', sub: 'Un nouveau mode : la table est un puzzle en bois, et ses pièces tombent une à une' },
+  { puzzle: [1, [2, 2, 2, 2], 1, 16], seconds: 16, arms: ['ricochet', 'canon', 'sapeur', 'fusee'], traps: [5, 9, 13], caption: 'Une pièce qui tremble va tomber', sub: 'Quitte-la vite : elle part dans le noir avec tout ce qu’il y a dessus' },
+  { puzzle: [3, [2, 1, 2, 2], 0.6, 46], seconds: 15, arms: ['canon', 'fusee', 'ricochet', 'canon'], traps: [4, 8], caption: 'Le dernier debout gagne', sub: 'Plus la table rétrécit, plus les pièces tombent vite' },
+  { manual: [7, ['modes']], seconds: 7, caption: 'Au manuel', sub: 'Le puzzle rejoint les modes de jeu, de 2 à 4 tanks' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -65,6 +64,7 @@ try {
       else if (shot.playAtelier) { const a = d.atelierSample(); d.playAtelier({ ...a, ...shot.playAtelier }, shot.arms); }
       else if (shot.arsenal) { d.play(3, true, false, undefined, undefined, ['canon', 'fusee']); d.arsenal(shot.arsenal * 1000); }
       else if (shot.versus) d.versus(shot.versus[0], shot.versus[1], shot.arms);
+      else if (shot.puzzle) d.puzzle(shot.puzzle[0], shot.puzzle[1], shot.arms, shot.puzzle[2], shot.puzzle[3], true); // « Le puzzle » (iteration 91): [round, levels, seconds of calm, pieces already fallen]
       else if (shot.rallye) d.rallye(shot.rallye[0], shot.rallye[1], shot.arms, shot.rallye[2], !!shot.rallye[3], shot.rallye[4]); // « Le rallye » (iteration 82): [round, levels, seconds, chain, checkpoints already passed]
       else if (shot.flipper) d.flipper(shot.flipper[0], shot.flipper[1], shot.arms, shot.flipper[2], !!shot.flipper[3]); // « Le flipper » (iteration 72)
       else if (shot.peinture) d.peinture(shot.peinture[0], shot.peinture[1], shot.arms, shot.peinture[2], !!shot.peinture[3]); // « La peinture » (iteration 67)
@@ -117,6 +117,7 @@ try {
       for (const s of shot.gnaws ?? []) setTimeout(() => d.gnaw?.(), s * 1000); // « Le Castor » (iteration 83): every Castor against a cork block sinks its teeth in
       for (const s of shot.pocketYoyos ?? []) setTimeout(() => d.pocketYoyo?.(), s * 1000); // « Le yo-yo de poche » (iteration 81): every hero throws its yo-yo down the most crowded line
       for (const s of shot.yoyoHooks ?? []) setTimeout(() => d.yoyoHook?.(), s * 1000); // and a crate drops near a hero, who fetches it with its yo-yo // « Le Yo-yo » (iteration 80): every Yo-yo throws its yo-yo at its nearest hero
+      for (const s of shot.traps ?? []) setTimeout(() => d.puzzleTrap?.(), s * 1000); // « Le puzzle » (iteration 91): the piece under a rival comes loose at once
       for (const s of shot.hedgeShots ?? []) setTimeout(() => d.hedgeShot?.(), s * 1000); // « Les haies » (iteration 85): a hero fires into a hedge, the one hiding an enemy first
       for (const s of shot.dominos ?? []) setTimeout(() => d.domino?.(), s * 1000); // « Les dominos » (iteration 79): a hero knocks a line over, the one pointing at an enemy first // « Le Quilleur » (iteration 77): every Quilleur rolls a ball at its nearest hero
       for (const s of shot.casts ?? []) setTimeout(() => d.cast?.(), s * 1000); // « Le Pêcheur » (iteration 74): every Pêcheur casts a net at its nearest hero

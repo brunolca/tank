@@ -8,6 +8,7 @@ import { GOLD_COLOR, HUNT_GOLD, HUNT_GOLD_AT, HUNT_HURRY, HUNT_RESPAWN, HUNT_ROU
 import { TOP_SPEED, type Top } from '../shared/toupie';
 import { LAUNCH_PINK, LAUNCH_OWN, TOP_TIRED } from '../shared/lanceur';
 import { CROWN_COLOR, CROWN_HOLD, CROWN_HURRY, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, CROWN_TARGET, crownArena, newCrown } from '../shared/couronne';
+import { PUZZLE_CALM, PUZZLE_COLOR, PUZZLE_STYLE_TXT, PUZZLE_TARGET, newPuzzle, pieceAt, pieceCells, pieceRect, piecesLeft, puzzleArena, puzzleStyle } from '../shared/puzzle';
 import { RALLY_COLOR, RALLY_HURRY, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TARGET, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader, rallyNext } from '../shared/rallye';
 import { FLIP_COLOR, FLIP_HURRY, FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROUND, FLIP_TARGET, decodeFlip, flipArena, flipFmt, flipLeader, newFlip } from '../shared/flipper';
 import { PAINT_HURRY, PAINT_RESPAWN, PAINT_ROUND, PAINT_TARGET, decodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct, paintable } from '../shared/peinture';
@@ -82,9 +83,9 @@ let bestMission = Math.max(1, Number(localStorage.getItem('tanks.best')) || 1);
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 /** The coop campaign and the daily challenge share their rules (lives, enemies, results). */
-const coopLike = (m: Mode) => m !== 'versus' && m !== 'rallye' && m !== 'drapeau' && m !== 'caisses' && m !== 'couronne' && m !== 'ballon' && m !== 'petard' && m !== 'peinture' && m !== 'flipper';
+const coopLike = (m: Mode) => m !== 'versus' && m !== 'puzzle' && m !== 'rallye' && m !== 'drapeau' && m !== 'caisses' && m !== 'couronne' && m !== 'ballon' && m !== 'petard' && m !== 'peinture' && m !== 'flipper';
 /** Free-for-all modes that need at least two tanks (rivals count). */
-const needsTwo = (m: Mode) => m === 'versus' || m === 'rallye' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard' || m === 'peinture' || m === 'flipper';
+const needsTwo = (m: Mode) => m === 'versus' || m === 'puzzle' || m === 'rallye' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard' || m === 'peinture' || m === 'flipper';
 /** Modes played Bleus against Rouges: « Drapeaux » (iteration 24) and « Le ballon » (iteration 55). */
 const teamPlay = (m: Mode) => m === 'drapeau' || m === 'ballon';
 
@@ -299,6 +300,10 @@ const FLIP_RESPAWN_TXT = String(FLIP_RESPAWN).replace('.', ',');
 let raceGates: [number, number][] | undefined;
 let raceProg = new Map<number, { done: number; next: number }>();
 let raceKey = '';
+/** « Le puzzle » (iteration 91): the round is played on a jigsaw, the pieces still on the table, the HUD's text. */
+let puzzleOn = false;
+let puzzleLeft = 0;
+let puzzleHudTxt = '';
 const RALLY_RESPAWN_TXT = String(RALLY_RESPAWN).replace('.', ',');
 let petardHolder = 0, petardFuse = 0, petardLen = 0, petardAt = 0, petardKey = '';
 let petardPasses = new Map<number, number>();
@@ -456,6 +461,11 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   raceProg = new Map(); raceKey = '';
   renderer.setRace(raceGates);
   if (raceGates) { ctfLeft = RALLY_ROUND; ctfLeftAt = performance.now(); }
+  // « Le puzzle » (iteration 91): the cuts of the jigsaw on the floor, and the count of the pieces still on the table
+  puzzleOn = msg.mode === 'puzzle';
+  renderer.setPuzzle(puzzleOn);
+  puzzleLeft = puzzleOn ? piecesLeft(tiles) : 0;
+  puzzleHudTxt = '';
   // « Drapeaux » (iteration 24): the two bases, and a ring of the team's colour under each tank
   const bs = msg.mode === 'drapeau' && Array.isArray(msg.bases) && msg.bases.length >= 4 ? msg.bases.map(Number) : undefined;
   ctfBases = bs && bs.every(Number.isFinite) ? [[bs[0], bs[1]], [bs[2], bs[3]]] : undefined;
@@ -514,6 +524,8 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
     ? `<b>Manche ${msg.mission}</b><span>Le flipper · premier à ${FLIP_TARGET}</span>`
     : msg.mode === 'rallye'
     ? `<b>Manche ${msg.mission}</b><span>Le rallye · premier à ${RALLY_TARGET}</span>`
+    : msg.mode === 'puzzle'
+    ? `<b>Manche ${msg.mission}</b><span>Le puzzle · premier à ${PUZZLE_TARGET}</span>`
     : `<b>Manche ${msg.mission}</b><span>Versus · premier à 5</span>`;
   $('#hud').dataset.mode = msg.mode;
   const enemies = msg.tanks.filter((t) => t.team === 99);
@@ -571,6 +583,9 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   } else if (msg.mode === 'rallye') {
     banner(`Le rallye · manche ${msg.mission}${wx}`, 'À vos marques…',
       `Passe les quatre arches dans l’ordre, ${RALLY_LAPS} tours : ton arche de départ est ta ligne d’arrivée. Suis la flèche à ta couleur !`, `intro race${wxCls}`);
+  } else if (msg.mode === 'puzzle') {
+    banner(`Le puzzle · manche ${msg.mission}${wx}`, 'Ne tombe pas !',
+      `Les pièces de la table se détachent une à une, ${PUZZLE_STYLE_TXT[msg.puzzle ?? 0] ?? PUZZLE_STYLE_TXT[0]}. Une pièce qui tremble va tomber : quitte-la ! Le dernier tank debout gagne la manche.`, `intro puzzle${wxCls}`);
   } else {
     banner(`Manche ${msg.mission}${wx}`, 'Versus', 'Le dernier tank debout gagne la manche', `intro${wxCls}`);
   }
@@ -962,6 +977,7 @@ function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
     else if (e[0] === 'snowman') tiles[e[2] * W + e[1]] = Tile.SnowLow; // a headless snowman (iteration 53): still in the way
     else if (e[0] === 'build') tiles[e[2] * W + e[1]] = Tile.Cork; // the Maçon's new block stops my tank right away
     else if (e[0] === 'bridge') tiles[e[2] * W + e[1]] = Tile.Hole; // a bridge gave way (iteration 33): no driving over it any more
+    else if (e[0] === 'piece' && e[2] === 1) for (const c of pieceCells(e[1])) tiles[c] = Tile.Hole; // « Le puzzle » (iteration 91): a piece fell, pits for the prediction
     else if (e[0] === 'gate') tiles[e[2] * W + e[1]] = e[3]; // « Les interrupteurs » (iteration 40): a gate rose or sank
     else if (e[0] === 'lamp' && e[3] !== 2) tiles[e[2] * W + e[1]] = e[3] ? Tile.Lamp : Tile.LampOff; // « Les réverbères » (iteration 62)
     else if (e[0] === 'mirror') tiles[e[2] * W + e[1]] = e[3]; // « Les miroirs » (iteration 57): a mirror turned (the reticle's ray follows it)
@@ -1286,6 +1302,11 @@ function onlineFrame(dt: number) {
     const txt = `${who}${petardHolder && left <= PETARD_WARN ? ` · ${Math.ceil(left)}` : ''}`;
     if (txt !== petardHudTxt) { petardHudTxt = txt; $('#hud-enemies').innerHTML = `${icon('petard')} ${escapeHtml(txt)}`; }
     $('#hud-enemies').classList.toggle('hurry', !!petardHolder && left <= PETARD_WARN && phase === 'playing');
+  } else if (currentMode === 'puzzle') {
+    // « Le puzzle » (iteration 91): the pieces still on the table
+    const txt = `${icon('puzzle')} ${puzzleLeft} pièce${puzzleLeft > 1 ? 's' : ''}`;
+    if (txt !== puzzleHudTxt) { puzzleHudTxt = txt; $('#hud-enemies').innerHTML = txt; }
+    $('#hud-enemies').classList.toggle('hurry', puzzleLeft <= 12 && phase === 'playing');
   } else if (!coopLike(currentMode)) {
     plainEnemies($('#hud-enemies'), '');
     $('#hud-enemies').classList.remove('hurry');
@@ -1809,6 +1830,17 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.setGate(e[1], e[2], e[3]);
       // a whole row moves at once: one sound is enough
       if (audible && performance.now() - lastGateSound > 150) { lastGateSound = performance.now(); if (isDrawbridge(e[3])) sfx.drawbridge(gateUp(e[3])); else sfx.gate(gateUp(e[3])); }
+      break;
+    case 'piece': // « Le puzzle » (iteration 91): a piece of the table wobbles (0), or falls into the dark (1)
+      if (e[2] === 0) {
+        renderer.loosenPiece(e[1]);
+        if (audible) sfx.puzzle(0);
+      } else {
+        const [px, py] = renderer.dropPiece(e[1]);
+        if (puzzleOn) puzzleLeft = Math.max(0, puzzleLeft - 1);
+        if (Math.random() < 0.35) floater(px, py, 'Patatras !', PUZZLE_COLOR);
+        if (audible) sfx.puzzle(1);
+      }
       break;
     case 'bridge': // « Les ponts » (iteration 33): the planks fall into the pit
       if (renderer.collapseBridge(e[1], e[2])) floater(e[1] + 0.5, e[2] + 0.5, 'Crac !', 0xc98f55);
@@ -2814,6 +2846,8 @@ function renderLobby() {
     ? `La chasse aux caisses : chacun pour soi, ${HUNT_ROUND} secondes par manche, et les caisses pleuvent. Chaque caisse ramassée vaut un point (et son bonus). Un tank touché lâche une de ses caisses et revient dans son coin ${HUNT_RESPAWN_TXT} secondes plus tard. À ${HUNT_GOLD_AT} secondes de la fin tombe la caisse dorée : ${HUNT_GOLD} points d’un coup ! Le plus gros tas gagne la manche, premier à ${HUNT_TARGET} manches. Ajoute des rivaux pilotés par l’ordinateur si vous êtes peu.`
     : lobbyMode === 'ballon'
     ? `Le ballon : les Bleus contre les Rouges (les tanks de la liste sont répartis un sur deux), un gros ballon de plage au milieu de la table et un but de chaque côté. Chaque obus qui frappe le ballon le fait rouler, chaque tank qui fonce dedans le pousse, et le souffle d’une mine l’envoie valser. Un but gagne la manche, et la première équipe à ${BALL_TARGET} buts remporte le match. Un tank touché revient sur son terrain ${BALL_RESPAWN_TXT} secondes plus tard. Gare aux ricochets : le tir ami compte ! Pas assez de joueurs ? Ajoute des rivaux.`
+    : lobbyMode === 'puzzle'
+    ? `Le puzzle : chacun pour soi sur une table découpée comme un puzzle en bois. Après quelques secondes de calme, les pièces se détachent une à une, du bord vers le centre (ou des côtés vers le milieu) : une pièce qui tremble tombe dans le noir un instant plus tard, avec tout ce qu’il y a dessus, murs, mines… et tanks ! Les obus détruisent toujours. Le dernier tank debout gagne la manche, premier à ${PUZZLE_TARGET}. Seul ? Ajoute des rivaux pilotés par l’ordinateur.`
     : lobbyMode === 'rallye'
     ? `Le rallye : chacun pour soi, une course de ${RALLY_LAPS} tours entre quatre arches de bois plantées autour de la table. Chacun part de l’arche devant son coin et doit passer les quatre dans l’ordre, dans le sens des aiguilles d’une montre : son arche de départ est sa ligne d’arrivée, et une flèche à sa couleur montre la suivante. Les obus et les mines sont toujours là : un tank touché repart de la dernière arche qu’il a passée, ${RALLY_RESPAWN_TXT} secondes plus tard. Le premier arrivé gagne la manche (au bout de ${RALLY_ROUND} secondes, le plus avancé), premier à ${RALLY_TARGET}. Les caisses « Turbo » tombent plus souvent !`
     : lobbyMode === 'flipper'
@@ -3084,6 +3118,7 @@ function showResults(r: Results) {
     : r.mode === 'peinture' ? `${r.players[0]?.name ?? ''} repeint la table à sa couleur !`
     : r.mode === 'flipper' ? `${r.players[0]?.name ?? ''} fait sauter la banque du flipper !`
     : r.mode === 'rallye' ? `${r.players[0]?.name ?? ''} remporte le rallye !`
+    : r.mode === 'puzzle' ? `${r.players[0]?.name ?? ''} garde les pieds sur le puzzle !`
     : r.siege ? (r.siege.held ? `Le fort a tenu ${r.siege.held} vague${r.siege.held > 1 ? 's' : ''} !` : 'Le fort est tombé dès la première vague…')
     : r.mode === 'coop' ? `Partie terminée · Mission ${r.mission}` : `${r.players[0]?.name ?? ''} remporte le versus !`;
   const ctf = !!r.drapeau;
@@ -3130,7 +3165,7 @@ let attractName = '';
 let attractPrev = new Map<number, { x: number; y: number; body: number; turret: number }>();
 
 /** A versus of AI rivals (iteration 17): the videos, and now and then the home-screen background. */
-interface AttractVersus { round: number; levels?: number[]; scores?: number[]; chain?: boolean; petard?: boolean; fuse?: number; paint?: boolean; flip?: boolean; race?: boolean; lead?: number; seconds?: number } // flip: « Le flipper » (iteration 72), its rules on its tables; // paint: « La peinture » (iteration 67), its rules on its arenas; seconds: how long its round lasts (videos) // petard: « Le pétard » (iteration 61), its rules on its arenas; fuse: seconds of the first fuse (videos)
+interface AttractVersus { round: number; levels?: number[]; scores?: number[]; chain?: boolean; petard?: boolean; fuse?: number; paint?: boolean; flip?: boolean; race?: boolean; lead?: number; seconds?: number; puzzle?: boolean; calm?: number; fallen?: number } // puzzle: « Le puzzle » (iteration 91), its rules on its arenas; calm: seconds before the first piece comes loose, fallen: pieces already gone at the start (videos) // flip: « Le flipper » (iteration 72), its rules on its tables; // paint: « La peinture » (iteration 67), its rules on its arenas; seconds: how long its round lasts (videos) // petard: « Le pétard » (iteration 61), its rules on its arenas; fuse: seconds of the first fuse (videos)
 /** « Drapeaux » (iteration 24): two teams of AI rivals, for the videos and the home-screen background. */
 interface AttractFlags { round: number; levels?: number[]; teams?: [number, number]; chain?: boolean; carry?: boolean } // carry: the round opens with a Bleu already holding the red flag, by the Rouges' base (videos)
 /** « La chasse aux caisses » (iteration 37): four AI rivals racing for the crates, for the videos and the home-screen background. */
@@ -3172,6 +3207,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
     if (r < 0.3) { startAttractHunt({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2] }); return; } // and, from iteration 37, a crate hunt
     if (r < 0.4) { startAttractCrown({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2] }); return; } // and, from iteration 50, a fight over the crown
     if (r < 0.86 && r >= 0.8) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], race: true }); return; } // and, from iteration 82, a race
+    if (r < 0.92 && r >= 0.86) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], puzzle: true }); return; } // and, from iteration 91, a jigsaw
     if (r < 0.8 && r >= 0.74) { startAttract({ siege: { wave: 1 + Math.floor(Math.random() * 9), chain: true }, heroes: true, arms: VS_ARMS }); return; } // and, from iteration 76, a siege
     if (r < 0.74 && r >= 0.66) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], flip: true }); return; } // and, from iteration 72, a pinball round
     if (r < 0.66 && r >= 0.58) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], paint: true }); return; } // and, from iteration 67, a paint round
@@ -3291,7 +3327,7 @@ let petardFirstFuse = 0;
 /** Four rivals, one team each, on a versus arena: the last one standing scores (and, in the videos, the next round follows). */
 function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
   const rl = vs.race ? rallyArena(vs.round) : undefined; // « Le rallye » (iteration 82)
-  const lvl = rl ? rl : vs.flip ? flipArena(vs.round) : vs.paint ? paintArena(vs.round) : vs.petard ? petardArena(vs.round) : versusArena(vs.round);
+  const lvl = rl ? rl : vs.puzzle ? puzzleArena(vs.round) : vs.flip ? flipArena(vs.round) : vs.paint ? paintArena(vs.round) : vs.petard ? petardArena(vs.round) : versusArena(vs.round);
   const g = new Game(lvl.tiles, lvl.belts);
   g.bonusOn = true;
   g.bonusNext = 3; g.bonusEvery = [6, 9];
@@ -3319,6 +3355,20 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
     g.race.time = Math.max(0, RALLY_ROUND - (vs.seconds ?? RALLY_ROUND));
     g.bonusKinds = ['turbo', 'turbo', 'shield', 'bounce', 'fan', 'heavy'];
   }
+  let spawns = lvl.spawns;
+  if (vs.puzzle) {
+    // « Le puzzle » (iteration 91): the same rules as online (a shorter calm in the videos, or a table already well eaten)
+    const p = (g.puzzle = newPuzzle(vs.round));
+    for (let k = 0; k < Math.min(Math.max(0, vs.fallen ?? 0), p.order.length - 6); k++) {
+      const i = p.order[p.next++];
+      p.gone.add(i);
+      for (const c of pieceCells(i)) g.tiles[c] = Tile.Hole;
+    }
+    p.nextAt = Math.max(0.5, vs.calm ?? PUZZLE_CALM);
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
+    const used: [number, number][] = [];
+    spawns = lvl.spawns.map(([x, y]) => { const s = nearestFree(g.tiles, Math.floor(x + (x < W / 2 ? 2 : -2)), Math.floor(y + (y < H / 2 ? 2 : -2)), used); used.push(s); return s; });
+  }
   renderer.setPetard(!!vs.petard);
   renderer.setPaint(!!vs.paint);
   attractPaintSec = -1;
@@ -3328,7 +3378,7 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
   g.fog = lvl.fog;
   g.blizzard = !!lvl.blizzard && g.wind !== undefined;
   const names = [0, 1, 2, 3].map((i) => RIVAL_NAMES[(vs.round + i * 3) % RIVAL_NAMES.length]);
-  lvl.spawns.slice(0, 4).forEach(([x, y], i) => {
+  spawns.slice(0, 4).forEach(([x, y], i) => {
     const t = g.addTank('player', i + 1, x, y, PLAYER_COLORS[i], `ia:${i + 1}`, names[i]);
     g.arm(t, (arms?.length ? arms : VS_ARMS)[i % (arms?.length || VS_ARMS.length)]);
     t.body = t.turret = Math.atan2(8.5 - y, 11 - x);
@@ -3351,6 +3401,12 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
   renderer.setBlizzard(g.blizzard); squallSaid = -1;
   renderer.setGold(g.flip?.gold ?? -1);
   renderer.setRace(rl?.gates);
+  renderer.setPuzzle(!!g.puzzle);
+  if (g.puzzle && document.body.classList.contains('demo') && screen === 'game') {
+    const st = puzzleStyle(vs.round);
+    banner(`Le puzzle · manche ${vs.round + 1}`, 'Ne tombe pas !', `Les pièces se détachent ${PUZZLE_STYLE_TXT[st]}. Le dernier debout gagne !`, 'intro puzzle');
+    setTimeout(hideBanner, 2600);
+  }
   renderVsBoard();
 }
 
@@ -3679,7 +3735,7 @@ function renderVsBoard() {
     })));
     return;
   }
-  $('#hud-enemies').textContent = `Manche ${vs.round + 1} · premier à 5`;
+  $('#hud-enemies').textContent = `Manche ${vs.round + 1} · premier à ${vs.puzzle ? PUZZLE_TARGET : 5}`;
   $('#scoreboard').innerHTML = vs.names
     .map((n, i) => ({ n, i, s: vs.scores[i] }))
     .sort((a, b) => b.s - a.s)
@@ -3696,6 +3752,15 @@ function attractPaintClock(g: Game) {
   el.classList.toggle('hurry', left <= PAINT_HURRY && !attractEnd);
   const half = Math.floor((g.paint?.time ?? 0) * 2);
   if (half !== attractPaintSec) { attractPaintSec = half; renderVsBoard(); }
+}
+
+/** « Le puzzle » (iteration 91) in the demo: the pieces still on the table. */
+function attractPuzzleCount(g: Game) {
+  const n = piecesLeft(g.tiles);
+  const el = $('#hud-enemies');
+  const txt = `${icon('puzzle')} Le puzzle · ${n} pièce${n > 1 ? 's' : ''}`;
+  if (el.innerHTML !== txt) el.innerHTML = txt;
+  el.classList.toggle('hurry', n <= 12 && !attractEnd);
 }
 
 /** « Le flipper » (iteration 72) in the demo: the clock (the counters follow the points as they come). */
@@ -3737,7 +3802,8 @@ function endAttractVersus(g: Game) {
     } else if (vs.paint && g.paint) {
       const pct = lead ? paintPct(paintCounts(g.paint.grid).get(lead.id) ?? 0, g.paint.open) : 0;
       banner(`La peinture · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} repeint la table !` : 'Égalité de peinture !', w >= 0 ? `${pct} % de la table à sa couleur` : '', 'intro paint');
-    } else if (vs.petard) banner(`Le pétard · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} est le dernier debout !` : 'Égalité !', w >= 0 ? `${vs.scores[w]} manche${vs.scores[w] > 1 ? 's' : ''} gagnée${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro petard');
+    } else if (vs.puzzle) banner(`Le puzzle · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} est le dernier sur le puzzle !` : 'Tout le monde est tombé !', w >= 0 ? `${vs.scores[w]} manche${vs.scores[w] > 1 ? 's' : ''} gagnée${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro puzzle');
+    else if (vs.petard) banner(`Le pétard · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} est le dernier debout !` : 'Égalité !', w >= 0 ? `${vs.scores[w]} manche${vs.scores[w] > 1 ? 's' : ''} gagnée${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro petard');
     else banner(`Versus · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} gagne la manche !` : 'Égalité !', w >= 0 ? `${vs.scores[w]} point${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro');
     setTimeout(hideBanner, 2200);
   }
@@ -3936,11 +4002,12 @@ function attractFrame(dt: number) {
     if (attractVs?.paint && g.paint) attractPaintClock(g);
     if (attractVs?.flip && g.flip) attractFlipClock(g);
     if (attractVs?.race && g.race) attractRaceClock(g);
-    if (!attractEnd && (attractVs?.race ? !!g.race?.winner || (g.race?.time ?? 0) >= RALLY_ROUND : attractVs?.flip ? (g.flip?.time ?? 0) >= FLIP_ROUND : attractVs?.paint ? (g.paint?.time ?? 0) >= PAINT_ROUND : alive <= 1 || g.tick > TICK_RATE * (attractVs?.petard ? 90 : 60))) { attractEnd = g.tick + TICK_RATE * 2.5; endAttractVersus(g); }
+    if (attractVs?.puzzle && g.puzzle && g.tick % 6 === 0) attractPuzzleCount(g);
+    if (!attractEnd && (attractVs?.race ? !!g.race?.winner || (g.race?.time ?? 0) >= RALLY_ROUND : attractVs?.flip ? (g.flip?.time ?? 0) >= FLIP_ROUND : attractVs?.paint ? (g.paint?.time ?? 0) >= PAINT_ROUND : alive <= 1 || g.tick > TICK_RATE * (attractVs?.puzzle ? 150 : attractVs?.petard ? 90 : 60))) { attractEnd = g.tick + TICK_RATE * 2.5; endAttractVersus(g); }
     if (attractEnd && g.tick > attractEnd) {
       const vs = attractVs!;
       attract = undefined;
-      if (vs.chain && Math.max(...vs.scores) < 5) startAttract({ versus: { ...vs, round: vs.round + 1, scores: vs.scores }, arms: attractOpts.arms });
+      if (vs.chain && Math.max(...vs.scores) < (vs.puzzle ? PUZZLE_TARGET : 5)) startAttract({ versus: { ...vs, round: vs.round + 1, scores: vs.scores }, arms: attractOpts.arms });
       else { attractOpts = {}; startAttract({}); }
     }
   } else if (attractOpts.siege) {
@@ -4470,6 +4537,7 @@ const MODES: [string, string, string, string][] = [
   ['ball', 'Le ballon', '2 à 4', `Les Bleus contre les Rouges, un ballon de plage et deux buts : pousse-le à coups d’obus, de chenilles ou de mines. Première équipe à ${BALL_TARGET} buts.`],
   ['crate', 'La chasse aux caisses', '2 à 4', `Les caisses pleuvent, chacune vaut un point, et la caisse dorée en vaut ${HUNT_GOLD}. Premier à ${HUNT_TARGET} manches.`],
   ['petard', 'Le pétard', '2 à 4', `Un pétard allumé à refiler : fonce dans un tank ou touche-le d’un obus. Les obus ne font que sonner. Quand la mèche est consumée, son porteur saute ! Le dernier debout gagne, premier à ${PETARD_TARGET} manches.`],
+  ['puzzle', 'Le puzzle', '2 à 4', `La table est un puzzle en bois : ses pièces se détachent une à une et tombent dans le noir, avec tout ce qu’il y a dessus. Une pièce qui tremble va tomber : quitte-la ! Le dernier tank debout gagne, premier à ${PUZZLE_TARGET} manches.`],
   ['race', 'Le rallye', '2 à 4', `Une course de ${RALLY_LAPS} tours entre quatre arches, obus et mines compris : passe-les dans l’ordre, ton arche de départ est ta ligne d’arrivée. Touché ? Tu repars de la dernière arche passée. Premier à ${RALLY_TARGET} manches.`],
   ['flipper', 'Le flipper', '2 à 4', `Une table de flipper couverte de champignons : chaque coup de champignon rapporte des points, de plus en plus le long d’un même tir, et le champignon d’or rapporte le jackpot. Au bout de ${FLIP_ROUND} secondes, le plus gros score gagne. Premier à ${FLIP_TARGET} manches.`],
   ['paint', 'La peinture', '2 à 4', `Peins la table à ta couleur : tes chenilles laissent une traînée, tes ricochets et tes mines éclaboussent, un tank touché éclate en flaque. Au bout de ${PAINT_ROUND} secondes, la plus grande surface gagne. Premier à ${PAINT_TARGET} manches.`],
@@ -4889,7 +4957,7 @@ function debugMoved() {
 }
 (window as unknown as { __debug: unknown }).__debug = {
   get state() {
-    return { screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, flip: currentMode === 'flipper' || (attract && attractVs?.flip) ? { on: !!(attract?.flip ?? currentMode === 'flipper'), gold: attract?.flip?.gold ?? flipGold, total: [...(attract?.flip?.pts ?? flipPts).values()].reduce((a, b) => a + b, 0), jackpots: attract?.flip?.jackpots, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, paint: currentMode === 'peinture' || (attract && attractVs?.paint) ? { on: !!(attract?.paint ?? paintGrid), cells: attract?.paint ? paintCounts(attract.paint.grid).size ? [...paintCounts(attract.paint.grid).values()].reduce((a, b) => a + b, 0) : 0 : [...paintCnt.values()].reduce((a, b) => a + b, 0), colours: attract?.paint ? paintCounts(attract.paint.grid).size : paintCnt.size, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, siege: currentMode === 'siege' ? { pile: plankPile, sites: [...infos.values()].filter((t) => t.kind === 'turret').length, fort: [...infos.values()].some((t) => t.kind === 'fort'), bar: $('#boss-name').textContent ?? '' } : undefined, race: currentMode === 'rallye' || (attract && attractVs?.race) ? { gates: (attract?.race?.gates ?? raceGates)?.length ?? 0, done: Object.fromEntries(attract?.race ? attract.race.done : [...raceProg].map(([k, v]) => [k, v.done])), winner: attract?.race?.winner, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
+    return { screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, flip: currentMode === 'flipper' || (attract && attractVs?.flip) ? { on: !!(attract?.flip ?? currentMode === 'flipper'), gold: attract?.flip?.gold ?? flipGold, total: [...(attract?.flip?.pts ?? flipPts).values()].reduce((a, b) => a + b, 0), jackpots: attract?.flip?.jackpots, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, paint: currentMode === 'peinture' || (attract && attractVs?.paint) ? { on: !!(attract?.paint ?? paintGrid), cells: attract?.paint ? paintCounts(attract.paint.grid).size ? [...paintCounts(attract.paint.grid).values()].reduce((a, b) => a + b, 0) : 0 : [...paintCnt.values()].reduce((a, b) => a + b, 0), colours: attract?.paint ? paintCounts(attract.paint.grid).size : paintCnt.size, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, siege: currentMode === 'siege' ? { pile: plankPile, sites: [...infos.values()].filter((t) => t.kind === 'turret').length, fort: [...infos.values()].some((t) => t.kind === 'fort'), bar: $('#boss-name').textContent ?? '' } : undefined, race: currentMode === 'rallye' || (attract && attractVs?.race) ? { gates: (attract?.race?.gates ?? raceGates)?.length ?? 0, done: Object.fromEntries(attract?.race ? attract.race.done : [...raceProg].map(([k, v]) => [k, v.done])), winner: attract?.race?.winner, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, puzzle: currentMode === 'puzzle' || (attract && attractVs?.puzzle) ? { on: !!(attract?.puzzle ?? puzzleOn), left: attract?.puzzle ? piecesLeft(attract.tiles) : puzzleLeft, holes: (attract?.tiles ?? tiles).filter((t) => t === Tile.Hole).length, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
   },
 };
 if (params.has('demo')) {
@@ -5092,6 +5160,39 @@ if (params.has('demo')) {
       startAttract({ versus: { round, levels, chain, race: true, lead: Math.max(0, Number(lead) || 0), seconds: Math.max(5, Math.min(RALLY_ROUND, Number(seconds) || RALLY_ROUND)) }, arms: arms?.filter(isWeapon) });
       return attractVs?.names;
     },
+    /**
+     * « Le puzzle » (iteration 91): four AI rivals on a jigsaw table whose pieces fall one by one. `calm`: seconds before
+     * the first piece comes loose; `fallen`: pieces already gone at the start (videos). Returns the rivals' names.
+     */
+    puzzle(round = 0, levels?: number[], arms?: Weapon[], calm = PUZZLE_CALM, fallen = 0, chain = false) {
+      show('game');
+      attract = undefined;
+      hideBanner();
+      startAttract({ versus: { round, levels, chain, puzzle: true, calm: Math.max(0.5, Math.min(30, Number(calm) || PUZZLE_CALM)), fallen: Math.max(0, Math.min(60, Number(fallen) || 0)) }, arms: arms?.filter(isWeapon) });
+      return attractVs?.names;
+    },
+    /**
+     * « Le puzzle » (iteration 91), for the videos: the piece under the rival standing deepest inside its own comes loose
+     * at once, with a short wobble (will it get off in time?). Returns 1 when done.
+     */
+    puzzleTrap(warn = 0.7) {
+      const g = attract;
+      const p = g?.puzzle;
+      if (!g || !p) return 0;
+      let best = -1, depth = -1;
+      for (const t of g.tanks) {
+        if (!t.alive || t.kind !== 'player') continue;
+        const i = pieceAt(t.x, t.y);
+        if (i < 0 || p.loose.has(i) || p.gone.has(i)) continue;
+        const [x0, y0, x1, y1] = pieceRect(i);
+        const d = Math.min(t.x - x0, x1 - t.x, t.y - y0, y1 - t.y);
+        if (d > depth) { depth = d; best = i; }
+      }
+      if (best < 0) return 0;
+      p.loose.set(best, Math.max(0.2, Number(warn) || 0.7));
+      g.events.push(['piece', best, 0]);
+      return 1;
+    },
     /** « Le flipper »: the rival with the cleanest line fires at the golden bumper right now (for the videos). Returns 1 when done. */
     jackpot() {
       const g = attract;
@@ -5147,7 +5248,7 @@ if (params.has('demo')) {
       const me: PlayerInfo = { id: pid, name: myName, color: PLAYER_COLORS[0], host: true, connected: true, score: 0, weapon: myWeapon };
       const bots: PlayerInfo[] = [0, 1, 2].map((i) => ({ id: `ia:${i + 1}`, name: RIVAL_NAMES[i * 3], color: PLAYER_COLORS[i + 1], host: false, connected: true, score: 0, weapon: VS_ARMS[i], bot: i }));
       lobbyPlayers = [me];
-      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' || mode === 'peinture' || mode === 'flipper' || mode === 'siege' || mode === 'rallye' ? mode : 'versus';
+      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' || mode === 'peinture' || mode === 'flipper' || mode === 'siege' || mode === 'rallye' || mode === 'puzzle' ? mode : 'versus';
       roomCode = 'SOLO7';
       phase = 'lobby';
       renderLobby();
@@ -5346,7 +5447,7 @@ if (params.has('demo')) {
         // the bestiary jumps to the newest card (« Le Tortillard », iteration 49), the terrain page rolls down to the weather
         if (t === 'bestiaire') later(() => page.querySelector(`[data-k="${focusKind}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900);
         else if (t === 'commandes') later(() => page.querySelector('.arsenal-list li.new')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // « Le Boomerang » (iteration 89): the arsenal
-        else if (t === 'modes') later(() => [...page.querySelectorAll('.modes li')].find((li) => /siège/i.test(li.textContent ?? ''))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // the newest mode (« Le siège », iteration 76)
+        else if (t === 'modes') later(() => [...page.querySelectorAll('.modes li')].find((li) => /puzzle/i.test(li.textContent ?? ''))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // the newest mode (« Le puzzle », iteration 91)
         else if (t === 'terrain') {
           // the newest cell (« Les ponts-levis », iteration 48) comes into view; without one, the page rolls down to the weather
           const fresh = page.querySelector('li.new');

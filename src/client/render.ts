@@ -27,6 +27,7 @@ import { ROO_CREAM, ROO_HOP, ROO_NOSE, ROO_RED, ROO_STRIDE } from '../shared/kan
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
+import { PUZZLE_COLOR, PUZZLE_COLS, PUZZLE_ROWS, PUZZLE_XS, PUZZLE_YS, pieceRect } from '../shared/puzzle';
 import { CTF_RETURN, TEAM_COLORS } from '../shared/drapeau';
 import { GOLD_COLOR as GOLD } from '../shared/caisses';
 import { CROWN_RETURN } from '../shared/couronne';
@@ -3656,6 +3657,7 @@ export class Renderer {
 
   setLevel(tiles: number[], infos: TankInfo[], belts: number[] = [], rail?: number[]) {
     this.beamTiles = tiles;
+    this.clearPuzzle(); // « Le puzzle » (iteration 91)
     this.setRail(rail);
     this.nightApplied = -1; // the new tanks' lamps follow the current light
     for (const m of this.blocks.values()) this.levelGroup.remove(m);
@@ -4635,6 +4637,154 @@ export class Renderer {
     }
     this.levelGroup.add(root);
     this.bridges.set(cell, root);
+  }
+
+  // -------------------------------------------------------------- « Le puzzle » (iteration 91)
+
+  /** The pieces wobbling before they fall, and those falling into the dark. */
+  private loosePieces = new Map<number, { root: THREE.Group; cx: number; cz: number; t: number; top: THREE.Mesh; rim: THREE.MeshBasicMaterial; tex: THREE.CanvasTexture }>();
+  private sinkingPieces: { root: THREE.Group; t: number; spin: number; top: THREE.Mesh; tex: THREE.CanvasTexture }[] = [];
+
+  private clearPuzzle() {
+    for (const p of this.loosePieces.values()) this.disposePiece(p.root, p.top, p.tex, p.rim);
+    this.loosePieces.clear();
+    for (const p of this.sinkingPieces) this.disposePiece(p.root, p.top, p.tex);
+    this.sinkingPieces = [];
+  }
+
+  private disposePiece(root: THREE.Group, top: THREE.Mesh, tex: THREE.CanvasTexture, rim?: THREE.MeshBasicMaterial) {
+    root.removeFromParent();
+    top.geometry.dispose();
+    (top.material as THREE.Material).dispose();
+    tex.dispose();
+    rim?.dispose();
+  }
+
+  /** The table is a jigsaw: each piece faintly tinted, the cuts engraved on the floor, with their round tabs. */
+  setPuzzle(on: boolean) {
+    if (!on) return;
+    const g = this.floorCtx;
+    g.save();
+    for (let r = 0; r < PUZZLE_ROWS; r++) for (let c = 0; c < PUZZLE_COLS; c++) {
+      const [x0, y0, x1, y1] = pieceRect(r * PUZZLE_COLS + c);
+      g.fillStyle = (r + c) % 2 ? 'rgba(255,246,222,0.16)' : 'rgba(150,100,50,0.07)';
+      g.fillRect(x0 * PX, y0 * PX, (x1 - x0) * PX, (y1 - y0) * PX);
+    }
+    const knob = (a: number, b0: number, b1: number, vertical: boolean, dir: number) => {
+      // a cut along x = a (vertical) or y = a, from b0 to b1, with a round tab bulging towards dir in the middle
+      const m = (b0 + b1) / 2, n = 0.13, o = 0.17, rr = Math.hypot(n, o);
+      const P = (u: number, v: number): [number, number] => (vertical ? [u * PX, v * PX] : [v * PX, u * PX]);
+      g.beginPath();
+      g.moveTo(...P(a, b0));
+      g.lineTo(...P(a, m - n));
+      const [cx, cy] = P(a + dir * o, m);
+      const s0 = vertical ? Math.atan2(-n, -dir * o) : Math.atan2(-dir * o, -n);
+      const s1 = vertical ? Math.atan2(n, -dir * o) : Math.atan2(-dir * o, n);
+      g.arc(cx, cy, rr * PX, s0, s1, vertical ? dir < 0 : dir > 0);
+      g.lineTo(...P(a, b1));
+      g.stroke();
+    };
+    const cuts = (style: string, width: number, off: number) => {
+      g.strokeStyle = style;
+      g.lineWidth = width;
+      g.lineJoin = g.lineCap = 'round';
+      g.save();
+      g.translate(off, off);
+      for (let c = 1; c < PUZZLE_COLS; c++) for (let r = 0; r < PUZZLE_ROWS; r++) knob(PUZZLE_XS[c], PUZZLE_YS[r], PUZZLE_YS[r + 1], true, (c * 7 + r * 3) % 2 ? 1 : -1);
+      for (let r = 1; r < PUZZLE_ROWS; r++) for (let c = 0; c < PUZZLE_COLS; c++) knob(PUZZLE_YS[r], PUZZLE_XS[c], PUZZLE_XS[c + 1], false, (c * 5 + r * 3) % 2 ? 1 : -1);
+      g.restore();
+    };
+    cuts('rgba(255,250,235,0.55)', 2, 1.5); // the light catching the far lip of the cut
+    cuts('rgba(85,50,20,0.62)', 2.4, 0);
+    g.restore();
+    this.paintHoles(g, this.beamTiles as number[]); // the pits of the arena stay pits
+    this.floorTex.needsUpdate = true;
+  }
+
+  /** A piece comes loose: a copy of the floor under it lifts a hair, glows orange at the edges and starts to wobble (its walls too). */
+  loosenPiece(i: number) {
+    if (this.loosePieces.has(i)) return;
+    const [x0, y0, x1, y1] = pieceRect(i);
+    const w = x1 - x0, h = y1 - y0;
+    const cv = document.createElement('canvas');
+    cv.width = w * PX / 2; cv.height = h * PX / 2;
+    cv.getContext('2d')!.drawImage(this.floorCanvas, x0 * PX, y0 * PX, w * PX, h * PX, 0, 0, cv.width, cv.height);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const root = new THREE.Group();
+    const cx = x0 + w / 2, cz = y0 + h / 2;
+    root.position.set(cx, 0, cz);
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
+    top.rotation.x = -Math.PI / 2;
+    top.position.y = 0.007;
+    top.receiveShadow = true;
+    root.add(top);
+    // the glowing rim: four thin strips just inside its edges
+    const rim = new THREE.MeshBasicMaterial({ color: PUZZLE_COLOR, transparent: true, opacity: 0.8, depthWrite: false });
+    for (const [sx, sz, px, pz] of [[w, 0.07, 0, -h / 2 + 0.035], [w, 0.07, 0, h / 2 - 0.035], [0.07, h, -w / 2 + 0.035, 0], [0.07, h, w / 2 - 0.035, 0]]) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), rim);
+      strip.rotation.x = -Math.PI / 2;
+      strip.position.set(px, 0.012, pz);
+      root.add(strip);
+    }
+    this.levelGroup.add(root);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const b = this.blocks.get(y * W + x);
+      if (b) root.attach(b);
+    }
+    this.loosePieces.set(i, { root, cx, cz, t: 0, top, rim, tex });
+  }
+
+  /** The piece falls into the dark: its cells are pits on the floor, it shrinks away spinning, splinters fly. Returns its middle. */
+  dropPiece(i: number): [number, number] {
+    this.loosenPiece(i); // (a late arrival never saw it wobble)
+    const p = this.loosePieces.get(i)!;
+    this.loosePieces.delete(i);
+    const [x0, y0, x1, y1] = pieceRect(i);
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) this.blocks.delete(y * W + x);
+    // the pit, painted on the floor around it (its neighbours' rims follow)
+    const g = this.floorCtx;
+    g.save();
+    g.beginPath();
+    g.rect((x0 - 1) * PX, (y0 - 1) * PX, (x1 - x0 + 2) * PX, (y1 - y0 + 2) * PX);
+    g.clip();
+    this.paintHoles(g, this.beamTiles as number[]);
+    g.restore();
+    this.floorTex.needsUpdate = true;
+    p.rim.dispose();
+    p.root.children.filter((o) => (o as THREE.Mesh).material === p.rim).forEach((o) => { o.removeFromParent(); (o as THREE.Mesh).geometry.dispose(); });
+    p.root.position.set(p.cx, 0, p.cz);
+    this.sinkingPieces.push({ root: p.root, t: 0, spin: (Math.random() - 0.5) * 1.6, top: p.top, tex: p.tex });
+    for (let k = 0; k < 26; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const ex = x0 + Math.random() * (x1 - x0), ez = y0 + Math.random() * (y1 - y0);
+      this.debris.emit({
+        x: ex, y: 0.08 + Math.random() * 0.15, z: ez,
+        vx: Math.cos(a) * (0.5 + Math.random() * 1.4), vy: 1.2 + Math.random() * 2.2, vz: Math.sin(a) * (0.5 + Math.random() * 1.4),
+        life: 0.9 + Math.random() * 0.5, s0: 0.05 + Math.random() * 0.05, s1: 0.02, c0: 0xd9b27c, c1: 0x6b4423, grav: 10, drag: 0.5,
+      });
+    }
+    return [p.cx, p.cz];
+  }
+
+  private animatePuzzle(dt: number) {
+    for (const p of this.loosePieces.values()) {
+      p.t += dt;
+      const a = 0.012 + 0.035 * Math.min(1, p.t / 1.7);
+      p.root.position.set(p.cx + Math.sin(p.t * 47) * a, 0, p.cz + Math.cos(p.t * 39) * a);
+      p.root.rotation.set(Math.cos(p.t * 27) * a * 0.5, 0, Math.sin(p.t * 31) * a * 0.5);
+      p.rim.opacity = 0.45 + 0.45 * Math.abs(Math.sin(p.t * 9));
+    }
+    for (let k = this.sinkingPieces.length - 1; k >= 0; k--) {
+      const p = this.sinkingPieces[k];
+      p.t += dt;
+      const u = Math.min(1, p.t / 0.95);
+      const s = Math.max(0.01, 1 - u * u);
+      p.root.scale.setScalar(s);
+      p.root.rotation.set(0, p.spin * u, 0);
+      (p.top.material as THREE.MeshStandardMaterial).color.setScalar(Math.max(0, 1 - u * 1.2));
+      if (u >= 1) { this.disposePiece(p.root, p.top, p.tex); this.sinkingPieces.splice(k, 1); }
+    }
   }
 
   /** A bridge cell gives way (iteration 33): its planks tumble into the pit in a shower of splinters. False if it was already gone. */
@@ -6378,7 +6528,7 @@ export class Renderer {
     }
     const m = this.blocks.get(key);
     if (!m) return;
-    this.levelGroup.remove(m);
+    m.removeFromParent(); // (« Le puzzle », iteration 91: it may stand on a loose piece, shaking with it)
     this.blocks.delete(key);
     for (let i = 0; i < 18; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -8691,6 +8841,7 @@ export class Renderer {
     this.animateRising(dt);
     if (this.gates.size || this.lifts.size || this.switches.length) this.animateGates(dt);
     this.animateFalling(dt);
+    if (this.loosePieces.size || this.sinkingPieces.length) this.animatePuzzle(dt); // « Le puzzle » (iteration 91)
     if (this.night > 0.5 && Math.random() < 5 * dt) {
       // fireflies drifting over the table
       this.glow.emit({
