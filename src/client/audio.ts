@@ -373,6 +373,21 @@ export const sfx = {
     noise(t, 0.035, 2600, 3, 0.1, 'bandpass', 1700);
     tone(t + 0.05, 0.12, 880, 1320, 0.04, 'sine'); // and a little « ting » of satisfaction
   },
+  /** « Le Scarabée » (iteration 94): 0 it digs in (a scratchy sandy hiss), 2 the sand bulges (a rising rustle), 3 it pops out (a dry « pop »). */
+  scarab(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.5, 2400, 1.2, 0.09, 'bandpass', 700);
+      tone(t, 0.4, 260, 120, 0.035, 'triangle');
+    } else if (what === 2) {
+      noise(t, 0.6, 500, 1.5, 0.07, 'bandpass', 2200);
+    } else if (what === 3) {
+      noise(t, 0.25, 1800, 1, 0.12, 'bandpass', 500);
+      tone(t, 0.09, 520, 260, 0.07, 'square');
+      tone(t + 0.04, 0.12, 900, 1400, 0.03, 'sine');
+    }
+  },
   /** « Le Kangourou » (iteration 90): it bounds up to throw, a springy « boing ». */
   roo() {
     if (!ctx) return;

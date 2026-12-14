@@ -1,7 +1,7 @@
 {
-  "iteration": 93,
+  "iteration": 94,
   "date": "2026-12-14",
-  "title": "La tempête de sable",
+  "title": "Le Scarabée",
   "journal": [
     {
       "iteration": 1,
@@ -1134,6 +1134,18 @@
         "La jauge du vent compte les secondes avant le prochain mur, et « La tempête de sable arrive ! » prévient trois secondes avant, dans un sifflement de grains.",
         "Une nouvelle mission faite main, la 105ᵉ, « La tempête de sable », puis des tempêtes dans les missions des sables venteuses ; en versus, l’arène des dunes se joue dans la tempête quand il fait jour.",
         "Dans l’atelier, cocher à la fois « Vent » et « Brouillard » donne une tempête de sable, et le manuel l’explique à la page du terrain."
+      ]
+    },
+    {
+      "iteration": 94,
+      "date": "2026-12-14",
+      "title": "Le Scarabée",
+      "notes": [
+        "Un nouvel ennemi ocre, carapace sombre et brillante, antennes au vent : le Scarabée. De temps en temps, il s’enfouit sous la table dans une gerbe de sable.",
+        "Sous la table, rien ne le touche : ni obus ni mine. Seule une bosse de sable glisse sur le plateau… et passe sous les murs.",
+        "Il ressort derrière toi, là où ton canon ne regarde pas, et tire aussitôt. Là où la bosse s’arrête et gonfle, « Ça bouge ! » : vise l’endroit, il ne lui faut qu’un obus une fois dehors.",
+        "Une nouvelle mission faite main, la 106ᵉ, « Les scarabées », dans une oasis des dunes. Ensuite, il se glisse parfois dans les missions générées (plus souvent dans le sable) et rejoint les vagues du siège.",
+        "Le Scarabée a sa fiche au bestiaire et son pinceau dans l’atelier, et chacun de ses bruits s’écrit à l’écran : « Scrouitch ! », « Pop ! »."
       ]
     }
   ]

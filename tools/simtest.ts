@@ -9,7 +9,8 @@ import { applyTwist, DAILY_STAGES, DAILY_TWISTS, EIGHT_TWISTS_FROM, NINE_TWISTS_
 import { EXTRA_LEVELS, VERSUS_ARENAS, bossOf, getMission, isBossMission, LEVELS, parseLevel, versusArena } from '../src/shared/levels';
 import { floorSpeed, onQuick } from '../src/shared/physics';
 import { KO_QUICK, QUICK, QUICK_MINE, QUICK_SINK, QUICK_SLOW, TANK_R } from '../src/shared/constants';
-import { Game, driveStep, slideDrive, type Tank } from '../src/shared/sim';
+import { Game, driveStep, slideDrive, under, type Tank } from '../src/shared/sim';
+import { SCARAB_DIVE, SCARAB_RISE, SCARAB_UNDER } from '../src/shared/scarabee';
 import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, BONUS_KINDS, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
 import { beltStep, castRicochet, castWindy, tunnelAxis } from '../src/shared/physics';
 import { WIND_ACC, gustAt, windAt } from '../src/shared/wind';
@@ -2469,7 +2470,7 @@ console.log('total', Date.now() - t0, 'ms');
   for (let mission = 1; mission <= 130; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'frost')) fm.push(mission);
   if (!fm.includes(39) || !fm.includes(41)) fail('missions 39 et 41 sans Givré');
   if (fm.some((x) => x < 39)) fail('Givré avant la 39ᵉ mission');
-  if (fm.length < 8) fail(`trop peu de missions avec des Givrés (${fm.length})`);
+  if (fm.length < 7) fail(`trop peu de missions avec des Givrés (${fm.length})`); // (7 since the 106th became « Les scarabées », iteration 94)
   for (let day = 1; day < 40; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'frost')) fail('Givré dans le défi du jour');
   for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'frost')) fail('Givré dans la taupe');
   const map = blankMap();
@@ -8181,4 +8182,104 @@ console.log('total', Date.now() - t0, 'ms');
   if (cleared === 0) fail('l’IA ne vient jamais à bout du Grand Lanceur');
   if (!fans) fail('pas de gerbe pendant les parties');
   if (process.exitCode !== 1) console.log(`Grand Lanceur OK (${cleared} partie(s) gagnée(s) par l’IA, ${fans} gerbe(s), ${backs} toupie(s) renvoyée(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Scarabée » (iteration 94): it digs in, goes under a wall out of reach of shells, comes out behind its prey's gun,
+// in sight of it, and fires at once; the 106th mission has two, the generated ones some from the 107th, the workshop and
+// the siege know it; the AI beats « Les scarabées » and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('SCARABÉE:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  {
+    const tiles = box();
+    for (let y = 4; y <= 12; y++) tiles[y * W + 12] = Tile.Wall; // a wall between them
+    const g = new Game(tiles);
+    g.frozen = false;
+    const k = g.addTank('scarab', 99, 17.5, 8.5, 0);
+    const p = g.addTank('player', 0, 6.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.turret = 0; // its gun looks at the wall (and the beetle)
+    if (!k.scarab) fail('le Scarabée n’a pas d’état');
+    k.scarab!.t = 0; k.fireCd = 9;
+    const seen: number[] = [];
+    let wasUnder = false, shot = false, crossed = false;
+    for (let i = 0; i < 30 * (SCARAB_DIVE + SCARAB_UNDER + SCARAB_RISE + 2) && k.scarab!.phase !== 0 || i < 3; i++) {
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'scarab' && e[4] === k.id) seen.push(e[3] as number);
+      g.events = [];
+      if (under(k)) {
+        wasUnder = true;
+        if (k.x < 12) crossed = true;
+        if (!shot) { // a shell right at it, under the table: nothing happens
+          shot = true;
+          g.killTank(k, p);
+          if (!k.alive) fail('un obus touche le Scarabée sous la table');
+          if (!(g.netTanks().find((o) => o[0] === k.id)![5] & FLAG_BURROW)) fail('l’instantané ne dit pas « sous la table »');
+        }
+      }
+    }
+    if (!wasUnder) fail('le Scarabée ne passe jamais sous la table');
+    if (!crossed) fail('le Scarabée ne passe pas sous le mur');
+    if (seen.join(',') !== '0,1,2,3') fail(`les annonces du Scarabée sont ${seen.join(',')} au lieu de 0,1,2,3`);
+    if (k.scarab!.phase !== 0 || under(k)) fail('le Scarabée ne ressort pas');
+    if (k.x >= p.x) fail(`il ressort devant le canon du joueur (x ${k.x.toFixed(2)}) au lieu de derrière`);
+    if (!g.lineClear(k.x, k.y, p.x, p.y)) fail('il ressort sans voir sa proie');
+    if (k.fireCd > 0.31) fail('son canon n’est pas prêt en sortant');
+    const d = Math.hypot(k.x - p.x, k.y - p.y);
+    if (d < 2 || d > 4.6) fail(`il ressort à ${d.toFixed(2)} cases de sa proie`);
+    // out: one shell is enough
+    g.killTank(k, p);
+    if (k.alive) fail('dehors, un obus ne l’arrête pas');
+    // too close: it does not dive, it fights
+    const g2 = new Game(box());
+    const k2 = g2.addTank('scarab', 99, 10.5, 8.5, 0);
+    g2.addTank('player', 0, 9, 8.5, 0x3d7bff, 'p1', 'P');
+    k2.scarab!.t = 0;
+    g2.frozen = false;
+    g2.step(new Map());
+    if (k2.scarab!.phase !== 0) fail('le Scarabée plonge alors que sa proie est collée à lui');
+  }
+  // the missions: the 106th, the generated ones, the workshop, the siege, the experience
+  const m106 = getMission(106);
+  if (m106.enemies.filter((e) => e.kind === 'scarab').length !== 2) fail('la 106ᵉ mission n’a pas ses deux Scarabées');
+  let gen = 0;
+  for (let m = 107; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'scarab')) gen++;
+  if (gen < 10 || gen > 140) fail(`${gen} mission(s) générée(s) avec un Scarabée entre la 107ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 107; m++) if (m !== 106 && getMission(m).enemies.some((e) => e.kind === 'scarab')) { fail(`un Scarabée dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'scarab')) { fail(`jour ${day} : un Scarabée dans le défi du jour`); break; }
+  const am = { name: 'Scarabée', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + 'e' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== 'e') fail('le Scarabée se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'scarab') fail('l’atelier ne pose pas le Scarabée');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Scarabée (${checkAtelier(am.map)})`);
+  if (killXp('scarab') !== 2) fail('le Scarabée ne rapporte pas deux galons');
+  // the AI beats « Les scarabées »
+  let cleared = 0, spent = 0, steps = 0, dives = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(106);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    dives += s2.scarabDives;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout des « scarabées »');
+  if (!dives) fail('les Scarabées ne plongent jamais pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Scarabée OK (${cleared} partie(s) gagnée(s) par l’IA, ${dives} plongée(s), ${gen} mission(s) générée(s) avec un Scarabée, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

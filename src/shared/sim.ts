@@ -31,6 +31,7 @@ import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beaco
 import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE, TOP_FAST, TOP_KNOCK, TOP_MAX, TOP_R, TOP_SAFE, TOP_SPEED, TOP_WOBBLE, TOP_WOBBLE_ANG, topStart, type Top } from './toupie';
 import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
+import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SCARAB_RINGS, SCARAB_RISE, SCARAB_SPEED, SCARAB_UNDER, type ScarabState } from './scarabee';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
@@ -101,6 +102,7 @@ export interface Tank {
   bowl?: BowlState; // « Le Quilleur » (iteration 77)
   launch?: LaunchState; // « Le Lanceur » (iteration 88)
   roo?: RooState; // « Le Kangourou » (iteration 90)
+  scarab?: ScarabState; // « Le Scarabée » (iteration 94)
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
   dizzy?: boolean; // « Les toupies » (iteration 87): knocked by a spinning top (with chill: the seconds it sees stars)
@@ -352,7 +354,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, spinner: 5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -366,8 +368,8 @@ export const ghostGun = (t: Tank) => !!t.buffs.ghost || t.kind === 'spectre';
 /** Its gun throws a yo-yo, not shells: the Yo-yo, and a player with the « Yo-yo » bonus (iteration 81). */
 export const yoyoGun = (t: Tank) => t.kind === 'yoyo' || (t.kind === 'player' && !!t.buffs.yoyo);
 /** The Foreur under the table: out of reach of shells, mines, lightning and other tanks. */
-/** Out of reach: the Foreur under the table, or the Sauterelle in the air (iteration 41). Nothing touches it, it touches nothing. */
-export const under = (t: Tank) => (!!t.boss && t.boss.dig >= 2) || (!!t.hop && t.hop.air >= 0);
+/** Out of reach: the Foreur under the table, or the Sauterelle in the air (iteration 41), or the Scarabée under the table (iteration 94). Nothing touches it, it touches nothing. */
+export const under = (t: Tank) => (!!t.boss && t.boss.dig >= 2) || (!!t.hop && t.hop.air >= 0) || (!!t.scarab && t.scarab.phase >= 2);
 /** « Suis-moi ! » (iteration 20): how long AI teammates stick to the player who called them, and how close they come. */
 export const RALLY_SECONDS = 9;
 export const RALLY_NEAR = 2.6;
@@ -645,6 +647,7 @@ export class Game {
     if (kind === 'bowler') t.bowl = { cd: BOWL_FIRST + Math.random() };
     if (kind === 'launcher') t.launch = { cd: LAUNCH_FIRST + Math.random(), warn: 0 };
     if (kind === 'kangaroo') t.roo = { side: Math.random() < 0.5 ? 1 : -1, thrown: 0 };
+    if (kind === 'scarab') t.scarab = { phase: 0, t: SCARAB_FIRST + Math.random() * 1.5, tx: x, ty: y, foe: 0 };
     if (kind === 'artificer') t.art = { t: ART_FIRST + Math.random() * 1.2, warn: 0, x, y };
     if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
     if (kind === 'conjurer') t.conj = { t: CONJ_FIRST + Math.random(), warn: 0, lx: x, ly: y };
@@ -752,6 +755,7 @@ export class Game {
         }
       }
       if (t.hop && t.hop.air >= 0) { this.flyHop(t); continue; } // in the air: no ice cube, no driving, no shooting (iteration 41)
+      if (t.scarab && t.scarab.phase >= 2) { this.updateScarab(t); continue; } // « Le Scarabée » (iteration 94): under the table, nothing else moves it
       if (t.chill !== undefined) {
         // « Gel »: stuck in its ice cube, no driving, no aiming, no shooting (a belt still carries the cube along)
         t.chill -= DT;
@@ -791,6 +795,10 @@ export class Game {
         continue;
       }
       if (t.hop && this.updateHop(t)) continue; // crouching on its springs, or just leapt (iteration 41)
+      if (t.scarab && this.updateScarab(t)) { // « Le Scarabée » (iteration 94): digging itself in, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        continue;
+      }
       if (t.gnaw && this.updateGnaw(t)) { // « Le Castor » (iteration 83): its teeth in a cork block, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
@@ -3426,6 +3434,123 @@ export class Game {
     return true;
   }
 
+  // -------------------------------------------------------------- « Le Scarabée » (iteration 94)
+
+  /**
+   * The Scarabée, once a tick: true while the AI must not drive it (digging in, under the table, about to come out).
+   * On the surface it fights like a tank; every few seconds, with a foe far enough, it digs itself in, slides under the
+   * table toward a spot behind its prey's gun (one it can see from), the sand bulges there, and it comes out ready to fire.
+   */
+  updateScarab(t: Tank): boolean {
+    const sc = t.scarab!;
+    sc.t -= DT;
+    if (sc.phase === 0) {
+      if (sc.t > 0) return false;
+      sc.t = 0.5; // nobody worth it right now: look again shortly
+      const cell = this.tiles[Math.floor(t.y) * W + Math.floor(t.x)];
+      if (cell !== Tile.Empty || this.inTunnel(t) || t.cracker) return false; // not through a bridge, a tunnel or a gate
+      const foe = this.scarabPrey(t);
+      if (!foe) return false;
+      sc.phase = 1;
+      sc.t = SCARAB_DIVE;
+      sc.foe = foe.id;
+      t.vx = t.vy = 0;
+      if (t.ai) { t.ai.path = []; t.ai.dodgeT = 0; }
+      this.events.push(['scarab', r2(t.x), r2(t.y), 0, t.id]);
+      return true;
+    }
+    if (sc.phase === 1) {
+      t.turret += DT * 5; // it spins round as it digs in
+      if (sc.t > 0) return true;
+      const foe = this.tankById(sc.foe);
+      const spot = foe && foe.alive && !under(foe) && !t.cracker ? this.scarabSpot(t, foe) : undefined;
+      if (!spot) { sc.phase = 0; sc.t = 0.8; return false; } // nowhere to come out (or a firecracker on its back): it stays on the surface
+      sc.phase = 2;
+      sc.tx = spot[0]; sc.ty = spot[1];
+      sc.t = Math.min(SCARAB_UNDER, Math.hypot(sc.tx - t.x, sc.ty - t.y) / SCARAB_SPEED + 0.5);
+      this.events.push(['scarab', r2(t.x), r2(t.y), 1, t.id]);
+      this.scarabDives++;
+      return true;
+    }
+    if (sc.phase === 2) {
+      // straight under walls and holes to its spot (it follows its prey if the prey moves a lot)
+      const dx = sc.tx - t.x, dy = sc.ty - t.y, d = Math.hypot(dx, dy);
+      const sp = SCARAB_SPEED * DT;
+      if (d > sp) { t.x += (dx / d) * sp; t.y += (dy / d) * sp; t.body = Math.atan2(dy, dx); }
+      else { t.x = sc.tx; t.y = sc.ty; }
+      t.vx = t.vy = 0;
+      if (d <= sp || sc.t <= 0) {
+        // the spot taken meanwhile (or no time left): the nearest free one
+        if (!this.hopOk(t, t.x, t.y)) {
+          const alt = this.scarabNear(t, t.x, t.y);
+          if (alt) { sc.tx = alt[0]; sc.ty = alt[1]; if (sc.t > -1.5) return true; }
+        }
+        sc.phase = 3;
+        sc.t = SCARAB_RISE;
+        sc.tx = t.x; sc.ty = t.y;
+        const foe = this.tankById(sc.foe);
+        if (foe?.alive) t.turret = Math.atan2(foe.y - t.y, foe.x - t.x);
+        this.events.push(['scarab', r2(t.x), r2(t.y), 2, t.id]);
+      }
+      return true;
+    }
+    // phase 3: the sand bulges, its gun swings onto its prey, then it comes out
+    const foe = this.tankById(sc.foe);
+    if (foe?.alive && !under(foe)) t.turret = rotateToward(t.turret, Math.atan2(foe.y - t.y, foe.x - t.x), 8 * DT);
+    if (sc.t > 0) return true;
+    sc.phase = 0;
+    sc.t = SCARAB_EVERY[0] + Math.random() * (SCARAB_EVERY[1] - SCARAB_EVERY[0]);
+    const tl = tileAt(this.tiles, Math.floor(t.x), Math.floor(t.y));
+    if (tl === Tile.Hole || tl === Tile.RedLift || tl === Tile.BlueLift) {
+      this.events.push(['scarab', r2(t.x), r2(t.y), 3, t.id]);
+      this.killTank(t, undefined, KO_FALL); // the floor gave way meanwhile (« Le puzzle »)
+      return true;
+    }
+    [t.x, t.y] = resolveCircle(this.tiles, t.x, t.y, t.r); // a cork block built (or a gate risen) over it meanwhile
+    this.events.push(['scarab', r2(t.x), r2(t.y), 3, t.id]);
+    t.fireCd = Math.min(t.fireCd, SCARAB_AMBUSH);
+    if (t.ai) { t.ai.think = 0; t.ai.hesitate = 0; t.ai.path = []; t.ai.lastX = t.x; t.ai.lastY = t.y; }
+    return true;
+  }
+
+  /** Its prey: the nearest foe on the surface, not too close (close by, it just fights). */
+  scarabPrey(t: Tank): Tank | undefined {
+    let best: Tank | undefined, bd = Infinity;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || o.kind === 'turret') continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best && bd >= SCARAB_NEAR ? best : undefined;
+  }
+
+  /** Where it comes out near its prey: behind the prey's gun if it can, at a spot free and in sight of it. */
+  scarabSpot(t: Tank, foe: Tank): [number, number] | undefined {
+    const back = foe.turret + Math.PI;
+    for (const rad of SCARAB_RINGS) {
+      for (let k = 0; k < 10; k++) {
+        const a = back + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.55;
+        const x = foe.x + Math.cos(a) * rad, y = foe.y + Math.sin(a) * rad;
+        if (this.hopOk(t, x, y) && this.lineClear(x, y, foe.x, foe.y)) return [r2(x), r2(y)];
+      }
+    }
+    return undefined;
+  }
+
+  /** The nearest free spot around (x, y) where it can come out. */
+  scarabNear(t: Tank, x: number, y: number): [number, number] | undefined {
+    const fx = Math.floor(x), fy = Math.floor(y);
+    let best: [number, number] | undefined, bd = Infinity;
+    for (let rad = 0; rad < 6 && !best; rad++) {
+      for (let cy = fy - rad; cy <= fy + rad; cy++) for (let cx = fx - rad; cx <= fx + rad; cx++) {
+        if (Math.max(Math.abs(cx - fx), Math.abs(cy - fy)) !== rad || !this.hopOk(t, cx + 0.5, cy + 0.5)) continue;
+        const d = Math.hypot(cx + 0.5 - x, cy + 0.5 - y);
+        if (d < bd) { bd = d; best = [cx + 0.5, cy + 0.5]; }
+      }
+    }
+    return best;
+  }
+
   // -------------------------------------------------------------- « L’Illusionniste » (iteration 58)
 
   /**
@@ -4723,6 +4848,8 @@ export class Game {
 
   /** Boomerangs the Kangourous threw (the tests read it). */
   rooThrows = 0;
+  /** « Le Scarabée » (iteration 94): its trips under the table so far (for the tests). */
+  scarabDives = 0;
 
   /** It looks for a curved throw at one of its nearest foes; none: it turns its gun toward the nearest and keeps driving. */
   private rooThink(t: Tank, foe: Tank) {
@@ -5884,7 +6011,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }

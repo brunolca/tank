@@ -25,6 +25,7 @@ import { FLAG_DIZZY, TOP_COLORS, TOP_R } from '../shared/toupie';
 import { LAUNCH_BRASS, LAUNCH_HANDLE, LAUNCH_PINK, LAUNCH_STRIPE } from '../shared/lanceur';
 import { SPIN_FUCHSIA, SPIN_GOLD, SPIN_TOP } from '../shared/manege';
 import { ROO_CREAM, ROO_HOP, ROO_NOSE, ROO_RED, ROO_STRIDE } from '../shared/kangourou';
+import { SCARAB_CASE, SCARAB_HORN } from '../shared/scarabee';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
@@ -234,6 +235,7 @@ interface TankView {
   tail?: THREE.Group; // and its flat tail (it wags, and slaps the floor while it gnaws)
   shears?: THREE.Group[]; // « Le Jardinier » (iteration 86): its two blades (they open wide on a hedge, then snap shut)
   shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
+  scarab?: { mound: THREE.Group; feelers: THREE.Group[]; under: boolean; dig: number }; // « Le Scarabée » (iteration 94): its bump of sand, its antennae
   roo?: { ears: THREE.Group[]; tail: THREE.Group; phase: number; amp: number; lx: number; ly: number; flick: number; landed: boolean }; // « Le Kangourou » (iteration 90): its ears, its tail, its hops
   launcher?: { mini: THREE.Group; handle: THREE.Group; cord: THREE.Mesh; gone: number; pull: number; base?: number }; // « Le Lanceur » (iteration 88): the little top in its cradle, its pull cord
   sack?: THREE.Group; // the Pilleur (iteration 15): its loot sack swells with each crate it steals
@@ -770,6 +772,21 @@ const rooGeo = {
 const rooRedMat = new THREE.MeshStandardMaterial({ color: ROO_RED, roughness: 0.6 });
 const rooCreamMat = new THREE.MeshStandardMaterial({ color: ROO_CREAM, roughness: 0.7 });
 const rooNoseMat = new THREE.MeshStandardMaterial({ color: ROO_NOSE, roughness: 0.3 });
+
+// « Le Scarabée » (iteration 94): a shiny dark wing case in two halves on the back of the hull, two curved mandibles at the
+// front, two antennae with little balls on the turret; under the table, a bump of sand
+const scarabGeo = {
+  wing: new THREE.SphereGeometry(0.3, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+  jaw: new THREE.TorusGeometry(0.15, 0.032, 6, 12, Math.PI * 0.75),
+  feeler: new THREE.CylinderGeometry(0.012, 0.016, 0.34, 5),
+  tip: new THREE.SphereGeometry(0.035, 8, 6),
+  hump: new THREE.SphereGeometry(0.46, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  grain: new THREE.DodecahedronGeometry(0.07, 0),
+};
+const scarabCaseMat = new THREE.MeshStandardMaterial({ color: SCARAB_CASE, roughness: 0.15, metalness: 0.45 });
+const scarabHornMat = new THREE.MeshStandardMaterial({ color: SCARAB_HORN, roughness: 0.35 });
+const sandHumpMat = new THREE.MeshStandardMaterial({ color: 0xdcbc7c, roughness: 1, flatShading: true });
+const sandGrainMat = new THREE.MeshStandardMaterial({ color: 0xc49a55, roughness: 1, flatShading: true });
 
 // « Les haies » (iteration 85): a box hedge cut square, a rounded block of dark leaves crowned with a few leafy puffs.
 // Around your own tank (and your teammates') it turns see-through, so you always see where you are in it.
@@ -2481,6 +2498,52 @@ function buildTank(info: TankInfo): TankView {
     hull.add(rest);
     view.boomRest = rest;
     view.roo = { ears, tail, phase: 0, amp: 0, lx: NaN, ly: NaN, flick: 0, landed: true };
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'scarab') {
+    // « Le Scarabée » (iteration 94): its wing case (two shiny halves split down the middle), mandibles, antennae
+    for (const side of [-1, 1]) {
+      const wing = new THREE.Mesh(scarabGeo.wing, scarabCaseMat);
+      wing.scale.set(1.3, 0.62, 0.62);
+      wing.position.set(-0.14, 0.34, side * 0.16);
+      wing.rotation.x = side * 0.12;
+      hull.add(wing);
+      const jaw = new THREE.Mesh(scarabGeo.jaw, scarabHornMat);
+      jaw.rotation.x = Math.PI / 2;
+      jaw.rotation.z = side > 0 ? -Math.PI * 0.05 : Math.PI * 0.3;
+      jaw.scale.z = 1.4;
+      jaw.position.set(0.42, 0.2, side * 0.12);
+      if (side < 0) jaw.scale.y = -1;
+      hull.add(jaw);
+    }
+    const feelers: THREE.Group[] = [];
+    for (const side of [-1, 1]) {
+      const g = new THREE.Group();
+      g.position.set(0.1, 0.16, side * 0.08);
+      const f = new THREE.Mesh(scarabGeo.feeler, scarabHornMat);
+      f.position.y = 0.17;
+      const tip = new THREE.Mesh(scarabGeo.tip, scarabHornMat);
+      tip.position.y = 0.35;
+      g.add(f, tip);
+      g.rotation.set(side * 0.5, 0, -0.75); // swept forward and out
+      g.userData.side = side;
+      turret.add(g);
+      feelers.push(g);
+    }
+    const mound = new THREE.Group();
+    const hump = new THREE.Mesh(scarabGeo.hump, sandHumpMat);
+    hump.scale.set(1, 0.42, 1);
+    mound.add(hump);
+    for (let i = 0; i < 6; i++) {
+      const c = new THREE.Mesh(scarabGeo.grain, i % 2 ? sandGrainMat : sandHumpMat);
+      const a = (i / 6) * Math.PI * 2;
+      c.position.set(Math.cos(a) * 0.42, 0.04, Math.sin(a) * 0.42);
+      c.rotation.set(a, a * 2, 0);
+      mound.add(c);
+    }
+    mound.visible = false;
+    root.add(mound);
+    view.scarab = { mound, feelers, under: false, dig: 0 };
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'beaver') {
@@ -6737,6 +6800,7 @@ export class Renderer {
       if (v.armor) this.tankArmor(v, t, visible, dt);
       if (v.wheels) { this.tankTrain(v, t, visible, dt); continue; } // « Le Tortillard »: on rails, no tread marks
       if (v.mound && this.tankDrill(v, t, dt)) continue;
+      if (v.scarab && this.tankScarab(v, t, dt, visible)) continue;
       if (v.legs && this.tankHopper(v, t, dt)) continue;
       // tread marks
       if (Number.isNaN(v.lastMarkX)) { v.lastMarkX = t.x; v.lastMarkY = t.y; }
@@ -6878,6 +6942,85 @@ export class Renderer {
     });
     f.shown = hp;
     void dt;
+  }
+
+  // -------------------------------------------------------------- « Le Scarabée » (iteration 94)
+
+  /**
+   * The Scarabée: its antennae twitch; digging in, it shakes and throws sand about; under the table, only a bump of sand
+   * slides along, leaving a furrow; where it is about to come out, the bump swells and the sand boils. True while under.
+   */
+  private tankScarab(v: TankView, t: RTank, dt: number, visible: boolean): boolean {
+    const sc = v.scarab!, fx = t.fx ?? 0;
+    const under = !!(fx & FLAG_BURROW), busy = !!(fx & FLAG_CHARGING);
+    for (const f of sc.feelers) f.rotation.x = (f.userData.side as number) * (0.5 + Math.sin(this.time * (busy ? 30 : 5) + t.id + (f.userData.side as number)) * (busy ? 0.25 : 0.1));
+    if (sc.under !== under) {
+      sc.under = under;
+      v.hull.visible = v.turret.visible = !under;
+      sc.mound.visible = under;
+      if (v.ring) v.ring.visible = !under;
+      sc.dig = 0;
+    }
+    const sandy = (n: number, x: number, y: number, up: number) => {
+      if (!visible) return;
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.6;
+        this.debris.emit({ x: x + Math.cos(a) * 0.3, y: 0.12, z: y + Math.sin(a) * 0.3, vx: Math.cos(a) * sp, vy: up + Math.random() * 2, vz: Math.sin(a) * sp, life: 0.6, s0: 0.04 + Math.random() * 0.04, s1: 0.02, c0: 0xdcbc7c, c1: 0xb88a48, grav: 10, drag: 0.5 });
+      }
+    };
+    if (!under) {
+      if (busy) {
+        // digging in: it sinks a little, shaking, and the sand flies
+        sc.dig = Math.min(1, sc.dig + dt * 1.8);
+        v.root.position.y -= sc.dig * 0.18;
+        v.root.position.x += Math.sin(this.time * 47) * 0.03;
+        if (Math.random() < 40 * dt) sandy(1, t.x, t.y, 2);
+      } else sc.dig = 0;
+      return false;
+    }
+    if (v.alert) v.alert.visible = false;
+    if (busy) {
+      // about to come out: the bump swells and the sand boils
+      sc.dig = Math.min(1, sc.dig + dt * 1.7);
+      sc.mound.scale.setScalar(1 + sc.dig * 0.45 + Math.sin(this.time * 26) * 0.07);
+      sc.mound.position.y = Math.abs(Math.sin(this.time * 20)) * 0.05;
+      if (Math.random() < 50 * dt) sandy(1, t.x, t.y, 2.6);
+      return true;
+    }
+    sc.mound.scale.setScalar(1 + Math.sin(this.time * 11) * 0.06);
+    sc.mound.position.y = Math.sin(this.time * 17) * 0.02;
+    sc.mound.rotation.y = -t.body;
+    if (Math.random() < 14 * dt) sandy(1, t.x, t.y, 1.2);
+    if (Number.isNaN(v.lastMarkX)) { v.lastMarkX = t.x; v.lastMarkY = t.y; }
+    if (Math.hypot(t.x - v.lastMarkX, t.y - v.lastMarkY) > 0.2) {
+      const bx = t.x, by = t.y;
+      // a furrow of loose sand on the paper
+      this.floorMark((g) => {
+        g.fillStyle = 'rgba(176,132,64,0.32)';
+        for (let k = 0; k < 3; k++) {
+          g.beginPath();
+          g.arc(bx * PX + (Math.random() - 0.5) * 22, by * PX + (Math.random() - 0.5) * 22, 3 + Math.random() * 6, 0, Math.PI * 2);
+          g.fill();
+        }
+      });
+      v.lastMarkX = t.x; v.lastMarkY = t.y;
+    }
+    return true;
+  }
+
+  /** The Scarabée digs in (what 1: a ring of sand and a hole) or comes out (what 3: a burst of sand, a little shake). */
+  scarabBurst(x: number, y: number, what: number) {
+    const n = what === 3 ? 34 : 22;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2.6;
+      this.debris.emit({ x, y: 0.15, z: y, vx: Math.cos(a) * sp, vy: 2.4 + Math.random() * 3, vz: Math.sin(a) * sp, life: 0.9 + Math.random() * 0.4, s0: 0.05 + Math.random() * 0.06, s1: 0.03, c0: 0xdcbc7c, c1: 0xa87a3c, grav: 11, drag: 0.4 });
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.smoke.emit({ x, y: 0.15, z: y, vx: Math.cos(a) * 1.1, vy: 0.5, vz: Math.sin(a) * 1.1, life: 1, s0: 0.16, s1: 0.4, c0: 0xd8bf8c, c1: 0xefe0bd, drag: 2 });
+    }
+    if (what === 3) this.shake = Math.max(this.shake, 0.1);
+    this.floorMark((g) => this.paintHole(g, x, y, 0.42));
   }
 
   // -------------------------------------------------------------- « Le Kangourou » (iteration 90)

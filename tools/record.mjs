@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 105, seconds: 27, hud: true, caption: 'Itération 93 : la tempête de sable', sub: 'Brouillard et vent : un mur de sable doré balaie la table dans le sens du vent' },
-  { mission: 148, seconds: 12, caption: 'Dans le sable, on ne voit que ses voisins', sub: 'Les ennemis te perdent de vue… et toi aussi : profite du passage pour avancer' },
-  { versus: [38], seconds: 17, caption: 'En versus, dans les dunes', sub: 'Le compte à rebours du vent annonce le prochain mur : « La tempête de sable arrive ! »' },
-  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Une tempête aussi dans l’atelier : coche « Vent » et « Brouillard »' },
+  { mission: 106, seconds: 26, hud: true, toughen: 4, toughenKind: 'scarab', scarabs: [2.5, 9, 15.5, 21], caption: 'Itération 94 : le Scarabée', sub: 'Un nouvel ennemi ocre s’enfouit sous la table… et ressort derrière toi' },
+  { mission: 106, seconds: 12, scarabs: [1.5, 7.5], caption: 'Suis la bosse de sable', sub: 'Sous la table, rien ne le touche : là où la bosse s’arrête et gonfle, il sort et tire aussitôt' },
+  { mission: 161, seconds: 13, toughen: 2, toughenKind: 'scarab', scarabs: [2, 8], caption: 'Chez lui dans les dunes', sub: 'À la 106ᵉ mission, « Les scarabées », puis dans les missions générées et les vagues du siège' },
+  { manual: [7, ['bestiaire'], 'scarab'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Scarabée a sa fiche, et son pinceau dans l’atelier' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -113,6 +113,7 @@ try {
       for (const s of shot.spinFans ?? []) setTimeout(() => d.spinFan?.(), s * 1000); // « Le Grand Lanceur » (iteration 92): its giant top spins up, a fan of tops flies
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
+      for (const s of shot.scarabs ?? []) setTimeout(() => d.scarab?.(), s * 1000); // « Le Scarabée » (iteration 94): every Scarabée on the surface digs in at its nearest hero
       for (const s of shot.roos ?? []) setTimeout(() => d.roo?.(), s * 1000); // « Le Kangourou » (iteration 90): every Kangourou throws a boomerang in a curve, round a wall if it can
       for (const s of shot.launches ?? []) setTimeout(() => d.launch?.(), s * 1000); // « Le Lanceur » (iteration 88): every Lanceur pulls its cord, aimed at its nearest hero
       for (const s of shot.shears ?? []) setTimeout(() => d.shear?.(), s * 1000); // « Le Jardinier » (iteration 86): every Jardinier opens its shears on a hedge near its nearest hero

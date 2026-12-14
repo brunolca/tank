@@ -35,7 +35,7 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         1 2 player spawns
 //         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab',
 };
 
 export interface LevelDef {
@@ -480,6 +480,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 94: « Le Scarabée ». An oasis in the dunes, between rocks and a tall stone ring: two Scarabées dig under the
+  // sand and come out behind you, where your gun does not look; a yellow tank buries its mines in the dunes, a grey one
+  // and a violet one hold the far side. Watch the bumps of sand: where one stops and bulges, a Scarabée comes out
+  106: {
+    name: 'Les scarabées',
+    map: [
+      '......................',
+      '.1.....,,,,,,,........',
+      '......,,,,,,,,,...e...',
+      '...##.,,,##,,,,,......',
+      '.....,,,,,,,,,,,,..a..',
+      '.....,,,o,,,,,o,,,....',
+      '....,,,,o,HH,,o,,,,...',
+      '....,,,,,,,,,,,,,,..v.',
+      '.2..,,,,,,HH,,,,,,....',
+      '....,,,,,,,,,,,,,,..y.',
+      '....,,,,o,HH,,o,,,,...',
+      '.....,,,o,,,,,o,,,....',
+      '.....,,,,,,,,,,,,.....',
+      '...##.,,,##,,,,,......',
+      '......,,,,,,,,,...e...',
+      '.......,,,,,,,........',
+      '......................',
+    ],
+  },
   // iteration 93: « La tempête de sable ». A desert crossing in the wind: every half minute or so, a wall of sand sweeps
   // the table from left to right and hides everyone who is not close by. The yellows bury their mines in the dunes, a
   // white vanishes in the sand, the violets wait behind the rocks; move up while the wall passes
@@ -2720,6 +2745,13 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 103 && enemies.length >= 3) {
       const rk = rng(mission * 9029 + 163);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white') && rk() < 0.12) { e.kind = 'kangaroo'; break; }
+    }
+    // the Scarabée (iteration 94) digs under the table from the 107th: at most one, in place of a plain tank (more often
+    // in the dunes, its home)
+    if (opt.seed === undefined && mission > 106 && enemies.length >= 3) {
+      const rs = rng(mission * 9151 + 167);
+      const p = belts?.includes(SAND) ? 0.3 : 0.1;
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white') && rs() < p) { e.kind = 'scarab'; break; }
     }
     // the daily twist « Retour à l’envoyeur » (iteration 90): a share of the enemies (never the steel ones) are Kangourous, at least one
     if ((opt.kangaroos ?? 0) > 0 && enemies.length) {

@@ -123,6 +123,7 @@ export type GameEvent =
   | ['dig', number, number, number] // x y tankId: the Foreur goes under the table (iteration 11)
   | ['quake', number, number, number, number] // x y seconds tankId: the ground shakes where the Foreur is about to burst out
   | ['erupt', number, number, number] // x y tankId: it bursts out (older clients ignore all three and just see the damage)
+  | ['scarab', number, number, number, number] // x y what tankId: « Le Scarabée » (iteration 94): 0 digs in, 1 goes under, 2 the sand bulges where it will come out, 3 out
   | ['build', number, number, number] // cx cy tankId: the Maçon lays a cork block on that cell (iteration 12; older tabs are told to reload)
   | ['plank', number, number, number, number, number] // x y tankId pile what: « Les renforts » (iteration 78), in « Le siège »: 3 a plank drops where that enemy fell, 0 that defender picks one up, 1 a full pile raises that turret (x y: its site), 2 it mends the fort (tankId: the fort), 4 a plank rots away (tankId 0); pile: planks in the team's pile now (older tabs ignore it)
   | ['loot', number, number, number] // x y bonusKind: a Pilleur is destroyed and drops a crate of what it stole (iteration 15)

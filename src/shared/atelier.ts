@@ -129,6 +129,8 @@ export const BRUSHES: Brush[] = [
   { ch: 'j', label: 'Kangourou', group: 'tank' },
   // iteration 92: « Le Grand Lanceur », a boss (share code ~T)
   { ch: 'x', label: 'Grand Lanceur', group: 'tank' },
+  // iteration 94: « Le Scarabée » (share code ~U)
+  { ch: 'e', label: 'Scarabée', group: 'tank' },
 ];
 /** The showcase mission of the videos (and a good first example). */
 export const ATELIER_SAMPLE: AtelierMap = {
