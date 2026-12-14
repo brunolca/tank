@@ -1084,6 +1084,15 @@ export const sfx = {
     tone(t + 0.2, 1.6, 620, 880, 0.025, 'sine');
     tone(t + 0.5, 1.3, 930, 700, 0.018, 'sine');
   },
+  /** « La tempête de sable » (iteration 93): the wall of sand comes, a rising hiss of grains over a low roar. */
+  sandstorm() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 2.6, 900, 0.9, 0.22, 'bandpass', 2600);
+    noise(t + 0.15, 2.4, 5200, 2.2, 0.09, 'highpass');
+    noise(t, 2.8, 160, 0.8, 0.28, 'lowpass', 90);
+    tone(t + 0.3, 1.8, 140, 95, 0.05, 'triangle');
+  },
   /** « Gare au tir ami » (iteration 54): a short, soft double beep when the crosshair turns red. */
   friendWarn() {
     if (!ctx) return;

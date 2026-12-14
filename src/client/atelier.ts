@@ -365,7 +365,7 @@ export class Workshop {
               <label class="check"><input type="checkbox" data-o="night" /> Nuit</label>
               <label class="check"><input type="checkbox" data-o="storm" /> Orage</label>
               <label class="check" title="Le vent souffle vers la droite et courbe les obus"><input type="checkbox" data-o="wind" /> Vent</label>
-              <label class="check" title="Des bancs de brume dérivent et cachent les tanks"><input type="checkbox" data-o="fog" /> Brouillard</label>
+              <label class="check" title="Des bancs de brume dérivent et cachent les tanks (avec le vent : une tempête de sable)"><input type="checkbox" data-o="fog" /> Brouillard</label>
             </div>
             <div class="at-tools">
               <select class="at-tpl" aria-label="Partir d’une mission"></select>
@@ -542,7 +542,7 @@ export class Workshop {
     const lvl = parseLevel({ name: '', map: this.map });
     const st = this.root.querySelector('.at-status')!;
     st.classList.toggle('bad', !!why);
-    st.textContent = why ?? `Prête à jouer : ${lvl.enemies.length} tank${lvl.enemies.length > 1 ? 's' : ''} ennemi${lvl.enemies.length > 1 ? 's' : ''}${this.night ? ', de nuit' : ''}${this.storm ? ', sous l’orage' : ''}${this.wind ? ', dans le vent' : ''}${this.fog ? ', dans le brouillard' : ''}.`;
+    st.textContent = why ?? `Prête à jouer : ${lvl.enemies.length} tank${lvl.enemies.length > 1 ? 's' : ''} ennemi${lvl.enemies.length > 1 ? 's' : ''}${this.night ? ', de nuit' : ''}${this.storm ? ', sous l’orage' : ''}${this.wind && this.fog ? ', dans une tempête de sable' : `${this.wind ? ', dans le vent' : ''}${this.fog ? ', dans le brouillard' : ''}`}.`;
     this.root.querySelector<HTMLButtonElement>('[data-a="play"]')!.disabled = !!why;
     this.root.querySelector<HTMLButtonElement>('[data-a="undo"]')!.disabled = !this.undo.length;
   }

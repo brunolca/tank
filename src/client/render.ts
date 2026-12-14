@@ -17,7 +17,7 @@ import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
 import { GRAND_MILL_HUB, GRAND_MILL_R, MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
 import { LAMP_R, ROD_REACH, ROD_SHOCK, isLamp, GATE_COLORS, gateColor, gateUp, isDrawbridge, isGate, isMirror, isSnowman, mirrorOf, reverseBelts } from '../shared/constants';
 import { gustAt, windAngle } from '../shared/wind';
-import { FOG_BANKS, FOG_HIDE, FOG_SIGHT, fogBanks, fogDensity, type FogBank } from '../shared/fog';
+import { FOG_HIDE, FOG_MAX, FOG_SIGHT, fogDensity, stormBanks, type FogBank } from '../shared/fog';
 import { FLOUR_R } from '../shared/farine';
 import { DOMINO_DIRS, DOMINO_FALL, dominoAxis } from '../shared/domino';
 import { HEDGE_SIGHT } from '../shared/haie';
@@ -460,6 +460,8 @@ const SNOW_FLAKES = 320;
 const LEAVES = 80;
 const GUSTS = 40;
 const LEAF_COLORS = [0xe8892c, 0xd9542b, 0xf2c14e, 0x9bbf4a, 0xc76a2a, 0xf0a33a];
+/** « La tempête de sable » (iteration 93): the wind carries grains of sand instead. */
+const SAND_GRAINS = [0xe0b46a, 0xc99446, 0xf0d08a, 0xb98140, 0xd8a55a];
 
 /** Red and white stripes of the windsock (iteration 23). */
 function sockTexture() {
@@ -3121,6 +3123,8 @@ export class Renderer {
   /** Fog (iteration 26): the seed of the banks of mist (undefined on a clear table), the tick they are read at (set every frame). */
   private fogSeed?: number;
   fogTick = 0;
+  /** « La tempête de sable » (iteration 93): fog in the wind is a sandstorm; where the wind mainly blows (undefined otherwise). */
+  private sandWind?: number;
   /** Who sees through the mist around them: set by the game (teammates in coop, only oneself in versus). */
   fogAlly?: (id: number) => boolean;
   /** « Les paratonnerres » (iteration 70, the small one): my tank drifts sideways on the ice (how much, 0 to 1): the skates squeak. */
@@ -3992,13 +3996,14 @@ export class Renderer {
   /** Fog (iteration 26): banks of mist drift over the table, a clearing opens around you and your teammates. */
   setFog(seed?: number) {
     this.fogSeed = seed;
+    this.sandWind = seed !== undefined ? this.windBase : undefined; // (setWind always comes first; like the simulation, fog in the wind is sand)
     if (seed !== undefined && !this.fogMesh) {
-      const banks = Array.from({ length: FOG_BANKS }, () => new THREE.Vector3(-99, -99, 1));
+      const banks = Array.from({ length: FOG_MAX }, () => new THREE.Vector3(-99, -99, 1));
       const seers = Array.from({ length: 4 }, () => new THREE.Vector3(0, 0, 0));
       const mat = new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { uBank: { value: banks }, uSeer: { value: seers }, uTime: { value: 0 }, uAmt: { value: 0 }, uSight: { value: FOG_SIGHT }, uBeam: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] } },
+        uniforms: { uBank: { value: banks }, uSeer: { value: seers }, uTime: { value: 0 }, uAmt: { value: 0 }, uSight: { value: FOG_SIGHT }, uSand: { value: 0 }, uDir: { value: new THREE.Vector2(1, 0) }, uBeam: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] } },
         vertexShader: `
           varying vec2 vP;
           void main() {
@@ -4007,10 +4012,11 @@ export class Renderer {
             gl_Position = projectionMatrix * viewMatrix * w;
           }`,
         fragmentShader: `
-          uniform vec3 uBank[${FOG_BANKS}];
+          uniform vec3 uBank[${FOG_MAX}];
           uniform vec3 uSeer[4];
           uniform vec4 uBeam[2];
-          uniform float uTime, uAmt, uSight;
+          uniform float uTime, uAmt, uSight, uSand;
+          uniform vec2 uDir;
           varying vec2 vP;
           float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float noise(vec2 p) {
@@ -4025,13 +4031,16 @@ export class Renderer {
           }
           void main() {
             float d = 0.0;
-            for (int i = 0; i < ${FOG_BANKS}; i++) {
+            for (int i = 0; i < ${FOG_MAX}; i++) {
               vec3 b = uBank[i];
               d = max(d, (b.z - length(vP - b.xy)) / (b.z * 0.55));
             }
             d = clamp(d, 0.0, 1.0);
-            float n = fbm(vP * 0.42 + vec2(uTime * 0.06, uTime * 0.035));
-            float m = fbm(vP * 0.9 - vec2(uTime * 0.04, -uTime * 0.05));
+            // in a sandstorm (iteration 93), the swirls race downwind in long streaks
+            vec2 q = mix(vP, vec2(dot(vP, uDir), dot(vP, vec2(-uDir.y, uDir.x)) * 2.4), uSand);
+            vec2 flow = mix(vec2(uTime * 0.06, uTime * 0.035), vec2(-uTime * 1.3, 0.0), uSand);
+            float n = fbm(q * 0.42 + flow);
+            float m = fbm(q * 0.9 - mix(vec2(uTime * 0.04, -uTime * 0.05), vec2(uTime * 2.2, 0.0), uSand));
             float dd = clamp(d * 1.2 + (n - 0.5) * 0.8, 0.0, 1.0);
             float a = smoothstep(0.0, 1.0, dd) * (0.78 + 0.18 * m) + 0.05 + 0.05 * n;
             for (int i = 0; i < 4; i++) {
@@ -4040,6 +4049,7 @@ export class Renderer {
               a *= mix(1.0, 0.25 + 0.75 * c, s.z);
             }
             vec3 col = mix(vec3(0.74, 0.76, 0.78), vec3(0.98, 0.97, 0.94), n * 0.6 + m * 0.4);
+            col = mix(col, mix(vec3(0.78, 0.55, 0.28), vec3(0.98, 0.84, 0.56), n * 0.7 + m * 0.3), uSand);
             // « Le phare » (iteration 73): a lighthouse's beam cuts a glowing lane through the mist
             for (int i = 0; i < 2; i++) {
               vec4 b = uBeam[i];
@@ -4063,7 +4073,18 @@ export class Renderer {
     }
     if (seed === undefined) this.fogAmt = 0;
     else if (this.fogAmt <= 0) this.fogStart = performance.now();
-    if (this.fogMesh) this.fogMesh.visible = seed !== undefined;
+    if (this.fogMesh) {
+      this.fogMesh.visible = seed !== undefined;
+      const u = this.fogMesh.material.uniforms;
+      u.uSand.value = this.sandWind !== undefined ? 1 : 0;
+      for (let i = 0; i < FOG_MAX; i++) (u.uBank.value as THREE.Vector3[])[i].set(-99, -99, 1);
+    }
+    // the wind carries grains of sand instead of dead leaves
+    if (this.leaves) {
+      const c = new THREE.Color();
+      for (let i = 0; i < LEAVES; i++) this.leaves.setColorAt(i, c.setHex(this.sandWind !== undefined ? SAND_GRAINS[i % SAND_GRAINS.length] : LEAF_COLORS[i % LEAF_COLORS.length]));
+      if (this.leaves.instanceColor) this.leaves.instanceColor.needsUpdate = true;
+    }
     this.fogHorn = 1.2;
   }
   get fogOn() { return this.fogSeed !== undefined; }
@@ -4175,7 +4196,7 @@ export class Renderer {
     const u = m.material.uniforms;
     u.uAmt.value = this.fogAmt;
     u.uTime.value = this.time;
-    fogBanks(this.fogSeed, this.fogTick, this.fogNow);
+    stormBanks(this.fogSeed, this.sandWind, this.fogTick, this.fogNow);
     const banks = u.uBank.value as THREE.Vector3[];
     for (let i = 0; i < banks.length; i++) {
       const b = this.fogNow[i];
@@ -4191,8 +4212,9 @@ export class Renderer {
       const bc = this.beacons[i], a = this.beaconAngles[i];
       if (bc && a !== undefined) beams[i].set(bc.x, bc.y, a, 1); else beams[i].set(0, 0, 0, 0);
     }
-    // a foghorn now and then, far away
-    if ((this.fogHorn -= dt) <= 0) { this.fogHorn = 16 + Math.random() * 10; this.onFogHorn?.(); }
+    if (this.sandWind !== undefined) { const a = this.sandWind; (u.uDir.value as THREE.Vector2).set(Math.cos(a), Math.sin(a)); }
+    // a foghorn now and then, far away (not in a sandstorm)
+    if (this.sandWind === undefined && (this.fogHorn -= dt) <= 0) { this.fogHorn = 16 + Math.random() * 10; this.onFogHorn?.(); }
   }
 
   private animateWind(dt: number) {
@@ -4221,6 +4243,7 @@ export class Renderer {
       d.position.set(st[o], st[o + 1], st[o + 2]);
       const spin = this.time * (2 + 4 * k) * st[o + 4] + st[o + 3];
       d.rotation.set(-Math.PI / 2 + Math.sin(spin) * 0.9, -ang + spin * 0.3, Math.cos(spin * 1.3) * 0.6);
+      d.scale.setScalar(this.sandWind !== undefined ? 0.42 : 1); // grains of sand (iteration 93)
       d.updateMatrix();
       this.leaves.setMatrixAt(i, d.matrix);
     }
@@ -6610,7 +6633,7 @@ export class Renderer {
   syncTanks(list: RTank[], myId: number, dt: number) {
     this.fogSeers.length = 0;
     if (this.fogSeed !== undefined || this.blizzOn || this.flourNow.length) {
-      if (this.fogSeed !== undefined) fogBanks(this.fogSeed, this.fogTick, this.fogNow);
+      if (this.fogSeed !== undefined) stormBanks(this.fogSeed, this.sandWind, this.fogTick, this.fogNow);
       this.whiteNow = this.blizzOn ? whiteoutAt(this.windTick) : 0;
       for (const t of list) if (t.alive && (t.id === myId || this.fogAlly?.(t.id)) && this.fogSeers.length < 4) this.fogSeers.push({ x: t.x, y: t.y });
     }

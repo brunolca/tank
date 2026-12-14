@@ -1,7 +1,7 @@
 {
-  "iteration": 92,
-  "date": "2026-12-13",
-  "title": "Le Grand Lanceur",
+  "iteration": 93,
+  "date": "2026-12-14",
+  "title": "La tempête de sable",
   "journal": [
     {
       "iteration": 1,
@@ -1122,6 +1122,18 @@
         "Ses toupies ne lui font rien… sauf celles que tu lui renvoies ! Tire sur une toupie pour l’envoyer sur lui : elle lui coûte un point de vie et il voit trente-six chandelles, sa gerbe tombe à l’eau.",
         "Tu le rencontres dès la 104ᵉ mission, « La fête foraine », puis à la 210ᵉ, à la 410ᵉ… et il mène la 25ᵉ vague du siège.",
         "Le Grand Lanceur a sa fiche au bestiaire, sa barre de vie rayée fuchsia et or, et il part en une pluie d’éclats peints quand on en vient à bout."
+      ]
+    },
+    {
+      "iteration": 93,
+      "date": "2026-12-14",
+      "title": "La tempête de sable",
+      "notes": [
+        "Quand le vent souffle sur les dunes, il soulève une tempête de sable : un grand mur doré traverse toute la table dans le sens du vent, puis le calme revient… jusqu’au suivant.",
+        "Dans le mur de sable, on ne voit plus que ses voisins proches, et les ennemis te perdent de vue eux aussi. Chaque tir te trahit : profite du passage pour avancer.",
+        "La jauge du vent compte les secondes avant le prochain mur, et « La tempête de sable arrive ! » prévient trois secondes avant, dans un sifflement de grains.",
+        "Une nouvelle mission faite main, la 105ᵉ, « La tempête de sable », puis des tempêtes dans les missions des sables venteuses ; en versus, l’arène des dunes se joue dans la tempête quand il fait jour.",
+        "Dans l’atelier, cocher à la fois « Vent » et « Brouillard » donne une tempête de sable, et le manuel l’explique à la page du terrain."
       ]
     }
   ]

@@ -72,3 +72,80 @@ export function fogHides(banks: FogBank[], x: number, y: number, sx: number, sy:
   if ((x - sx) ** 2 + (y - sy) ** 2 < d * d) return false;
   return fogDensity(banks, x, y) >= FOG_HIDE;
 }
+
+// « La tempête de sable » (iteration 93): a table with both fog and wind is a sandstorm. Instead of wandering banks, a
+// wall of sand (SAND_FRONT banks side by side, across the wind) sweeps the whole table along the wind's main direction,
+// then a calm of SAND_CALM seconds, then the next wall; a little dust devil wanders on its own. Still a pure function of
+// the seed, the wind and the tick: nothing more travels on the wire.
+
+/** Banks in the wall of sand, and in all (the wall plus one dust devil). */
+export const SAND_FRONT = 7;
+export const SAND_BANKS = SAND_FRONT + 1;
+/** The most banks a table can have (the fog's shader is sized for it). */
+export const FOG_MAX = Math.max(FOG_BANKS, SAND_BANKS);
+/** Speed of the wall of sand (tiles/s), and the calm between two walls (s). */
+export const SAND_SPEED = 1.5;
+export const SAND_CALM = 9;
+/** Seconds of warning before the wall reaches the table (« La tempête arrive ! »). */
+export const SAND_WARN = 3;
+
+interface Front { ux: number; uy: number; vx: number; vy: number; eu: number; ev: number; r: number; travel: number; cycle: number; phase: number }
+const fronts = new Map<string, Front>();
+function frontOf(seed: number, wind: number): Front {
+  const key = `${seed}:${wind}`;
+  let f = fronts.get(key);
+  if (!f) {
+    const ux = Math.cos(wind), uy = Math.sin(wind);
+    const eu = (W * Math.abs(ux) + H * Math.abs(uy)) / 2, ev = (W * Math.abs(uy) + H * Math.abs(ux)) / 2;
+    const r = Math.max(3.6, (2 * ev) / (SAND_FRONT - 1) / 1.3); // neighbours overlap enough for a wall with no gap
+    const travel = (2 * (eu + r)) / SAND_SPEED;
+    const cycle = travel + SAND_CALM;
+    f = { ux, uy, vx: -uy, vy: ux, eu, ev, r, travel, cycle, phase: cycle - 2 - (stream(seed * 613 + 7)() * 2) }; // the first wall comes in some 2 to 4 s
+    if (fronts.size > 64) fronts.clear();
+    fronts.set(key, f);
+  }
+  return f;
+}
+
+/** Seconds into the current cycle of the storm: the wall crosses during [0, travel), then the calm. */
+function sandClock(f: Front, tick: number) {
+  const s = tick / TICK_RATE + f.phase;
+  return ((s % f.cycle) + f.cycle) % f.cycle;
+}
+
+/** Where the banks of a sandstorm are at that tick (see above). */
+export function sandBanks(seed: number, wind: number, tick: number, out: FogBank[] = []): FogBank[] {
+  const f = frontOf(seed, wind), s = tick / TICK_RATE;
+  const k = sandClock(f, tick);
+  // how far along the wind the wall is, from the centre of the table: it comes in upwind and leaves downwind
+  const at = k < f.travel ? -(f.eu + f.r) + k * SAND_SPEED : f.eu + f.r + 50;
+  out.length = SAND_BANKS;
+  const sp = (2 * f.ev) / (SAND_FRONT - 1);
+  for (let i = 0; i < SAND_FRONT; i++) {
+    const b = out[i] ?? (out[i] = { x: 0, y: 0, r: 0 });
+    const ragged = 0.9 * Math.sin(s * 0.7 + i * 2.1 + seed); // a ragged wall, not a ruler
+    const across = -f.ev + i * sp + 0.5 * Math.sin(s * 0.45 + i * 1.3);
+    b.x = W / 2 + f.ux * (at + ragged) + f.vx * across;
+    b.y = H / 2 + f.uy * (at + ragged) + f.vy * across;
+    b.r = f.r * (0.94 + 0.08 * Math.sin(s * 0.9 + i * 0.8));
+  }
+  const p = pathsOf(seed)[0];
+  const d = out[SAND_FRONT] ?? (out[SAND_FRONT] = { x: 0, y: 0, r: 0 });
+  d.x = W / 2 + (W / 2 - 3) * Math.sin((s * Math.PI * 2) / (p.px * 0.6) + p.fx);
+  d.y = H / 2 + (H / 2 - 3) * Math.sin((s * Math.PI * 2) / (p.py * 0.6) + p.fy);
+  d.r = 2.3;
+  return out;
+}
+
+/** Seconds before the next wall of sand reaches the table (0 while one crosses it). */
+export function sandIn(seed: number, wind: number, tick: number): number {
+  const f = frontOf(seed, wind), k = sandClock(f, tick);
+  const enter = (f.r * 0.6) / SAND_SPEED; // its dense heart touches the edge of the table a little after the circles do
+  if (k < f.travel - enter) return Math.max(0, enter - k);
+  return f.cycle - k + enter;
+}
+
+/** The banks of mist of a table: a sandstorm when the wind blows too (iteration 93), plain fog otherwise. */
+export function stormBanks(seed: number, wind: number | undefined, tick: number, out: FogBank[] = []): FogBank[] {
+  return wind === undefined ? fogBanks(seed, tick, out) : sandBanks(seed, wind, tick, out);
+}

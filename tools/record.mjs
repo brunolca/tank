@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 104, seconds: 24, hud: true, toughen: 20, toughenKind: 'spinner', spinFans: [3, 10, 17], spinBacks: [5.6, 12.6, 19.6], newcomers: [[1.2, ['spinner']]], caption: 'Itération 92 : le Grand Lanceur', sub: 'Onzième boss : sa toupie géante s’emballe, et il lâche des gerbes de toupies' },
-  { mission: 210, seconds: 15, toughen: 14, spinFans: [2.5, 9], spinBacks: [4.8, 11.3], caption: 'Renvoie-lui ses toupies !', sub: 'Une toupie relancée par ton obus le blesse, et il voit trente-six chandelles' },
-  { mission: 210, seconds: 10, bossHp: 3, spinFans: [1.5], spinBacks: [3.6], hits: [6, 7.2, 8.4], caption: 'Une pluie d’éclats peints', sub: 'À la 104ᵉ mission, puis à la 210ᵉ, à la 410ᵉ… et à la 25ᵉ vague du siège' },
-  { manual: [7, ['bestiaire'], 'spinner'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Grand Lanceur rejoint les boss, et l’atelier a son pinceau' },
+  { mission: 105, seconds: 27, hud: true, caption: 'Itération 93 : la tempête de sable', sub: 'Brouillard et vent : un mur de sable doré balaie la table dans le sens du vent' },
+  { mission: 148, seconds: 12, caption: 'Dans le sable, on ne voit que ses voisins', sub: 'Les ennemis te perdent de vue… et toi aussi : profite du passage pour avancer' },
+  { versus: [38], seconds: 17, caption: 'En versus, dans les dunes', sub: 'Le compte à rebours du vent annonce le prochain mur : « La tempête de sable arrive ! »' },
+  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Une tempête aussi dans l’atelier : coche « Vent » et « Brouillard »' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();

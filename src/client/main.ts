@@ -38,6 +38,7 @@ import { COUNCIL_SECONDS, TAUPE_MIN_PLAYERS, TAUPE_STAGES, VERDICT_SECONDS, taup
 import { initAudio, isMusicOn, setMusicIntensity, setRain, setVolume, setWind, sfx, startMusic, toggleMusic, volumes, windGust } from './audio';
 import { gustAt, windAngle, windWords } from '../shared/wind';
 import { SQUALL_WARN, squallIn, whiteoutAt } from '../shared/blizzard';
+import { SAND_WARN, sandIn } from '../shared/fog';
 import { setupFeedback, type Region } from './feedback';
 import { Controls } from './input';
 import { EMOTE_ICONS, hydrateIcons, icon } from './icons';
@@ -250,6 +251,7 @@ let levelFog: number | undefined;
 /** « Le blizzard » (iteration 54): squalls on this table, and the squall last announced (its starting tick). */
 let levelBlizzard = false;
 let squallSaid = -1;
+let sandSaid = -1; // « La tempête de sable » (iteration 93): the tick the last wall of sand was announced for
 let latestK = 0;
 let pending: Input[] = [];
 let seq = 0;
@@ -487,7 +489,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   renderer.setFog(levelFog);
   levelBlizzard = msg.blizzard === 1 && levelWind !== undefined;
   renderer.setBlizzard(levelBlizzard);
-  squallSaid = -1;
+  squallSaid = -1; sandSaid = -1;
   show('game');
   setRain(!!msg.storm);
   setWind(levelWind !== undefined);
@@ -529,8 +531,8 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
     : `<b>Manche ${msg.mission}</b><span>Versus · premier à 5</span>`;
   $('#hud').dataset.mode = msg.mode;
   const enemies = msg.tanks.filter((t) => t.team === 99);
-  const wx = `${msg.night ? ' · Nuit' : ''}${msg.storm ? ' · Orage' : ''}${mapIce ? ' · Glace' : ''}${belts.includes(QUICK) ? ' · Sables mouvants' : belts.includes(SAND) ? ' · Sable' : ''}${snowCells.length ? ' · Neige' : ''}${levelWind !== undefined ? ' · Vent' : ''}${levelFog !== undefined ? ' · Brouillard' : ''}${levelBlizzard ? ' · Blizzard' : ''}`;
-  const wxCls = `${msg.night ? ' night' : ''}${msg.storm ? ' storm' : ''}${mapIce ? ' ice' : ''}${levelWind !== undefined ? ' wind' : ''}${levelFog !== undefined ? ' fog' : ''}${levelBlizzard ? ' blizzard' : ''}`;
+  const wx = `${msg.night ? ' · Nuit' : ''}${msg.storm ? ' · Orage' : ''}${mapIce ? ' · Glace' : ''}${belts.includes(QUICK) ? ' · Sables mouvants' : belts.includes(SAND) ? ' · Sable' : ''}${snowCells.length ? ' · Neige' : ''}${levelWind !== undefined && levelFog !== undefined ? ' · Tempête de sable' : `${levelWind !== undefined ? ' · Vent' : ''}${levelFog !== undefined ? ' · Brouillard' : ''}`}${levelBlizzard ? ' · Blizzard' : ''}`;
+  const wxCls = `${msg.night ? ' night' : ''}${msg.storm ? ' storm' : ''}${mapIce ? ' ice' : ''}${levelWind !== undefined ? ' wind' : ''}${levelFog !== undefined ? ' fog' : ''}${levelWind !== undefined && levelFog !== undefined ? ' sandstorm' : ''}${levelBlizzard ? ' blizzard' : ''}`;
   bossFight = enemies.some((e) => isBossKind(e.kind));
   const drillFight = enemies.some((e) => e.kind === 'drill');
   const thunderFight = enemies.some((e) => e.kind === 'thunder');
@@ -617,6 +619,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (enemies.some((e) => e.kind === 'conjurer')) setTimeout(() => toast('L’Illusionniste : « Abracadabra ! » Pouf, il se dédouble en trois tanks identiques. Deux sont des mirages : leurs obus ne font que des étoiles… mais lequel est le vrai ? Un obus suffit à dissiper un mirage, et ton tank passe à travers.', 6200), 2200);
   else if (enemies.some((e) => e.kind === 'spectre')) setTimeout(() => toast('Le Spectre : ses obus passent à travers le premier mur qu’ils touchent. Aucun abri ne te protège ! Écoute le « wouuh » d’un obus qui entre dans le mur… et bouge. Il recharge lentement : fonce-lui dessus.', 5600), 2200);
   else if (enemies.some((e) => e.kind === 'watcher')) setTimeout(() => toast(msg.night ? 'Le Veilleur balaie la nuit de son faisceau. S’il t’éclaire, l’alarme sonne, tous les ennemis savent où tu es… et sa fusée suit la lumière : sors du faisceau !' : 'Le Veilleur balaie la table de son faisceau. S’il t’éclaire, l’alarme sonne et sa fusée suit la lumière : sors du faisceau ! Hors de sa lumière, il ne voit rien.', 5400), 2200);
+  else if (levelFog !== undefined && levelWind !== undefined) setTimeout(() => toast(coopLike(msg.mode) ? `Tempête de sable : un mur de sable traverse la table ${windWords(levelWind!)}, à intervalles réguliers. Dedans, on ne voit plus que ses voisins… les ennemis non plus ! Regarde le compte à rebours du vent, et profite du passage pour avancer.` : 'Tempête de sable : quand le mur de sable passe, plus personne ne voit loin. Glisse-toi dedans… mais chaque tir te trahit.', 6400), 2200); // « La tempête de sable » (iteration 93)
   else if (levelBlizzard) setTimeout(() => toast(coopLike(msg.mode) ? 'Blizzard : toutes les quinze secondes, une bourrasque blanchit la table. Plus personne ne voit à plus de trois cases… les ennemis non plus ! Profite-en pour avancer, et tire entre deux bourrasques.' : 'Blizzard : pendant les bourrasques, personne ne voit à plus de trois cases. Glisse-toi dans le dos des autres… mais chaque tir te trahit !', 6000), 2200);
   else if (levelFog !== undefined) setTimeout(() => toast(coopLike(msg.mode) ? 'Brouillard : au cœur de la brume, un tank ne se voit que de près… ou quand il tire. Les ennemis aussi te perdent de vue !' : 'Brouillard : cache-toi dans la brume ! Chaque tir trahit ta position.', 4600), 2200);
   else if (tiles.includes(Tile.Beacon)) setTimeout(() => toast(coopLike(msg.mode) ? 'Phare : son faisceau balaie la table. S’il te touche, tous les ennemis te voient, même dans la nuit ou la brume… et toi, tu vois ceux qu’il éclaire. Tire dans la tour pour le faire tourner dans l’autre sens !' : 'Phare : son faisceau trahit tous ceux qu’il éclaire. Tire dans la tour pour le faire tourner dans l’autre sens !', 6500), 2200);
@@ -653,7 +656,10 @@ function windChip(tick: number) {
   el.classList.toggle('squall', levelBlizzard && whiteoutAt(tick) > 0.2);
   // and counts down to the next squall (iteration 55): time to cross the open ground, or to find cover
   const next = levelBlizzard ? Math.ceil(squallIn(tick)) : 0;
-  const label = !levelBlizzard ? 'Vent' : next > 0 ? `Blizzard · ${next} s` : 'Bourrasque !';
+  // « La tempête de sable » (iteration 93): the same countdown, to the next wall of sand
+  const sand = levelFog !== undefined && levelWind !== undefined ? Math.ceil(sandIn(levelFog, levelWind, tick)) : -1;
+  if (sand >= 0) el.classList.toggle('squall', sand === 0);
+  const label = sand >= 0 ? (sand > 0 ? `Tempête · ${sand} s` : 'Tempête !') : !levelBlizzard ? 'Vent' : next > 0 ? `Blizzard · ${next} s` : 'Bourrasque !';
   const sp = el.querySelector('span');
   if (sp && sp.textContent !== label) sp.textContent = label;
 }
@@ -673,6 +679,18 @@ function squallWatch(tick: number, audible: boolean) {
   sfx.squall();
 }
 
+/** « La tempête de sable » (iteration 93): the wall of sand is announced SAND_WARN seconds before it reaches the table, once per wall. */
+function sandWatch(seed: number, wind: number, tick: number, audible: boolean) {
+  const left = sandIn(seed, wind, tick);
+  if (left <= 0 || left > SAND_WARN) return;
+  const start = Math.round(tick + left * TICK_RATE);
+  if (Math.abs(start - sandSaid) < TICK_RATE) return;
+  sandSaid = start;
+  if (!audible || screen !== 'game') return;
+  toast('La tempête de sable arrive !', 2200);
+  sfx.sandstorm();
+}
+
 /** « Le bilan » (iteration 45): the weather of a table, as words for the briefing. */
 function weatherWords(night: boolean | undefined, storm: boolean | undefined, bl: number[] = belts, wind = levelWind, fog = levelFog) {
   const w: string[] = [];
@@ -682,8 +700,11 @@ function weatherWords(night: boolean | undefined, storm: boolean | undefined, bl
   if (bl.includes(SAND)) w.push('Sable');
   if (bl.includes(QUICK)) w.push('Sables mouvants');
   if (bl.includes(SNOW) || bl.includes(PACKED)) w.push('Neige');
-  if (wind !== undefined) w.push(levelBlizzard ? 'Blizzard' : 'Vent');
-  if (fog !== undefined) w.push('Brouillard');
+  if (wind !== undefined && fog !== undefined) w.push('Tempête de sable'); // iteration 93
+  else {
+    if (wind !== undefined) w.push(levelBlizzard ? 'Blizzard' : 'Vent');
+    if (fog !== undefined) w.push('Brouillard');
+  }
   return w;
 }
 /** Enemy kinds and how many of each, bosses first, then in order of appearance. */
@@ -1256,13 +1277,14 @@ function onlineFrame(dt: number) {
   if (levelWind !== undefined && (windSoundT -= dt) <= 0) {
     windSoundT = 0.15;
     const k = gustAt(renderTick);
-    windGust(levelBlizzard ? Math.min(1.5, k + whiteoutAt(renderTick) * 0.8) : k); // a squall howls (iteration 54)
+    windGust(levelBlizzard ? Math.min(1.5, k + whiteoutAt(renderTick) * 0.8) : levelFog !== undefined && sandIn(levelFog, levelWind, renderTick) <= 0 ? Math.min(1.5, k + 0.55) : k); // a squall howls (iteration 54), a wall of sand roars (iteration 93)
     $<HTMLElement>('#hud-wind i').style.transform = `rotate(${((windAngle(levelWind, renderTick) * 180) / Math.PI).toFixed(1)}deg)`;
     $<HTMLElement>('#hud-wind u').style.width = `${Math.round(k * 100)}%`;
     windChip(renderTick);
   }
 
   if (levelBlizzard) squallWatch(renderTick, true);
+  if (levelFog !== undefined && levelWind !== undefined) sandWatch(levelFog, levelWind, renderTick, true);
   // events
   while (evq.length && evq[0].k <= renderTick) handleEvent(evq.shift()!.e, true);
 
@@ -3320,7 +3342,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
   renderer.setWind(g.wind);
   renderer.fogAlly = (id) => g.tankById(id)?.team === 1; // the camera sees through the mist around the heroes
   renderer.setFog(g.fog);
-  renderer.setBlizzard(g.blizzard); squallSaid = -1;
+  renderer.setBlizzard(g.blizzard); squallSaid = -1; sandSaid = -1;
 }
 function stopAttract() {
   attract = undefined;
@@ -3406,7 +3428,7 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
   renderer.setWind(g.wind);
   renderer.fogAlly = () => true; // the camera follows everybody: the mist only hides them from each other
   renderer.setFog(g.fog);
-  renderer.setBlizzard(g.blizzard); squallSaid = -1;
+  renderer.setBlizzard(g.blizzard); squallSaid = -1; sandSaid = -1;
   renderer.setGold(g.flip?.gold ?? -1);
   renderer.setRace(rl?.gates);
   renderer.setPuzzle(!!g.puzzle);
@@ -3917,6 +3939,7 @@ function attractFrame(dt: number) {
   const u = attractAcc / DT;
   renderer.windTick = renderer.fogTick = g.tick + u;
   if (g.blizzard) squallWatch(g.tick + u, document.body.classList.contains('demo') && screen === 'game');
+  if (g.fog !== undefined && g.wind !== undefined) sandWatch(g.fog, g.wind, g.tick + u, document.body.classList.contains('demo') && screen === 'game');
   const tanks: RTank[] = g.tanks.map((t) => {
     const p = attractPrev.get(t.id) ?? t;
     const w = jumped(p.x, p.y, t.x, t.y, u);
@@ -4615,7 +4638,7 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['T', 'Paratonnerre', 'Il arrête les tanks et les obus. Sous l’orage, toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe de cuivre : personne n’est touché, c’est un abri. Mais le courant court dans le sol et fait sauter les mines posées à son pied… pose-en une, attire un ennemi, et attends l’éclair !'],
   [';', 'Haie', 'Une haie de buis bien taillée : les tanks roulent dedans et s’y cachent. Les ennemis ne t’y voient que de tout près, ou quand tu tires. Un obus qui y entre est avalé, « Frrt ! », et la taille en petit buisson que les obus survolent, le temps qu’elle repousse. Tire depuis le bord de la haie : l’obus traverse ta case, mais pas la suivante. Une mine taille toutes les haies autour d’elle.'],
   ['|', 'Domino', 'Un domino géant debout sur la tranche : il arrête les tanks et les obus. Tire dedans et il tombe, sur le suivant, qui tombe à son tour… Le dernier de la ligne écrase ce qu’il y a au bout : tank, mine ou liège. Une mine ou une boule de bowling les renverse aussi. Couché, on roule dessus, et il se relève au bout de quatorze secondes.'],
-  ['6', 'Toupie', 'Une grosse toupie en bois qui file tout droit et rebondit partout. Un tank qu’elle percute est bousculé et voit trente-six chandelles : il ne roule plus et ne tire plus un instant. Tire dessus, « Tac ! » : elle repart plus vite dans le sens de ton obus. Vise un ennemi avec ! Elle fait aussi sauter les mines.', true],
+  ['6', 'Toupie', 'Une grosse toupie en bois qui file tout droit et rebondit partout. Un tank qu’elle percute est bousculé et voit trente-six chandelles : il ne roule plus et ne tire plus un instant. Tire dessus, « Tac ! » : elle repart plus vite dans le sens de ton obus. Vise un ennemi avec ! Elle fait aussi sauter les mines.'],
   ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.'],
 ];
 /** « Le temps qu’il fait » (iteration 41): the weathers of the table, on the same page as the terrain. */
@@ -4624,6 +4647,7 @@ const WEATHER: [string, string, string, boolean?][] = [
   ['bolt', 'Orage', 'Quand le sol crépite, la foudre va tomber : écarte-toi, ou abrite-toi près d’un paratonnerre ! Chaque éclair montre tout le monde.'],
   ['wind', 'Vent', 'Il courbe les obus en vol : vise en amont, ou tire quand la manche à air retombe.'],
   ['fog', 'Brouillard', 'Des bancs de brume dérivent sur la table : on n’y voit que ses voisins proches.'],
+  ['wind', 'Tempête de sable', 'Brouillard et vent : un mur de sable doré traverse la table dans le sens du vent, à intervalles réguliers. Dedans, on ne voit que ses voisins proches ; la jauge du vent compte les secondes avant le prochain.', true],
   ['snowflake', 'Blizzard', 'Neige et vent : toutes les quinze secondes, une bourrasque blanchit la table. Plus personne ne voit à plus de trois cases, le vent redouble et les pistes se comblent vite.'],
 ];
 function manualPage(tab: ManualTab) {
@@ -5436,7 +5460,7 @@ if (params.has('demo')) {
       $('#hud').hidden = true;
       attract = undefined;
       startAttract({ heroes: true, atelier: a, arms: arms?.filter(isWeapon) });
-      const wx = `${a.night ? ' · Nuit' : ''}${a.storm ? ' · Orage' : ''}${a.wind ? ' · Vent' : ''}${a.fog ? ' · Brouillard' : ''}`;
+      const wx = `${a.night ? ' · Nuit' : ''}${a.storm ? ' · Orage' : ''}${a.wind && a.fog ? ' · Tempête de sable' : `${a.wind ? ' · Vent' : ''}${a.fog ? ' · Brouillard' : ''}`}`;
       banner(`Atelier · mission maison${wx}`, a.name, `Tanks ennemis : ${atelierLevel(a).enemies.length}`, `intro atelier${a.night ? ' night' : ''}${a.storm ? ' storm' : ''}${a.wind ? ' wind' : ''}${a.fog ? ' fog' : ''}`);
       setTimeout(hideBanner, 2600);
       return a.name;

@@ -6,7 +6,7 @@ import {
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
-import { fogBanks, fogDensity, fogHides, type FogBank } from './fog';
+import { fogDensity, fogHides, stormBanks, type FogBank } from './fog';
 import { FLOUR_BLOWN, FLOUR_CAP, FLOUR_DRIFT, FLOUR_EVERY, FLOUR_FIRST, FLOUR_LIFE, FLOUR_R, FLOUR_REACH, FLOUR_WARN, cloudRadius, sackAt, sackFlight, SACK_HIT, SACK_SAFE, type FlourCloud, type FlourSack } from './farine';
 import { BLIZZARD_PUSH, BLIZZARD_REFILL, blizzardHides, whiteoutAt } from './blizzard';
 import { CTF_CAPTURE, CTF_GRAB, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, CTF_SAFE, type CtfFlag, type NetFlag } from './drapeau';
@@ -725,7 +725,7 @@ export class Game {
     if (this.wind !== undefined) this.gust = windAt(this.wind, this.tick);
     this.whiteout = this.blizzard ? whiteoutAt(this.tick) : 0;
     if (this.whiteout > 0) { const k = 1 + BLIZZARD_PUSH * this.whiteout; this.gust = [this.gust[0] * k, this.gust[1] * k]; } // a squall blows harder
-    if (this.fog !== undefined) fogBanks(this.fog, this.tick, this.fogNow);
+    if (this.fog !== undefined) stormBanks(this.fog, this.wind, this.tick, this.fogNow); // a sandstorm in the wind (iteration 93)
     else if (this.fogNow.length) this.fogNow = [];
     for (const t of this.tanks) {
       if (!t.alive) continue;

@@ -13,7 +13,7 @@ import { Game, driveStep, slideDrive, type Tank } from '../src/shared/sim';
 import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, BONUS_KINDS, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
 import { beltStep, castRicochet, castWindy, tunnelAxis } from '../src/shared/physics';
 import { WIND_ACC, gustAt, windAt } from '../src/shared/wind';
-import { FOG_SIGHT, fogBanks, fogDensity, fogHides } from '../src/shared/fog';
+import { FOG_MAX, FOG_SIGHT, SAND_BANKS, fogBanks, fogDensity, fogHides, sandBanks, sandIn, stormBanks } from '../src/shared/fog';
 import { BLIZZARD_PERIOD, BLIZZARD_REFILL, SQUALL_FULL, SQUALL_RISE, squallIn, whiteoutAt } from '../src/shared/blizzard';
 import { RIVAL_LEVELS, makeRival, rivalLevel } from '../src/shared/rivals';
 import { HUNT_CRATES, HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, huntArena, huntLeader, newHunt } from '../src/shared/caisses';
@@ -1819,7 +1819,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (!g.canSee(far, e)) fail('sans brouillard, tout le monde se voit');
   // the missions: 35 and 36 by hand, some generated ones from the 37th, by day and without wind; never in the daily challenge nor the mole
   const fm: number[] = [];
-  for (let mission = 1; mission <= 160; mission++) { const l = getMission(mission); if (l.fog !== undefined) { fm.push(mission); if (l.night || l.wind !== undefined) fail(`mission ${mission} : brouillard de nuit ou dans le vent`); } }
+  for (let mission = 1; mission <= 160; mission++) { const l = getMission(mission); if (l.fog !== undefined) { fm.push(mission); if (l.night || (l.wind !== undefined && !l.belts?.includes(SAND))) fail(`mission ${mission} : brouillard de nuit, ou dans le vent hors des dunes`); } }
   if (!fm.includes(35) || !fm.includes(36)) fail('missions 35 et 36 sans brouillard');
   if (fm.some((m) => m < 35)) fail('du brouillard avant la 35ᵉ mission');
   if (fm.length < 10) fail(`trop peu de missions dans la brume (${fm.length})`);
@@ -1857,6 +1857,91 @@ console.log('total', Date.now() - t0, 'ms');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (cleared === 0) fail('l’IA ne vient jamais à bout du brouillard');
   if (process.exitCode !== 1) console.log(`brouillard OK (missions : ${fm.join(', ')}, ${(share * 100).toFixed(0)} % de la table dans la brume, ${cleared}/6 parties gagnées par l’IA, ${per.toFixed(3)} ms/tick)`);
+}
+
+// « La tempête de sable » (iteration 93): fog in the wind is a wall of sand that sweeps the table along the wind
+{
+  const fail = (m: string) => { console.error('TEMPÊTE DE SABLE:', m); process.exitCode = 1; };
+  if (SAND_BANKS > FOG_MAX) fail('trop de bancs pour le shader');
+  // pure function of (seed, wind, tick); the dispatch picks it only in the wind
+  if (JSON.stringify(sandBanks(5, 0, 400)) !== JSON.stringify(stormBanks(5, 0, 400).map((b) => ({ ...b })))) fail('stormBanks ne choisit pas le sable dans le vent');
+  if (JSON.stringify(fogBanks(5, 400)) !== JSON.stringify(stormBanks(5, undefined, 400).map((b) => ({ ...b })))) fail('stormBanks ne choisit pas la brume sans vent');
+  for (const wind of [0, Math.PI / 4, Math.PI / 2, Math.PI, (5 * Math.PI) / 4, (3 * Math.PI) / 2]) {
+    // the wall crosses the whole table, downwind; every point of the table is hidden at some moment, and none is always
+    let hiddenEver = 0, alwaysHidden = 0, covered = 0, samples = 0, crossing = 0, calm = 0, wallTicks = 0;
+    const cells: number[] = new Array(W * H).fill(0);
+    const T = 30 * 120;
+    for (let tick = 0; tick < T; tick += 6) {
+      const bs = sandBanks(9, wind, tick);
+      const left = sandIn(9, wind, tick);
+      if (left <= 0) crossing++; else calm++;
+      let any = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { samples++; if (fogDensity(bs, x + 0.5, y + 0.5) >= 0.5) { cells[y * W + x]++; covered++; any++; } }
+      // the wall (not the dust devil) only hides the table while sandIn says it crosses (give it a little slack at the edges)
+      const wall = sandBanks(9, wind, tick).slice(0, SAND_BANKS - 1);
+      let wallCells = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (fogDensity(wall, x + 0.5, y + 0.5) >= 0.5) wallCells++;
+      if (wallCells > 30 && left > 1) fail(`un mur de sable sur la table alors que le compte à rebours dit ${left.toFixed(1)} s (vent ${wind.toFixed(2)})`);
+      if (wallCells > 0) wallTicks++;
+    }
+    for (const c of cells) { if (c > 0) hiddenEver++; if (c >= T / 6) alwaysHidden++; }
+    if (hiddenEver < W * H * 0.97) fail(`le mur ne balaie pas toute la table (${hiddenEver}/${W * H}, vent ${wind.toFixed(2)})`);
+    if (alwaysHidden) fail('une case toujours dans le sable');
+    const share = covered / samples;
+    if (share < 0.08 || share > 0.4) fail(`part de la table dans le sable : ${(share * 100).toFixed(0)} % (vent ${wind.toFixed(2)})`);
+    if (!crossing || !calm) fail('pas d’alternance entre le mur et le calme');
+    if (!wallTicks) fail('le mur ne passe jamais');
+    // it moves downwind: the wall's centre goes along the wind
+    const t0 = 30 * 40;
+    let k = t0; while (sandIn(9, wind, k) > 0) k += 3;
+    const c0 = sandBanks(9, wind, k + 60).slice(0, SAND_BANKS - 1), c1 = sandBanks(9, wind, k + 120).slice(0, SAND_BANKS - 1);
+    const mx = (b: typeof c0) => b.reduce((n, q) => n + q.x, 0) / b.length, my = (b: typeof c0) => b.reduce((n, q) => n + q.y, 0) / b.length;
+    const along = (mx(c1) - mx(c0)) * Math.cos(wind) + (my(c1) - my(c0)) * Math.sin(wind);
+    if (along < 1.5) fail(`le mur ne suit pas le vent (${along.toFixed(2)} cases en 2 s, vent ${wind.toFixed(2)})`);
+  }
+  // the simulation hides in the sand like in the mist, in the wind
+  const g = new Game(new Array(W * H).fill(Tile.Empty));
+  g.fog = 4; g.wind = 0; g.frozen = false;
+  let k = 0;
+  for (; k < 30 * 60; k++) { g.step(new Map()); if (sandIn(4, 0, g.tick) <= 0 && fogDensity(g.fogNow, W / 2, H / 2) >= 0.99) break; }
+  if (g.fogNow.length !== SAND_BANKS) fail('la simulation ne lève pas la tempête');
+  const e = g.addTank('ash', 99, W / 2, H / 2, 0);
+  e.ai = undefined;
+  // a watcher far from the wall, upwind or downwind (on the side the sand does not cover)
+  let far = g.addTank('player', 0, 1.5, 1.5, 0x3d7bff);
+  if (fogDensity(g.fogNow, far.x, far.y) >= 0.5) { far.alive = false; far = g.addTank('player', 0, W - 1.5, H - 1.5, 0x3d7bff); }
+  if (fogDensity(g.fogNow, e.x, e.y) < 0.99) fail('le cœur du mur n’est pas dense');
+  else if (g.canSee(far, e)) fail('un tank au cœur du mur de sable se voit de loin');
+  // the missions: the 105th by hand, some windy dunes from the 94th; never in the daily challenge; the dunes of versus by day
+  const sm: number[] = [];
+  for (let mission = 1; mission <= 400; mission++) { const l = getMission(mission); if (l.fog !== undefined && l.wind !== undefined) { sm.push(mission); if (l.night) fail(`mission ${mission} : tempête de sable de nuit`); } }
+  if (!sm.includes(105)) fail('la 105ᵉ mission n’est pas une tempête de sable');
+  if (sm.filter((m) => m !== 105).length < 2) fail(`trop peu de tempêtes de sable générées (${sm.join(', ')})`);
+  if (sm.some((m) => m !== 105 && m < 94)) fail('une tempête de sable générée avant la 94ᵉ');
+  const vs = Array.from({ length: 60 }, (_, r) => versusArena(r)).filter((l) => l.fog !== undefined && l.wind !== undefined);
+  if (!vs.length) fail('pas de tempête de sable en versus');
+  if (vs.some((l) => l.night || !l.belts?.includes(SAND))) fail('une tempête de sable de versus de nuit ou sans sable');
+  // duos of AI players clear the 105th, and it stays cheap
+  let cleared = 0, spent = 0, steps = 0;
+  for (let run = 0; run < 3 || (cleared === 0 && run < 6); run++) {
+    const lvl = getMission(105);
+    const s2 = new Game(lvl.tiles, lvl.belts);
+    s2.fog = lvl.fog; s2.wind = lvl.wind;
+    for (const [sx, sy] of lvl.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of lvl.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 150 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      spent += performance.now() - t1; steps++;
+      s2.events = [];
+    }
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (per > 0.6) fail(`${per.toFixed(3)} ms par tick`); // (the AI aims in the wind, castWindy, and loses then finds its targets again)
+  if (cleared === 0) fail('l’IA ne vient jamais à bout de la tempête de sable');
+  if (process.exitCode !== 1) console.log(`tempête de sable OK (missions : ${sm.join(', ')}, ${vs.length} manches de versus sur 60, ${cleared} parties gagnées par l’IA, ${per.toFixed(3)} ms/tick)`);
 }
 
 // the Aimant (iteration 27): with its field on, it bends the shells around it and catches them, then throws them all back

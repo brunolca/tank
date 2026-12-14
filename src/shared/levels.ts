@@ -480,6 +480,33 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 93: « La tempête de sable ». A desert crossing in the wind: every half minute or so, a wall of sand sweeps
+  // the table from left to right and hides everyone who is not close by. The yellows bury their mines in the dunes, a
+  // white vanishes in the sand, the violets wait behind the rocks; move up while the wall passes
+  105: {
+    name: 'La tempête de sable',
+    wind: 0,
+    fog: 93,
+    map: [
+      '..........,,,,,,......',
+      '.1.....,,,,,,,,,,.....',
+      '......,,,,##,,,,,.....',
+      '...##.,,,,,,,,,,......',
+      '......,,,,,,,,,,,..y..',
+      '.....,,,,o,,,,o,,,....',
+      '.....,,,,o,,,,o,,,,.v.',
+      '....,,,,,,,,,,,,,,....',
+      '.2..,,,,,,HH,,,,,,..w.',
+      '....,,,,,,,,,,,,,,....',
+      '.....,,,,o,,,,o,,,,.v.',
+      '.....,,,,o,,,,o,,,....',
+      '......,,,,,,,,,,,..y..',
+      '...##.,,,,,,,,,,......',
+      '......,,,,##,,,,,.....',
+      '.......,,,,,,,,,,.....',
+      '..........,,,,,,......',
+    ],
+  },
   // iteration 92: « Le Grand Lanceur ». A fairground: the Grand Lanceur, a boss, waits behind its stalls of cork with a
   // grey tank and a pink one; tall posts and cork stalls make the tops bounce all over. Its own tops do not hurt it,
   // but shoot one back at it: a top sent by your shell knocks a hit point off it and leaves it seeing stars
@@ -2724,7 +2751,15 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
       const rf = rng(mission * 8123 + 61);
       if (rf() < 0.24) fog = 1 + Math.floor(rf() * 1000);
     }
-    const name = fog !== undefined
+    // « La tempête de sable » (iteration 93): from the 94th, about two windy dunes by day in three blow up a sandstorm
+    // (fog in the wind: a wall of sand sweeps the table, see fog.ts); one more stream again, nothing else moves
+    if (fog === undefined && opt.fog === undefined && opt.seed === undefined && mission > 93 && wind !== undefined && !night && belts?.includes(SAND)) {
+      const rt = rng(mission * 6151 + 71);
+      if (rt() < 0.67) fog = 1 + Math.floor(rt() * 1000);
+    }
+    const name = fog !== undefined && wind !== undefined
+      ? `Tempête de sable ${mission}`
+      : fog !== undefined
       ? storm ? `Brume d’orage ${mission}` : `Mission de brume ${mission}`
       : wind !== undefined
       ? storm ? `Tempête ${mission}` : night ? `Nuit de vent ${mission}` : `Coup de vent ${mission}`
@@ -3521,6 +3556,11 @@ export function versusArena(round: number): ParsedLevel {
   base.storm = round % 5 === 2; // and one in five under a storm (from the third round)
   base.wind = round % 6 === 4 ? ((round * 3) % 8) * (Math.PI / 4) : undefined; // and one in six in the wind (iteration 23), from the fifth
   base.fog = round % 7 === 5 && !base.night && base.wind === undefined ? 3 + round : undefined; // and one in seven in the fog (iteration 26): hide and seek
+  // « La tempête de sable » (iteration 93): the dunes, by day, are swept by a sandstorm (a wall of sand in the wind)
+  if (base.belts?.includes(SAND) && !base.night && base.fog === undefined) {
+    if (base.wind === undefined) base.wind = ((round * 3) % 8) * (Math.PI / 4);
+    base.fog = 3 + round;
+  }
   // « Le blizzard » (iteration 54): the snowy arenas, by day, every other time round the pool, are swept by squalls
   if (base.belts?.includes(SNOW) && !base.night && base.fog === undefined && Math.floor(round / pool.length) % 2 === 0) {
     base.blizzard = true;
