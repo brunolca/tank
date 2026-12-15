@@ -1286,6 +1286,39 @@ export const sfx = {
     tone(t + 0.05, 0.18, 520, 440, 0.06, 'triangle');
   },
   /** It lands: a whistle falling, then a wooden thud and a burst. */
+  /**
+   * « Le ball-trap » (iteration 96): the whistle of a cannonball coming down, falling in pitch and swelling, from `delay`
+   * seconds from now to its landing `dur` seconds later. Returns a function that cuts it short (it was shot down).
+   */
+  fallWhistle(delay: number, dur: number): () => void {
+    if (!ctx || dur <= 0.05) return () => {};
+    const t = ctx.currentTime + Math.max(0, delay);
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(2300 + Math.random() * 300, t);
+    o.frequency.exponentialRampToValueAtTime(820, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.045, t + dur * 0.85);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(sfxBus);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+    return () => {
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      try { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(0.0001, now); o.stop(now + 0.02); } catch {}
+    };
+  },
+  /** « Le ball-trap » (iteration 96): a cannonball bursts in the air, a dry « pof » of wood and a bright clay-pigeon crack. */
+  flak(mine = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.18, 3200, 1.4, 0.4, 'bandpass', 900);
+    tone(t, 0.12, 700, 240, 0.22, 'triangle');
+    noise(t + 0.02, 0.4, 900, 0.8, 0.2, 'lowpass', 200);
+    if (mine) { tone(t + 0.12, 0.18, 880, 880, 0.07, 'square'); tone(t + 0.24, 0.3, 1320, 1320, 0.07, 'square'); }
+  },
   lobLand() {
     if (!ctx) return;
     const t = ctx.currentTime;

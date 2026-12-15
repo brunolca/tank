@@ -1,7 +1,7 @@
 {
-  "iteration": 95,
+  "iteration": 96,
   "date": "2026-12-15",
-  "title": "L’Obusier",
+  "title": "Le ball-trap",
   "journal": [
     {
       "iteration": 1,
@@ -1158,6 +1158,18 @@
         "À l’arrivée, « Badaboum ! » : le boulet fait sauter tout ce qui se trouve dessous, coéquipiers compris… et toi aussi si tu roules dessous ! Les ennemis voient son cercle se resserrer et tentent de s’écarter : vise là où ils vont.",
         "Deux boulets en l’air à la fois, une recharge plus lente et une seule mine. Avec une caisse « Tir en éventail », trois boulets tombent côte à côte.",
         "Le manuel présente les six canons sur la page « Commandes », et les tanks de l’accueil s’essaient parfois à l’Obusier."
+      ]
+    },
+    {
+      "iteration": 96,
+      "date": "2026-12-15",
+      "title": "Le ball-trap",
+      "notes": [
+        "Les boulets qui retombent s’abattent maintenant en plein vol : un obus qui passe juste sous un boulet en fin de chute le fait éclater dans le ciel, sans dégâts au sol.",
+        "Un fin cercle blanc apparaît sous le boulet dès qu’il est assez bas pour être touché : c’est le moment de tirer.",
+        "Ça marche contre le Mortier, contre les rafales du Bombardier, et en versus contre l’Obusier d’un adversaire. Le pétard de l’Artificier, lui, ne se laisse pas abattre.",
+        "Les coéquipiers et les rivaux pilotés par l’ordinateur abattent les boulets qui tombent sur leurs amis.",
+        "Chaque boulet siffle de plus en plus fort en descendant, et le bilan de mission compte les boulets abattus."
       ]
     }
   ]

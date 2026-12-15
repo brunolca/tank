@@ -1,3 +1,4 @@
+import { LOB_HIT, LOB_LOW, lobHeight } from '../shared/balltrap';
 import { BOOM_TIP, BOOM_WOOD } from '../shared/boomerang';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -8557,7 +8558,7 @@ export class Renderer {
 
   // ---------------------------------------------------------------- « Le Mortier » (iteration 34)
 
-  private lobs = new Map<number, { ball: THREE.Object3D; shadow: THREE.Mesh; ring: THREE.Mesh; core: THREE.Mesh; puffT: number; k: number }>();
+  private lobs = new Map<number, { ball: THREE.Object3D; shadow: THREE.Mesh; ring: THREE.Mesh; core: THREE.Mesh; mark: THREE.Mesh; puffT: number; k: number }>();
 
   /**
    * The cannonballs in the air: each flies in a high arc toward its target, its shadow growing on the floor, while a
@@ -8581,15 +8582,25 @@ export class Renderer {
         core.rotation.x = -Math.PI / 2;
         core.position.set(l.x1, 0.04, l.y1);
         core.scale.setScalar(l.k === 1 ? CRACKER_STICK : MORTAR_BLAST);
-        this.scene.add(ball, shadow, ring, core);
-        v = { ball, shadow, ring, core, puffT: 0, k: l.k ?? 0 };
+        // « Le ball-trap » (iteration 96): a thin white target round its shadow once it is low enough to be shot down
+        const mark = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+        mark.rotation.x = -Math.PI / 2;
+        mark.visible = false;
+        this.scene.add(ball, shadow, ring, core, mark);
+        v = { ball, shadow, ring, core, mark, puffT: 0, k: l.k ?? 0 };
         this.lobs.set(l.id, v);
       }
       const u = Math.min(1, Math.max(0, l.t / l.dur));
       const d = Math.hypot(l.x1 - l.x0, l.y1 - l.y0);
       const peak = 1.6 + d * 0.2;
       const x = l.x0 + (l.x1 - l.x0) * u, z = l.y0 + (l.y1 - l.y0) * u;
-      const h = 0.62 * (1 - u) + 4 * peak * u * (1 - u) + 0.17 * u;
+      const h = lobHeight(u, d);
+      v.mark.visible = v.k !== 1 && u >= LOB_LOW;
+      if (v.mark.visible) {
+        v.mark.position.set(x, 0.05, z);
+        v.mark.scale.setScalar(LOB_HIT * (1.25 - 0.25 * Math.min(1, (u - LOB_LOW) / (1 - LOB_LOW))));
+        (v.mark.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.3 * Math.sin(this.time * 30);
+      }
       v.ball.position.set(x, h, z);
       v.ball.rotation.x += 0.15;
       if (v.k === 1) v.ball.rotation.z += 0.21;
@@ -8613,7 +8624,8 @@ export class Renderer {
     }
     for (const [id, v] of this.lobs) {
       if (seen.has(id)) continue;
-      this.scene.remove(v.ball, v.shadow, v.ring, v.core);
+      this.scene.remove(v.ball, v.shadow, v.ring, v.core, v.mark);
+      (v.mark.material as THREE.Material).dispose();
       (v.shadow.material as THREE.Material).dispose();
       (v.ring.material as THREE.Material).dispose();
       (v.core.material as THREE.Material).dispose();
@@ -8828,6 +8840,28 @@ export class Renderer {
       this.smoke.emit({ x: mx, y: 0.85, z: mz, vx: Math.cos(a) * 0.6 + (Math.random() - 0.5) * 0.6, vy: 1 + Math.random() * 1.2, vz: Math.sin(a) * 0.6 + (Math.random() - 0.5) * 0.6, life: 0.7 + Math.random() * 0.4, s0: 0.08, s1: 0.28, c0: 0xcfc6b8, c1: 0xf2ede6, drag: 2.5 });
     }
     this.glow.emit({ x: mx, y: 0.85, z: mz, life: 0.12, s0: 0.35, s1: 0.1, c0: 0xffd080 });
+  }
+
+  /**
+   * « Le ball-trap » (iteration 96): a cannonball shot down bursts in the air at height h, like a clay pigeon: a flash, a
+   * puff of smoke, wooden splinters raining down (harmless), and its ring on the floor goes out in a quick white flash.
+   */
+  lobBurst(x: number, y: number, h: number) {
+    const hy = Math.max(0.3, h);
+    this.glow.emit({ x, y: hy, z: y, life: 0.16, s0: 0.6, s1: 0.15, c0: 0xfff2c0 });
+    for (let i = 0; i < 14; i++) {
+      this.smoke.emit({ x, y: hy, z: y, vx: (Math.random() - 0.5) * 2.2, vy: (Math.random() - 0.3) * 1.6, vz: (Math.random() - 0.5) * 2.2, life: 0.6 + Math.random() * 0.4, s0: 0.1, s1: 0.32, c0: 0xd8cfc2, c1: 0xf4efe8, drag: 3 });
+    }
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 3;
+      this.debris.emit({ x, y: hy, z: y, vx: Math.cos(a) * sp, vy: 1 + Math.random() * 2.5, vz: Math.sin(a) * sp, life: 0.8 + Math.random() * 0.5, s0: 0.05, s1: 0.03, c0: Math.random() < 0.6 ? 0x4a3a2c : 0xb88a5a, c1: 0x2a1e14, grav: 9, drag: 0.6 });
+    }
+    const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.06, y);
+    this.scene.add(ring);
+    this.shocks.push({ mesh: ring, t: 0, max: 0.3, size: 0.8 });
+    this.shake = Math.max(this.shake, 0.08);
   }
 
   /** A cannonball lands: a burst, a shock ring as wide as its reach, splinters and dust. */

@@ -90,6 +90,7 @@ export type GameEvent =
   | ['flour', number, number, number] // x y what: 0 a sack bursts into a cloud there, 1 a blast blows that cloud away (older tabs ignore it)
   | ['lob', number, number, number, number, number, number] // x0 y0 x1 y1 flightSeconds tankId: « Le Mortier » (iteration 34) lobs a cannonball (older tabs are told to reload)
   | ['land', number, number, number] // x y tankId: it lands and bursts there (radius MORTAR_BLAST)
+  | ['lobhit', number, number, number, number, number] // « Le ball-trap » (iteration 96): x y (over the floor) shooterId height lobOwnerId: a shell bursts a cannonball in flight
   | ['hop', number, number, number, number, number, number] // x0 y0 x1 y1 flightSeconds tankId: « La Sauterelle » (iteration 41) leaps (older tabs ignore it)
   | ['hopLand', number, number, number] // x y tankId: it lands there
   | ['toss', number, number, number, number, number, number] // x0 y0 x1 y1 flightSeconds tankId: « L’Artificier » (iteration 71) tosses a lit firecracker (older tabs ignore it, and see a cannonball that never lands)

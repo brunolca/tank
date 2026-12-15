@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 12, seconds: 24, hud: true, arms: ['obusier', 'obusier'], obusShots: [2.5, 7, 11.5, 16, 20], caption: 'Itération 95 : l’Obusier', sub: 'Un sixième canon pour l’arsenal : des boulets en cloche, par-dessus les murs' },
-  { mission: 43, seconds: 14, arms: ['obusier', 'ricochet'], obusShots: [2, 7.5, 11], caption: 'Duel de cloches', sub: 'Le boulet tombe là où pointe ta souris, dans un cercle à ta couleur : tout le monde le voit venir' },
-  { versus: [2, [1, 2, 2, 1]], arms: ['obusier', 'canon', 'obusier', 'fusee'], seconds: 13, caption: 'En versus aussi', sub: 'Débusque ceux qui se cachent derrière les murs… sans rouler sous ton propre boulet' },
-  { arsenal: 7, seconds: 7, caption: 'Dans le salon', sub: 'Choisis l’Obusier parmi les six canons : deux boulets à la fois, une seule mine' },
-  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les six canons' },
+  { mission: 44, seconds: 22, hud: true, lobs: [1.5, 5.5, 9.5, 13.5, 17.5], caption: 'Itération 96 : le ball-trap', sub: 'Un boulet qui retombe s’abat d’un obus : vise sous lui, dans son cercle blanc' },
+  { mission: 50, seconds: 16, bossHp: 12, volleys: [1.5, 8.5], caption: 'Pluie de boulets', sub: 'Les coéquipiers abattent en plein ciel les boulets qui tombent sur leurs amis' },
+  { mission: 43, seconds: 11, lobs: [1, 4.5, 8], arms: ['ricochet', 'canon'], caption: 'Le cercle blanc', sub: 'Dès qu’il apparaît sous le boulet, c’est le moment : un obus bien placé, et pof !' },
+  { versus: [2, [1, 2, 2, 1]], arms: ['obusier', 'canon', 'obusier', 'fusee'], seconds: 11, caption: 'En versus aussi', sub: 'Le boulet d’un Obusier adverse se descend en plein vol' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();

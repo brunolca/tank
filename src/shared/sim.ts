@@ -41,6 +41,7 @@ import { LAUNCH_ALL, LAUNCH_EVERY, LAUNCH_FIRST, LAUNCH_OWN, LAUNCH_SAFE, LAUNCH
 import { GARDEN_EVERY, GARDEN_FIRST, GARDEN_MAX, GARDEN_SPROUT, SHEAR_COOL, SHEAR_REACH, SHEAR_TIME, type GardenState } from './jardinier';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
+import { FLAK_GUARD, FLAK_REACH, LOB_HIT, LOB_LOW, flakAim, lobFloor, lobHeight } from './balltrap';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
 /** Radius of a seed of the Semeur on the table (what a shell must touch to set it off). */
@@ -207,6 +208,7 @@ export interface Lob {
   cracker?: boolean; // « L’Artificier » (iteration 71): a lit firecracker, not a cannonball (it sticks on the tank it lands on)
   foe?: number; // the tank a firecracker was thrown at: its landing spot drifts after it (ART_HOME)
   gun?: boolean; // « L’Obusier » (iteration 95): a player's cannonball (its tank's cannon, not a Mortier's)
+  shot?: boolean; // « Le ball-trap » (iteration 96): shot down in flight, it never lands
 }
 
 /** The Aimant: whether its field is on, seconds left in that phase, and the shells it caught. */
@@ -345,6 +347,7 @@ interface AIState {
   escape?: number; // direction to leave a mine just laid (iteration 13)
   seed?: Mine; // AI-driven players (iteration 25): a seed of the Semeur worth a shot, right next to it
   arc?: RooArc; // « Le Kangourou » (iteration 90): the curved throw it found
+  flak?: { aim: number; ready: boolean }; // « Le ball-trap » (iteration 96): the shot that meets a cannonball about to fall on a friend (ready: fire now)
   pin?: number; // « Le flipper » (iteration 72): the angle of a shot at the golden bumper (a glancing one, never back at itself)
   rescue?: number; // « La relève » (iteration 66): the teammate's wreck it is heading for (tank id, 0: none)
   rescueLook?: number; // seconds before it looks around for wrecks again
@@ -602,6 +605,10 @@ export class Game {
   private plankGoals = new Map<number, number>(); // AI defender tank id -> the cell of the plank it drives to
   /** A wreck is back on its tracks (the tank, the teammate who did most of it). */
   onRescue?: ReviveCb;
+  /** « Le ball-trap » (iteration 96): a shell of `by` shot a cannonball down in flight. */
+  onFlak?: (by: Tank) => void;
+  /** Cannonballs shot down so far (the tests read it). */
+  flaks = 0;
 
   constructor(tiles: number[], belts?: number[]) {
     this.tiles = tiles.slice();
@@ -4329,7 +4336,9 @@ export class Game {
   }
 
   stepLobs(dt: number) {
+    if (this.bullets.length) this.shootLobs();
     for (const lb of this.lobs) {
+      if (lb.shot) continue;
       lb.t += dt;
       if (lb.foe) { // « L’Artificier » (iteration 71): the firecracker's landing spot drifts after its foe
         const f = this.tankById(lb.foe);
@@ -4340,7 +4349,59 @@ export class Game {
       }
       if (lb.t >= lb.dur) { if (lb.cracker) this.crackerLand(lb); else this.land(lb); }
     }
-    this.lobs = this.lobs.filter((lb) => lb.t < lb.dur);
+    this.lobs = this.lobs.filter((lb) => lb.t < lb.dur && !lb.shot);
+  }
+
+  /**
+   * « Le ball-trap » (iteration 96): a foe's shell that passes under a cannonball in the last part of its fall bursts
+   * it in the air (harmless: no blast on the floor), and the shell is spent. Not a firecracker, not a yo-yo, a net or a
+   * bowling ball, nor a mirage's starry shell.
+   */
+  shootLobs() {
+    let hit = false;
+    for (const lb of this.lobs) {
+      if (lb.cracker || lb.shot || lb.t < LOB_LOW * lb.dur) continue;
+      const [lx, ly] = lobFloor(lb);
+      for (const b of this.bullets) {
+        if (b.dead || b.mirage || b.net || b.bowl || b.yoyo || b.owner === lb.owner) continue;
+        if ((b.x - lx) ** 2 + (b.y - ly) ** 2 > LOB_HIT * LOB_HIT) continue;
+        const by = this.tankById(b.owner);
+        if (by && by.team === lb.team) continue; // a friend's cannonball: let it fly
+        b.dead = true;
+        lb.shot = true;
+        hit = true;
+        this.flaks++;
+        const u = lb.t / lb.dur;
+        this.events.push(['lobhit', r2(lx), r2(ly), b.owner, r2(lobHeight(u, Math.hypot(lb.x1 - lb.x0, lb.y1 - lb.y0))), lb.owner]);
+        if (by) this.onFlak?.(by);
+        break;
+      }
+    }
+    if (hit) this.bullets = this.bullets.filter((b) => !b.dead);
+  }
+
+  /**
+   * The shot an AI-driven player takes at a cannonball of a foe about to fall on itself or a friend (the nearest landing
+   * first), with nothing in the way (undefined: none to shoot, or a weapon that cannot: cannonballs, yo-yo, boomerang).
+   */
+  flakShot(t: Tank): { aim: number; ready: boolean } | undefined {
+    if (t.weapon === 'obusier' || t.weapon === 'boomerang' || t.roo || yoyoGun(t) || t.spec.skill === 0) return undefined;
+    const tip = t.r + 0.22, sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
+    let best: { aim: number; ready: boolean } | undefined, bt = Infinity;
+    for (const lb of this.lobs) {
+      if (lb.cracker || lb.shot || lb.team === t.team || lb.dur - lb.t >= bt) continue;
+      if (!this.tanks.some((o) => o.alive && o.team === t.team && Math.hypot(o.x - lb.x1, o.y - lb.y1) < MORTAR_BLAST + o.r + FLAK_GUARD)) continue;
+      if (Math.hypot(lb.x1 - t.x, lb.y1 - t.y) > FLAK_REACH) continue;
+      const f = flakAim(t.x, t.y, tip, sp, lb);
+      if (!f) continue;
+      const [bx, by] = lobFloor(lb, lb.dur * LOB_LOW > lb.t ? lb.dur * LOB_LOW - lb.t : 0);
+      const d = Math.hypot(bx - t.x, by - t.y);
+      const res = this.traceShot(t, f.aim, 0);
+      if (res.len + t.r + 0.4 < d - LOB_HIT) continue; // a wall (or a tank) in the way
+      if (res.hit && res.hit.team === t.team && Math.hypot(res.hit.x - t.x, res.hit.y - t.y) < d + 2) continue; // never through a friend
+      best = f; bt = lb.dur - lb.t;
+    }
+    return best;
   }
 
   /**
@@ -6263,6 +6324,9 @@ export class Game {
     }
 
     if (ai.kick !== undefined) { ai.aim = ai.kick; ai.aimValid = true; } // « Le ballon » (iteration 55): the ball first
+    // « Le ball-trap » (iteration 96): a cannonball about to fall on a friend comes before anything else
+    ai.flak = t.kind === 'player' && this.lobs.length ? this.flakShot(t) : undefined;
+    if (ai.flak) { ai.aim = ai.flak.aim; ai.aimValid = true; }
     // turret
     if (!ai.aimValid && spec.skill === 0) {
       ai.wanderT -= DT;
@@ -6279,7 +6343,10 @@ export class Game {
       const aligned = spec.skill === 0 || Math.abs(angDiff(t.turret, ai.aim)) < 0.06;
       const res = aligned ? this.traceShot(t, t.turret, yoyoGun(t) ? 0 : spec.bounces) : undefined;
       const seed = ai.seed;
-      if (ai.kick !== undefined && Math.abs(angDiff(t.turret, ai.kick)) < 0.07) {
+      if (ai.flak) {
+        // « Le ball-trap » (iteration 96): hold the fire until the shell will meet the ball low enough, then pull at once
+        if (ai.flak.ready && Math.abs(angDiff(t.turret, ai.flak.aim)) < 0.07 && this.tryFire(t)) { ai.locked = false; ai.hesitate = 0.25; }
+      } else if (ai.kick !== undefined && Math.abs(angDiff(t.turret, ai.kick)) < 0.07) {
         // « Le ballon » (iteration 55): a shot into the ball, toward the right goal
         if (this.tryFire(t)) { ai.kick = undefined; ai.hesitate = 0.3 + Math.random() * 0.3; }
       } else if (seed && !seed.dead && Math.abs(angDiff(t.turret, Math.atan2(seed.y - t.y, seed.x - t.x))) < 0.05) {

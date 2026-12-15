@@ -105,7 +105,7 @@ export function showSheet(v: SheetView, art: TankArt, label: KindLabel, sfx: She
   const details = [
     (t.falls ? `${t.falls} chute${t.falls > 1 ? 's' : ''}` : 'Aucune chute') + (t.up ? ` · ${t.up} relevé${t.up > 1 ? 's' : ''}` : ''),
     `${clock(t.s)} · objectif ${clock(t.par)}`,
-    `${t.shots} obus tiré${t.shots > 1 ? 's' : ''} · ${t.budget} au plus`,
+    `${t.shots} obus tiré${t.shots > 1 ? 's' : ''} · ${t.budget} au plus` + (t.flak ? ` · ${t.flak} boulet${t.flak > 1 ? 's' : ''} abattu${t.flak > 1 ? 's' : ''}` : ''),
   ];
   const stars = t.stars.map((on, i) => `<li class="${on ? 'on' : ''}" style="--i:${i}">${STAR}<b>${STAR_LABELS[i]}</b><small>${details[i]}</small></li>`).join('');
   el.innerHTML = `<div class="sh-holes"></div>

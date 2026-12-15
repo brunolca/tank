@@ -46,6 +46,7 @@ import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crown
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
 import { BOOM_LIFE, BOOM_MAX, SHELL_BOOM, boomThrow } from '../src/shared/boomerang';
 import { LOB_GUN, OBUS_MAX, OBUS_MIN, OBUS_REACH, obusSpot } from '../src/shared/obusier';
+import { LOB_LOW, lobFloor } from '../src/shared/balltrap';
 import { BOT_WEAPONS } from '../src/shared/constants';
 import { randomWeapon } from '../src/shared/rivals';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
@@ -2161,7 +2162,7 @@ console.log('total', Date.now() - t0, 'ms');
         const t1 = performance.now();
         s2.step(new Map());
         spent += performance.now() - t1; steps++;
-        landed += s2.events.filter((e) => e[0] === 'land').length;
+        landed += s2.events.filter((e) => e[0] === 'land' || e[0] === 'lobhit').length; // (« Le ball-trap », iteration 96: the AI players shoot some down)
         s2.events = [];
       }
       if (s2.aliveCount(99) === 0) cleared++;
@@ -8411,4 +8412,90 @@ console.log('total', Date.now() - t0, 'ms');
   if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Obusier OK (${settled}/8 manches terminées, ${lobs} boulet(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Le ball-trap » (iteration 96): a foe's shell bursts a cannonball low in its fall (no blast on the floor), not high up,
+// not a friend's shell; an AI teammate shoots down the cannonballs falling on its friend; the snapshot event says who
+{
+  const fail = (m: string) => { console.error('BALL-TRAP:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const scene = () => {
+    const g = new Game(box());
+    g.frozen = false;
+    const m = g.addTank('mortar', 99, 3.5, 3.5, 0);
+    m.ai = undefined; m.mortar!.t = 999;
+    const p = g.addTank('player', 1, 15.5, 8.5, 0x3d7bff, 'p1', 'P');
+    return { g, m, p };
+  };
+  const shoot = (g: Game, owner: number, u: number) => {
+    const lb = g.lobs[0];
+    while (lb.t < u * lb.dur) { g.step(new Map()); g.events = []; }
+    const [x, y] = lobFloor(lb);
+    g.bullets.push({ id: 9000 + g.tick, owner, x: x - 0.1, y, vx: 0.5, vy: 0, bounces: 0, rocket: false, dead: false });
+    let hit = false, landed = false;
+    for (let i = 0; i < 30 * 3 && g.lobs.length; i++) {
+      g.step(new Map());
+      for (const e of g.events) { if (e[0] === 'lobhit' && e[3] === owner) hit = true; if (e[0] === 'land') landed = true; }
+      g.events = [];
+    }
+    return { hit, landed };
+  };
+  {
+    const { g, m, p } = scene();
+    g.lob(m, 9.5, 8.5);
+    const r = shoot(g, p.id, LOB_LOW + 0.05);
+    if (!r.hit || r.landed) fail('un obus sous un boulet qui retombe ne l’abat pas');
+    if (g.flaks !== 1) fail('flaks ne compte pas le boulet abattu');
+    if (g.bullets.some((b) => b.owner === p.id)) fail('l’obus continue sa route après avoir abattu le boulet');
+  }
+  {
+    const { g, m, p } = scene();
+    g.lob(m, 9.5, 8.5);
+    const r = shoot(g, p.id, 0.3);
+    if (r.hit || !r.landed) fail('un boulet encore haut dans le ciel est abattu');
+  }
+  {
+    const { g, m } = scene();
+    const friend = g.addTank('brown', 99, 3.5, 12.5, 0);
+    friend.ai = undefined;
+    g.lob(m, 9.5, 8.5);
+    const r = shoot(g, friend.id, LOB_LOW + 0.05);
+    if (r.hit || !r.landed) fail('un obus ami abat le boulet');
+  }
+  {
+    // an Artificier's firecracker is not a cannonball
+    const { g, m, p } = scene();
+    const lb = g.lob(m, 9.5, 8.5);
+    lb.cracker = true;
+    const r = shoot(g, p.id, LOB_LOW + 0.05);
+    if (r.hit) fail('un pétard de l’Artificier est abattu comme un boulet');
+  }
+  // an AI teammate guards its friend
+  let saved = 0, tries = 0, spent = 0, steps = 0;
+  for (let k = 0; k < 8; k++) {
+    const { g, m, p } = scene();
+    p.x = 11.5; p.y = 9.5;
+    const bot = g.addTank('player', 1, 15.5 - (k % 3), 4.5 + (k % 4), 0x3dff7b, 'ia:2', 'B');
+    makeRival(g, bot, 2);
+    for (let i = 0; i < 20; i++) { g.step(new Map()); g.events = []; }
+    if (!p.alive || !bot.alive) continue;
+    g.lob(m, p.x, p.y);
+    tries++;
+    for (let i = 0; i < 30 * 3 && g.lobs.length; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      spent += performance.now() - t1; steps++;
+      g.events = [];
+    }
+    if (g.flaks) saved++;
+  }
+  if (saved < 2) fail(`le coéquipier IA n’abat que ${saved} boulet(s) sur ${tries}`);
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Ball-trap OK (coéquipier : ${saved}/${tries} boulets abattus, ${per.toFixed(3)} ms/tick)`);
 }

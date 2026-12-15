@@ -1715,7 +1715,26 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.lobShot(e[6], e[1], e[2], e[3], e[4]);
       // the Bombardier's barrage (iteration 35) fires a whole row in one go: one thump is enough
       if (audible && !(online && myObus && e[6] === myTankId) && performance.now() - lastLobSound > 90) { sfx.lob(); lastLobSound = performance.now(); } // (« L’Obusier », iteration 95: my own thump was heard at the trigger)
+      if (audible) whistleFor(e[3], e[4], e[5]); // « Le ball-trap » (iteration 96): it whistles as it comes down
       break;
+    case 'lobhit': { // « Le ball-trap » (iteration 96): [x, y, shooterId, height, lobOwnerId] a shell bursts a cannonball in flight
+      const [, x, y, by, h] = e;
+      renderer.lobBurst(x, y, h);
+      cutWhistle(x, y);
+      const who = infos.get(by);
+      const me = online && by === myTankId;
+      const col = who?.kind === 'player' ? who.color : enemyColor(who?.kind ?? 'mortar');
+      flakRun = performance.now() - flakAt < 2500 ? flakRun + 1 : 1;
+      flakAt = performance.now();
+      floater(x, y - 0.4, flakRun >= 3 ? `Ball-trap ×${flakRun} !` : me ? 'Abattu en vol !' : Math.random() < 0.5 ? 'Abattu en vol !' : 'Pof ! En plein ciel !', col);
+      if (audible) sfx.flak(me);
+      if (me) controls.rumble(0.35, 90);
+      if (!flakHinted && audible) {
+        flakHinted = true;
+        setTimeout(() => toast('Ball-trap ! Un boulet qui retombe peut être abattu d’un obus : vise sous lui, dans son cercle, juste avant qu’il ne touche le sol.', 5200), 500);
+      }
+      break;
+    }
     case 'toss': // « L’Artificier » (iteration 71): a lit firecracker flies off, its golden ring follows its foe
       renderer.lobShot(e[6], e[1], e[2], e[3], e[4]);
       floater(e[1], e[2], 'Tsss…', enemyColor('artificer'));
@@ -2329,6 +2348,21 @@ function renderBuffs(flags: number) {
 let bossFight = false;
 let bossKey = '';
 let lastLobSound = 0;
+// « Le ball-trap » (iteration 96): the whistles of the cannonballs in the air (by landing spot), the run of balls shot down
+const whistles: { x: number; y: number; at: number; stop: () => void }[] = [];
+let lastWhistle = 0, flakRun = 0, flakAt = 0, flakHinted = false;
+function whistleFor(x: number, y: number, dur: number) {
+  const now = performance.now();
+  for (let i = whistles.length - 1; i >= 0; i--) if (whistles[i].at < now) whistles.splice(i, 1);
+  if (now - lastWhistle < 150 || whistles.length >= 4) return; // a whole barrage: a few whistles are enough
+  lastWhistle = now;
+  whistles.push({ x, y, at: now + dur * 1000, stop: sfx.fallWhistle(dur * 0.45, dur * 0.55) });
+}
+function cutWhistle(x: number, y: number) {
+  let best = -1, bd = 3;
+  whistles.forEach((w, i) => { const d = Math.hypot(w.x - x, w.y - y); if (d < bd) { bd = d; best = i; } });
+  if (best >= 0) { whistles[best].stop(); whistles.splice(best, 1); }
+}
 let lastGateSound = 0; // « Les interrupteurs » (iteration 40)
 let lastMirrorSound = 0; // « Les miroirs » (iteration 57)
 const charging = new Set<number>();
@@ -3346,6 +3380,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
   // « La relève » (iteration 66): the heroes pick each other up, as online
   g.rescue = !!opts.heroes && !opts.daily && !opts.rush && !opts.taupe && !opts.siege;
   g.onRescue = () => { if (attractTally && !attractEnd) attractTally.up++; };
+  g.onFlak = (by) => { if (attractTally && !attractEnd && by.kind === 'player') attractTally.flak++; }; // « Le ball-trap » (iteration 96)
   g.frozen = false;
   attract = g;
   if (demoBilan && opts.siege) {
