@@ -1,7 +1,7 @@
 {
-  "iteration": 94,
-  "date": "2026-12-14",
-  "title": "Le Scarabée",
+  "iteration": 95,
+  "date": "2026-12-15",
+  "title": "L’Obusier",
   "journal": [
     {
       "iteration": 1,
@@ -1146,6 +1146,18 @@
         "Il ressort derrière toi, là où ton canon ne regarde pas, et tire aussitôt. Là où la bosse s’arrête et gonfle, « Ça bouge ! » : vise l’endroit, il ne lui faut qu’un obus une fois dehors.",
         "Une nouvelle mission faite main, la 106ᵉ, « Les scarabées », dans une oasis des dunes. Ensuite, il se glisse parfois dans les missions générées (plus souvent dans le sable) et rejoint les vagues du siège.",
         "Le Scarabée a sa fiche au bestiaire et son pinceau dans l’atelier, et chacun de ses bruits s’écrit à l’écran : « Scrouitch ! », « Pop ! »."
+      ]
+    },
+    {
+      "iteration": 95,
+      "date": "2026-12-15",
+      "title": "L’Obusier",
+      "notes": [
+        "Un sixième canon rejoint l’arsenal du salon : l’Obusier. Plus de canon droit sur ta tourelle, mais un gros tube levé vers le ciel, cerclé de laiton et de ta couleur.",
+        "Ses boulets volent en cloche par-dessus tout : murs, trous, tanks… Ils tombent là où pointe ta souris (à la manette ou au doigt, quelques cases devant toi), et un cercle à ta couleur te montre l’endroit avant le tir.",
+        "À l’arrivée, « Badaboum ! » : le boulet fait sauter tout ce qui se trouve dessous, coéquipiers compris… et toi aussi si tu roules dessous ! Les ennemis voient son cercle se resserrer et tentent de s’écarter : vise là où ils vont.",
+        "Deux boulets en l’air à la fois, une recharge plus lente et une seule mine. Avec une caisse « Tir en éventail », trois boulets tombent côte à côte.",
+        "Le manuel présente les six canons sur la page « Commandes », et les tanks de l’accueil s’essaient parfois à l’Obusier."
       ]
     }
   ]

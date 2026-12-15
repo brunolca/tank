@@ -29,6 +29,7 @@ import { PUZZLE_WARN, pieceAt, pieceCells, pieceEmpty, puzzleGap, type PuzzleSta
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE, TOP_FAST, TOP_KNOCK, TOP_MAX, TOP_R, TOP_SAFE, TOP_SPEED, TOP_WOBBLE, TOP_WOBBLE_ANG, topStart, type Top } from './toupie';
+import { LOB_GUN, OBUS_FAN, OBUS_FLIGHT, OBUS_MAX, OBUS_MIN, obusSpot } from './obusier';
 import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
 import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SCARAB_RINGS, SCARAB_RISE, SCARAB_SPEED, SCARAB_UNDER, type ScarabState } from './scarabee';
@@ -205,6 +206,7 @@ export interface Lob {
   dur: number;
   cracker?: boolean; // « L’Artificier » (iteration 71): a lit firecracker, not a cannonball (it sticks on the tank it lands on)
   foe?: number; // the tank a firecracker was thrown at: its landing spot drifts after it (ART_HOME)
+  gun?: boolean; // « L’Obusier » (iteration 95): a player's cannonball (its tank's cannon, not a Mortier's)
 }
 
 /** The Aimant: whether its field is on, seconds left in that phase, and the shells it caught. */
@@ -4422,7 +4424,7 @@ export class Game {
   /** Cannonballs in the air for the snapshot: [id, x0, y0, x1, y1, seconds in the air, flight time]. */
   netLobs(): number[][] | undefined {
     if (!this.lobs.length) return undefined;
-    return this.lobs.map((lb) => (lb.cracker ? [lb.id, lb.x0, lb.y0, lb.x1, lb.y1, r2(lb.t), lb.dur, 1] : [lb.id, lb.x0, lb.y0, lb.x1, lb.y1, r2(lb.t), lb.dur])); // 8th (iteration 71): 1 for a firecracker of the Artificier
+    return this.lobs.map((lb) => (lb.cracker ? [lb.id, lb.x0, lb.y0, lb.x1, lb.y1, r2(lb.t), lb.dur, 1] : lb.gun ? [lb.id, lb.x0, lb.y0, lb.x1, lb.y1, r2(lb.t), lb.dur, LOB_GUN, lb.owner] : [lb.id, lb.x0, lb.y0, lb.x1, lb.y1, r2(lb.t), lb.dur])); // 9th (iteration 95): « L’Obusier », LOB_GUN and its tank // 8th (iteration 71): 1 for a firecracker of the Artificier
   }
 
   // -------------------------------------------------------------- « Le Meunier » (iteration 64)
@@ -4744,6 +4746,7 @@ export class Game {
       if (this.bullets.some((b) => b.yoyo && b.owner === t.id && !b.dead)) return false;
       return this.throwYoyo(t, true);
     }
+    if (t.weapon === 'obusier') return this.lobGun(t); // « L’Obusier » (iteration 95): a cannonball over the walls
     t.fireCd = t.spec.fireCd;
     t.reveal = NIGHT_REVEAL;
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
@@ -4776,6 +4779,74 @@ export class Game {
     }
     if (t.conj) this.decoysFire(t, bounces);
     return true;
+  }
+
+  // -------------------------------------------------------------- « L’Obusier » (iteration 95)
+
+  /** Cannonballs lobbed by players' Obusiers so far (the tests read it). */
+  gunLobs = 0;
+
+  /** Cannonballs of tank t's Obusier still in the air. */
+  ownLobs(t: Tank) {
+    let n = 0;
+    for (const lb of this.lobs) if (lb.gun && lb.owner === t.id) n++;
+    return n;
+  }
+
+  /**
+   * « L’Obusier »: lob a cannonball along the turret, onto the spot the mouse points at (t.aimD tiles out, clamped), over
+   * everything. Two in the air at a time; a « Tir en éventail » crate adds two more, side by side.
+   */
+  lobGun(t: Tank): boolean {
+    if (t.fireCd > 0 || this.ownLobs(t) >= t.spec.maxBullets) return false;
+    t.fireCd = t.spec.fireCd;
+    const aim = t.turret;
+    const spot = obusSpot(t.x, t.y, aim, t.aimD);
+    const lb = this.lob(t, spot.x, spot.y, OBUS_FLIGHT);
+    lb.gun = true;
+    t.turret = aim; // (lob() turns the turret to the spot: the same angle, unless the table's edge clamped it)
+    this.gunLobs++;
+    if (t.buffs.fan > 0) {
+      const px = -Math.sin(aim), py = Math.cos(aim);
+      for (const k of [-1, 1]) {
+        const x = Math.max(0.6, Math.min(W - 0.6, spot.x + px * k * OBUS_FAN)), y = Math.max(0.6, Math.min(H - 0.6, spot.y + py * k * OBUS_FAN));
+        const extra = this.lob(t, r2(x), r2(y), OBUS_FLIGHT + 0.08);
+        extra.gun = true;
+        t.turret = aim;
+      }
+    }
+    return true;
+  }
+
+  /** Where an AI-driven Obusier lobs next (undefined: no foe in reach, or only next to its friends or itself). */
+  gunSpot(t: Tank): Pt | undefined {
+    const foes = this.tanks.filter((o) => {
+      if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o) || o.kind === 'fort') return false;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      return d >= OBUS_MIN + 0.3 && d <= OBUS_MAX;
+    });
+    if (!foes.length) return undefined;
+    // a foe out of the straight line first: that is what the Obusier is for
+    foes.sort((a, b) => (this.lineClear(t.x, t.y, a.x, a.y) ? 1 : 0) - (this.lineClear(t.x, t.y, b.x, b.y) ? 1 : 0) || Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y));
+    const f = foes[0];
+    const lead = Math.random() < 0.5 ? 0.6 * Math.random() : 0;
+    const x = r2(Math.max(0.6, Math.min(W - 0.6, f.x + Math.cos(f.body) * lead)));
+    const y = r2(Math.max(0.6, Math.min(H - 0.6, f.y + Math.sin(f.body) * lead)));
+    const d = Math.hypot(x - t.x, y - t.y);
+    if (d < OBUS_MIN || d > OBUS_MAX) return undefined;
+    if (this.tanks.some((o) => o.alive && o.team === t.team && Math.hypot(o.x - x, o.y - y) < MORTAR_BLAST + o.r + 0.6)) return undefined;
+    return { x, y };
+  }
+
+  /** An AI-driven Obusier (a teammate, a rival, a hero of the videos) lobs at (x, y) now. */
+  gunAt(t: Tank, x: number, y: number): boolean {
+    const keepT = t.turret, keepD = t.aimD;
+    t.turret = Math.atan2(y - t.y, x - t.x);
+    t.aimD = Math.hypot(x - t.x, y - t.y);
+    const ok = this.lobGun(t);
+    if (!ok) t.turret = keepT;
+    t.aimD = keepD;
+    return ok;
   }
 
   // -------------------------------------------------------------- « Le Boomerang » (iteration 89)
@@ -6220,6 +6291,12 @@ export class Game {
       } else if (ai.snow && aligned && !res?.hit) {
         // a snowman in the way (iteration 53): an unhurried shot to clear it
         if (this.tryFire(t)) { ai.snow = undefined; ai.hesitate = 0.5 + Math.random() * 0.5; }
+      } else if (t.weapon === 'obusier') {
+        // « L’Obusier » (iteration 95): a foe within reach (behind a wall first), a moment to make up its mind, and the cannonball flies
+        const spot = this.gunSpot(t);
+        if (spot && !ai.locked) { ai.locked = true; ai.hesitate = spec.reaction * (0.6 + Math.random() * 0.8); }
+        else if (spot) { this.gunAt(t, spot.x, spot.y); ai.locked = false; ai.hesitate = 0.6 + Math.random() * 0.6; }
+        else ai.locked = false;
       } else if (t.roo) {
         // « Le Kangourou » (iteration 90): an arc to a foe in its sights, a moment to make up its mind, and the boomerang flies
         const arc = ai.arc;
@@ -6413,6 +6490,7 @@ export class Game {
     // a cannonball of the Mortier is coming down: everyone sees its ring on the floor and clears it (iteration 34)
     for (const lb of this.lobs) {
       if (lb.cracker) continue; // « L’Artificier »: a firecracker follows its foe anyway (the AI hands it over instead)
+      if (lb.gun && lb.team !== t.team && lb.t < lb.dur * 0.4) continue; // « L’Obusier » (iteration 95): a player's ring is spotted a moment late
       const dx = t.x - lb.x1, dy = t.y - lb.y1;
       const d = Math.hypot(dx, dy);
       if (d < MORTAR_BLAST + t.r + 0.5) { threat = true; ax += dx / (d + 0.01) * 2; ay += dy / (d + 0.01) * 2; }

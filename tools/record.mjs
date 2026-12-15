@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 106, seconds: 26, hud: true, toughen: 4, toughenKind: 'scarab', scarabs: [2.5, 9, 15.5, 21], caption: 'Itération 94 : le Scarabée', sub: 'Un nouvel ennemi ocre s’enfouit sous la table… et ressort derrière toi' },
-  { mission: 106, seconds: 12, scarabs: [1.5, 7.5], caption: 'Suis la bosse de sable', sub: 'Sous la table, rien ne le touche : là où la bosse s’arrête et gonfle, il sort et tire aussitôt' },
-  { mission: 161, seconds: 13, toughen: 2, toughenKind: 'scarab', scarabs: [2, 8], caption: 'Chez lui dans les dunes', sub: 'À la 106ᵉ mission, « Les scarabées », puis dans les missions générées et les vagues du siège' },
-  { manual: [7, ['bestiaire'], 'scarab'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Scarabée a sa fiche, et son pinceau dans l’atelier' },
+  { mission: 12, seconds: 24, hud: true, arms: ['obusier', 'obusier'], obusShots: [2.5, 7, 11.5, 16, 20], caption: 'Itération 95 : l’Obusier', sub: 'Un sixième canon pour l’arsenal : des boulets en cloche, par-dessus les murs' },
+  { mission: 43, seconds: 14, arms: ['obusier', 'ricochet'], obusShots: [2, 7.5, 11], caption: 'Duel de cloches', sub: 'Le boulet tombe là où pointe ta souris, dans un cercle à ta couleur : tout le monde le voit venir' },
+  { versus: [2, [1, 2, 2, 1]], arms: ['obusier', 'canon', 'obusier', 'fusee'], seconds: 13, caption: 'En versus aussi', sub: 'Débusque ceux qui se cachent derrière les murs… sans rouler sous ton propre boulet' },
+  { arsenal: 7, seconds: 7, caption: 'Dans le salon', sub: 'Choisis l’Obusier parmi les six canons : deux boulets à la fois, une seule mine' },
+  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les six canons' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -112,6 +113,7 @@ try {
       for (const s of shot.topRams ?? []) setTimeout(() => d.topRam?.(), s * 1000); // and a top spins straight at the nearest foe
       for (const s of shot.spinFans ?? []) setTimeout(() => d.spinFan?.(), s * 1000); // « Le Grand Lanceur » (iteration 92): its giant top spins up, a fan of tops flies
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
+      for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
       for (const s of shot.scarabs ?? []) setTimeout(() => d.scarab?.(), s * 1000); // « Le Scarabée » (iteration 94): every Scarabée on the surface digs in at its nearest hero
       for (const s of shot.roos ?? []) setTimeout(() => d.roo?.(), s * 1000); // « Le Kangourou » (iteration 90): every Kangourou throws a boomerang in a curve, round a wall if it can

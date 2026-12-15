@@ -18,6 +18,7 @@ import { FLOAT_COLOR, NET_COLOR, NET_SPEED, NET_TIME, SHELL_NET } from '../share
 import { BOWL_SPEED, PIN_RED, SHELL_BOWL } from '../shared/quille';
 import { SHELL_YOYO, YOYO_REACH, YOYO_RED, YOYO_SPEED } from '../shared/yoyo';
 import { BOOM_MAX, BOOM_TIP, SHELL_BOOM } from '../shared/boomerang';
+import { LOB_GUN, OBUS_MAX, OBUS_MIN, OBUS_REACH, obusSpot } from '../shared/obusier';
 import { ROO_RED } from '../shared/kangourou';
 import { SCARAB_OCHRE } from '../shared/scarabee';
 import { BEAVER_REACH, BEAVER_TOOTH } from '../shared/castor';
@@ -420,6 +421,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   myTankId = msg.tanks.find((t) => t.pid === pid)?.id ?? -1;
   const myInfo = msg.tanks.find((t) => t.id === myTankId);
   mySpec = trainSpec(playerSpec(myInfo?.w ?? 'canon'), myInfo?.sk); // skills of the campaign tree count too (more shells)
+  myObus = myInfo?.w === 'obusier'; // « L’Obusier » (iteration 95)
   myBoom = myInfo?.w === 'boomerang'; // « Le Boomerang » (iteration 89): the cannon of this mission (the lobby's pick may differ until the next one)
   enemiesLeft = -1;
   if (msg.mode === 'coop' && msg.mission > bestMission) {
@@ -1117,7 +1119,8 @@ function clientTick() {
   }
   const inp: Input = { s: ++seq, mx: +s.mx.toFixed(3), my: +s.my.toFixed(3), a: +aimAng.toFixed(3), f: s.fire && playing ? 1 : 0, m: s.mine && playing ? 1 : 0 };
   // « Le Boomerang » (iteration 89): with the mouse, the boomerang turns where it points
-  if (myBoom && s.aimAng === null && s.aimX !== null && s.aimY !== null) inp.d = +Math.hypot(s.aimX - px, s.aimY - py).toFixed(2);
+  lastAimAt = s.aimAng === null && s.aimX !== null && s.aimY !== null ? { x: s.aimX, y: s.aimY } : null; // « L’Obusier » (iteration 95): its ring follows the mouse
+  if ((myBoom || myObus) && s.aimAng === null && s.aimX !== null && s.aimY !== null) inp.d = +Math.hypot(s.aimX - px, s.aimY - py).toFixed(2);
   send({ t: 'in', i: [inp] });
   pending.push(inp);
   if (pending.length > 90) pending.shift();
@@ -1127,16 +1130,18 @@ function clientTick() {
     const frozen = !!(meNet[5] & FLAG_FROZEN);
     if (inp.f && localFireCd <= 0 && !ceasefire && !frozen) {
       let own = 0, yoyoOut = false;
-      for (const b of last.B.values()) if (b[6] === myTankId) { own++; if (b[5] & SHELL_YOYO) yoyoOut = true; }
       const yoyoOn = !!(meNet[5] & BONUS_INFO.yoyo.flag); // « Le yo-yo de poche » (iteration 81): one yo-yo at a time
+      for (const b of last.B.values()) if (b[6] === myTankId) { own++; if (b[5] & SHELL_YOYO) yoyoOut = true; }
+      if (myObus && !yoyoOn) { own = 0; for (const l of last.L) if (l[7] === LOB_GUN && l[8] === myTankId) own++; } // « L’Obusier » (iteration 95)
       if (yoyoOn && yoyoOut) { /* the yo-yo is still out on its string: the trigger waits for it */ }
       else if (own < mySpec.maxBullets && shellsOut() < mySpec.maxBullets) {
         localFireCd = mySpec.fireCd;
         localShots.push(performance.now());
-        if (yoyoOn) sfx.yoyo(0); else if (myBoom) sfx.boomerang(0); else if (meNet[5] & BONUS_INFO.heavy.flag) sfx.heavyShot(); else sfx.shot(mySpec.rocket);
+        if (myObus && !yoyoOn) { sfx.lob(); controls.rumble(0.25, 80); } // « L’Obusier » (iteration 95): the thump of the barrel
+        else if (yoyoOn) sfx.yoyo(0); else if (myBoom) sfx.boomerang(0); else if (meNet[5] & BONUS_INFO.heavy.flag) sfx.heavyShot(); else sfx.shot(mySpec.rocket);
         if (meNet[5] & BONUS_INFO.ghost.flag) sfx.ghostShot(); // « Passe-muraille » (iteration 52)
         const tip = TANK_R + 0.22;
-        renderer.muzzle(px + Math.cos(aimAng) * tip, py + Math.sin(aimAng) * tip, aimAng, mySpec.rocket, myTankId);
+        if (!myObus || yoyoOn) renderer.muzzle(px + Math.cos(aimAng) * tip, py + Math.sin(aimAng) * tip, aimAng, mySpec.rocket, myTankId);
       } else dryFire();
     }
   }
@@ -1154,12 +1159,15 @@ function shellsOut() {
   const last = snaps[snaps.length - 1];
   if (!last) return 0;
   let own = 0;
-  for (const b of last.B.values()) {
-    if (b[6] !== myTankId) continue;
+  const yoyoOn = !!((last.T.get(myTankId)?.[5] ?? 0) & BONUS_INFO.yoyo.flag);
+  const ids: number[] = [];
+  if (myObus && !yoyoOn) { for (const l of last.L) if (l[7] === LOB_GUN && l[8] === myTankId) ids.push(l[0]); } // « L’Obusier » (iteration 95): its cannonballs in the air
+  else for (const b of last.B.values()) if (b[6] === myTankId) ids.push(b[0]);
+  for (const id of ids) {
     own++;
-    if (!seenShells.has(b[0])) { seenShells.add(b[0]); localShots.shift(); } // it arrived: no longer « just fired »
+    if (!seenShells.has(id)) { seenShells.add(id); localShots.shift(); } // it arrived: no longer « just fired »
   }
-  if (seenShells.size > 64) for (const id of seenShells) if (!last.B.has(id)) seenShells.delete(id);
+  if (seenShells.size > 64) for (const id of seenShells) if (!ids.includes(id)) seenShells.delete(id);
   const now = performance.now();
   while (localShots.length && now - localShots[0] > ping + 300) localShots.shift();
   return Math.min(mySpec.maxBullets, own + localShots.length);
@@ -1213,8 +1221,15 @@ function updateReticleOnline(latest: Snap) {
   const ready = mySpec.maxBullets - out;
   if (ready > 0 && wasEmpty) sfx.reload();
   wasEmpty = ready <= 0;
-  const spot = reticleSpot(pred.x + offset.x, pred.y + offset.y, aimAng);
+  const spot = reticleSpot(pred.x + offset.x, pred.y + offset.y, aimAng, myObus ? OBUS_REACH : undefined);
   reticleFrame = true;
+  if (myObus && !(me[5] & BONUS_INFO.yoyo.flag)) { // « L’Obusier » (iteration 95): where the cannonball would fall, a ring at my colour on the floor
+    const p = lastAimAt;
+    const ox = pred.x + offset.x, oy = pred.y + offset.y;
+    const d = p ? Math.hypot(p.x - ox, p.y - oy) : undefined;
+    const at = obusSpot(ox, oy, aimAng, d);
+    renderer.obusAim(at.x, at.y, info.color, d !== undefined && (d < OBUS_MIN || d > OBUS_MAX));
+  }
   let friend = false;
   if (coopLike(currentMode) && phase === 'playing') {
     const others: { id: number; x: number; y: number; r: number; foe: boolean }[] = [];
@@ -1224,7 +1239,7 @@ function updateReticleOnline(latest: Snap) {
       const mine = t[0] === myTankId;
       others.push({ id: t[0], x: mine ? pred.x : t[1], y: mine ? pred.y : t[2], r: tankRadius(ti.kind), foe: ti.team !== info.team || ti.kind === 'fort' || ti.kind === 'turret' }); // (« Le siège »: the fort and its turrets only stop the shell, no warning)
     }
-    friend = !myBoom && friendlyAim(pred.x, pred.y, aimAng, mySpec.bounces, myTankId, others); // (a boomerang curves: no straight-line warning)
+    friend = !myBoom && !myObus && friendlyAim(pred.x, pred.y, aimAng, mySpec.bounces, myTankId, others); // (a boomerang curves: no straight-line warning)
   }
   // and a soft double beep when it turns red (iteration 54), at most every second and a half
   const now = performance.now();
@@ -1401,7 +1416,7 @@ function onlineFrame(dt: number) {
   // « Le phare » (iteration 73): the beams turn between two snapshots too
   if (a.K) { const kb = b.K ?? a.K; renderer.syncBeacons(a.K.map((v, i) => lerpAng(v, kb[i] ?? v, u)), dt); }
   // the Mortier's cannonballs (iteration 34): their time in the air runs on between two snapshots, like everything else
-  const lobs: RLob[] = a.L.map((l) => ({ id: l[0], x0: l[1], y0: l[2], x1: l[3], y1: l[4], t: l[5] + u * DT * (b.k - a.k), dur: l[6], k: l[7] }));
+  const lobs: RLob[] = a.L.map((l) => ({ id: l[0], x0: l[1], y0: l[2], x1: l[3], y1: l[4], t: l[5] + u * DT * (b.k - a.k), dur: l[6], k: l[7], c: l[7] === LOB_GUN ? infos.get(l[8])?.color : undefined }));
   renderer.syncLobs(lobs);
   // « Le Meunier » (iteration 64): its clouds of flour, and its sacks in the air (their time runs on like the cannonballs')
   const sacks = a.V ? a.V.map((v, i) => (i % 7 === 5 ? v + u * DT * (b.k - a.k) : v)) : [];
@@ -1444,6 +1459,9 @@ const SCARAB_OUT = ['Coucou !', 'Surprise !', 'Pop !'];
 const ROO_SHOUTS = ['Boing !', 'Hop là !', 'Et hop !', 'Attrape !'];
 let boomHinted = false; // « Le Boomerang » (iteration 89): the first catch explains it
 let myBoom = false; // and my tank throws boomerangs this mission
+let myObus = false; // « L’Obusier » (iteration 95): my tank lobs cannonballs this mission
+let obusHinted = false; // and the first one that lands explains it
+let lastAimAt: { x: number; y: number } | null = null; // where the mouse (or the aiming finger) points on the table
 const CATCH_WORDS = ['Rattrapé !', 'Hop !', 'Au bercail !', 'Retour à l’envoyeur !'];
 function handleEvent(e: GameEvent, audible: boolean) {
   if (!reel) film.event(e); // « Le ralenti » (iteration 32): everything that happens goes on film
@@ -1696,7 +1714,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'lob': // « Le Mortier » (iteration 34): the barrel thumps, the cannonball is on its way (its ring shows where)
       renderer.lobShot(e[6], e[1], e[2], e[3], e[4]);
       // the Bombardier's barrage (iteration 35) fires a whole row in one go: one thump is enough
-      if (audible && performance.now() - lastLobSound > 90) { sfx.lob(); lastLobSound = performance.now(); }
+      if (audible && !(online && myObus && e[6] === myTankId) && performance.now() - lastLobSound > 90) { sfx.lob(); lastLobSound = performance.now(); } // (« L’Obusier », iteration 95: my own thump was heard at the trigger)
       break;
     case 'toss': // « L’Artificier » (iteration 71): a lit firecracker flies off, its golden ring follows its foe
       renderer.lobShot(e[6], e[1], e[2], e[3], e[4]);
@@ -1733,11 +1751,18 @@ function handleEvent(e: GameEvent, audible: boolean) {
       }
       break;
     }
-    case 'land':
+    case 'land': {
       renderer.lobLand(e[1], e[2]);
-      floater(e[1], e[2], 'Badaboum !', enemyColor('mortar'));
+      const by = infos.get(e[3]);
+      const gun = by?.kind === 'player' && by.w === 'obusier'; // « L’Obusier » (iteration 95): a player's cannonball, in its colour
+      floater(e[1], e[2], gun ? (Math.random() < 0.5 ? 'Badaboum !' : 'Boum en cloche !') : 'Badaboum !', gun ? by.color : enemyColor('mortar'));
       if (audible) sfx.lobLand();
+      if (gun && online && e[3] === myTankId && !obusHinted) {
+        obusHinted = true;
+        setTimeout(() => toast('L’Obusier tire en cloche, par-dessus les murs : le boulet tombe là où pointe ta souris (à la manette, quelques cases devant toi). Son cercle prévient tout le monde, toi compris : ne roule pas dessous !', 6400), 600);
+      }
       break;
+    }
     case 'hop': // « La Sauterelle » (iteration 41): it leaps, a ring shows where it will land
       renderer.hopShot(e[6], e[1], e[2], e[3], e[4]);
       if (audible) sfx.hop();
@@ -2916,6 +2941,7 @@ function weaponIcon(w: Weapon, color: number) {
     ricochet: `<rect x="18" y="13.5" width="21" height="3" rx="1.2" fill="${dark}"/><rect x="25" y="12" width="2" height="6" rx="1" fill="#ffb43d"/><rect x="31" y="12" width="2" height="6" rx="1" fill="#ffb43d"/><path d="M38 9 l3 3 -3 3" fill="none" stroke="#ffb43d" stroke-width="1.6" stroke-linecap="round"/>`,
     fusee: `<rect x="17" y="11.5" width="17" height="7" rx="3" fill="${dark}"/><path d="M34 11.5 l6 3.5 -6 3.5z" fill="#ff7a1a"/>`,
     sapeur: `<rect x="18" y="13" width="13" height="4" rx="1.5" fill="${dark}"/><circle cx="5" cy="9.5" r="2.6" fill="#f4c542"/><circle cx="5" cy="15" r="2.6" fill="#f4c542"/><circle cx="5" cy="20.5" r="2.6" fill="#f4c542"/>`,
+    obusier: `<circle cx="27" cy="15" r="7" fill="${dark}"/><circle cx="27" cy="15" r="4.6" fill="#11121a"/><circle cx="27" cy="15" r="7" fill="none" stroke="#d9a441" stroke-width="1.4"/><circle cx="38" cy="7" r="2.6" fill="#3a3b44"/><circle cx="41" cy="12" r="1.6" fill="#3a3b44" opacity=".6"/>`,
     boomerang: `<rect x="18" y="13.5" width="12" height="3" rx="1.2" fill="${dark}"/><path d="M31 4.5 Q41 7 40 15 Q39 23 31 25.5" fill="none" stroke="#7a4a22" stroke-width="5" stroke-linecap="round"/><path d="M31 4.5 Q41 7 40 15 Q39 23 31 25.5" fill="none" stroke="#c98a4b" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="4.5" r="1.6" fill="#ffb43d"/><circle cx="31" cy="25.5" r="1.6" fill="#ffb43d"/>`,
   };
   return `<svg viewBox="0 0 44 30" aria-hidden="true">${hull}${parts[w]}${dome}</svg>`;
@@ -3361,7 +3387,7 @@ function stopAttract() {
   attractCrown = undefined;
 }
 
-const VS_ARMS: Weapon[] = ['ricochet', 'canon', 'fusee', 'sapeur'];
+const VS_ARMS: Weapon[] = ['ricochet', 'canon', 'fusee', 'sapeur', 'obusier']; // « L’Obusier » (iteration 95) joins the videos and the home screen's matches
 let attractVs: (AttractVersus & { scores: number[]; names: string[] }) | undefined;
 /** « Le pétard » in the videos: the fuse the first firecracker gets once it is lit (0: a normal one). */
 let petardFirstFuse = 0;
@@ -3914,13 +3940,15 @@ function updateDemoHud(g: Game, tanks: RTank[], dt: number) {
   if (!demoAim.set) { demoAim.x = p.x; demoAim.y = p.y; demoAim.set = true; }
   demoAim.x += (p.x - demoAim.x) * Math.min(1, dt * 14);
   demoAim.y += (p.y - demoAim.y) * Math.min(1, dt * 14);
-  const out = g.bullets.filter((b) => b.owner === me.id).length;
+  const obus = me.weapon === 'obusier'; // « L’Obusier » (iteration 95): its cannonballs, and the ring where the next one would fall
+  const out = obus ? g.ownLobs(me) : g.bullets.filter((b) => b.owner === me.id).length;
   const mines = g.mines.filter((m) => m.owner === me.id && !m.dead).length;
   reticleFrame = true;
+  if (obus) { const at = obusSpot(rt.x, rt.y, rt.turret, demoAim.d); renderer.obusAim(at.x, at.y, me.color, false); }
   reticle.update({
     x: demoAim.x, y: demoAim.y, max: me.spec.maxBullets, ready: Math.max(0, me.spec.maxBullets - out), mines: me.spec.mines, minesLeft: Math.max(0, me.spec.mines - mines),
     reload: me.spec.fireCd > 0 ? Math.max(0, Math.min(1, me.fireCd / me.spec.fireCd)) : 0, off: false, color: me.color,
-    friend: demoFriend > performance.now() || friendlyAim(me.x, me.y, rt.turret, me.spec.bounces, me.id, g.tanks.filter((t) => t.alive).map((t) => ({ id: t.id, x: t.x, y: t.y, r: t.r, foe: t.team !== me.team || t.kind === 'fort' || t.kind === 'turret' }))),
+    friend: demoFriend > performance.now() || (!obus && friendlyAim(me.x, me.y, rt.turret, me.spec.bounces, me.id, g.tanks.filter((t) => t.alive).map((t) => ({ id: t.id, x: t.x, y: t.y, r: t.r, foe: t.team !== me.team || t.kind === 'fort' || t.kind === 'turret' })))),
   });
 }
 
@@ -3995,7 +4023,7 @@ function attractFrame(dt: number) {
   renderer.syncTops(g.tops.map((p) => { const o = attractPrev.get(p.id); return { id: p.id, x: o ? lerp(o.x, p.x, u) : p.x, y: o ? lerp(o.y, p.y, u) : p.y, fast: Math.hypot(p.vx, p.vy) > TOP_SPEED + 0.4, tired: p.life !== undefined && p.life < TOP_TIRED }; }), dt); // « Les toupies » (iteration 87), « Le Lanceur » (iteration 88)
   if (g.mills.length) renderer.syncMills(g.mills.map((m, i) => lerpAng(attractMillPrev[i] ?? m.a, m.a, u)), dt); // « Les moulins » (iteration 63)
   if (g.beacons.length) renderer.syncBeacons(g.beacons.map((b, i) => lerpAng(attractBeaconPrev[i] ?? b.a, b.a, u)), dt); // « Le phare » (iteration 73)
-  const lobs: RLob[] = g.lobs.map((l) => ({ id: l.id, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, t: l.t + u * DT, dur: l.dur, k: l.cracker ? 1 : 0 }));
+  const lobs: RLob[] = g.lobs.map((l) => ({ id: l.id, x0: l.x0, y0: l.y0, x1: l.x1, y1: l.y1, t: l.t + u * DT, dur: l.dur, k: l.cracker ? 1 : l.gun ? LOB_GUN : 0, c: l.gun ? g.tankById(l.owner)?.color : undefined }));
   renderer.syncLobs(lobs);
   const flour: [number[], number[]] = [g.clouds.flatMap((c) => [c.x, c.y, c.r]), g.sacks.flatMap((k) => [k.id, k.x0, k.y0, k.x1, k.y1, k.t + u * DT, k.dur])]; // « Le Meunier » (iteration 64)
   renderer.syncFlour(flour[0], flour[1], dt);
@@ -4594,13 +4622,14 @@ const MODES: [string, string, string, string][] = [
   ['mask', 'La taupe', `${TAUPE_MIN_PLAYERS} ou 4`, 'Une campagne coop… avec un traître tiré au sort en secret. Après chaque mission, le conseil vote pour le démasquer.'],
   ['hammer', 'L’atelier', '1 à 4', 'Dessine ta mission case par case (murs, liège, tunnels, portails, ennemis, météo), puis jouez-la ensemble.'],
 ];
-/** « Le Boomerang » (iteration 89): the five cannons, told in the manual. */
+/** « Le Boomerang » (iteration 89): the cannons, told in the manual (six since « L’Obusier », iteration 95). */
 const ARSENAL_LINES: Record<Weapon, string> = {
   canon: 'Le canon de série : cinq obus à la fois, qui ricochent une fois, et deux mines. Bon partout.',
   ricochet: 'Long et fin : trois obus seulement, mais chacun rebondit deux fois. Le roi des tirs par la bande.',
   fusee: 'Trois missiles presque deux fois plus rapides qu’un obus… qui éclatent au premier mur.',
   sapeur: 'Trois obus et cinq mines : de quoi piéger les couloirs et tenir une position.',
   boomerang: 'Deux boomerangs en bois : ils partent un peu sur le côté, passent pile sous ton viseur et reviennent vers toi. Ils ne te touchent jamais, et un boomerang rattrapé repart aussitôt.',
+  obusier: 'Un gros tube levé vers le ciel : ses boulets volent en cloche par-dessus les murs et tombent là où pointe ta souris, dans un cercle à ta couleur. Deux boulets à la fois, une seule mine… et gare à ne pas rouler dessous !',
 };
 const KEYS: [string, [string, string][]][] = [
   ['Clavier et souris', [
@@ -4668,7 +4697,7 @@ const WEATHER: [string, string, string, boolean?][] = [
 function manualPage(tab: ManualTab) {
   if (tab === 'commandes') return `<div class="keys">${KEYS.map(([h, rows]) => `<section><h3>${escapeHtml(h)}</h3><ul>${rows.map(([k, v]) => `<li><span>${k}</span><b>${escapeHtml(v)}</b></li>`).join('')}</ul></section>`).join('')}</div>
     <h3 class="weather-h">L’arsenal</h3>
-    <ul class="terrain arsenal-list">${WEAPONS.map((w) => `<li class="${w === 'boomerang' ? 'new' : ''}"><i>${weaponIcon(w, PLAYER_COLORS[0])}</i><div><b>${escapeHtml(WEAPON_INFO[w].label)}</b><span>${escapeHtml(ARSENAL_LINES[w])}</span></div></li>`).join('')}</ul>
+    <ul class="terrain arsenal-list">${WEAPONS.map((w) => `<li class="${w === 'obusier' ? 'new' : ''}"><i>${weaponIcon(w, PLAYER_COLORS[0])}</i><div><b>${escapeHtml(WEAPON_INFO[w].label)}</b><span>${escapeHtml(ARSENAL_LINES[w])}</span></div></li>`).join('')}</ul>
     <p class="tip">Les obus rebondissent une fois sur les murs : attention à tes propres ricochets ! Ton canon se choisit dans le salon, avant chaque partie.</p>`;
   if (tab === 'modes') return `<ul class="modes">${MODES.map(([i, n, p, d]) => `<li><i>${icon(i)}</i><div><b>${escapeHtml(n)}</b><small>${escapeHtml(p)} joueurs</small><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <p class="tip">Crée une salle, choisis le mode dans le salon et partage le code : tes amis n’ont qu’à le taper.</p>`;
@@ -5496,7 +5525,7 @@ if (params.has('demo')) {
         const page = $('#manual-page');
         // the bestiary jumps to the newest card (« Le Tortillard », iteration 49), the terrain page rolls down to the weather
         if (t === 'bestiaire') later(() => page.querySelector(`[data-k="${focusKind}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900);
-        else if (t === 'commandes') later(() => page.querySelector('.arsenal-list li.new')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // « Le Boomerang » (iteration 89): the arsenal
+        else if (t === 'commandes') later(() => page.querySelector('.arsenal-list li.new')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // « Le Boomerang » (iteration 89), « L’Obusier » (iteration 95): the arsenal
         else if (t === 'modes') later(() => [...page.querySelectorAll('.modes li')].find((li) => /puzzle/i.test(li.textContent ?? ''))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // the newest mode (« Le puzzle », iteration 91)
         else if (t === 'terrain') {
           // the newest cell (« Les ponts-levis », iteration 48) comes into view; without one, the page rolls down to the weather
@@ -6381,6 +6410,34 @@ if (params.has('demo')) {
         if (!best) continue;
         const ang = Math.atan2(best.f.y - h.y, best.f.x - h.x);
         if (g.throwBoomerang(h, ang, Math.hypot(best.f.x - h.x, best.f.y - h.y), !straight)) n++;
+      }
+      return n;
+    },
+    /**
+     * « L’Obusier » (iteration 95): every hero lobs a cannonball now onto its best target within reach (a foe hidden
+     * behind a wall first), whatever its cannon, as a player would with the mouse on that foe. Returns how many.
+     */
+    obus() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        let best: { f: Tank; score: number } | undefined;
+        for (const f of g.tanks) {
+          if (!f.alive || f.team === h.team || f.kind === 'fort') continue;
+          const d = Math.hypot(f.x - h.x, f.y - h.y);
+          if (d > OBUS_MAX || d < OBUS_MIN + 0.3) continue;
+          if (g.tanks.some((o) => o.alive && o.team === h.team && Math.hypot(o.x - f.x, o.y - f.y) < 1.9)) continue; // never on a friend
+          const score = (g.lineClear(h.x, h.y, f.x, f.y) ? 0 : 4) - d * 0.3;
+          if (!best || score > best.score) best = { f, score };
+        }
+        if (!best) continue;
+        const keepW = h.weapon, keepCd = h.fireCd, keepSpec = h.spec;
+        h.weapon = 'obusier'; h.fireCd = 0;
+        if (keepW !== 'obusier') h.spec = { ...h.spec, maxBullets: Math.max(2, h.spec.maxBullets) };
+        if (g.gunAt(h, best.f.x, best.f.y)) n++;
+        if (keepW !== 'obusier') { h.weapon = keepW; h.fireCd = keepCd; h.spec = keepSpec; }
       }
       return n;
     },

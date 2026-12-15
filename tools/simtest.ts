@@ -45,6 +45,7 @@ import { RALLY_GATES, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TOTAL, decod
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
 import { CTF_ARENA_COUNT, CTF_RESPAWN, CTF_RETURN, CTF_ROUND, ctfArena, ctfTeam, newFlags } from '../src/shared/drapeau';
 import { BOOM_LIFE, BOOM_MAX, SHELL_BOOM, boomThrow } from '../src/shared/boomerang';
+import { LOB_GUN, OBUS_MAX, OBUS_MIN, OBUS_REACH, obusSpot } from '../src/shared/obusier';
 import { BOT_WEAPONS } from '../src/shared/constants';
 import { randomWeapon } from '../src/shared/rivals';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
@@ -506,8 +507,13 @@ console.log('total', Date.now() - t0, 'ms');
     p.turret = -Math.PI / 2; // towards the open middle of the map
     let fired = 0;
     for (let i = 0; i < 40; i++) { p.fireCd = 0; if (g.tryFire(p)) fired++; }
-    if (g.bullets.length !== spec.maxBullets) fail(`${w} : ${g.bullets.length} obus en vol au lieu de ${spec.maxBullets}`);
-    if (g.bullets.some((b) => b.rocket !== spec.rocket || b.bounces !== spec.bounces)) fail(`${w} : obus mal réglés`);
+    if (w === 'obusier') { // « L’Obusier » (iteration 95): cannonballs in the air, never a shell
+      const lobs = g.lobs.filter((l) => l.gun && l.owner === p.id).length;
+      if (lobs !== spec.maxBullets || g.bullets.length) fail(`${w} : ${lobs} boulet(s) et ${g.bullets.length} obus en vol au lieu de ${spec.maxBullets} boulets`);
+    } else {
+      if (g.bullets.length !== spec.maxBullets) fail(`${w} : ${g.bullets.length} obus en vol au lieu de ${spec.maxBullets}`);
+      if (g.bullets.some((b) => b.rocket !== spec.rocket || b.bounces !== spec.bounces)) fail(`${w} : obus mal réglés`);
+    }
     let mines = 0;
     for (let i = 0; i < 8; i++) { p.mineCd = 0; p.x = 2.5 + i * 1.1; if (g.tryMine(p)) mines++; }
     if (mines !== spec.mines) fail(`${w} : ${mines} mines posées au lieu de ${spec.mines}`);
@@ -8282,4 +8288,127 @@ console.log('total', Date.now() - t0, 'ms');
   if (!dives) fail('les Scarabées ne plongent jamais pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Scarabée OK (${cleared} partie(s) gagnée(s) par l’IA, ${dives} plongée(s), ${gen} mission(s) générée(s) avec un Scarabée, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « L’Obusier » (iteration 95): a sixth cannon; its cannonball flies over a wall onto the spot the mouse points at (clamped),
+// blows up what it lands on (its own tank too, if it drives under it), two at a time; the snapshot tells whose it is; old tabs
+// see a plain cannon; the AI lobs at a foe hidden behind a wall; the tick stays cheap
+{
+  const fail = (m: string) => { console.error('OBUSIER:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (WEAPONS.indexOf('obusier') !== 5) fail('l’obusier n’est pas le sixième canon');
+  if (BOT_WEAPONS.includes('obusier' as never)) fail('les rivaux ne doivent pas tirer l’obusier au sort (pas encore)');
+  // over a wall, onto the mouse
+  {
+    const tiles = box();
+    for (let y = 5; y <= 12; y++) tiles[y * W + 8] = Tile.Wall;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g.addTank('brown', 99, 11.5, 8.5, 0);
+    f.ai = undefined;
+    if (g.lineClear(p.x, p.y, f.x, f.y)) fail('le mur ne cache pas l’ennemi (test mal posé)');
+    g.arm(p, 'obusier');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0, d: 7 });
+    const lb = g.lobs.find((l) => l.owner === p.id);
+    if (!lb || !lb.gun) fail('le tir ne part pas en cloche');
+    else {
+      if (Math.abs(lb.x1 - 11.5) > 0.05 || Math.abs(lb.y1 - 8.5) > 0.05) fail(`le boulet ne vise pas la souris (${lb.x1}, ${lb.y1})`);
+      const net = g.netLobs()!.find((l) => l[0] === lb.id)!;
+      if (net[7] !== LOB_GUN || net[8] !== p.id) fail('l’instantané ne dit pas à qui est le boulet');
+    }
+    if (g.bullets.length) fail('l’obusier tire aussi un obus droit');
+    for (let i = 0; i < 30 * 3 && f.alive; i++) { g.step(new Map()); g.events = []; }
+    if (f.alive) fail('le boulet ne détruit pas l’ennemi caché derrière le mur');
+    if (!p.alive) fail('le tireur saute avec son propre boulet');
+    if (g.gunLobs !== 1) fail('gunLobs ne compte pas le boulet');
+  }
+  // two at a time, a reload, the reach clamped, the table's edge
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'obusier');
+    p.turret = 0;
+    let fired = 0;
+    for (let i = 0; i < 6; i++) { p.fireCd = 0; if (g.tryFire(p)) fired++; }
+    if (fired !== 2) fail(`${fired} boulets en l’air au lieu de 2`);
+    p.fireCd = 0;
+    if (g.ownLobs(p) !== 2) fail('ownLobs ne compte pas les boulets');
+    const near = obusSpot(4.5, 8.5, 0, 0.5), far = obusSpot(4.5, 8.5, 0, 40), pad = obusSpot(4.5, 8.5, 0, undefined);
+    if (Math.abs(near.x - 4.5 - OBUS_MIN) > 0.02 || Math.abs(far.x - 4.5 - OBUS_MAX) > 0.02 || Math.abs(pad.x - 4.5 - OBUS_REACH) > 0.02) fail('la portée n’est pas bornée');
+    const edge = obusSpot(2.5, 2.5, Math.PI, 9);
+    if (edge.x < 0.6 || edge.x > W - 0.6) fail('le boulet tombe hors de la table');
+  }
+  // its own tank under its cannonball blows up (the ring warns everyone)
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'obusier');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0, d: 3 });
+    for (let i = 0; i < 30 * 2 && p.alive; i++) { g.applyInput(p, { s: i + 2, mx: 1, my: 0, a: 0, f: 0, m: 0 }); g.step(new Map()); g.events = []; }
+    if (p.alive) fail('un tank qui roule sous son propre boulet n’est pas touché');
+  }
+  // a fan crate: three cannonballs side by side
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'obusier');
+    p.buffs.fan = 5;
+    p.turret = 0;
+    g.tryFire(p);
+    const ys = g.lobs.map((l) => l.y1).sort((a, b) => a - b);
+    if (g.lobs.length !== 3 || ys[2] - ys[0] < 2) fail('le tir en éventail ne lâche pas trois boulets côte à côte');
+  }
+  // the AI (a rival armed with it) lobs at a foe hidden behind a wall
+  {
+    let hit = 0;
+    for (let r = 0; r < 6; r++) {
+      const tiles = box();
+      for (let y = 4; y <= 13; y++) tiles[y * W + 9] = Tile.Wall;
+      const g = new Game(tiles);
+      g.frozen = false;
+      const p = g.addTank('player', 1, 4.5, 8.5, 0x3d7bff, 'ia:1', 'R');
+      g.arm(p, 'obusier');
+      makeRival(g, p, 2);
+      const f = g.addTank('brown', 99, 12.5, 8.5, 0);
+      f.ai = undefined;
+      for (let i = 0; i < 30 * 10 && f.alive; i++) { g.step(new Map()); g.events = []; }
+      if (!f.alive) hit++;
+    }
+    if (!hit) fail('l’IA n’abat jamais un ennemi caché derrière un mur à l’obusier');
+  }
+  // versus with Obusiers: the rounds still settle, the tick stays cheap
+  let settled = 0, lobs = 0, spent = 0, steps = 0;
+  for (let round = 0; round < 8; round++) {
+    const lvl = versusArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    lvl.spawns.forEach(([x, y], i) => {
+      const t = g.addTank('player', i + 1, x, y, 0x3d7bff, `ia:${i + 1}`, `R${i}`);
+      g.arm(t, i % 2 ? 'obusier' : WEAPONS[(round + i) % 4]);
+      makeRival(g, t, 2);
+    });
+    g.frozen = false;
+    for (let i = 0; i < 30 * 120 && g.tanks.filter((t) => t.alive).length > 1; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netLobs(); g.netTanks();
+      spent += performance.now() - t1; steps++;
+      g.events = [];
+    }
+    lobs += g.gunLobs;
+    if (g.tanks.filter((t) => t.alive).length <= 1) settled++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!lobs) fail('les rivaux armés d’un obusier ne tirent jamais');
+  if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Obusier OK (${settled}/8 manches terminées, ${lobs} boulet(s), ${per.toFixed(3)} ms/tick)`);
 }

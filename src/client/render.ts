@@ -42,7 +42,7 @@ export interface RBullet { id: number; x: number; y: number; vx: number; vy: num
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
-export interface RLob { id: number; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; k?: number } // k (iteration 71): 1 for a firecracker of the Artificier
+export interface RLob { id: number; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; k?: number; c?: number } // c (iteration 95): « L’Obusier », its player's colour // k (iteration 71): 1 for a firecracker of the Artificier
 export interface RFlag { team: number; x: number; y: number; carrier: number; state: number; left: number }
 /** « La couronne » (iteration 50): where the crown is, who wears it (0: nobody), 0 on its cushion / 1 worn / 2 dropped, seconds before it flies home. */
 export interface RCrown { x: number; y: number; holder: number; state: number; left: number }
@@ -1723,6 +1723,33 @@ function buildTank(info: TankInfo): TankView {
     boomRest = buildBoomerang(0.95, info.color);
     boomRest.position.set(-0.26, 0.4, 0);
     hull.add(boomRest);
+  } else if (w === 'obusier') {
+    // « L’Obusier » (iteration 95): no straight barrel, a fat tube raised toward the sky (brass hoops, the player's colour on its lip) and two cannonballs on the back deck
+    barrel.visible = false;
+    muzzle.visible = false;
+    const pivot = new THREE.Group();
+    pivot.position.set(0.06, 0.1, 0);
+    pivot.rotation.z = MORTAR_TILT * 0.85;
+    const pipe = new THREE.Mesh(mortarGeo.tube, barrelMat);
+    pipe.rotation.z = -Math.PI / 2;
+    pipe.position.x = 0.18;
+    pipe.scale.set(0.9, 0.85, 0.9);
+    const lip = new THREE.Mesh(mortarGeo.lip, new THREE.MeshStandardMaterial({ color: info.color, roughness: 0.5 }));
+    lip.rotation.y = Math.PI / 2;
+    lip.position.x = 0.35;
+    lip.scale.setScalar(0.9);
+    pivot.add(pipe, lip);
+    const hoop = new THREE.Mesh(mortarGeo.hoop, brassMat);
+    hoop.rotation.y = Math.PI / 2;
+    hoop.position.x = 0.12;
+    hoop.scale.setScalar(0.9);
+    pivot.add(hoop);
+    turret.add(pivot);
+    for (const z of [-0.09, 0.09]) {
+      const b = new THREE.Mesh(mortarGeo.ball, cannonballMat);
+      b.position.set(-0.32, 0.43, z);
+      hull.add(b);
+    }
   } else if (w === 'sapeur') {
     // stubby barrel, and a rack of spare mines on the back deck
     barrel.geometry = geo.shortBarrel;
@@ -8547,7 +8574,7 @@ export class Renderer {
         else { ball = new THREE.Mesh(mortarGeo.flight, cannonballMat); ball.castShadow = true; }
         const shadow = new THREE.Mesh(geo.disc, lobShadowMat.clone());
         shadow.rotation.x = -Math.PI / 2;
-        const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: l.k === 1 ? 0xffb43d : 0xff3a24, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+        const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: l.k === 1 ? 0xffb43d : l.c ?? 0xff3a24, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
         ring.rotation.x = -Math.PI / 2;
         ring.position.set(l.x1, 0.045, l.y1);
         const core = new THREE.Mesh(geo.disc, new THREE.MeshBasicMaterial({ color: 0xff5a30, transparent: true, opacity: 0, depthWrite: false }));
@@ -8759,6 +8786,36 @@ export class Renderer {
       const a = (i / n) * Math.PI * 2 + Math.random() * 0.3, sp = (blown ? 3.2 : 2.2) * (0.6 + Math.random() * 0.6);
       this.smoke.emit({ x: x + Math.cos(a) * 0.2, y: 0.25 + Math.random() * 0.5, z: y + Math.sin(a) * 0.2, vx: Math.cos(a) * sp, vy: 0.3 + Math.random() * 0.6, vz: Math.sin(a) * sp, life: blown ? 0.9 : 1.1, s0: 0.18, s1: 0.5, c0: 0xffffff, c1: 0xf2ead8, drag: 3 });
     }
+  }
+
+  // « L’Obusier » (iteration 95): where my cannonball would fall, a dashed ring at my colour that follows the mouse
+  private obusRing?: THREE.Group;
+  private obusSeen = false;
+  obusAim(x: number, y: number, color: number, clamped: boolean) {
+    if (!this.obusRing) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide });
+      const seg = new THREE.RingGeometry(MORTAR_BLAST - 0.06, MORTAR_BLAST, 6, 1, 0, (Math.PI * 2) / 24);
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(seg, mat);
+        m.rotation.z = (i * Math.PI * 2) / 12;
+        g.add(m);
+      }
+      const dot = new THREE.Mesh(new THREE.CircleGeometry(0.07, 12), mat);
+      g.add(dot);
+      g.rotation.x = -Math.PI / 2;
+      g.renderOrder = 4;
+      this.scene.add(g);
+      this.obusRing = g;
+    }
+    const g = this.obusRing;
+    g.visible = true;
+    g.position.set(x, 0.05, y);
+    g.rotation.z = this.time * 0.8;
+    const mat = (g.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+    mat.color.setHex(color);
+    mat.opacity = clamped ? 0.38 : 0.62 + 0.15 * Math.sin(this.time * 5);
+    this.obusSeen = true;
   }
 
   /** The Mortier fires (iteration 34): its barrel kicks back and a puff of smoke rises from it. */
@@ -9018,6 +9075,7 @@ export class Renderer {
   render(dt: number) {
     if ((this.canvas.clientWidth || innerWidth) !== this.sizeW || (this.canvas.clientHeight || innerHeight) !== this.sizeH) this.resize();
     this.time += dt;
+    if (this.obusRing) { if (!this.obusSeen) this.obusRing.visible = false; this.obusSeen = false; } // « L’Obusier » (iteration 95): only while drawn
     this.glow.update(dt);
     this.smoke.update(dt);
     this.debris.update(dt);
