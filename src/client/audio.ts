@@ -373,6 +373,20 @@ export const sfx = {
     noise(t, 0.035, 2600, 3, 0.1, 'bandpass', 1700);
     tone(t + 0.05, 0.12, 880, 1320, 0.04, 'sine'); // and a little « ting » of satisfaction
   },
+  /** « La Patineuse » (iteration 97): 0 a pirouette (a rising whirl of blades on wood, a little music-box twinkle), 1 the star flies (six soft « pops » round a chime). */
+  skate(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.9, 1800, 2, 0.06, 'bandpass', 5200);
+      tone(t, 0.9, 330, 990, 0.03, 'triangle');
+      [1047, 1319, 1568, 2093].forEach((f, i) => tone(t + 0.15 + i * 0.17, 0.16, f, f, 0.035, 'sine'));
+    } else {
+      for (let i = 0; i < 6; i++) tone(t + i * 0.025, 0.08, 620 + i * 60, 240, 0.05, 'square');
+      tone(t, 0.5, 1568, 1568, 0.04, 'sine');
+      tone(t + 0.06, 0.45, 2349, 2349, 0.025, 'sine');
+    }
+  },
   /** « Le Scarabée » (iteration 94): 0 it digs in (a scratchy sandy hiss), 2 the sand bulges (a rising rustle), 3 it pops out (a dry « pop »). */
   scarab(what: number) {
     if (!ctx) return;

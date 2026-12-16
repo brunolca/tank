@@ -11,6 +11,7 @@ import { floorSpeed, onQuick } from '../src/shared/physics';
 import { KO_QUICK, QUICK, QUICK_MINE, QUICK_SINK, QUICK_SLOW, TANK_R } from '../src/shared/constants';
 import { Game, driveStep, slideDrive, under, type Tank } from '../src/shared/sim';
 import { SCARAB_DIVE, SCARAB_RISE, SCARAB_UNDER } from '../src/shared/scarabee';
+import { SKATE_SPIN, SKATE_STAR } from '../src/shared/patineuse';
 import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, BONUS_KINDS, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
 import { beltStep, castRicochet, castWindy, tunnelAxis } from '../src/shared/physics';
 import { WIND_ACC, gustAt, windAt } from '../src/shared/wind';
@@ -8498,4 +8499,127 @@ console.log('total', Date.now() - t0, 'ms');
   const per = spent / Math.max(1, steps);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Ball-trap OK (coéquipier : ${saved}/${tries} boulets abattus, ${per.toFixed(3)} ms/tick)`);
+}
+
+// « La Patineuse » (iteration 97): she glides on plain wood (she keeps her momentum and slides on when she lets go), she
+// spins on the spot with a foe in sight and throws a star of six slow shells, one along the line to her target and none
+// at a friend; the 107th mission has two, the generated ones some from the 108th, the workshop and the siege know her;
+// the AI beats « La patinoire » and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('PATINEUSE:', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  // she glides: let go of the stick, and she slides on (a plain tank stops dead)
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('skater', 99, 4.5, 8.5, 0);
+    if (!k.skate) fail('la Patineuse n’a pas d’état');
+    for (let i = 0; i < 30; i++) { k.slid = false; g.driveTank(k, 1, 0, 1 / 30); }
+    const x0 = k.x;
+    if (k.vx < 1.5) fail(`elle n’a pas pris d’élan (${k.vx.toFixed(2)} case/s)`);
+    for (let i = 0; i < 10; i++) { k.slid = false; g.driveTank(k, 0, 0, 1 / 30); }
+    if (k.x - x0 < 0.3) fail('elle s’arrête net au lieu de glisser');
+  }
+  // the pirouette: she holds the spin, the star flies with six shells, one at her target; the snapshot says « charging »
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('skater', 99, 14.5, 8.5, 0);
+    const p = g.addTank('player', 0, 10.5, 8.5, 0x3d7bff, 'p1', 'P');
+    k.skate!.t = 0; k.fireCd = 9;
+    const seen: number[] = [];
+    let charging = false, star: unknown[] | undefined;
+    for (let i = 0; i < 30 * (SKATE_SPIN + 0.5) && !star; i++) {
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'skate' && e[4] === k.id) { seen.push(e[3] as number); if (e[3] === 1) star = e; }
+      g.events = [];
+      if (k.skate!.spin > 0 && (g.netTanks().find((o) => o[0] === k.id)![5] & FLAG_CHARGING)) charging = true;
+    }
+    if (seen.join(',') !== '0,1') fail(`les annonces de la Patineuse sont ${seen.join(',')} au lieu de 0,1`);
+    if (!charging) fail('l’instantané ne dit pas qu’elle tourne');
+    const mine = g.bullets.filter((b) => b.owner === k.id);
+    if (mine.length !== SKATE_STAR) fail(`son étoile compte ${mine.length} obus au lieu de ${SKATE_STAR}`);
+    if (mine.some((b) => b.bounces !== 0)) fail('les obus de l’étoile rebondissent');
+    if (new Set(mine.map((b) => b.volley)).size !== 1) fail('les obus de l’étoile ne forment pas une seule salve');
+    const toP = Math.atan2(p.y - k.y, p.x - k.x);
+    if (!mine.some((b) => Math.abs(Math.atan2(Math.sin(Math.atan2(b.vy, b.vx) - toP), Math.cos(Math.atan2(b.vy, b.vx) - toP))) < 0.15)) fail('aucun obus de l’étoile ne part vers sa cible');
+    // and it hits a player standing still in line
+    let hit = false;
+    for (let i = 0; i < 30 * 4 && p.alive; i++) { g.step(new Map()); g.events = []; }
+    hit = !p.alive;
+    if (!hit) fail('l’étoile ne touche pas un joueur immobile dans sa ligne');
+    // no foe in sight: no pirouette
+    const g2 = new Game(box());
+    g2.frozen = false;
+    const k2 = g2.addTank('skater', 99, 17.5, 8.5, 0);
+    const t2 = g2.tiles;
+    for (let y = 1; y < H - 1; y++) t2[y * W + 12] = Tile.Wall;
+    g2.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    k2.skate!.t = 0;
+    g2.step(new Map());
+    if (k2.skate!.spin > 0) fail('elle tourne sans voir personne');
+    // a friend in line: that spoke is left out
+    const g3 = new Game(box());
+    g3.frozen = false;
+    const k3 = g3.addTank('skater', 99, 11.5, 8.5, 0);
+    const f3 = g3.addTank('ash', 99, 15.5, 8.5, 0); // right behind her, on the spoke opposite her target
+    f3.spec = { ...f3.spec, speed: 0, maxBullets: 0 };
+    g3.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    k3.skate!.t = 0; k3.fireCd = 9;
+    let n3 = -1;
+    for (let i = 0; i < 30 * (SKATE_SPIN + 0.5) && n3 < 0; i++) {
+      g3.step(new Map());
+      if (g3.events.some((e) => e[0] === 'skate' && e[3] === 1)) n3 = g3.bullets.filter((b) => b.owner === k3.id).length;
+      g3.events = [];
+    }
+    if (n3 < 0) fail('pas d’étoile avec une amie derrière elle');
+    else if (n3 >= SKATE_STAR) fail('l’étoile tire sur une amie de la Patineuse');
+    for (let i = 0; i < 30 * 2; i++) { g3.step(new Map()); g3.events = []; }
+    if (!f3.alive) fail('l’étoile détruit une amie de la Patineuse');
+  }
+  // the missions: the 107th, the generated ones, the workshop, the siege, the experience
+  const m107 = getMission(107);
+  if (m107.enemies.filter((e) => e.kind === 'skater').length !== 2) fail('la 107ᵉ mission n’a pas ses deux Patineuses');
+  let gen = 0;
+  for (let m = 108; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'skater')) gen++;
+  if (gen < 10 || gen > 140) fail(`${gen} mission(s) générée(s) avec une Patineuse entre la 108ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 108; m++) if (m !== 107 && getMission(m).enemies.some((e) => e.kind === 'skater')) { fail(`une Patineuse dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'skater')) { fail(`jour ${day} : une Patineuse dans le défi du jour`); break; }
+  const am = { name: 'Patineuse', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + 'i' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== 'i') fail('la Patineuse se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'skater') fail('l’atelier ne pose pas la Patineuse');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec une Patineuse (${checkAtelier(am.map)})`);
+  if (killXp('skater') !== 2) fail('la Patineuse ne rapporte pas deux galons');
+  // the AI beats « La patinoire »
+  let cleared = 0, spent = 0, steps = 0, stars = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(107);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    stars += s2.skateStars;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La patinoire »');
+  if (!stars) fail('les Patineuses ne font jamais de pirouette pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Patineuse OK (${cleared} partie(s) gagnée(s) par l’IA, ${stars} étoile(s), ${gen} mission(s) générée(s) avec une Patineuse, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

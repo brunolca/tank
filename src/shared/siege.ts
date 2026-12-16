@@ -112,7 +112,7 @@ const TIERS: [number, TankKind[]][] = [
   [4, ['pink', 'steel']],
   [6, ['hopper', 'violet']],
   [9, ['mortar', 'black', 'steel']],
-  [12, ['fisher', 'artificer', 'rampart', 'bowler', 'yoyo', 'beaver', 'gardener', 'launcher', 'kangaroo', 'scarab']],
+  [12, ['fisher', 'artificer', 'rampart', 'bowler', 'yoyo', 'beaver', 'gardener', 'launcher', 'kangaroo', 'scarab', 'skater']],
   [16, ['magnet', 'scrap', 'white']],
 ];
 const BOSSES: TankKind[] = ['boss', 'bombard', 'sower', 'trawler', 'spinner']; // the Grand Lanceur (iteration 92) leads the 25th, 50th… waves

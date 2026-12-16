@@ -32,6 +32,7 @@ import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE,
 import { LOB_GUN, OBUS_FAN, OBUS_FLIGHT, OBUS_MAX, OBUS_MIN, obusSpot } from './obusier';
 import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
+import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
 import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SCARAB_RINGS, SCARAB_RISE, SCARAB_SPEED, SCARAB_UNDER, type ScarabState } from './scarabee';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
@@ -105,6 +106,7 @@ export interface Tank {
   launch?: LaunchState; // « Le Lanceur » (iteration 88)
   roo?: RooState; // « Le Kangourou » (iteration 90)
   scarab?: ScarabState; // « Le Scarabée » (iteration 94)
+  skate?: SkateState; // « La Patineuse » (iteration 97)
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
   dizzy?: boolean; // « Les toupies » (iteration 87): knocked by a spinning top (with chill: the seconds it sees stars)
@@ -359,7 +361,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, spinner: 5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -656,6 +658,7 @@ export class Game {
     if (kind === 'bowler') t.bowl = { cd: BOWL_FIRST + Math.random() };
     if (kind === 'launcher') t.launch = { cd: LAUNCH_FIRST + Math.random(), warn: 0 };
     if (kind === 'kangaroo') t.roo = { side: Math.random() < 0.5 ? 1 : -1, thrown: 0 };
+    if (kind === 'skater') t.skate = { t: SKATE_FIRST + Math.random() * 1.5, spin: 0, foe: 0 };
     if (kind === 'scarab') t.scarab = { phase: 0, t: SCARAB_FIRST + Math.random() * 1.5, tx: x, ty: y, foe: 0 };
     if (kind === 'artificer') t.art = { t: ART_FIRST + Math.random() * 1.2, warn: 0, x, y };
     if (kind === 'miller') t.flour = { t: FLOUR_FIRST + Math.random() * 1.4, warn: 0, x, y, ally: 0 };
@@ -741,6 +744,7 @@ export class Game {
     else if (this.fogNow.length) this.fogNow = [];
     for (const t of this.tanks) {
       if (!t.alive) continue;
+      t.slid = false; // (iteration 97: reset here, so a tank that holds still to act on the ice glides to a stop instead of stopping dead)
       t.fireCd -= DT;
       t.mineCd -= DT;
       const bf = t.buffs;
@@ -808,6 +812,11 @@ export class Game {
         if (this.ice) this.driveTank(t, 0, 0, DT);
         continue;
       }
+      if (t.skate && this.updateSkate(t)) { // « La Patineuse » (iteration 97): a pirouette, it glides to a stop as it spins
+        this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
       if (t.gnaw && this.updateGnaw(t)) { // « Le Castor » (iteration 83): its teeth in a cork block, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
@@ -823,7 +832,6 @@ export class Game {
         this.rideBelt(t);
         continue;
       }
-      t.slid = false;
       if (t.watch) { // « Le Veilleur » (iteration 47): its beam does all its thinking, it never drives
         this.updateWatch(t);
         if (this.ice) this.driveTank(t, 0, 0, DT);
@@ -857,7 +865,7 @@ export class Game {
       }
       if (t.ai) {
         this.updateAI(t);
-        if (this.ice && !t.slid) this.driveTank(t, 0, 0, DT); // nobody at the wheel: it slides on (iteration 21)
+        if ((this.ice || t.skate) && !t.slid) this.driveTank(t, 0, 0, DT); // nobody at the wheel: it slides on (iteration 21), the Patineuse too (iteration 97)
         this.rideBelt(t);
       } else if (t.pid) {
         const inp = inputs.get(t.pid);
@@ -3443,6 +3451,81 @@ export class Game {
     return true;
   }
 
+  // -------------------------------------------------------------- « La Patineuse » (iteration 97)
+
+  /** Stars thrown by the Patineuses so far (the tests read it). */
+  skateStars = 0;
+
+  /**
+   * The Patineuse, once a tick: true while it spins (the AI must not drive it). Every few seconds, with a foe in sight
+   * and in reach, it starts a pirouette; at the end of the spin, the star flies.
+   */
+  updateSkate(t: Tank): boolean {
+    const sk = t.skate!;
+    if (sk.spin > 0) {
+      sk.spin -= DT;
+      t.body = wrapAngle(t.body + DT * 13); // it whirls on its blades, hull and gun together
+      t.turret = wrapAngle(t.turret + DT * 13);
+      if (sk.spin > 0) return true;
+      sk.spin = 0;
+      this.skateStar(t);
+      sk.t = SKATE_EVERY[0] + Math.random() * (SKATE_EVERY[1] - SKATE_EVERY[0]);
+      return true;
+    }
+    sk.t -= DT;
+    if (sk.t > 0) return false;
+    sk.t = 0.5; // nobody worth it right now: look again shortly
+    if (t.cracker) return false;
+    const foe = this.skatePrey(t);
+    if (!foe) return false;
+    sk.spin = SKATE_SPIN;
+    sk.foe = foe.id;
+    if (t.ai) { t.ai.path = []; t.ai.dodgeT = 0; }
+    this.events.push(['skate', r2(t.x), r2(t.y), 0, t.id]);
+    return true;
+  }
+
+  /** Its target: the nearest foe it can see, in reach and in a straight line. */
+  skatePrey(t: Tank): Tank | undefined {
+    let best: Tank | undefined, bd = SKATE_REACH;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || o.kind === 'fort') continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d < bd && this.canSee(t, o) && this.lineClear(t.x, t.y, o.x, o.y)) { bd = d; best = o; }
+    }
+    return best;
+  }
+
+  /** The end of the pirouette: a star of slow shells all around, one along the line to its target (no spoke at a friend). */
+  skateStar(t: Tank): number {
+    const foe = this.tankById(t.skate!.foe);
+    const aim = foe && foe.alive && !under(foe)
+      ? Math.atan2(foe.y - t.y, foe.x - t.x) + (Math.random() * 2 - 1) * t.spec.aimError
+      : t.turret;
+    const tip = t.r + 0.22, sp = BULLET_SPEED * SKATE_STAR_SPEED;
+    let n = 0, volley = 0;
+    for (const a of starAngles(aim)) {
+      const dx = Math.cos(a), dy = Math.sin(a);
+      const x = t.x + dx * tip, y = t.y + dy * tip;
+      if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) continue;
+      if (this.tanks.some((o) => {
+        if (o === t || !o.alive || o.team !== t.team) return false;
+        const ox = o.x - t.x, oy = o.y - t.y, along = ox * dx + oy * dy;
+        return along > 0 && along < SKATE_FRIEND_RANGE && Math.abs(ox * dy - oy * dx) < SKATE_FRIEND + o.r;
+      })) continue; // never at a friend
+      const id = this.nextId++;
+      if (!volley) volley = id;
+      this.bullets.push({ id, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces: 0, rocket: false, dead: false, volley });
+      n++;
+    }
+    t.turret = wrapAngle(aim);
+    t.fireCd = Math.max(t.fireCd, 0.7);
+    t.reveal = NIGHT_REVEAL;
+    this.events.push(['skate', r2(t.x), r2(t.y), 1, t.id, r2(aim)]);
+    this.skateStars++;
+    return n;
+  }
+
   // -------------------------------------------------------------- « Le Scarabée » (iteration 94)
 
   /**
@@ -4763,7 +4846,15 @@ export class Game {
   driveTank(t: Tank, mx: number, my: number, dt: number) {
     const px = t.x, py = t.y;
     const speed = this.speedOf(t) * (this.sand || this.snowy || this.quick ? floorSpeed(this.belts, t.x, t.y) : 1); // sand slows everyone down (iteration 36), deep snow too (iteration 42)
-    if (this.ice && t.kind !== 'frost') { // the Givré skates on its own frost without sliding (iteration 31)
+    if (t.skate) { // « La Patineuse » (iteration 97): it glides everywhere, as on the ice (a little more grip)
+      if (t.slid) return;
+      t.slid = true;
+      let len = Math.hypot(mx, my);
+      if (len > 1) { mx /= len; my /= len; len = 1; }
+      if (len >= 0.05) t.body = turnBody(t.body, mx, my, dt);
+      const want = len < 0.05 ? 0 : speed;
+      [t.x, t.y, t.vx, t.vy] = glideStep(this.tiles, t.x, t.y, t.vx, t.vy, mx * want, my * want, dt, t.r, SKATE_GRIP);
+    } else if (this.ice && t.kind !== 'frost') { // the Givré skates on its own frost without sliding (iteration 31)
       if (t.slid) return; // one step per tick on the ice: momentum is integrated once
       t.slid = true;
       [t.x, t.y, t.body, t.vx, t.vy] = slideDrive(this.tiles, this.belts, t.x, t.y, t.body, t.vx, t.vy, mx, my, speed, dt, t.r);
@@ -6143,7 +6234,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }

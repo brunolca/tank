@@ -27,6 +27,7 @@ import { LAUNCH_BRASS, LAUNCH_HANDLE, LAUNCH_PINK, LAUNCH_STRIPE } from '../shar
 import { SPIN_FUCHSIA, SPIN_GOLD, SPIN_TOP } from '../shared/manege';
 import { ROO_CREAM, ROO_HOP, ROO_NOSE, ROO_RED, ROO_STRIDE } from '../shared/kangourou';
 import { SCARAB_CASE, SCARAB_HORN } from '../shared/scarabee';
+import { SKATE_CREAM, SKATE_PINK, SKATE_SILVER } from '../shared/patineuse';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
@@ -236,6 +237,7 @@ interface TankView {
   tail?: THREE.Group; // and its flat tail (it wags, and slaps the floor while it gnaws)
   shears?: THREE.Group[]; // « Le Jardinier » (iteration 86): its two blades (they open wide on a hedge, then snap shut)
   shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
+  skater?: { tails: THREE.Group[]; spin: number; lx: number; ly: number }; // « La Patineuse » (iteration 97): her scarf's two tails, how fast she whirls
   scarab?: { mound: THREE.Group; feelers: THREE.Group[]; under: boolean; dig: number }; // « Le Scarabée » (iteration 94): its bump of sand, its antennae
   roo?: { ears: THREE.Group[]; tail: THREE.Group; phase: number; amp: number; lx: number; ly: number; flick: number; landed: boolean }; // « Le Kangourou » (iteration 90): its ears, its tail, its hops
   launcher?: { mini: THREE.Group; handle: THREE.Group; cord: THREE.Mesh; gone: number; pull: number; base?: number }; // « Le Lanceur » (iteration 88): the little top in its cradle, its pull cord
@@ -773,6 +775,21 @@ const rooGeo = {
 const rooRedMat = new THREE.MeshStandardMaterial({ color: ROO_RED, roughness: 0.6 });
 const rooCreamMat = new THREE.MeshStandardMaterial({ color: ROO_CREAM, roughness: 0.7 });
 const rooNoseMat = new THREE.MeshStandardMaterial({ color: ROO_NOSE, roughness: 0.3 });
+
+// « La Patineuse » (iteration 97): two silver skate blades under the treads (curled up at the toe), a knitted hat with a
+// pompom on her turret, and a striped scarf round its foot, two tails flying behind
+const skateGeo = {
+  blade: new THREE.BoxGeometry(0.98, 0.05, 0.035),
+  toe: new THREE.TorusGeometry(0.075, 0.018, 6, 10, Math.PI * 0.9),
+  beanie: new THREE.SphereGeometry(0.15, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  brim: new THREE.TorusGeometry(0.145, 0.035, 8, 18),
+  pompom: new THREE.IcosahedronGeometry(0.07, 1),
+  wrap: new THREE.TorusGeometry(0.22, 0.045, 8, 20),
+  strip: new THREE.BoxGeometry(0.1, 0.022, 0.085),
+};
+const skateSilverMat = new THREE.MeshStandardMaterial({ color: SKATE_SILVER, roughness: 0.15, metalness: 0.85 });
+const skateCreamMat = new THREE.MeshStandardMaterial({ color: SKATE_CREAM, roughness: 0.9 });
+const skatePinkMat = new THREE.MeshStandardMaterial({ color: SKATE_PINK, roughness: 0.85 });
 
 // « Le Scarabée » (iteration 94): a shiny dark wing case in two halves on the back of the hull, two curved mandibles at the
 // front, two antennae with little balls on the turret; under the table, a bump of sand
@@ -2526,6 +2543,44 @@ function buildTank(info: TankInfo): TankView {
     hull.add(rest);
     view.boomRest = rest;
     view.roo = { ears, tail, phase: 0, amp: 0, lx: NaN, ly: NaN, flick: 0, landed: true };
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'skater') {
+    // « La Patineuse » (iteration 97): blades, hat and scarf
+    for (const z of [-0.3, 0.3]) {
+      const bl = new THREE.Mesh(skateGeo.blade, skateSilverMat);
+      bl.position.set(0, 0.025, z);
+      hull.add(bl);
+      const toe = new THREE.Mesh(skateGeo.toe, skateSilverMat);
+      toe.position.set(0.49, 0.095, z);
+      toe.rotation.z = -Math.PI * 0.45;
+      hull.add(toe);
+    }
+    const beanie = new THREE.Mesh(skateGeo.beanie, skateCreamMat);
+    beanie.position.set(-0.04, 0.16, 0);
+    const brim = new THREE.Mesh(skateGeo.brim, skatePinkMat);
+    brim.rotation.x = Math.PI / 2;
+    brim.position.set(-0.04, 0.17, 0);
+    const pom = new THREE.Mesh(skateGeo.pompom, skatePinkMat);
+    pom.position.set(-0.04, 0.33, 0);
+    const wrap = new THREE.Mesh(skateGeo.wrap, skateCreamMat);
+    wrap.rotation.x = Math.PI / 2;
+    wrap.position.y = 0.02;
+    turret.add(beanie, brim, pom, wrap);
+    const tails: THREE.Group[] = [];
+    for (const side of [-1, 1]) {
+      const g = new THREE.Group();
+      g.position.set(-0.2, 0.03, side * 0.07);
+      for (let i = 0; i < 5; i++) {
+        const st = new THREE.Mesh(skateGeo.strip, i % 2 ? skatePinkMat : skateCreamMat);
+        st.position.x = -0.05 - i * 0.095;
+        g.add(st);
+      }
+      g.userData.side = side;
+      turret.add(g);
+      tails.push(g);
+    }
+    view.skater = { tails, spin: 0, lx: NaN, ly: NaN };
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'scarab') {
@@ -6792,6 +6847,7 @@ export class Renderer {
       v.root.position.set(t.x, 0, t.y);
       if (this.quickCells.size) this.tankSink(v, t, dt, visible);
       if (v.roo) this.tankKangaroo(v, t, dt, visible);
+      if (v.skater) this.tankSkater(v, t, dt, visible);
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
       v.recoil = Math.max(0, v.recoil - dt * 4);
@@ -6852,6 +6908,26 @@ export class Renderer {
         this.snowTrack(t.x, t.y, Math.atan2(mvy, mvx), Math.hypot(mvx, mvy), tankRadius(v.info.kind));
         if (!(t.invisible && t.id !== myId) && Math.random() < 0.7) {
           this.smoke.emit({ x: t.x - Math.cos(t.body) * 0.4 + (Math.random() - 0.5) * 0.5, y: 0.08, z: t.y - Math.sin(t.body) * 0.4 + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 0.8, vy: 0.5 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.8, life: 0.7, s0: 0.08, s1: 0.26, c0: 0xffffff, c1: 0xeaf2fa, drag: 2 });
+        }
+      } else if (d > 0.22 && v.skater && !this.onSand(t.x, t.y)) {
+        // « La Patineuse » (iteration 97): no tread marks, two thin pale scratches of her blades (arabesques as she drifts)
+        const ax = v.lastMarkX, ay = v.lastMarkY, bx = t.x, by = t.y;
+        const mv = Math.atan2(by - ay, bx - ax), nx = -Math.sin(t.body), ny = Math.cos(t.body);
+        v.lastMarkX = t.x; v.lastMarkY = t.y;
+        if (d < 1.5) this.floorMark((g) => {
+          g.lineCap = 'round';
+          for (const off of [-0.3, 0.3]) {
+            g.strokeStyle = 'rgba(90,60,30,0.22)';
+            g.lineWidth = 2.4;
+            g.beginPath(); g.moveTo((ax + nx * off) * PX, (ay + ny * off) * PX + 1); g.lineTo((bx + nx * off) * PX, (by + ny * off) * PX + 1); g.stroke();
+            g.strokeStyle = 'rgba(255,248,232,0.55)';
+            g.lineWidth = 1.2;
+            g.beginPath(); g.moveTo((ax + nx * off) * PX, (ay + ny * off) * PX); g.lineTo((bx + nx * off) * PX, (by + ny * off) * PX); g.stroke();
+          }
+        });
+        if (visible && !(t.invisible && t.id !== myId) && Math.abs(Math.sin(mv - t.body)) > 0.4) {
+          // drifting sideways: a spray of wood shavings off her blades
+          for (let k = 0; k < 2; k++) this.smoke.emit({ x: t.x + (Math.random() - 0.5) * 0.5, y: 0.06, z: t.y + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 1.2, vy: 0.5 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 1.2, life: 0.45, s0: 0.04, s1: 0.1, c0: 0xfff4e0, c1: 0xe8d8bc, drag: 2.5 });
         }
       } else if (d > 0.22) {
         const bx = t.x, by = t.y, ang = t.body;
@@ -7049,6 +7125,50 @@ export class Renderer {
     }
     if (what === 3) this.shake = Math.max(this.shake, 0.1);
     this.floorMark((g) => this.paintHole(g, x, y, 0.42));
+  }
+
+  // -------------------------------------------------------------- « La Patineuse » (iteration 97)
+
+  /** Her scarf flies behind her as she glides; while she spins (FLAG_CHARGING), it whirls out and silver sparkles fly off her blades. */
+  private tankSkater(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const sk = v.skater!;
+    if (Number.isNaN(sk.lx)) { sk.lx = t.x; sk.ly = t.y; }
+    const moved = Math.hypot(t.x - sk.lx, t.y - sk.ly);
+    sk.lx = t.x; sk.ly = t.y;
+    const speed = moved < 0.5 && dt > 0 ? moved / dt : 0;
+    const spinning = t.alive && !!((t.fx ?? 0) & FLAG_CHARGING) && !((t.fx ?? 0) & FLAG_FROZEN);
+    sk.spin += ((spinning ? 1 : 0) - sk.spin) * Math.min(1, dt * 6);
+    const lift = Math.min(1, speed / 2.5) * 0.5 + sk.spin;
+    for (const g of sk.tails) {
+      const side = g.userData.side as number;
+      g.rotation.y = side * (0.12 + sk.spin * 0.5) + Math.sin(this.time * (9 + speed * 3) + t.id + side) * (0.1 + 0.15 * lift);
+      g.rotation.z = 0.2 * lift; // up off the deck as the wind takes it
+    }
+    if (spinning && visible && Math.random() < 40 * dt) {
+      const a = Math.random() * Math.PI * 2;
+      this.glow.emit({ x: t.x + Math.cos(a) * 0.45, y: 0.1, z: t.y + Math.sin(a) * 0.45, vx: -Math.sin(a) * 2.2, vy: 0.8 + Math.random(), vz: Math.cos(a) * 2.2, life: 0.4, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: 0xffc0dc, grav: 3, drag: 1.5 });
+    }
+  }
+
+  /** The star flies: a ring of pink and white sparkles bursts out along its six spokes, a twirl of ribbon on the floor. */
+  skateStar(x: number, y: number, aim: number) {
+    for (let k = 0; k < 6; k++) {
+      const a = aim + (k * Math.PI) / 3;
+      for (let i = 0; i < 6; i++) {
+        const sp = 1.5 + i * 0.7;
+        this.glow.emit({ x, y: 0.4, z: y, vx: Math.cos(a) * sp, vy: 0.4 + Math.random() * 0.6, vz: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.2, s0: 0.08, s1: 0.01, c0: i % 2 ? 0xffffff : 0xff8ac0, c1: 0xc2185b, grav: 2, drag: 1.8 });
+      }
+    }
+    this.floorMark((g) => {
+      g.save();
+      g.translate(x * PX, y * PX);
+      g.strokeStyle = 'rgba(255,248,232,0.5)';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      for (let i = 0; i <= 40; i++) { const a = i * 0.32, r = (0.12 + i * 0.008) * PX; if (i) g.lineTo(Math.cos(a) * r, Math.sin(a) * r); else g.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.stroke();
+      g.restore();
+    });
   }
 
   // -------------------------------------------------------------- « Le Kangourou » (iteration 90)

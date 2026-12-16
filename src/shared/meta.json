@@ -1,7 +1,7 @@
 {
-  "iteration": 96,
-  "date": "2026-12-15",
-  "title": "Le ball-trap",
+  "iteration": 97,
+  "date": "2026-12-16",
+  "title": "La Patineuse",
   "journal": [
     {
       "iteration": 1,
@@ -1170,6 +1170,18 @@
         "Ça marche contre le Mortier, contre les rafales du Bombardier, et en versus contre l’Obusier d’un adversaire. Le pétard de l’Artificier, lui, ne se laisse pas abattre.",
         "Les coéquipiers et les rivaux pilotés par l’ordinateur abattent les boulets qui tombent sur leurs amis.",
         "Chaque boulet siffle de plus en plus fort en descendant, et le bilan de mission compte les boulets abattus."
+      ]
+    },
+    {
+      "iteration": 97,
+      "date": "2026-12-16",
+      "title": "La Patineuse",
+      "notes": [
+        "Un nouvel ennemi framboise entre en piste : la Patineuse. Deux lames d’argent sous les chenilles, un bonnet à pompon et une écharpe rayée qui vole derrière elle.",
+        "Elle ne roule pas, elle patine : partout, sur le bois comme sur le sable, elle garde son élan, dérive dans les virages et ne s’arrête jamais net. Sur la table, ses lames dessinent de fines arabesques.",
+        "De temps en temps, elle freine et fait une pirouette, « Pirouette ! »… puis lance une étoile de six obus tout autour d’elle, dont un droit sur toi. Sors de ses lignes, ou vise-la : pendant qu’elle tourne, elle ne bouge plus.",
+        "La 107ᵉ mission, « La patinoire », en accueille deux autour d’une grande piste de glace ; ensuite, elle se glisse dans les missions générées et dans les vagues du siège. Elle a sa fiche au bestiaire et son pinceau dans l’atelier.",
+        "Sur la glace, les ennemis qui s’arrêtent pour agir (le Castor qui ronge, le Lanceur qui tire sa ficelle…) glissent maintenant jusqu’à l’arrêt au lieu de s’arrêter net."
       ]
     }
   ]

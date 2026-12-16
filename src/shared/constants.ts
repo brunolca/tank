@@ -131,6 +131,7 @@ export type TankKind =
   | 'launcher'
   | 'kangaroo'
   | 'scarab'
+  | 'skater'
   | 'magus'
   | 'windmill'
   | 'trawler'
@@ -241,6 +242,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 94: « Le Scarabée », an ochre beetle-tank with a dark wing case: every few seconds it digs itself in, goes
   // under the table (out of reach) and comes out further on, behind its prey if it can, and fires at once (scarabee.ts)
   scarab: { speed: 1.7, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.5, turretSpeed: 3.2, mines: 0, skill: 1, reaction: 0.5, aimError: 0.06, label: 'Scarabée' },
+  // iteration 97: « La Patineuse », a raspberry tank on skate blades: it glides everywhere as on the ice, and every few
+  // seconds it spins on the spot and throws a star of six slow shells all around it (patineuse.ts)
+  skater: { speed: 2.5, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 3, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, label: 'Patineuse' },
   kangaroo: { speed: 2.0, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.55, aimError: 0.05, label: 'Kangourou' },
   // iteration 49: the sixth boss, « le Tortillard », a toy locomotive that runs round its rails pulling gun wagons
   // (see TRAIN_*): it runs over whatever stands on the track, and its cowcatcher sends head-on shells back. The rails
@@ -322,6 +326,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   launcher: 0xff7eb6,
   kangaroo: 0xc4572e,
   scarab: 0xd09a2a,
+  skater: 0xc2185b,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
   trawler: 0x1f7f7a,

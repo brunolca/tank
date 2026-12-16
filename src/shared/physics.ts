@@ -499,9 +499,9 @@ export function onIce(belts: ArrayLike<number> | undefined, x: number, y: number
  * `want`: the speed the driver asks for (tiles/s); returns the new position and speed.
  */
 export function glideStep(
-  tiles: ArrayLike<number>, x: number, y: number, vx: number, vy: number, wantX: number, wantY: number, dt: number, r: number,
+  tiles: ArrayLike<number>, x: number, y: number, vx: number, vy: number, wantX: number, wantY: number, dt: number, r: number, grip = ICE_GRIP,
 ): [number, number, number, number] {
-  const k = 1 - Math.exp(-ICE_GRIP * dt);
+  const k = 1 - Math.exp(-grip * dt); // grip: « La Patineuse » (iteration 97) skates everywhere with a little more
   vx += (wantX - vx) * k;
   vy += (wantY - vy) * k;
   if (vx * vx + vy * vy < 0.0004) return [x, y, 0, 0];

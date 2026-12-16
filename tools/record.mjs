@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 44, seconds: 22, hud: true, lobs: [1.5, 5.5, 9.5, 13.5, 17.5], caption: 'Itération 96 : le ball-trap', sub: 'Un boulet qui retombe s’abat d’un obus : vise sous lui, dans son cercle blanc' },
-  { mission: 50, seconds: 16, bossHp: 12, volleys: [1.5, 8.5], caption: 'Pluie de boulets', sub: 'Les coéquipiers abattent en plein ciel les boulets qui tombent sur leurs amis' },
-  { mission: 43, seconds: 11, lobs: [1, 4.5, 8], arms: ['ricochet', 'canon'], caption: 'Le cercle blanc', sub: 'Dès qu’il apparaît sous le boulet, c’est le moment : un obus bien placé, et pof !' },
-  { versus: [2, [1, 2, 2, 1]], arms: ['obusier', 'canon', 'obusier', 'fusee'], seconds: 11, caption: 'En versus aussi', sub: 'Le boulet d’un Obusier adverse se descend en plein vol' },
+  { mission: 107, seconds: 26, hud: true, toughen: 4, toughenKind: 'skater', skates: [2.5, 8.5, 14.5, 20.5], caption: 'Itération 97 : la Patineuse', sub: 'Un nouvel ennemi framboise glisse partout, comme sur la glace' },
+  { mission: 107, seconds: 13, toughen: 3, toughenKind: 'skater', skates: [1.5, 7.5], caption: 'Pirouette !', sub: 'Quand elle freine et tourne, une étoile de six obus va partir : sors de ses lignes, ou vise-la' },
+  { mission: 131, seconds: 13, toughen: 2, toughenKind: 'skater', skates: [2, 8], caption: 'Des arabesques sur la table', sub: 'Ses patins rayent le bois : à la 107ᵉ mission, « La patinoire », puis dans les missions générées et le siège' },
+  { manual: [7, ['bestiaire'], 'skater'], seconds: 7, caption: 'Au bestiaire', sub: 'La Patineuse a sa fiche, et son pinceau dans l’atelier' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -114,6 +114,7 @@ try {
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
       for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
+      for (const s of shot.skates ?? []) setTimeout(() => d.skate?.(), s * 1000); // « La Patineuse » (iteration 97): every Patineuse starts a pirouette at her nearest hero
       for (const s of shot.scarabs ?? []) setTimeout(() => d.scarab?.(), s * 1000); // « Le Scarabée » (iteration 94): every Scarabée on the surface digs in at its nearest hero
       for (const s of shot.roos ?? []) setTimeout(() => d.roo?.(), s * 1000); // « Le Kangourou » (iteration 90): every Kangourou throws a boomerang in a curve, round a wall if it can
       for (const s of shot.launches ?? []) setTimeout(() => d.launch?.(), s * 1000); // « Le Lanceur » (iteration 88): every Lanceur pulls its cord, aimed at its nearest hero
