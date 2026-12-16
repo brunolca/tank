@@ -338,6 +338,31 @@ try {
   if (!/pièce/.test(pzs.puzzle?.hud ?? '')) fail(`puzzle : le HUD ne compte pas les pièces (${pzs.puzzle?.hud})`);
   await pz.context().close();
 
+  // « Les baudruches » (iteration 98): alone against two rivals, every tank carries three balloons (in the snapshots,
+  // drawn over the tanks), the HUD counts mine
+  const bd = await page('baudruche', server.url + '/');
+  await sleep(1500);
+  await bd.click('#btn-create');
+  await bd.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await bd.click('#mode-select button[data-mode="baudruche"]');
+  await bd.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  if (!/ballons/.test(await bd.locator('#mode-desc').innerText())) fail('baudruches : le salon ne décrit pas le mode');
+  await bd.click('#btn-rival');
+  await sleep(500);
+  await bd.click('#btn-rival');
+  await sleep(1000);
+  await bd.click('#btn-start');
+  await sleep(4500);
+  let bds = await state(bd);
+  for (let i = 0; i < 10 && bds.phase !== 'playing'; i++) { await sleep(500); bds = await state(bd); }
+  if (!bds.online || bds.myTankId < 0) fail(`baudruches : pas en partie (écran ${bds.screen}, phase ${bds.phase})`);
+  if (!bds.balloons?.on) fail('baudruches : le mode n’est pas reconnu par le client');
+  if (!(bds.balloons?.held?.[0] >= 1)) fail(`baudruches : mon tank n’a pas de ballon (${JSON.stringify(bds.balloons)})`);
+  if (!(bds.balloons?.drawn >= 3)) fail(`baudruches : les ballons ne sont pas dessinés (${JSON.stringify(bds.balloons)})`);
+  if (!/ballon/.test(bds.balloons?.hud ?? '') || !/en lice/.test(bds.balloons?.hud ?? '')) fail(`baudruches : le HUD ne compte pas les ballons (${bds.balloons?.hud})`);
+  await bd.context().close();
+
   // « Le ballon » (iteration 55): alone with three rivals, Bleus against Rouges, the ball leaves the kick-off spot
   const foot = await page('ballon', server.url + '/');
   await sleep(1500);
@@ -433,5 +458,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, baudruches, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
 process.exit(0);

@@ -180,6 +180,26 @@ export const sfx = {
     tone(t + 0.5, 0.08, 260, 220, 0.05, 'triangle');
     noise(t + 0.48, 0.18, 500, 0.8, 0.08, 'lowpass', 200);
   },
+  /** « Les baudruches » (iteration 98): a string snaps and the balloon whistles away (0), or a loose one is caught, a rubbery squeak up (1). */
+  balloon(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.03, 4200, 3, 0.22, 'bandpass', 2500);
+      tone(t, 0.07, 520, 180, 0.12, 'triangle');
+      tone(t + 0.05, 0.42, 700, 1500, 0.05, 'sine');
+      noise(t + 0.05, 0.4, 1800, 0.9, 0.05, 'bandpass', 3800);
+      return;
+    }
+    if (what === 2) { // a balloon deflating: a long rubbery « pfffuiii » falling away
+      tone(t, 0.7, 900, 240, 0.06, 'sawtooth');
+      noise(t, 0.7, 1500, 1.2, 0.07, 'bandpass', 500);
+      return;
+    }
+    tone(t, 0.09, 600, 900, 0.09, 'square');
+    tone(t + 0.08, 0.14, 900, 1350, 0.08, 'triangle');
+    tone(t + 0.2, 0.12, 1350, 1600, 0.06, 'sine');
+  },
   /** « Les interrupteurs » (iteration 40): a shell hits a switch, a big wooden « clac » and a two-note chime (up for red, down for blue). */
   flip(phase: number) {
     if (!ctx) return;

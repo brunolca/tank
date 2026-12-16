@@ -1,7 +1,7 @@
 {
-  "iteration": 97,
+  "iteration": 98,
   "date": "2026-12-16",
-  "title": "La Patineuse",
+  "title": "Les baudruches",
   "journal": [
     {
       "iteration": 1,
@@ -1182,6 +1182,18 @@
         "De temps en temps, elle freine et fait une pirouette, « Pirouette ! »… puis lance une étoile de six obus tout autour d’elle, dont un droit sur toi. Sors de ses lignes, ou vise-la : pendant qu’elle tourne, elle ne bouge plus.",
         "La 107ᵉ mission, « La patinoire », en accueille deux autour d’une grande piste de glace ; ensuite, elle se glisse dans les missions générées et dans les vagues du siège. Elle a sa fiche au bestiaire et son pinceau dans l’atelier.",
         "Sur la glace, les ennemis qui s’arrêtent pour agir (le Castor qui ronge, le Lanceur qui tire sa ficelle…) glissent maintenant jusqu’à l’arrêt au lieu de s’arrêter net."
+      ]
+    },
+    {
+      "iteration": 98,
+      "date": "2026-12-16",
+      "title": "Les baudruches",
+      "notes": [
+        "Un nouveau mode de jeu, « Les baudruches » : chacun pour soi, et chaque tank part avec trois ballons attachés à sa tourelle, qui se balancent au-dessus de lui quand il roule.",
+        "Chaque coup (obus, mine, ricochet) coupe une ficelle : le ballon s’envole et ton tank clignote un instant, intouchable. Sans ballon, tu es éliminé ; le dernier debout gagne la manche, premier à trois.",
+        "Un ballon envolé flotte quelques secondes au ras de la table, son ombre sur le bois : passe dessous pour l’attacher à ta tourelle, jusqu’à cinq ! Les tiens comme ceux des autres (pour les tiens, il faut attendre un peu).",
+        "Au bout d’une minute, les ballons se dégonflent : plus moyen de les rattraper, et chacun en perd un toutes les sept secondes jusqu’au dernier. Le chrono du haut de l’écran te prévient.",
+        "Les rivaux pilotés par l’ordinateur savent jouer aux baudruches (et courent après les ballons), le manuel présente le mode, et les ficelles coupées passent au ralenti de fin de manche."
       ]
     }
   ]

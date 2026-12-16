@@ -44,6 +44,8 @@ export interface RBullet { id: number; x: number; y: number; vx: number; vy: num
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
+/** « Les baudruches » (iteration 98): a balloon that escaped and floats over the table (left: seconds before it flies away). */
+export interface RBalloon { id: number; x: number; y: number; color: number; left: number }
 export interface RLob { id: number; x0: number; y0: number; x1: number; y1: number; t: number; dur: number; k?: number; c?: number } // c (iteration 95): « L’Obusier », its player's colour // k (iteration 71): 1 for a firecracker of the Artificier
 export interface RFlag { team: number; x: number; y: number; carrier: number; state: number; left: number }
 /** « La couronne » (iteration 50): where the crown is, who wears it (0: nobody), 0 on its cushion / 1 worn / 2 dropped, seconds before it flies home. */
@@ -3869,6 +3871,7 @@ export class Renderer {
     for (const hg of this.hedges.values()) this.levelGroup.remove(hg.root);
     this.hedges.clear();
     this.syncTops([], 0); // « Les toupies » (iteration 87)
+    this.setBalloons(false); // « Les baudruches » (iteration 98): the mode turns them back on after the level
     for (const f of this.fallen) this.levelGroup.remove(f.root); // « Le Lanceur » (iteration 88)
     this.fallen = [];
     this.hedgeLast.clear();
@@ -6954,6 +6957,7 @@ export class Renderer {
         }
       }
     }
+    if (this.balloonsOn) this.syncTankBalloons(list, dt);
     this.headlights(list);
     this.watchLights(list);
     this.syncCrackers(list);
@@ -9965,6 +9969,175 @@ export class Renderer {
       if (v.fast > 0.4 && Math.random() < dt * 30) this.smoke.emit({ x: o.x, y: 0.04, z: o.y, vx: (Math.random() - 0.5) * 0.6, vy: 0.3, vz: (Math.random() - 0.5) * 0.6, life: 0.35, s0: 0.06, s1: 0.14, c0: 0xcbb08a, c1: 0xe8dcc8, drag: 2 });
     }
     for (const [id, v] of this.tops) if (!live.has(id)) { this.levelGroup.remove(v.root); this.tops.delete(id); }
+  }
+
+  // -------------------------------------------------------------- « Les baudruches » (iteration 98)
+
+  private balloonsOn = false;
+  /** The bunch of balloons tied to each tank's turret, and how long it still blinks (out of reach). */
+  private bunches = new Map<number, { g: THREE.Group; items: { ball: THREE.Group; line: THREE.Line; ph: number; grow: number }[]; blink: number; lx: number; ly: number; sx: number; sy: number }>();
+  /** The balloons floating loose over the table. */
+  private looseViews = new Map<number, { g: THREE.Group; ball: THREE.Group; line: THREE.Line; shadow: THREE.Mesh; ph: number }>();
+  private balloonMats = new Map<number, THREE.MeshStandardMaterial>();
+  private balloonGeo?: { body: THREE.SphereGeometry; knot: THREE.ConeGeometry; shine: THREE.SphereGeometry; shadow: THREE.CircleGeometry };
+  private static readonly STRING_MAT = new THREE.LineBasicMaterial({ color: 0x6b5a48 });
+  private static readonly SHINE_MAT = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
+  private static readonly SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x3a2410, transparent: true, opacity: 0.2, depthWrite: false });
+
+  setBalloons(on: boolean) {
+    this.balloonsOn = on;
+    if (on) return;
+    for (const b of this.bunches.values()) { this.scene.remove(b.g); for (const it of b.items) it.line.geometry.dispose(); }
+    this.bunches.clear();
+    this.syncLooseBalloons([], 0);
+  }
+
+  /** How many balloons are drawn (tied and loose), for the tests. */
+  balloonsDrawn() {
+    let n = this.looseViews.size;
+    for (const b of this.bunches.values()) if (b.g.visible) n += b.items.length;
+    return n;
+  }
+
+  /** A pastel rubber balloon of that colour: a stretched sphere, its knot and a glint. */
+  private buildBalloon(color: number) {
+    const geo = (this.balloonGeo ??= {
+      body: new THREE.SphereGeometry(0.25, 18, 14),
+      knot: new THREE.ConeGeometry(0.05, 0.08, 8),
+      shine: new THREE.SphereGeometry(0.06, 8, 6),
+      shadow: new THREE.CircleGeometry(0.28, 20),
+    });
+    let mat = this.balloonMats.get(color);
+    if (!mat) {
+      const c = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.08);
+      mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.28, metalness: 0.05, emissive: c.clone().multiplyScalar(0.12) });
+      this.balloonMats.set(color, mat);
+    }
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(geo.body, mat);
+    body.scale.set(1, 1.18, 1);
+    body.castShadow = true;
+    const knot = new THREE.Mesh(geo.knot, mat);
+    knot.position.y = -0.31;
+    const shine = new THREE.Mesh(geo.shine, Renderer.SHINE_MAT);
+    shine.position.set(-0.09, 0.12, 0.15);
+    shine.scale.set(1, 1.6, 0.6);
+    g.add(body, knot, shine);
+    return g;
+  }
+
+  private stringLine() {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    const line = new THREE.Line(geo, Renderer.STRING_MAT);
+    line.frustumCulled = false;
+    return line;
+  }
+
+  /** A string from (ax, ay, az) to (bx, by, bz), sagging a little through its middle. */
+  private setString(line: THREE.Line, ax: number, ay: number, az: number, bx: number, by: number, bz: number, sway: number) {
+    const p = line.geometry.getAttribute('position') as THREE.BufferAttribute;
+    p.setXYZ(0, ax, ay, az);
+    p.setXYZ(1, (ax + bx) / 2 + sway, (ay + by) / 2, (az + bz) / 2 + sway * 0.6);
+    p.setXYZ(2, bx, by, bz);
+    p.needsUpdate = true;
+  }
+
+  /** Every player tank carries its bunch (as many balloons as it has hit points), swaying and trailing as it drives. */
+  private syncTankBalloons(list: RTank[], dt: number) {
+    const live = new Set<number>();
+    for (const t of list) {
+      const v = this.tanks.get(t.id);
+      if (!v || v.info.kind !== 'player' || t.decoy) continue;
+      live.add(t.id);
+      let b = this.bunches.get(t.id);
+      if (!b) { b = { g: new THREE.Group(), items: [], blink: 0, lx: t.x, ly: t.y, sx: 0, sy: 0 }; this.scene.add(b.g); this.bunches.set(t.id, b); }
+      const n = t.alive ? Math.max(0, Math.min(8, t.hp ?? 1)) : 0;
+      while (b.items.length < n) {
+        const ball = this.buildBalloon(v.info.color);
+        const line = this.stringLine();
+        b.g.add(ball, line);
+        b.items.push({ ball, line, ph: Math.random() * 6.28, grow: b.items.length < n && b.g.userData.seen ? 0 : 1 });
+      }
+      while (b.items.length > n) { const it = b.items.pop()!; b.g.remove(it.ball, it.line); it.line.geometry.dispose(); }
+      b.g.userData.seen = true;
+      // the bunch trails behind the way the tank goes
+      const k = Math.min(1, dt * 5);
+      const vx = dt > 0 ? (t.x - b.lx) / dt : 0, vy = dt > 0 ? (t.y - b.ly) / dt : 0;
+      if (Math.hypot(t.x - b.lx, t.y - b.ly) < 1) { b.sx += (Math.max(-3, Math.min(3, vx)) - b.sx) * k; b.sy += (Math.max(-3, Math.min(3, vy)) - b.sy) * k; }
+      b.lx = t.x; b.ly = t.y;
+      b.blink = Math.max(0, b.blink - dt);
+      const shown = v.root.visible && t.alive;
+      b.g.visible = shown && !(b.blink > 0 && Math.floor(this.time * 14) % 2 === 0);
+      if (b.blink > 0 && Math.floor(this.time * 14) % 2 === 0) v.root.visible = false; // out of reach: the tank blinks too
+      if (!b.g.visible) continue;
+      const tx = t.x, tz = t.y, ty = 0.62 * v.scale;
+      b.items.forEach((it, i) => {
+        it.grow = Math.min(1, it.grow + dt * 3);
+        const fan = (i - (n - 1) / 2) * 0.34;
+        const sway = Math.sin(this.time * 1.6 + it.ph) * 0.05;
+        const bx = tx + fan - b.sx * 0.09 + sway, bz = tz - 0.12 - b.sy * 0.09 + Math.cos(this.time * 1.3 + it.ph) * 0.04 - Math.abs(fan) * 0.25;
+        const by = 1.55 + Math.sin(this.time * 2.1 + it.ph) * 0.05 - Math.abs(fan) * 0.2;
+        const sc = it.grow < 1 ? 0.3 + 0.7 * Math.sin(it.grow * Math.PI * 0.5) * (1 + 0.15 * Math.sin(it.grow * Math.PI)) : 1;
+        it.ball.position.set(bx, by, bz);
+        it.ball.scale.setScalar(sc);
+        it.ball.rotation.set((bz - tz) * 0.5, 0, -(bx - tx) * 0.5);
+        this.setString(it.line, tx, ty, tz, bx, by - 0.33 * sc, bz, sway * 0.6);
+      });
+    }
+    for (const [id, b] of this.bunches) if (!live.has(id)) { this.scene.remove(b.g); for (const it of b.items) it.line.geometry.dispose(); this.bunches.delete(id); }
+  }
+
+  /** A string snaps: the tank blinks for its grace, a few fibres and a puff at the knot. */
+  balloonCut(tankId: number, x: number, y: number, color: number, grace: number) {
+    const b = this.bunches.get(tankId);
+    if (b) b.blink = grace;
+    for (let i = 0; i < 9; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.6;
+      this.glow.emit({ x, y: 1.1, z: y, vx: Math.cos(a) * sp, vy: 0.4 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.2, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: color, drag: 2.5, grav: 1.5 });
+    }
+  }
+
+  /** A loose balloon is caught: a ring of sparkles in its colour. */
+  balloonCatch(_tankId: number, x: number, y: number, color: number) {
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      this.glow.emit({ x, y: 1.2, z: y, vx: Math.cos(a) * 1.8, vy: 0.3 + Math.random() * 0.5, vz: Math.sin(a) * 1.8, life: 0.45, s0: 0.08, s1: 0.01, c0: 0xffffff, c1: color, drag: 3 });
+    }
+  }
+
+  /** The loose balloons: they bob low over the table, their string dangling and their shadow on the floor, then rise and shrink away. */
+  syncLooseBalloons(list: RBalloon[], dt: number) {
+    void dt;
+    const live = new Set<number>();
+    for (const o of list) {
+      live.add(o.id);
+      let v = this.looseViews.get(o.id);
+      if (!v) {
+        const g = new THREE.Group();
+        const ball = this.buildBalloon(o.color);
+        const line = this.stringLine();
+        const shadow = new THREE.Mesh(this.balloonGeo!.shadow, Renderer.SHADOW_MAT);
+        shadow.rotation.x = -Math.PI / 2;
+        g.add(ball, line);
+        this.levelGroup.add(g, shadow);
+        v = { g, ball, line, shadow, ph: o.id * 1.7 };
+        this.looseViews.set(o.id, v);
+      }
+      const away = Math.max(0, 1 - o.left / 1.6); // 0 while it can be caught, then up to 1 as it flies off
+      const bob = Math.sin(this.time * 2.4 + v.ph) * 0.07;
+      const h = 1.15 + bob + away * away * 2.2;
+      const sc = 1 - away * 0.75;
+      const sway = Math.sin(this.time * 1.9 + v.ph) * 0.12;
+      v.ball.position.set(o.x, h, o.y);
+      v.ball.scale.setScalar(sc);
+      v.ball.rotation.set(Math.sin(this.time * 1.5 + v.ph) * 0.15, 0, Math.cos(this.time * 1.2 + v.ph) * 0.15);
+      this.setString(v.line, o.x, h - 0.3 * sc, o.y, o.x + sway, Math.max(0.3, h - 0.85), o.y + sway * 0.5, sway * 0.3);
+      v.shadow.position.set(o.x, 0.03, o.y);
+      v.shadow.scale.setScalar(Math.max(0.2, 1 - away) * (1 - bob));
+      v.shadow.visible = away < 0.95;
+    }
+    for (const [id, v] of this.looseViews) if (!live.has(id)) { this.levelGroup.remove(v.g, v.shadow); v.line.geometry.dispose(); this.looseViews.delete(id); }
   }
 
   /** A top's moment (what 0 kicked by a shell, 1 it knocks a tank, 2 a clack): a hop, a wobble, chips of paint and sparks. */

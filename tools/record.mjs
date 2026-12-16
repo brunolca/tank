@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 107, seconds: 26, hud: true, toughen: 4, toughenKind: 'skater', skates: [2.5, 8.5, 14.5, 20.5], caption: 'Itération 97 : la Patineuse', sub: 'Un nouvel ennemi framboise glisse partout, comme sur la glace' },
-  { mission: 107, seconds: 13, toughen: 3, toughenKind: 'skater', skates: [1.5, 7.5], caption: 'Pirouette !', sub: 'Quand elle freine et tourne, une étoile de six obus va partir : sors de ses lignes, ou vise-la' },
-  { mission: 131, seconds: 13, toughen: 2, toughenKind: 'skater', skates: [2, 8], caption: 'Des arabesques sur la table', sub: 'Ses patins rayent le bois : à la 107ᵉ mission, « La patinoire », puis dans les missions générées et le siège' },
-  { manual: [7, ['bestiaire'], 'skater'], seconds: 7, caption: 'Au bestiaire', sub: 'La Patineuse a sa fiche, et son pinceau dans l’atelier' },
+  { baudruche: [0, [3, 3, 3, 3]], seconds: 22, cuts: [3, 7.5, 12], caption: 'Itération 98 : les baudruches', sub: 'Un nouveau mode : trois ballons sur chaque tourelle, chaque coup en coupe un' },
+  { baudruche: [8, [3, 3, 3, 3], [5, 2, 4, 1]], seconds: 18, cuts: [2.5, 6, 10], caption: 'Attrape-les !', sub: 'Un ballon envolé flotte au ras de la table : passe dessous pour l’attacher à ta tourelle, jusqu’à cinq' },
+  { baudruche: [6, [3, 3, 3, 3], [2, 2, 1, 2]], seconds: 14, cuts: [2.5], caption: 'Le dernier debout', sub: 'Sans ballon, éliminé ! Et au bout d’une minute, ils se dégonflent un à un' },
+  { manual: [7, ['modes']], seconds: 7, caption: 'Dans le salon', sub: 'Choisis « Baudruches », et ajoute des rivaux si tu joues seul' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -64,6 +64,7 @@ try {
       else if (shot.playAtelier) { const a = d.atelierSample(); d.playAtelier({ ...a, ...shot.playAtelier }, shot.arms); }
       else if (shot.arsenal) { d.play(3, true, false, undefined, undefined, ['canon', 'fusee']); d.arsenal(shot.arsenal * 1000); }
       else if (shot.versus) d.versus(shot.versus[0], shot.versus[1], shot.arms);
+      else if (shot.baudruche) d.baudruche(shot.baudruche[0], shot.baudruche[1], shot.arms, shot.baudruche[2], true); // « Les baudruches » (iteration 98): [round, levels, balloons of each rival at the start]
       else if (shot.puzzle) d.puzzle(shot.puzzle[0], shot.puzzle[1], shot.arms, shot.puzzle[2], shot.puzzle[3], true); // « Le puzzle » (iteration 91): [round, levels, seconds of calm, pieces already fallen]
       else if (shot.rallye) d.rallye(shot.rallye[0], shot.rallye[1], shot.arms, shot.rallye[2], !!shot.rallye[3], shot.rallye[4]); // « Le rallye » (iteration 82): [round, levels, seconds, chain, checkpoints already passed]
       else if (shot.flipper) d.flipper(shot.flipper[0], shot.flipper[1], shot.arms, shot.flipper[2], !!shot.flipper[3]); // « Le flipper » (iteration 72)
@@ -122,6 +123,7 @@ try {
       for (const s of shot.gnaws ?? []) setTimeout(() => d.gnaw?.(), s * 1000); // « Le Castor » (iteration 83): every Castor against a cork block sinks its teeth in
       for (const s of shot.pocketYoyos ?? []) setTimeout(() => d.pocketYoyo?.(), s * 1000); // « Le yo-yo de poche » (iteration 81): every hero throws its yo-yo down the most crowded line
       for (const s of shot.yoyoHooks ?? []) setTimeout(() => d.yoyoHook?.(), s * 1000); // and a crate drops near a hero, who fetches it with its yo-yo // « Le Yo-yo » (iteration 80): every Yo-yo throws its yo-yo at its nearest hero
+      for (const s of shot.cuts ?? []) setTimeout(() => d.balloonCut?.(), s * 1000); // « Les baudruches » (iteration 98): a rival loses a balloon, the others chase it
       for (const s of shot.traps ?? []) setTimeout(() => d.puzzleTrap?.(), s * 1000); // « Le puzzle » (iteration 91): the piece under a rival comes loose at once
       for (const s of shot.hedgeShots ?? []) setTimeout(() => d.hedgeShot?.(), s * 1000); // « Les haies » (iteration 85): a hero fires into a hedge, the one hiding an enemy first
       for (const s of shot.dominos ?? []) setTimeout(() => d.domino?.(), s * 1000); // « Les dominos » (iteration 79): a hero knocks a line over, the one pointing at an enemy first // « Le Quilleur » (iteration 77): every Quilleur rolls a ball at its nearest hero

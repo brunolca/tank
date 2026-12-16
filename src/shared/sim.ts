@@ -25,6 +25,7 @@ import { ART_EVERY, ART_FIRST, ART_HOME, ART_FLIGHT, ART_FLIGHT_PER, ART_LEAD, A
 import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NET, type FishState } from './peche';
 import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
 import { HEDGE_REGROW, HEDGE_SIGHT, cellOf, inHedge } from './haie';
+import { BALLOON_DEFLATE, BALLOON_GRAB, BALLOON_GRACE, BALLOON_KICK, BALLOON_LIFE, BALLOON_MAX, BALLOON_OWN, BALLOON_RISE, BALLOON_SUDDEN, balloonLow, driftBalloon, encodeBalloons, type BalloonState } from './baudruche';
 import { PUZZLE_WARN, pieceAt, pieceCells, pieceEmpty, puzzleGap, type PuzzleState } from './puzzle';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
@@ -530,6 +531,8 @@ export class Game {
   race?: RallyState;
   /** « Le puzzle » (iteration 91): the pieces of the table coming loose (undefined in every other mode). */
   puzzle?: PuzzleState;
+  /** « Les baudruches » (iteration 98): the balloons that escaped and drift over the table (undefined in every other mode). */
+  balloons?: BalloonState;
   /** Where each tank stood last tick (« Le ballon »: how fast it drives into the ball). */
   private ballPrev = new Map<number, [number, number]>();
   /**
@@ -903,8 +906,62 @@ export class Game {
     if (this.flip) this.stepFlip(DT);
     if (this.race) this.stepRally(DT);
     if (this.puzzle) this.stepPuzzle(DT);
+    if (this.balloons) this.stepBalloons(DT);
     if (this.siege) this.ctfRespawn(DT, SIEGE_RESPAWN); // « Le siège » (iteration 76): back beside the fort
     if (this.siege && this.siteIds.length) this.stepPlanks(DT); // « Les renforts » (iteration 78)
+  }
+
+  // -------------------------------------------------------------- « Les baudruches » (iteration 98)
+
+  /** The loose balloons drift, rise, fly away; a tank that drives under a low one ties it to its turret. */
+  stepBalloons(dt: number) {
+    const s = this.balloons!;
+    s.time += dt;
+    if (s.time >= s.deflate) {
+      // « Les ballons se dégonflent »: past BALLOON_SUDDEN, one balloon less for everyone who has more than one
+      if (s.deflate === BALLOON_SUDDEN) this.events.push(['balloon', 0, 0, 0, 3, 0, 0]);
+      s.deflate += BALLOON_DEFLATE;
+      for (const t of this.tanks) {
+        if (!t.alive || t.kind !== 'player' || t.hp <= 1) continue;
+        t.hp--;
+        s.loose.push({ id: s.next++, x: t.x, y: t.y, vx: 0, vy: 0, t: BALLOON_LIFE - BALLOON_RISE, from: t.id });
+        this.events.push(['balloon', r2(t.x), r2(t.y), t.id, 2, t.hp, 0]);
+      }
+    }
+    const sudden = s.time >= BALLOON_SUDDEN;
+    for (const b of s.loose) {
+      b.t += dt;
+      if (sudden && b.t < BALLOON_LIFE - BALLOON_RISE) b.t = BALLOON_LIFE - BALLOON_RISE; // nobody catches them any more
+      driftBalloon(this.tiles, b, dt);
+      if (!balloonLow(b)) continue;
+      let best: Tank | undefined, bd = BALLOON_GRAB;
+      for (const t of this.tanks) {
+        if (!t.alive || t.kind !== 'player' || under(t) || t.hp >= BALLOON_MAX) continue;
+        if (t.id === b.from && b.t < BALLOON_OWN) continue;
+        const d = Math.hypot(t.x - b.x, t.y - b.y);
+        if (d < bd) { bd = d; best = t; }
+      }
+      if (best) {
+        best.hp = Math.min(best.maxHp, best.hp + 1);
+        b.t = Infinity;
+        this.events.push(['balloon', r2(b.x), r2(b.y), best.id, 1, best.hp, b.from]);
+      }
+    }
+    s.loose = s.loose.filter((b) => b.t < BALLOON_LIFE);
+  }
+
+  /** n balloons escape from t, pushed away from whoever hit it (or every which way). */
+  releaseBalloons(t: Tank, n: number, killer?: Tank) {
+    const s = this.balloons!;
+    const away = killer && killer !== t ? Math.atan2(t.y - killer.y, t.x - killer.x) : t.body + Math.PI;
+    for (let i = 0; i < n; i++) {
+      const a = away + (i - (n - 1) / 2) * 0.9;
+      s.loose.push({ id: s.next++, x: t.x, y: t.y, vx: Math.cos(a) * BALLOON_KICK, vy: Math.sin(a) * BALLOON_KICK, t: 0, from: t.id });
+    }
+  }
+
+  netBalloons(): number[] | undefined {
+    return this.balloons ? encodeBalloons(this.balloons) : undefined;
   }
 
   // -------------------------------------------------------------- « Le puzzle » (iteration 91)
@@ -6032,7 +6089,23 @@ export class Game {
   killTank(t: Tank, killer: Tank | undefined, cause = KO_SHELL, n = 0) {
     if (!t.alive || t.buffs.invuln > 0 || under(t)) return;
     if ((t.kind === 'fort' || t.kind === 'turret') && (!killer || killer.team === t.team)) return; // « Le siège » (iteration 76): only the enemies hurt the fort (and its turrets, iteration 78)
-    if (t.hp > 1) {
+    if (this.balloons && t.kind === 'player') {
+      // « Les baudruches » (iteration 98): a hit cuts a string (a shield still takes it first); a pit takes them all
+      if (cause === KO_FALL || cause === KO_QUICK) {
+        this.releaseBalloons(t, t.hp, killer);
+        this.events.push(['balloon', r2(t.x), r2(t.y), t.id, 0, 0, killer?.id ?? 0]);
+        t.hp = 1;
+        t.buffs.shield = false;
+      } else if (!t.buffs.shield) {
+        this.releaseBalloons(t, 1, killer);
+        this.events.push(['balloon', r2(t.x), r2(t.y), t.id, 0, t.hp - 1, killer?.id ?? 0]);
+        if (t.hp > 1) {
+          t.hp--;
+          t.buffs.invuln = BALLOON_GRACE;
+          return;
+        }
+      }
+    } else if (t.hp > 1) {
       // tough tanks (the boss) soak up hits, with a short grace so one blast counts once
       t.hp--;
       t.buffs.invuln = t.kind === 'fort' || t.kind === 'turret' ? FORT_GRACE : 0.25; // « Le siège »: a burst of shells counts once on the fort
@@ -6861,6 +6934,16 @@ export class Game {
     if (reach.length < 2) { ai.path = []; return; }
     let best = -1, bestScore = -Infinity;
     if (ai.goal !== undefined && prev[ai.goal] !== -2 && ai.goal !== start) best = ai.goal;
+    // « Les baudruches » (iteration 98): a loose balloon low enough to catch is worth more than anything
+    if (best < 0 && this.balloons && t.kind === 'player' && t.hp < BALLOON_MAX) {
+      let bestD = Infinity;
+      for (const b of this.balloons.loose) {
+        if (!balloonLow(b) || (b.from === t.id && b.t < BALLOON_OWN - 0.6)) continue;
+        const cell = Math.floor(b.y) * W + Math.floor(b.x);
+        if (prev[cell] === -2 || dist[cell] > 7) continue;
+        if (dist[cell] < bestD) { bestD = dist[cell]; best = cell; }
+      }
+    }
     // AI-driven player tanks (demo) love bonus crates
     if (best < 0 && (thief || (t.kind === 'player' && this.bonuses.length && Math.random() < 0.8))) {
       let bestD = Infinity;

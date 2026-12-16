@@ -41,6 +41,7 @@ import { FLAG_DAZED, FLAG_PLOW, PLOW_DAZE, PLOW_RUN, PLOW_WARN, plowLane } from 
 import { KO_PLOW } from '../src/shared/constants';
 import { KO_YOYO } from '../src/shared/constants';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO, isSolidBullet } from '../src/shared/constants';
+import { BALLOON_DEFLATE, BALLOON_GRACE, BALLOON_LIFE, BALLOON_MAX, BALLOON_OWN, BALLOON_START, BALLOON_SUDDEN, newBalloons } from '../src/shared/baudruche';
 import { PUZZLE_CALM, PUZZLE_N, PUZZLE_WARN, newPuzzle, pieceAt, pieceCells, pieceEmpty, pieceRect, piecesLeft, puzzleArena, puzzleGap, puzzleOrder, puzzleStyle } from '../src/shared/puzzle';
 import { RALLY_GATES, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader } from '../src/shared/rallye';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
@@ -8061,6 +8062,123 @@ console.log('total', Date.now() - t0, 'ms');
   if (early > ROUNDS) fail(`${early} chute(s) alors que la moitié de la table est encore là : l’IA ne quitte pas les pièces qui tremblent`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`puzzle OK (${ended}/${ROUNDS} manches finies en ${Math.round(secs / Math.max(1, ended))} s en moyenne, ${falls} chute(s) dont ${early} tôt, ${shots} tank(s) touché(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Les baudruches » (iteration 98): a hit sets one balloon loose and gives a grace; a shield takes the hit first; the
+// last balloon is the tank's life; a pit takes them all; a loose balloon drifts, can be caught (not at once by the tank
+// that lost it, never above BALLOON_MAX), then flies away; AI rounds end and stay cheap
+{
+  const fail = (m: string) => { console.error('BAUDRUCHES:', m); process.exitCode = 1; };
+  {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    const g = new Game(tiles);
+    g.balloons = newBalloons();
+    const a = g.addTank('player', 1, 5.5, 8.5, 0x3d7bff, 'a', 'A');
+    const b = g.addTank('player', 2, 15.5, 8.5, 0xff4d5e, 'b', 'B');
+    const c = g.addTank('player', 3, 11.5, 3.5, 0x55cc55, 'c', 'C');
+    for (const t of [a, b, c]) g.setHp(t, BALLOON_START, BALLOON_MAX);
+    g.frozen = false;
+    g.killTank(a, b);
+    if (!a.alive || a.hp !== BALLOON_START - 1) fail(`un coup ne coûte pas un ballon (${a.hp})`);
+    if (g.balloons.loose.length !== 1) fail('le ballon ne s’envole pas');
+    if (!g.events.some((e) => e[0] === 'balloon' && e[3] === a.id && e[4] === 0 && e[5] === BALLOON_START - 1)) fail('pas d’événement « ballon envolé »');
+    const lb = g.balloons.loose[0];
+    if (lb && lb.vx >= 0) fail('le ballon ne part pas à l’opposé du tireur');
+    g.killTank(a, b);
+    if (a.hp !== BALLOON_START - 1) fail('le répit ne protège pas d’un deuxième coup');
+    // the tank that lost it cannot catch it back at once; it can after BALLOON_OWN
+    const hold = (t: typeof a, sec: number) => { for (let i = 0; i < Math.round(sec * 30); i++) { if (lb) { t.x = lb.x; t.y = lb.y; } g.step(new Map()); } };
+    hold(a, BALLOON_OWN - 0.3);
+    if (a.hp !== BALLOON_START - 1 || g.balloons.loose.length !== 1) fail('le tank rattrape son ballon tout de suite');
+    hold(a, 0.5);
+    if (a.hp !== BALLOON_START || g.balloons.loose.length) fail(`le tank ne rattrape pas son ballon (${a.hp}, ${g.balloons.loose.length} en l’air)`);
+    if (!g.events.some((e) => e[0] === 'balloon' && e[3] === a.id && e[4] === 1)) fail('pas d’événement « ballon attrapé »');
+    // another tank catches one at once; never above BALLOON_MAX
+    a.buffs.invuln = 0;
+    g.killTank(a, b);
+    const lb2 = g.balloons.loose[0];
+    c.hp = BALLOON_MAX;
+    for (let i = 0; i < 6 && lb2; i++) { c.x = lb2.x; c.y = lb2.y; g.step(new Map()); }
+    if (c.hp !== BALLOON_MAX || g.balloons.loose.length !== 1) fail('un tank déjà plein attrape un ballon');
+    c.hp = 2;
+    for (let i = 0; i < 6 && lb2; i++) { c.x = lb2.x; c.y = lb2.y; g.step(new Map()); }
+    if (c.hp !== 3 || g.balloons.loose.length) fail('un autre tank n’attrape pas le ballon tout de suite');
+    // a balloon nobody catches flies away; it never leaves the floor tanks can reach
+    c.x = 18.5; c.y = 14.5; a.x = 3.5; a.y = 3.5; b.x = 18.5; b.y = 3.5;
+    a.buffs.invuln = 0;
+    g.killTank(a, undefined);
+    let out = false;
+    for (let i = 0; i < Math.round((BALLOON_LIFE + 0.2) * 30); i++) { for (const l of g.balloons.loose) if (l.x < 1 || l.y < 1 || l.x > W - 1 || l.y > H - 1) out = true; for (const t of [a, b, c]) { t.vx = t.vy = 0; } g.step(new Map()); }
+    if (g.balloons.loose.length) fail('le ballon ne s’envole jamais');
+    if (out) fail('un ballon passe au-dessus d’un mur du bord');
+    // a shield takes the hit first
+    a.buffs.invuln = 0; a.buffs.shield = true;
+    const hp0 = a.hp;
+    g.killTank(a, b);
+    if (a.buffs.shield || a.hp !== hp0 || !a.alive) fail('le bouclier ne prend pas le coup avant les ballons');
+    // the last balloon is the tank's life
+    a.buffs.invuln = 0; a.hp = 1;
+    g.killTank(a, b);
+    if (a.alive) fail('un tank sans ballon reste en jeu');
+    // a pit takes every balloon
+    b.buffs.invuln = 0; b.hp = 3;
+    const n0 = g.balloons.loose.length;
+    g.killTank(b, undefined, KO_FALL);
+    if (b.alive || g.balloons.loose.length - n0 !== 3) fail(`une chute ne libère pas tous les ballons (${g.balloons.loose.length - n0})`);
+    // the other modes are untouched: a boss still loses hit points as before
+    const g2 = new Game(tiles);
+    const boss = g2.addTank('boss', 99, 10.5, 8.5, 0);
+    g2.setHp(boss, 5, 5);
+    g2.killTank(boss, undefined);
+    if (boss.hp !== 4 || !boss.alive) fail('le boss perd ses points de vie autrement');
+    if (BALLOON_GRACE < 0.5) fail('répit trop court');
+    // past BALLOON_SUDDEN, the balloons deflate one by one down to the last, and none can be caught any more
+    const g3 = new Game(tiles);
+    g3.balloons = newBalloons();
+    const d = g3.addTank('player', 1, 5.5, 8.5, 0, 'd', 'D');
+    const e2 = g3.addTank('player', 2, 15.5, 8.5, 0, 'e', 'E');
+    g3.setHp(d, 4, BALLOON_MAX); g3.setHp(e2, 1, BALLOON_MAX);
+    g3.frozen = false;
+    g3.balloons.time = BALLOON_SUDDEN - 0.1;
+    for (let i = 0; i < 6; i++) g3.step(new Map());
+    if (d.hp !== 3 || e2.hp !== 1 || !e2.alive) fail(`la mort subite ne dégonfle pas un ballon (${d.hp}, ${e2.hp})`);
+    if (!g3.events.some((e) => e[0] === 'balloon' && e[4] === 3)) fail('pas d’annonce de la mort subite');
+    const fly = g3.balloons.loose[0];
+    for (let i = 0; i < 10 && fly; i++) { e2.x = fly.x; e2.y = fly.y; g3.step(new Map()); }
+    if (e2.hp !== 1) fail('un ballon dégonflé se rattrape');
+    for (let i = 0; i < Math.round(BALLOON_DEFLATE * 3.2 * 30); i++) g3.step(new Map());
+    if (d.hp !== 1 || !d.alive) fail(`les ballons ne se dégonflent pas jusqu’au dernier (${d.hp})`);
+  }
+  // AI rounds on the versus arenas: they end, the rivals catch loose balloons, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, ended = 0, caught = 0, cut = 0, secs = 0;
+  const ROUNDS = 8;
+  for (let round = 0; round < ROUNDS; round++) {
+    const lvl = versusArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12];
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy', 'ghost'];
+    g.night = !!lvl.night; g.storm = !!lvl.storm; g.wind = lvl.wind; g.fog = lvl.fog;
+    g.balloons = newBalloons();
+    lvl.spawns.slice(0, 4).forEach(([x, y], i) => { const t = g.addTank('player', i + 1, x, y, 0, `ia:${i + 1}`, `R${i}`); makeRival(g, t, 2); g.setHp(t, BALLOON_START, BALLOON_MAX); });
+    g.frozen = false;
+    let i = 0;
+    for (; i < 30 * 240 && g.tanks.filter((t) => t.alive).length > 1; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      const dt = performance.now() - t1;
+      spent += dt; steps++; worst = Math.max(worst, dt);
+      for (const e of g.events) if (e[0] === 'balloon') { if (e[4] === 1) caught++; else cut++; }
+      g.events = [];
+    }
+    if (g.tanks.filter((t) => t.alive).length <= 1) { ended++; secs += i / 30; }
+  }
+  const per = spent / Math.max(1, steps);
+  if (ended < ROUNDS) fail(`${ROUNDS - ended} manche(s) sans fin en 4 minutes`);
+  if (!caught) fail('les rivaux n’attrapent jamais de ballon');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`baudruches OK (${ended}/${ROUNDS} manches finies en ${Math.round(secs / Math.max(1, ended))} s en moyenne, ${cut} ficelle(s) coupée(s), ${caught} ballon(s) rattrapé(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
 
 // « Le Grand Lanceur » (iteration 92): the eleventh boss lets fans of tops loose (three, five enraged) after spinning its
