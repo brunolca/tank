@@ -59,7 +59,7 @@ export interface Input {
 // 64 boss charging a volley (or the Foreur spinning up), 128 boss enraged, 256 enemy has spotted a foe (night), 512 the Foreur is under the table, 16384 « Gros calibre », 32768 frozen (iteration 29). hp only for tanks with several hit points.
 // iteration 21, tables with ice only: then [.., hp or null, vx, vy], the speed the tank slides at.
 export type NetTank = [number, number, number, number, number, number, (number | null)?, number?, number?];
-// bullet: [id, x, y, vx, vy, rocket, ownerTankId]  rocket is a bit field: 1 rocket, 2 « Gros calibre » (iteration 29), 4 a ghost shell of the « Passe-muraille » not yet through its wall (iteration 52), 8 a net of the Pêcheur (iteration 74), 16 a bowling ball of the Quilleur (iteration 77), 32 a yo-yo of the Yo-yo (iteration 80)
+// bullet: [id, x, y, vx, vy, rocket, ownerTankId]  rocket is a bit field: 1 rocket, 2 « Gros calibre » (iteration 29), 4 a ghost shell of the « Passe-muraille » not yet through its wall (iteration 52), 8 a net of the Pêcheur (iteration 74), 16 a bowling ball of the Quilleur (iteration 77), 32 a yo-yo of the Yo-yo (iteration 80), 64 a boomerang (iteration 89), 128 a sweet of the Piñata (iteration 100)
 export type NetBullet = [number, number, number, number, number, number, number];
 // mine: [id, x, y, blinking]
 export type NetMine = [number, number, number, number] | [number, number, number, number, number] | [number, number, number, number, number, number] | [number, number, number, number, number, number, number]; // 7th (iteration 52): 1 for a remote mine of the « Détonateur » // 6th (iteration 44): the tank that laid it, for player mines only (the 5th is then 0) // 5th: a seed of the Semeur (iteration 25), 1 + its age in tenths of a second
@@ -126,6 +126,7 @@ export type GameEvent =
   | ['quake', number, number, number, number] // x y seconds tankId: the ground shakes where the Foreur is about to burst out
   | ['erupt', number, number, number] // x y tankId: it bursts out (older clients ignore all three and just see the damage)
   | ['hog', number, number, number, number] // x y what tankId: « Le Hérisson » (iteration 99): 0 it rolls up, 1 it unrolls (bare), 2 it dazes that foe (tankId: the foe), 3 it bounces off a wall, 4 its spines grow back; older clients ignore it
+  | ['pinata', number, number, number, number, number] // x y what tankId hpLeft: « La Piñata » (iteration 100): 0 a hit, a spray of sweets bursts out; 1 it bursts for good (its crate drops); older clients ignore it
   | ['skate', number, number, number, number, number?] // x y what tankId [angle]: « La Patineuse » (iteration 97): 0 she starts a pirouette, 1 the star of shells flies (angle: the spoke aimed at her target); older clients ignore it
   | ['scarab', number, number, number, number] // x y what tankId: « Le Scarabée » (iteration 94): 0 digs in, 1 goes under, 2 the sand bulges where it will come out, 3 out
   | ['build', number, number, number] // cx cy tankId: the Maçon lays a cork block on that cell (iteration 12; older tabs are told to reload)

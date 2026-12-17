@@ -24,6 +24,7 @@ import { ROO_RED } from '../shared/kangourou';
 import { SCARAB_OCHRE } from '../shared/scarabee';
 import { SKATE_PINK } from '../shared/patineuse';
 import { HOG_SPINE, HOG_TIP } from '../shared/herisson';
+import { PIN_PINK, SHELL_CANDY } from '../shared/pinata';
 import { BEAVER_REACH, BEAVER_TOOTH } from '../shared/castor';
 import { SHEAR_HANDLE, SHEAR_REACH, SHEAR_TIME } from '../shared/jardinier';
 import { PLOW_BEACON } from '../shared/chasse';
@@ -635,6 +636,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
   else if (enemies.some((e) => e.kind === 'hedgehog')) setTimeout(() => toast('Le Hérisson : au premier obus, il se roule en boule ! Ses piquants renvoient tes obus, rien ne le blesse, et il fonce sur toi en rebondissant sur les murs : écarte-toi, il t’étourdit. Quand il se déroule, il est tout nu : un obus suffit… avant que ses piquants repoussent !', 6800), 2200); // « Le Hérisson » (iteration 99)
   else if (enemies.some((e) => e.kind === 'skater')) setTimeout(() => toast('La Patineuse : elle glisse partout comme sur la glace et ne s’arrête jamais net. Quand elle freine et tourne sur elle-même, « Pirouette ! », une étoile de six obus va partir tout autour d’elle : sors de ses lignes… ou vise-la, elle ne bouge plus pendant qu’elle tourne !', 6400), 2200); // « La Patineuse » (iteration 97)
   else if (enemies.some((e) => e.kind === 'scarab')) setTimeout(() => toast('Le Scarabée : de temps en temps, il s’enfouit sous la table… et ressort derrière toi, là où ton canon ne regarde pas ! Sous le sable, rien ne le touche. Suis la bosse : là où elle s’arrête et gonfle, il va sortir. Vise l’endroit !', 5800), 2200);
@@ -1407,14 +1409,14 @@ function onlineFrame(dt: number) {
   const ahead = Math.min(0.15, (performance.now() - latest.at) / 1000 + ping / 2000);
   for (const bl of latest.B.values()) {
     if (bl[6] !== myTankId) continue;
-    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), owner: bl[6], color: shellColor(bl[6]) });
+    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), owner: bl[6], color: shellColor(bl[6]) });
   }
   for (const ba of a.B.values()) {
     if (ba[6] === myTankId) continue;
     const bb = b.B.get(ba[0]);
-    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), owner: ba[6], color: shellColor(ba[6]) }); continue; }
+    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), owner: ba[6], color: shellColor(ba[6]) }); continue; }
     const bw = jumped(ba[1], ba[2], bb[1], bb[2], u);
-    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), owner: ba[6], color: shellColor(ba[6]) });
+    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), owner: ba[6], color: shellColor(ba[6]) });
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
@@ -1497,6 +1499,9 @@ const crateTips = new Set<BonusKind>();
 const HOG_CURL_WORDS = ['Roulé en boule !', 'Piquants !', 'En boule !'];
 const HOG_BARE_WORDS = ['Tout nu !', 'Déroulé !', 'Plus de piquants !'];
 const HOG_DAZE_WORDS = ['Aïe, ça pique !', 'Ouille !', 'Piqué !'];
+/** « La Piñata » (iteration 100): what you hear as it is hit, and as it bursts. */
+const PIN_HIT_WORDS = ['Bonbons !', 'Des bonbons !', 'Ça secoue !', 'Encore !'];
+const PIN_BURST_WORDS = ['Surprise !', 'Hourra !', 'Youpi !', 'Joyeux centième !'];
 const SKATE_SPIN_WORDS = ['Pirouette !', 'Et un tour !', 'Tournez !', 'Hop, pirouette !'];
 /** « Le Scarabée » (iteration 94): what you hear as it digs in, and as it comes out. */
 const SCARAB_DIG = ['Scrouitch !', 'Il s’enfouit !', 'Fffrrt !'];
@@ -2334,6 +2339,11 @@ function handleEvent(e: GameEvent, audible: boolean) {
       else if (e[3] === 4) floater(e[1], e[2], 'Les piquants repoussent !', HOG_TIP);
       if (e[3] === 2 && online && e[4] === myTankId) controls.rumble(0.5, 220);
       if (audible) sfx.hog(e[3]);
+      break;
+    case 'pinata': // « La Piñata » (iteration 100): 0 a hit, a spray of sweets; 1 it bursts (its crate drops)
+      renderer.pinataBurst(e[1], e[2], e[3], e[4], e[5]);
+      floater(e[1], e[2], (e[3] === 1 ? PIN_BURST_WORDS : PIN_HIT_WORDS)[Math.floor(Math.random() * (e[3] === 1 ? PIN_BURST_WORDS : PIN_HIT_WORDS).length)], e[3] === 1 ? 0xffd23f : PIN_PINK); // the sounds, written: readable without them
+      if (audible) sfx.pinata(e[3]);
       break;
     case 'skate': // « La Patineuse » (iteration 97): 0 a pirouette starts, 1 the star flies
       if (e[3] === 0) floater(e[1], e[2], SKATE_SPIN_WORDS[Math.floor(Math.random() * SKATE_SPIN_WORDS.length)], SKATE_PINK); // the sound, written: readable without it
@@ -4134,7 +4144,7 @@ function attractFrame(dt: number) {
   updateBoss(tanks, (id) => g.tankById(id)?.hp ?? 0, (id) => g.tankById(id)?.maxHp ?? 0);
   const bullets: RBullet[] = g.bullets.map((b) => {
     const o = g.tankById(b.owner);
-    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined };
+    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined };
   });
   renderer.syncBullets(bullets, dt);
   const mines: RMine[] = g.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, blink: m.fuse >= 0 || (m.seed !== undefined && m.t > m.seed - SEED_BLINK), seed: m.seed !== undefined ? m.t : undefined, remote: !!m.remote }));
@@ -4293,6 +4303,7 @@ function enemyName(kind: string) {
   if (kind === 'hopper') return 'la Sauterelle';
   if (kind === 'skater') return 'la Patineuse';
   if (kind === 'hedgehog') return 'le Hérisson';
+  if (kind === 'pinata') return 'la Piñata';
   if (kind === 'magnet') return 'l’Aimant';
   if (kind === 'mechanic') return 'le Mécano';
   if (kind === 'spectre') return 'le Spectre';
@@ -4561,7 +4572,7 @@ updateMusicBtn();
 function renderJournal() {
   $('#journal-list').innerHTML = [...META.journal].reverse().map((j) => `
     <article>
-      <header><span class="stamp small">N° ${j.iteration}</span><b>${escapeHtml(j.title)}</b><time>${j.date}</time></header>
+      <header><span class="stamp small${j.iteration % 100 === 0 ? ' gold' : ''}">N° ${j.iteration}</span><b>${escapeHtml(j.title)}</b><time>${j.date}</time></header>
       <ul>${j.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>
     </article>`).join('');
 }
@@ -4592,6 +4603,7 @@ const BESTIARY: [TankKind, string][] = [
   ['fisher', 'de temps en temps, son canon lance un filet lent au lieu d’un obus : pris dedans, tu restes figé un instant sous le feu de ses amis ; un obus déchire le filet en vol'],
   ['bowler', 'de temps en temps, son canon fait rouler une grosse boule de bois qui rebondit trois fois et renverse tous ceux qu’elle croise ; tes obus s’y écrasent, une mine la fend'],
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
+  ['pinata', 'elle tient trois coups. À chaque coup, une gerbe de bonbons jaillit tout autour d’elle : tire de loin ! Plus légère, elle roule plus vite. Au troisième, elle éclate en confettis et lâche la caisse bonus cachée dedans'],
   ['hedgehog', 'il tient deux coups. Au premier, il se roule en boule : tes obus ricochent sur ses piquants et te reviennent, rien ne le blesse, et il fonce en rebondissant sur les murs ; s’il te percute, tu es étourdi. Déroulé, il est tout nu : vise-le avant que ses piquants repoussent !'],
   ['skater', 'elle glisse partout comme sur la glace et ne s’arrête jamais net ; de temps en temps, elle freine et fait une pirouette, puis lance une étoile de six obus tout autour d’elle. Pendant qu’elle tourne, elle ne bouge plus : vise-la !'],
   ['scarab', 'de temps en temps, il s’enfouit sous la table : rien ne le touche, seule une bosse de sable glisse ; il ressort derrière toi et tire aussitôt. Là où la bosse s’arrête et gonfle, vise !'],
@@ -4686,6 +4698,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'trawler' ? '<g stroke="#e8d6a2" stroke-width="1" fill="none"><path d="M10 18 L5 15 M10 30 L5 33"/><path d="M5 15 L1 20 L1 28 L5 33 Z" fill="#e8d6a2" fill-opacity=".25"/><path d="M1 22 L5 18 M1 26 L5 22 M1 30 L5 26 M3 17 V31"/></g><circle cx="5" cy="15" r="1.6" fill="#ff6a2e"/><circle cx="5" cy="33" r="1.6" fill="#ff6a2e"/><rect x="11" y="17" width="10" height="14" rx="1.5" fill="#f4efe2" stroke="#2a1d12" stroke-width="1"/><rect x="18.5" y="19" width="1.8" height="10" fill="#2a1d12" opacity=".7"/><circle cx="15" cy="24" r="3" fill="#d33a2c" stroke="#2a1d12" stroke-width=".9"/><circle cx="15" cy="24" r="1.3" fill="#2a1d12"/>'
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
+    : kind === 'pinata' ? '<g stroke-width="2.2" stroke-linecap="round"><path d="M6 10 V14 M10 10 V14 M14 10 V14 M18 10 V14 M22 10 V14 M26 10 V14 M30 10 V14 M34 10 V14 M38 10 V14 M6 34 V38 M10 34 V38 M14 34 V38 M18 34 V38 M22 34 V38 M26 34 V38 M30 34 V38 M34 34 V38 M38 34 V38" stroke="#2ec4b6"/><path d="M8 7 V11 M12 7 V11 M16 7 V11 M20 7 V11 M24 7 V11 M28 7 V11 M32 7 V11 M36 7 V11 M8 37 V41 M12 37 V41 M16 37 V41 M20 37 V41 M24 37 V41 M28 37 V41 M32 37 V41 M36 37 V41" stroke="#ffd23f"/></g><path d="M17 17 L31 24 L17 31 Z" fill="#8e6cef" stroke="#2a1d12" stroke-width="1"/><path d="M21 19 V29 M26 21.5 V26.5" stroke="#ffd23f" stroke-width="1.6"/><circle cx="32" cy="24" r="2.4" fill="#ffd23f"/><circle cx="43" cy="14" r="2" fill="#2ec4b6"/><circle cx="45" cy="33" r="2" fill="#ffd23f"/><circle cx="41" cy="40" r="1.6" fill="#8e6cef"/>'
     : kind === 'hedgehog' ? '<g stroke="#5a3f2c" stroke-width="2.4" stroke-linecap="round"><path d="M12 9 L6 3 M18 7 L16 0 M24 7 L26 0 M10 15 L2 11 M9 22 L1 21 M9 28 L1 29 M10 34 L2 38 M12 40 L6 46 M18 41 L16 48 M24 41 L26 48"/></g><g fill="#f4e6c8"><circle cx="6" cy="3" r="1.2"/><circle cx="16" cy="0.8" r="1.2"/><circle cx="26" cy="0.8" r="1.2"/><circle cx="2" cy="11" r="1.2"/><circle cx="1.2" cy="21" r="1.2"/><circle cx="1.2" cy="29" r="1.2"/><circle cx="2" cy="38" r="1.2"/><circle cx="6" cy="46" r="1.2"/><circle cx="16" cy="47.2" r="1.2"/><circle cx="26" cy="47.2" r="1.2"/></g><circle cx="41" cy="24" r="2.6" fill="#1e1612"/><circle cx="27" cy="20.5" r="1.4" fill="#1e1612"/><circle cx="27" cy="27.5" r="1.4" fill="#1e1612"/>'
     : kind === 'skater' ? '<path d="M3 12 H40 Q45 12 44 8 M3 36 H40 Q45 36 44 40" fill="none" stroke="#dfe6ee" stroke-width="1.8" stroke-linecap="round"/><path d="M14 22 L2 17 L3 21 L14 24 Z M14 26 L3 31 L2 27 L14 24 Z" fill="#fbeedb" stroke="#c2185b" stroke-width=".8"/><circle cx="22" cy="24" r="5" fill="#fbeedb" stroke="#c2185b" stroke-width="1.4"/><circle cx="22" cy="24" r="2" fill="#c2185b"/>'
     : kind === 'scarab' ? '<path d="M11 14 Q21 13 23 23.4 L11 23.4 Z M11 34 Q21 35 23 24.6 L11 24.6 Z" fill="#3b2a4a" stroke="#2a1d12" stroke-width="1"/><path d="M13 16.5 Q18 16.5 20 21 M13 31.5 Q18 31.5 20 27" stroke="#8d7aa6" stroke-width="1" fill="none" opacity=".8"/><path d="M38 15 Q47 15 46 22 M38 33 Q47 33 46 26" stroke="#2a1d12" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M27 20 L33 10 M27 28 L33 38" stroke="#2a1d12" stroke-width="1.2"/><circle cx="33" cy="10" r="1.7" fill="#2a1d12"/><circle cx="33" cy="38" r="1.7" fill="#2a1d12"/>'
@@ -4733,6 +4746,7 @@ function enemySheet(kind: string) {
   if (kind === 'fisher') tags.push('Filets lents', 'Te fige sur place');
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
+  if (kind === 'pinata') tags.push('Trois coups', 'Gerbes de bonbons', 'Lâche une caisse');
   if (kind === 'hedgehog') tags.push('Roulé en boule', 'Renvoie les obus', 'T’étourdit');
   if (kind === 'skater') tags.push('Glisse partout', 'Pirouette en étoile', 'Immobile en tournant');
   if (kind === 'scarab') tags.push('S’enfouit sous la table', 'Ressort derrière toi', 'Intouchable sous le sable');
@@ -5074,6 +5088,37 @@ renderBestiary();
 $('#iteration-stamp').textContent = `Itération ${META.iteration}`;
 $('#iteration-stamp').title = `${META.title} : ouvrir le carnet de bord`;
 $('#iteration-stamp').addEventListener('click', () => $<HTMLButtonElement>('#btn-journal').click());
+// « La fête du centième » (iteration 100): on every hundredth iteration, the home screen throws a party: a string of paper
+// bunting over the card, a golden stamp with its ribbon, and paper confetti drifting down (still under « reduced motion »)
+if (META.iteration % 100 === 0) {
+  const hero = $('#home .hero');
+  hero.classList.add('jubilee');
+  $('#iteration-stamp').classList.add('gold');
+  const party = ['#f25c9a', '#2ec4b6', '#ffd23f', '#8e6cef', '#7bd389', '#ff8a3d'];
+  const sag = (x: number) => 5 + 12 * (1 - ((x - 200) / 200) ** 2);
+  let flags = '';
+  for (let i = 0; i < 15; i++) {
+    const x = 14 + i * 26, y = sag(x), y2 = sag(x + 18);
+    flags += `<path d="M${x} ${y.toFixed(1)} L${x + 18} ${y2.toFixed(1)} L${x + 9} ${((y + y2) / 2 + 17).toFixed(1)} Z" fill="${party[i % party.length]}"/>`;
+  }
+  const bunting = document.createElement('div');
+  bunting.className = 'bunting';
+  bunting.setAttribute('aria-hidden', 'true');
+  bunting.innerHTML = `<svg viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M0 4 Q200 30 400 4" fill="none" stroke="#f4e6c8" stroke-width="1.6"/>${flags}</svg>`;
+  const ribbon = document.createElement('div');
+  ribbon.className = 'jubilee-ribbon';
+  ribbon.textContent = META.iteration === 100 ? 'Joyeux centième !' : `Joyeuse ${META.iteration}ᵉ !`;
+  const confetti = document.createElement('div');
+  confetti.className = 'confetti';
+  confetti.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < 34; i++) {
+    const s = document.createElement('i');
+    s.style.cssText = `left:${(i * 37) % 100}%;background:${party[i % party.length]};animation-delay:${-((i * 1.37) % 9).toFixed(2)}s;animation-duration:${(7 + ((i * 2.3) % 5)).toFixed(1)}s;--r:${(i * 47) % 360}deg;--x:${((i % 5) - 2) * 14}px`;
+    confetti.append(s);
+  }
+  hero.prepend(confetti, bunting);
+  $('#iteration-stamp').after(ribbon);
+}
 $('#btn-journal').addEventListener('click', () => { renderJournal(); $('#journal').hidden = false; });
 $('#btn-journal-close').addEventListener('click', () => ($('#journal').hidden = true));
 // Échap closes the journal too (iteration 39)
@@ -6630,6 +6675,36 @@ if (params.has('demo')) {
      * « Le Hérisson » (iteration 99): every Hérisson not rolled up yet rolls up now and rolls at its nearest hero (as if
      * hit: it loses its spines). Returns how many.
      */
+    /**
+     * « La Piñata » (iteration 100): every Piñata with more than one ring of fringes left is shaken as if hit (a spray of
+     * sweets bursts out); pop: the nearest one to the heroes bursts for good instead (confetti, its crate drops). Returns how many.
+     */
+    pinata(pop = false) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      if (pop) {
+        let best: Tank | undefined, bd = Infinity;
+        for (const a of g.tanks) {
+          if (!a.alive || a.kind !== 'pinata') continue;
+          for (const h of g.tanks) if (h.alive && h.kind === 'player') { const d = Math.hypot(h.x - a.x, h.y - a.y); if (d < bd) { bd = d; best = a; } }
+        }
+        if (!best) return 0;
+        best.hp = 1;
+        best.buffs.invuln = 0;
+        best.buffs.shield = false;
+        const hero = g.tanks.find((h) => h.alive && h.kind === 'player');
+        g.killTank(best, hero);
+        return best.alive ? 0 : 1;
+      }
+      for (const a of g.tanks) {
+        if (!a.alive || a.kind !== 'pinata' || a.hp <= 1) continue;
+        a.hp--;
+        g.pinataSpray(a, false);
+        n++;
+      }
+      return n;
+    },
     hog() {
       const g = attract;
       if (!g) return 0;

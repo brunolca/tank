@@ -1820,3 +1820,21 @@ body.wheel-open #reticle { opacity: 0.35; }
 .siege-res b { font-size: 26px; color: #f3d6a4; margin-right: 4px; }
 .siege-res span { display: block; margin-top: 4px; color: #ffb43d; }
 #banner.siege .b-kicker { color: #f3d6a4; }
+
+/* ------------------------------------------------------------------ « La fête du centième » (iteration 100)
+   On every hundredth iteration: paper bunting over the home card, a golden stamp with its ribbon, confetti drifting down. */
+.jubilee .bunting { position: absolute; top: -4px; left: 22px; right: 22px; height: 34px; pointer-events: none; z-index: 2; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.3)); }
+.jubilee .bunting svg { width: 100%; height: 100%; display: block; }
+.jubilee .confetti { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: 2; }
+.jubilee .confetti i { position: absolute; top: -12px; width: 7px; height: 11px; border-radius: 1.5px; opacity: 0.85; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); animation: confetti-fall 9s linear infinite; }
+.jubilee > :not(.confetti):not(.bunting):not(.stamp):not(.jubilee-ribbon) { position: relative; z-index: 1; }
+@keyframes confetti-fall {
+  0% { transform: translate(0, 0) rotate(var(--r)) rotateX(0deg); }
+  50% { transform: translate(var(--x), 450px) rotate(calc(var(--r) + 180deg)) rotateX(180deg); }
+  100% { transform: translate(0, 900px) rotate(calc(var(--r) + 360deg)) rotateX(360deg); }
+}
+@media (prefers-reduced-motion: reduce) { .jubilee .confetti i { animation: none; } }
+.stamp.gold { border-color: #e0a526; color: #ffd23f; background: rgba(60, 38, 6, 0.6); box-shadow: 0 0 0 2px rgba(255, 210, 63, 0.18), 0 6px 18px rgba(0, 0, 0, 0.35); z-index: 3; }
+#journal-list .stamp.small.gold { color: #b07a0c; border-color: #d39b1c; background: rgba(255, 210, 63, 0.16); }
+.jubilee-ribbon { position: absolute; top: 60px; right: -36px; z-index: 3; transform: rotate(9deg); background: #e2453c; color: #fff6e0; font-weight: 800; font-size: 11px; letter-spacing: 0.04em; padding: 3px 13px; clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%); box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3); pointer-events: none; white-space: nowrap; }
+@media (max-width: 640px) { .jubilee-ribbon { top: 26px; right: -2px; font-size: 11px; } }

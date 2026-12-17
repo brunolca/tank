@@ -33,6 +33,7 @@ import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE,
 import { LOB_GUN, OBUS_FAN, OBUS_FLIGHT, OBUS_MAX, OBUS_MIN, obusSpot } from './obusier';
 import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
+import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceHeading, type HogState } from './herisson';
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
 import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SCARAB_RINGS, SCARAB_RISE, SCARAB_SPEED, SCARAB_UNDER, type ScarabState } from './scarabee';
@@ -292,6 +293,7 @@ export interface Bullet {
   struck?: number[]; // the tanks that ball already knocked into (each one counts once)
   yoyo?: YoyoState; // « Le Yo-yo » (iteration 80): a yo-yo on its string, out and back
   boom?: BoomState; // « Le Boomerang » (iteration 89): it swings out and comes home
+  candy?: boolean; // « La Piñata » (iteration 100): a wrapped sweet out of a Piñata (a plain slow shell, drawn as a sweet)
 }
 
 /** A lightning strike announced on the floor (storm missions): it falls when t reaches BOLT_WARN. */
@@ -364,7 +366,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, spinner: 5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, pinata: 5.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -2688,7 +2690,8 @@ export class Game {
   }
 
   speedOf(t: Tank) {
-    return t.spec.speed * (t.buffs.turbo > 0 ? TURBO_MULT : 1) * (this.petard && this.petard.holder === t.id ? PETARD_SPEED : 1); // « Le pétard »: its carrier is in a hurry
+    return t.spec.speed * (t.buffs.turbo > 0 ? TURBO_MULT : 1) * (this.petard && this.petard.holder === t.id ? PETARD_SPEED : 1) // « Le pétard »: its carrier is in a hurry
+      * (t.kind === 'pinata' ? 1 + PIN_LIGHTER * (t.maxHp - t.hp) : 1); // « La Piñata » (iteration 100): lighter with each ring of fringes gone
   }
 
   // -------------------------------------------------------------- boss
@@ -3513,6 +3516,51 @@ export class Game {
     }
     for (const m of this.mines) if (!m.dead && Math.hypot(m.x - x, m.y - y) < MINE_R + t.r + 0.5) return false;
     return true;
+  }
+
+  // -------------------------------------------------------------- « La Piñata » (iteration 100)
+
+  /** Sweets thrown by the Piñatas, Piñatas burst, crates they dropped (the tests read them). */
+  pinataSweets = 0;
+  pinataBursts = 0;
+  pinataCrates = 0;
+
+  /**
+   * A Piñata is hit: a spray of slow sweets bursts out of it all around (PIN_CANDY, never at a friend); `last`: it bursts
+   * for good, a bigger spray (PIN_BURST), and the bonus crate hidden inside drops onto the nearest free cell. Returns the
+   * sweets thrown.
+   */
+  pinataSpray(t: Tank, last: boolean): number {
+    const n0 = last ? PIN_BURST : PIN_CANDY;
+    const tip = t.r + 0.2, sp = BULLET_SPEED * PIN_CANDY_SPEED;
+    let n = 0, volley = 0;
+    for (const a of sprayAngles(Math.random() * Math.PI * 2, n0)) {
+      const dx = Math.cos(a), dy = Math.sin(a);
+      const x = t.x + dx * tip, y = t.y + dy * tip;
+      if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) continue;
+      if (this.tanks.some((o) => {
+        if (o === t || !o.alive || o.team !== t.team) return false;
+        const ox = o.x - t.x, oy = o.y - t.y, along = ox * dx + oy * dy;
+        return along > 0 && along < PIN_FRIEND_RANGE && Math.abs(ox * dy - oy * dx) < PIN_FRIEND + o.r;
+      })) continue; // never at a friend
+      const id = this.nextId++;
+      if (!volley) volley = id;
+      this.bullets.push({ id, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces: 0, rocket: false, dead: false, volley, candy: true });
+      n++;
+    }
+    this.pinataSweets += n;
+    t.reveal = NIGHT_REVEAL;
+    this.events.push(['pinata', r2(t.x), r2(t.y), last ? 1 : 0, t.id, t.hp]);
+    if (last) {
+      this.pinataBursts++;
+      if (this.bonusOn) {
+        const pool = this.bonusKinds?.length ? this.bonusKinds : BONUS_KINDS;
+        const before = this.bonuses.length;
+        this.dropLoot(t, pool[Math.floor(Math.random() * pool.length)], false);
+        if (this.bonuses.length > before) this.pinataCrates++;
+      }
+    }
+    return n;
   }
 
   // -------------------------------------------------------------- « Le Hérisson » (iteration 99)
@@ -6223,6 +6271,7 @@ export class Game {
       if (t.kind === 'steel') this.strip(t);
       if (t.kind === 'magus') this.vanish(t);
       if (t.hog) this.curlUp(t, killer); // « Le Hérisson » (iteration 99): it rolls up into a spiny ball
+      if (t.kind === 'pinata') this.pinataSpray(t, false); // « La Piñata » (iteration 100): a spray of sweets
       return;
     }
     if (t.buffs.shield) {
@@ -6253,6 +6302,7 @@ export class Game {
     this.events.push(['boom', r2(t.x), r2(t.y), t.id]);
     this.events.push(['ko', t.id, killer?.id ?? 0, cause, n]);
     if (t.loot && this.bonusOn) this.dropLoot(t, t.loot);
+    if (t.kind === 'pinata' && cause !== KO_FALL && cause !== KO_QUICK) this.pinataSpray(t, true); // « La Piñata » (iteration 100): it bursts, and its crate drops
     if (this.siege) this.dropPlanks(t); // « Les renforts » (iteration 78)
     if (t.crane) this.scrapFall(t, killer);
     if (t.cracker) { this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 7, 0, 0]); t.cracker = undefined; } // « L’Artificier »: gone with its carrier
@@ -6448,7 +6498,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {

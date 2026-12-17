@@ -33,9 +33,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata',
 };
 
 export interface LevelDef {
@@ -480,6 +480,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 100: « La Piñata », for the hundredth iteration of the game. A birthday party: a long table of cork laid in
+  // the middle of the room, three Piñatas waiting round it, a pink tank and a grey one keeping watch. Each hit shakes a
+  // spray of sweets out of a Piñata: shoot from afar, then fetch the crate it drops when it bursts
+  109: {
+    name: 'Le goûter d’anniversaire',
+    map: [
+      '......................',
+      '.1....................',
+      '.................u....',
+      '......#.......#.......',
+      '......#.......#....a..',
+      '......................',
+      '.........oooooo.......',
+      '......................',
+      '.2.......oooooo..u....',
+      '......................',
+      '.........oooooo.......',
+      '......................',
+      '......#.......#....p..',
+      '......#.......#.......',
+      '...........u..........',
+      '......................',
+      '......................',
+    ],
+  },
   // iteration 99: « Le Hérisson ». A bramble patch: two Hérissons wait among short walls and cork; hit one and it rolls up
   // into a spiny ball that sends your shells back and rolls at you, bouncing off the walls. Step aside, then finish it
   // while it is bare. A grey tank and a brown one cover them from the far side
@@ -2815,6 +2840,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 108 && enemies.length >= 3) {
       const rh = rng(mission * 7411 + 199);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black' || e.kind === 'thief') && rh() < 0.1) { e.kind = 'hedgehog'; break; }
+    }
+    // the Piñata (iteration 100) comes to the party from the 110th: at most one, in place of a plain tank
+    if (opt.seed === undefined && mission > 109 && enemies.length >= 3) {
+      const rq = rng(mission * 5231 + 100);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black' || e.kind === 'thief') && rq() < 0.1) { e.kind = 'pinata'; break; }
     }
     // the daily twist « Retour à l’envoyeur » (iteration 90): a share of the enemies (never the steel ones) are Kangourous, at least one
     if ((opt.kangaroos ?? 0) > 0 && enemies.length) {

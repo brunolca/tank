@@ -13,6 +13,7 @@ import { Game, driveStep, slideDrive, under, type Tank } from '../src/shared/sim
 import { SCARAB_DIVE, SCARAB_RISE, SCARAB_UNDER } from '../src/shared/scarabee';
 import { SKATE_SPIN, SKATE_STAR } from '../src/shared/patineuse';
 import { HOG_CURL, HOG_REGROW } from '../src/shared/herisson';
+import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
 import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, BONUS_KINDS, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
 import { beltStep, castRicochet, castWindy, tunnelAxis } from '../src/shared/physics';
 import { WIND_ACC, gustAt, windAt } from '../src/shared/wind';
@@ -779,7 +780,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 110; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 112; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -2028,7 +2029,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: handmade 37 and 38, then some generated ones; never in the daily challenge nor the mole
   const mm: number[] = [];
-  for (let mission = 1; mission <= 120; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission);
+  for (let mission = 1; mission <= 122; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission);
   if (!mm.includes(37) || !mm.includes(38)) fail('missions 37 et 38 sans Aimant');
   if (mm.some((x) => x < 37)) fail('Aimant avant la 37ᵉ mission');
   if (mm.length < 8) fail(`trop peu de missions avec des Aimants (${mm.length})`);
@@ -8866,4 +8867,119 @@ console.log('total', Date.now() - t0, 'ms');
   if (!curls) fail('les Hérissons ne se roulent jamais en boule pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Hérisson OK (${cleared} partie(s) gagnée(s) par l’IA, ${curls} boule(s), ${dazes} étourdi(s), ${gen} mission(s) générée(s) avec un Hérisson, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « La Piñata » (iteration 100): three hits; each of the first two shakes a spray of slow sweets out of it (never at a
+// friend, flagged as sweets in the snapshot) and it drives faster; the third bursts it: a bigger spray, and a bonus
+// crate drops (when crates are on); the 109th mission has three, the generated ones some from the 110th, the workshop
+// and the siege know it; the AI beats « Le goûter d’anniversaire » and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('PIÑATA:', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const shoot = (g: Game, from: Tank, to: Tank) => {
+    const a = Math.atan2(to.y - from.y, to.x - from.x);
+    g.bullets.push({ id: 95000 + g.bullets.length, owner: from.id, x: to.x - Math.cos(a) * (to.r + 0.3), y: to.y - Math.sin(a) * (to.r + 0.3), vx: Math.cos(a) * BULLET_SPEED, vy: Math.sin(a) * BULLET_SPEED, bounces: 1, rocket: false, dead: false });
+  };
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    g.bonusOn = true;
+    const k = g.addTank('pinata', 99, 11.5, 8.5, 0);
+    k.spec = { ...k.spec, maxBullets: 0 };
+    const friend = g.addTank('ash', 99, 15.5, 8.5, 0); // straight to its right: no sweet that way
+    friend.spec = { ...friend.spec, speed: 0, maxBullets: 0 };
+    const p = g.addTank('player', 0, 3.5, 3.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0 };
+    if (k.hp !== 3 || k.maxHp !== 3) fail('la Piñata n’a pas ses trois points de vie');
+    const v0 = g.speedOf(k);
+    for (let hit = 1; hit <= 3; hit++) {
+      g.bullets = g.bullets.filter((b) => !b.candy);
+      k.buffs.invuln = 0;
+      shoot(g, p, k);
+      let sprayed = false, burst = false;
+      for (let i = 0; i < 6 && !sprayed && !burst; i++) {
+        g.step(new Map());
+        if (g.events.some((e) => e[0] === 'pinata' && e[3] === 0 && e[4] === k.id)) sprayed = true;
+        if (g.events.some((e) => e[0] === 'pinata' && e[3] === 1 && e[4] === k.id)) burst = true;
+        g.events = [];
+      }
+      const sweets = g.bullets.filter((b) => b.candy && b.owner === k.id && !b.dead);
+      if (hit < 3) {
+        if (!k.alive) fail(`le ${hit}ᵉ obus crève la Piñata`);
+        if (!sprayed) fail(`pas de gerbe de bonbons au ${hit}ᵉ obus`);
+        if (sweets.length < 2 || sweets.length > PIN_CANDY) fail(`${sweets.length} bonbon(s) au ${hit}ᵉ obus`);
+        if (sweets.some((b) => b.bounces !== 0)) fail('un bonbon rebondit');
+        if (sweets.some((b) => Math.abs(b.vy) < 0.25 * Math.hypot(b.vx, b.vy) && b.vx > 0)) fail('un bonbon part droit sur un ami de la Piñata');
+        const net = g.netBullets().filter((b) => sweets.some((s) => s.id === b[0]));
+        if (!net.length || net.some((b) => !(b[5] & SHELL_CANDY))) fail('l’instantané ne dit pas que ce sont des bonbons');
+        if (!(g.speedOf(k) > v0 * (1 + 0.15 * hit))) fail(`la Piñata n’accélère pas après le ${hit}ᵉ obus`);
+      } else {
+        if (k.alive) fail('le troisième obus ne crève pas la Piñata');
+        if (!burst) fail('la Piñata ne s’ouvre pas en mourant');
+        if (sweets.length > PIN_BURST || sweets.length < PIN_CANDY) fail(`${sweets.length} bonbon(s) au dernier éclat`);
+        if (!g.bonuses.length || g.pinataCrates !== 1) fail('la Piñata ne lâche pas sa caisse bonus');
+        else if (Math.hypot(g.bonuses[0].x - k.x, g.bonuses[0].y - k.y) > 2.2) fail('la caisse tombe loin de la Piñata');
+      }
+    }
+  }
+  // without crates (a mode that has none), it bursts but drops nothing; a pit takes it without a spray
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('pinata', 99, 11.5, 8.5, 0);
+    k.hp = 1;
+    g.killTank(k, undefined);
+    if (k.alive || g.bonuses.length) fail('sans caisses en jeu, la Piñata lâche quand même une caisse');
+    const k2 = g.addTank('pinata', 99, 5.5, 8.5, 0);
+    k2.hp = 1;
+    const before = g.pinataSweets;
+    g.killTank(k2, undefined, KO_QUICK);
+    if (g.pinataSweets !== before) fail('la Piñata engloutie lance encore des bonbons');
+  }
+  // the missions: the 109th, the generated ones, the workshop, the siege, the experience
+  const m109 = getMission(109);
+  if (m109.enemies.filter((e) => e.kind === 'pinata').length !== 3) fail('la 109ᵉ mission n’a pas ses trois Piñatas');
+  let gen = 0;
+  for (let m = 110; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'pinata')) gen++;
+  if (gen < 10 || gen > 140) fail(`${gen} mission(s) générée(s) avec une Piñata entre la 110ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 110; m++) if (m !== 109 && getMission(m).enemies.some((e) => e.kind === 'pinata')) { fail(`une Piñata dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'pinata')) { fail(`jour ${day} : une Piñata dans le défi du jour`); break; }
+  const am = { name: 'Piñata', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + 'u' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== 'u') fail('la Piñata se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'pinata') fail('l’atelier ne pose pas la Piñata');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec une Piñata (${checkAtelier(am.map)})`);
+  if (killXp('pinata') !== 2) fail('la Piñata ne rapporte pas deux galons');
+  // the AI beats « Le goûter d’anniversaire »
+  let cleared = 0, spent = 0, steps = 0, sweets = 0, bursts = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(109);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    sweets += s2.pinataSweets; bursts += s2.pinataBursts;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Goûter d’anniversaire »');
+  if (!bursts) fail('aucune Piñata ne s’ouvre pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Piñata OK (${cleared} partie(s) gagnée(s) par l’IA, ${bursts} piñata(s) ouverte(s), ${sweets} bonbon(s), ${gen} mission(s) générée(s) avec une Piñata, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

@@ -393,6 +393,18 @@ export const sfx = {
     noise(t, 0.035, 2600, 3, 0.1, 'bandpass', 1700);
     tone(t + 0.05, 0.12, 880, 1320, 0.04, 'sine'); // and a little « ting » of satisfaction
   },
+  /** « La Piñata » (iteration 100): 0 a hit (a papery crunch, a rattle of sweets and a little « ding »), 1 it bursts (a pop, a shower of rattles and a happy rising fanfare of four notes). */
+  pinata(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.12, 1800, 1.5, 0.08, 'bandpass', 2600); // the papier-mâché crunches
+    for (let i = 0; i < (what === 1 ? 9 : 5); i++) tone(t + 0.04 + i * 0.035, 0.05, 1900 + ((i * 377) % 900), 1700, 0.025, 'square'); // sweets rattling out
+    if (what === 0) tone(t + 0.08, 0.16, 1320, 1320, 0.035, 'sine');
+    else {
+      noise(t, 0.2, 700, 1, 0.12, 'lowpass', 900); // the pop
+      [523, 659, 784, 1047].forEach((f, i) => tone(t + 0.12 + i * 0.09, i === 3 ? 0.35 : 0.1, f, f, 0.05, 'triangle'));
+    }
+  },
   /** « Le Hérisson » (iteration 99): 0 it rolls up (a bristly rustle and a « boing » that drops), 1 it unrolls (a little puff and a squeak), 2 it pricks a foe (a sharp « ouch » blip), 3 a thud on a wall, 4 its spines grow back (a quick rising rustle). */
   hog(what: number) {
     if (!ctx) return;

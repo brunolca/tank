@@ -28,6 +28,7 @@ import { SPIN_FUCHSIA, SPIN_GOLD, SPIN_TOP } from '../shared/manege';
 import { ROO_CREAM, ROO_HOP, ROO_NOSE, ROO_RED, ROO_STRIDE } from '../shared/kangourou';
 import { SCARAB_CASE, SCARAB_HORN } from '../shared/scarabee';
 import { SKATE_CREAM, SKATE_PINK, SKATE_SILVER } from '../shared/patineuse';
+import { PIN_FRINGES, PIN_HAT, PIN_PINK, PIN_SWEETS } from '../shared/pinata';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
@@ -41,7 +42,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; owner?: number; color?: number } // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; owner?: number; color?: number } // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -241,6 +242,7 @@ interface TankView {
   shears?: THREE.Group[]; // « Le Jardinier » (iteration 86): its two blades (they open wide on a hedge, then snap shut)
   shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
   skater?: { tails: THREE.Group[]; spin: number; lx: number; ly: number }; // « La Patineuse » (iteration 97): her scarf's two tails, how fast she whirls
+  pinata?: { bands: THREE.Object3D[]; hat: THREE.Group; shake: number; hp: number }; // « La Piñata » (iteration 100): its rings of fringes (bottom up), its party hat, how hard it shakes
   hog?: { spines: THREE.Group; ball: THREE.Group; curled: boolean; lx: number; ly: number; bare: boolean }; // « Le Hérisson » (iteration 99): its spines, its rolled-up ball
   scarab?: { mound: THREE.Group; feelers: THREE.Group[]; under: boolean; dig: number }; // « Le Scarabée » (iteration 94): its bump of sand, its antennae
   roo?: { ears: THREE.Group[]; tail: THREE.Group; phase: number; amp: number; lx: number; ly: number; flick: number; landed: boolean }; // « Le Kangourou » (iteration 90): its ears, its tail, its hops
@@ -794,6 +796,44 @@ const skateGeo = {
 const skateSilverMat = new THREE.MeshStandardMaterial({ color: SKATE_SILVER, roughness: 0.15, metalness: 0.85 });
 const skateCreamMat = new THREE.MeshStandardMaterial({ color: SKATE_CREAM, roughness: 0.9 });
 const skatePinkMat = new THREE.MeshStandardMaterial({ color: SKATE_PINK, roughness: 0.85 });
+
+// « La Piñata » (iteration 100): three rings of paper fringes round the hull (one instanced mesh each), a striped party
+// hat with a pompom on the turret and a little string loop on top; its sweets are wrapped balls of colour
+const pinGeo = {
+  strip: new THREE.BoxGeometry(0.07, 0.12, 0.014),
+  hat: new THREE.ConeGeometry(0.13, 0.3, 18),
+  band: new THREE.TorusGeometry(0.085, 0.014, 6, 18),
+  pompom: new THREE.SphereGeometry(0.05, 10, 8),
+  loop: new THREE.TorusGeometry(0.045, 0.008, 6, 14),
+  sweet: new THREE.SphereGeometry(0.085, 12, 8),
+  wrap: new THREE.ConeGeometry(0.065, 0.09, 8),
+};
+const pinFringeMats = PIN_FRINGES.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, side: THREE.DoubleSide }));
+const pinHatMat = new THREE.MeshStandardMaterial({ color: PIN_HAT, roughness: 0.8 });
+const pinGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.7 });
+const pinStringMat = new THREE.MeshStandardMaterial({ color: 0xf4e6c8, roughness: 0.9 });
+const pinSweetMats = PIN_SWEETS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.25, emissive: c, emissiveIntensity: 0.25 }));
+/** One ring of fringes round the hull's rim, at height y: thin paper strips side by side, each a little askew. */
+function pinFringeRing(y: number, mat: THREE.Material, seed: number): THREE.InstancedMesh {
+  const hx = 0.45, hz = 0.4, step = 0.075; // just outside the hull and its treads
+  const spots: [number, number, number][] = []; // x, z, turn about the vertical (the strip faces out)
+  for (let x = -hx; x <= hx + 1e-6; x += step) { spots.push([x, hz, 0]); spots.push([x, -hz, Math.PI]); }
+  for (let z = -hz + step; z < hz - 1e-6; z += step) { spots.push([hx, z, Math.PI / 2]); spots.push([-hx, z, -Math.PI / 2]); }
+  const mesh = new THREE.InstancedMesh(pinGeo.strip, mat, spots.length);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
+  spots.forEach(([x, z, a], i) => {
+    const r = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+    const j = r - Math.floor(r); // a steady little randomness per strip
+    e.set(-(0.55 + j * 0.3), a, (j - 0.5) * 0.35, 'YXZ'); // flared out like a skirt (seen from above, the paper shows)
+    q.setFromEuler(e);
+    p.set(x, y - j * 0.02, z);
+    s.set(1, 0.85 + j * 0.3, 1);
+    m.compose(p, q, s);
+    mesh.setMatrixAt(i, m);
+  });
+  mesh.castShadow = true;
+  return mesh;
+}
 
 // « Le Hérisson » (iteration 99): a crown of dark wooden spines with cream tips round its hull and over the back of its
 // turret, a little black snout and two beady eyes at the front; rolled up, a spiny ball
@@ -2612,6 +2652,31 @@ function buildTank(info: TankInfo): TankView {
       tails.push(g);
     }
     view.skater = { tails, spin: 0, lx: NaN, ly: NaN };
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'pinata') {
+    // « La Piñata » (iteration 100): three rings of fringes (turquoise at the bottom, then yellow, then pink), a party hat
+    const bands = [0.17, 0.26, 0.35].map((y, i) => pinFringeRing(y, pinFringeMats[i], i + 1));
+    for (const b of bands) hull.add(b);
+    const hat = new THREE.Group();
+    hat.position.set(-0.02, 0.2, 0);
+    const cone = new THREE.Mesh(pinGeo.hat, pinHatMat);
+    cone.position.y = 0.15;
+    hat.add(cone);
+    for (const [y, s] of [[0.07, 1.25], [0.17, 0.85]] as const) {
+      const ring = new THREE.Mesh(pinGeo.band, pinGoldMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = y;
+      ring.scale.setScalar(s);
+      hat.add(ring);
+    }
+    const pompom = new THREE.Mesh(pinGeo.pompom, pinGoldMat);
+    pompom.position.y = 0.31;
+    const loop = new THREE.Mesh(pinGeo.loop, pinStringMat);
+    loop.position.y = 0.39;
+    hat.add(pompom, loop);
+    turret.add(hat);
+    view.pinata = { bands, hat, shake: 0, hp: 3 };
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'hedgehog') {
@@ -6920,6 +6985,7 @@ export class Renderer {
       if (this.quickCells.size) this.tankSink(v, t, dt, visible);
       if (v.roo) this.tankKangaroo(v, t, dt, visible);
       if (v.skater) this.tankSkater(v, t, dt, visible);
+      if (v.pinata) this.tankPinata(v, t, dt);
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
       v.recoil = Math.max(0, v.recoil - dt * 4);
@@ -7199,6 +7265,42 @@ export class Renderer {
     }
     if (what === 3) this.shake = Math.max(this.shake, 0.1);
     this.floorMark((g) => this.paintHole(g, x, y, 0.42));
+  }
+
+  // -------------------------------------------------------------- « La Piñata » (iteration 100)
+
+  /** Its rings of fringes: one per hit point left (the top one goes first); a hit shakes the whole tank; its hat sways. */
+  private tankPinata(v: TankView, t: RTank, dt: number) {
+    const p = v.pinata!;
+    const hp = t.alive ? Math.max(1, Math.min(3, t.hp ?? 3)) : 3;
+    if (hp !== p.hp) {
+      p.hp = hp;
+      p.bands.forEach((b, i) => { b.visible = i < hp; });
+    }
+    p.shake = Math.max(0, p.shake - dt * 1.6);
+    const k = p.shake * p.shake;
+    v.root.rotation.x = Math.sin(this.time * 31) * 0.22 * k;
+    v.root.rotation.z = Math.cos(this.time * 27) * 0.22 * k;
+    p.hat.rotation.z = Math.sin(this.time * 4 + t.id) * 0.12 + Math.sin(this.time * 40) * 0.35 * k;
+    p.hat.rotation.x = Math.cos(this.time * 3.3 + t.id) * 0.08;
+  }
+
+  /** A hit (0): a handful of torn fringes and confetti fly off, the tank shakes; it bursts (1): a cloud of confetti. */
+  pinataBurst(x: number, y: number, what: number, id: number, hpLeft: number) {
+    const v = this.tanks.get(id);
+    if (v?.pinata) v.pinata.shake = 1;
+    const n = what === 1 ? 70 : 22;
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, sp = (what === 1 ? 1.5 : 1) + Math.random() * (what === 1 ? 3.2 : 1.8);
+      const c = what === 0 && k < 12 ? PIN_FRINGES[Math.max(0, Math.min(2, hpLeft))] : PIN_SWEETS[k % PIN_SWEETS.length];
+      this.debris.emit({ x: x + Math.cos(a) * 0.2, y: 0.5, z: y + Math.sin(a) * 0.2, vx: Math.cos(a) * sp, vy: 2.2 + Math.random() * (what === 1 ? 4 : 2.2), vz: Math.sin(a) * sp, life: what === 1 ? 1.6 + Math.random() * 0.6 : 0.9, s0: 0.06, s1: 0.045, c0: c, c1: c, grav: 4.5, drag: 1.4 });
+    }
+    if (what === 1) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        this.glow.emit({ x, y: 0.55, z: y, vx: Math.cos(a) * 2.4, vy: 1.2, vz: Math.sin(a) * 2.4, life: 0.5, s0: 0.12, s1: 0.02, c0: 0xfff2a8, c1: PIN_PINK, drag: 2 });
+      }
+    }
   }
 
   // -------------------------------------------------------------- « Le Hérisson » (iteration 99)
@@ -8688,6 +8790,23 @@ export class Renderer {
       if (b.net || b.bowl || b.yoyo || b.boom) continue;
       seen.add(b.id);
       let m = this.bullets.get(b.id);
+      if (!m && b.candy) {
+        // « La Piñata » (iteration 100): a wrapped sweet, its colour picked by its id, the wrapper twisted at both ends
+        const mat = pinSweetMats[b.id % pinSweetMats.length];
+        m = new THREE.Mesh(pinGeo.sweet, mat);
+        for (const s of [-1, 1]) {
+          const w = new THREE.Mesh(pinGeo.wrap, mat);
+          w.position.y = s * 0.11;
+          w.rotation.z = s > 0 ? Math.PI : 0;
+          m.add(w);
+        }
+        m.castShadow = true;
+        m.rotation.order = 'YXZ';
+        m.userData.mat = m.material;
+        m.userData.candy = true;
+        this.scene.add(m);
+        this.bullets.set(b.id, m);
+      }
       if (!m) {
         m = new THREE.Mesh(geo.bullet, b.color === undefined ? (b.rocket ? this.rocketMat : this.bulletMat) : this.shellMat(b.color, b.rocket));
         m.castShadow = true;
@@ -8707,6 +8826,11 @@ export class Renderer {
       m.position.set(b.x, 0.45, b.y);
       m.rotation.y = -Math.atan2(b.vy, b.vx);
       m.rotation.z = Math.PI / 2;
+      if (m.userData.candy) { // it tumbles as it flies, a few sparkles of its colour behind
+        m.rotation.x = this.time * 13 + b.id;
+        if (Math.random() < 40 * dt) this.glow.emit({ x: b.x, y: 0.45, z: b.y, life: 0.3, s0: 0.08, s1: 0.01, c0: 0xffffff, c1: PIN_SWEETS[b.id % PIN_SWEETS.length] });
+        continue;
+      }
       // trails
       if (b.heavy && Math.random() < 50 * dt) this.glow.emit({ x: b.x, y: 0.45, z: b.y, life: 0.3, s0: 0.14, s1: 0.03, c0: 0xd8c8ff, c1: BONUS_INFO.heavy.color });
       if (b.rocket) {

@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 108, seconds: 24, hud: true, toughen: 3, toughenKind: 'hedgehog', hogs: [2.5, 9, 15.5], caption: 'Itération 99 : le Hérisson', sub: 'Un nouvel ennemi tout en piquants : au premier obus, il se roule en boule' },
-  { mission: 108, seconds: 14, hogs: [1.5, 7.5], caption: 'Ça pique !', sub: 'En boule, il renvoie les obus et fonce en rebondissant sur les murs : s’il te percute, tu es étourdi' },
-  { mission: 141, seconds: 13, hogs: [2], caption: 'Tout nu !', sub: 'Déroulé, il n’a plus de piquants : un obus suffit… avant qu’ils repoussent' },
-  { manual: [7, ['bestiaire'], 'hedgehog'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Hérisson a sa fiche, son pinceau dans l’atelier et sa mission, « Le roncier »' },
+  { journal: 8, seconds: 8, caption: 'Itération 100 : joyeux centième !', sub: 'Tanks! fête sa centième itération : fanions, tampon doré et pluie de confettis' },
+  { mission: 109, seconds: 22, hud: true, toughen: 6, toughenKind: 'pinata', pinatas: [3, 8.5, 14], caption: 'La Piñata', sub: 'Une invitée surprise : elle tient trois coups, et chaque coup fait jaillir une gerbe de bonbons' },
+  { mission: 109, seconds: 15, toughen: 6, toughenKind: 'pinata', pinatas: [1.5], pinataPops: [4.5, 9.5], caption: 'Surprise !', sub: 'Au troisième coup, elle éclate en confettis et lâche la caisse bonus cachée dedans' },
+  { manual: [7, ['bestiaire'], 'pinata'], seconds: 7, caption: 'Au bestiaire', sub: 'La Piñata a sa fiche, son pinceau dans l’atelier et sa mission, « Le goûter d’anniversaire »' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -115,6 +115,8 @@ try {
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
       for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
+      for (const s of shot.pinatas ?? []) setTimeout(() => d.pinata?.(), s * 1000); // « La Piñata » (iteration 100): every Piñata is shaken as if hit, a spray of sweets bursts out
+      for (const s of shot.pinataPops ?? []) setTimeout(() => d.pinata?.(true), s * 1000); // and the one nearest to the heroes bursts, its crate drops
       for (const s of shot.hogs ?? []) setTimeout(() => d.hog?.(), s * 1000); // « Le Hérisson » (iteration 99): every Hérisson rolls up and rolls at its nearest hero
       for (const s of shot.skates ?? []) setTimeout(() => d.skate?.(), s * 1000); // « La Patineuse » (iteration 97): every Patineuse starts a pirouette at her nearest hero
       for (const s of shot.scarabs ?? []) setTimeout(() => d.scarab?.(), s * 1000); // « Le Scarabée » (iteration 94): every Scarabée on the surface digs in at its nearest hero

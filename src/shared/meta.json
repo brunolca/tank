@@ -1,7 +1,7 @@
 {
-  "iteration": 99,
+  "iteration": 100,
   "date": "2026-12-17",
-  "title": "Le Hérisson",
+  "title": "La Piñata",
   "journal": [
     {
       "iteration": 1,
@@ -1206,6 +1206,18 @@
         "Quand il se déroule, il est tout nu : un seul obus suffit, mais ses piquants repoussent au bout de quelques secondes. Ne traîne pas !",
         "Une nouvelle mission faite main, la 108ᵉ, « Le roncier », puis des Hérissons dans les missions générées et les vagues du siège.",
         "Le Hérisson a sa fiche au bestiaire, son pinceau dans l’atelier, ses sons et ses bruits écrits ; tes coéquipiers pilotés par l’ordinateur savent qu’il ne sert à rien de tirer sur une boule de piquants."
+      ]
+    },
+    {
+      "iteration": 100,
+      "date": "2026-12-17",
+      "title": "La Piñata",
+      "notes": [
+        "Tanks! fête sa centième itération ! L’accueil se pare de fanions en papier, d’un tampon doré avec son ruban « Joyeux centième ! » et d’une pluie de confettis.",
+        "Pour l’occasion, un nouvel ennemi rose bonbon s’invite à la fête : la Piñata, tout en franges de papier, coiffée d’un chapeau pointu à pompon. Elle tient trois coups.",
+        "À chaque coup, elle perd une rangée de franges et une gerbe de bonbons jaillit tout autour d’elle : tire-la de loin ! Plus légère, elle roule aussi plus vite.",
+        "Au troisième coup, elle éclate en confettis, lâche une dernière gerbe de bonbons… et la caisse bonus cachée dedans tombe sur la table : va la chercher !",
+        "Une nouvelle mission faite main, la 109ᵉ, « Le goûter d’anniversaire », en accueille trois ; ensuite, elle se glisse dans les missions générées et les vagues du siège. Elle a sa fiche au bestiaire, son pinceau dans l’atelier, ses sons et ses bruits écrits."
       ]
     }
   ]
