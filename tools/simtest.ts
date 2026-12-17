@@ -12,6 +12,7 @@ import { KO_QUICK, QUICK, QUICK_MINE, QUICK_SINK, QUICK_SLOW, TANK_R } from '../
 import { Game, driveStep, slideDrive, under, type Tank } from '../src/shared/sim';
 import { SCARAB_DIVE, SCARAB_RISE, SCARAB_UNDER } from '../src/shared/scarabee';
 import { SKATE_SPIN, SKATE_STAR } from '../src/shared/patineuse';
+import { HOG_CURL, HOG_REGROW } from '../src/shared/herisson';
 import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, BONUS_KINDS, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
 import { beltStep, castRicochet, castWindy, tunnelAxis } from '../src/shared/physics';
 import { WIND_ACC, gustAt, windAt } from '../src/shared/wind';
@@ -2827,7 +2828,7 @@ console.log('total', Date.now() - t0, 'ms');
   // the missions: two handmade ones, dunes in some generated missions from the 47th, never in the daily challenge
   for (const n of [46, 48]) if (!getMission(n).belts?.includes(SAND)) fail(`la mission ${n} devrait avoir du sable`);
   const dunes: number[] = [];
-  for (let n = 41; n <= 150; n++) { // up to the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
+  for (let n = 41; n <= 155; n++) { // up to the 155th since iteration 99: « Le roncier » (108) took a generated sandy mission; the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
     const lvl = getMission(n);
     if (EXTRA_LEVELS[n] || isBossMission(n) || !lvl.belts?.includes(SAND)) continue;
     if (n < 47) fail(`du sable trop tôt (mission ${n})`);
@@ -8740,4 +8741,129 @@ console.log('total', Date.now() - t0, 'ms');
   if (!stars) fail('les Patineuses ne font jamais de pirouette pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Patineuse OK (${cleared} partie(s) gagnée(s) par l’IA, ${stars} étoile(s), ${gen} mission(s) générée(s) avec une Patineuse, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Hérisson » (iteration 99): a first hit rolls it up (it lives on, « charging » in the snapshot); rolled up, a shell
+// glances off it (now its own shell) and a blast does not hurt it; it rolls at whoever hit it, bounces off the walls and
+// dazes the foe it meets; it unrolls bare (one hit left, a shell then destroys it) and its spines grow back later; the
+// 108th mission has two, the generated ones some from the 109th, the workshop and the siege know it; the AI beats
+// « Le roncier » and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('HÉRISSON:', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const shoot = (g: Game, from: Tank, to: Tank) => {
+    const a = Math.atan2(to.y - from.y, to.x - from.x);
+    g.bullets.push({ id: 90000 + g.bullets.length, owner: from.id, x: to.x - Math.cos(a) * (to.r + 0.3), y: to.y - Math.sin(a) * (to.r + 0.3), vx: Math.cos(a) * BULLET_SPEED, vy: Math.sin(a) * BULLET_SPEED, bounces: 1, rocket: false, dead: false });
+  };
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('hedgehog', 99, 14.5, 8.5, 0);
+    k.spec = { ...k.spec, speed: 0, maxBullets: 0 };
+    const p = g.addTank('player', 0, 6.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0 };
+    if (!k.hog || k.hp !== 2) fail('le Hérisson n’a pas son état ou ses deux points de vie');
+    shoot(g, p, k);
+    let curled = false, charging = false;
+    for (let i = 0; i < 6 && !curled; i++) {
+      g.step(new Map());
+      if (g.events.some((e) => e[0] === 'hog' && e[3] === 0 && e[4] === k.id)) curled = true;
+      g.events = [];
+    }
+    if (!k.alive) fail('le premier obus détruit le Hérisson');
+    if (!curled || !(k.hog!.curl > 0)) fail('le Hérisson ne se roule pas en boule au premier obus');
+    if (g.netTanks().find((o) => o[0] === k.id)![5] & FLAG_CHARGING) charging = true;
+    if (!charging) fail('l’instantané ne dit pas que le Hérisson est roulé en boule');
+    // rolled up: a shell glances off (it becomes its shell), a blast does not hurt it
+    shoot(g, p, k);
+    const sid = g.bullets[g.bullets.length - 1].id;
+    g.step(new Map()); g.events = [];
+    const sb = g.bullets.find((b) => b.id === sid);
+    if (!k.alive) fail('un obus détruit le Hérisson roulé en boule');
+    else if (!sb || sb.dead || sb.owner !== k.id) fail('l’obus ne ricoche pas sur les piquants');
+    if (sb) sb.dead = true; // (it would fly back at the player: that is not what this test is about)
+    g.killTank(k, p, KO_MINE);
+    if (!k.alive || k.hp !== 1) fail('une explosion blesse le Hérisson roulé en boule');
+    // it rolls at the player and dazes it
+    let dazed = false;
+    for (let i = 0; i < 30 * HOG_CURL && k.hog!.curl > 0; i++) {
+      g.step(new Map());
+      if (g.events.some((e) => e[0] === 'hog' && e[3] === 2 && e[4] === p.id)) dazed = true;
+      g.events = [];
+    }
+    if (!dazed) fail('le Hérisson roulé n’étourdit pas le joueur sur sa route');
+    if (k.hog!.curl > 0) fail('le Hérisson ne se déroule jamais');
+    if (!p.alive) fail('le Hérisson roulé détruit le joueur (il ne doit que l’étourdir)');
+    // bare: its spines grow back after HOG_REGROW…
+    for (let i = 0; i < 30 * (HOG_REGROW + 0.5); i++) { g.step(new Map()); g.events = []; }
+    if (k.hp !== 2) fail('les piquants du Hérisson ne repoussent pas');
+  }
+  // bare, a single shell destroys it; it bounces off the walls when it rolls
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('hedgehog', 99, 4.5, 8.5, 0);
+    k.spec = { ...k.spec, speed: 0, maxBullets: 0 };
+    const p = g.addTank('player', 0, 17.5, 3.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0 };
+    g.curlUp(k);
+    k.hog!.dir = Math.PI; // straight at the left wall
+    let bounced = false;
+    for (let i = 0; i < 30 * HOG_CURL + 3; i++) {
+      g.step(new Map());
+      if (g.events.some((e) => e[0] === 'hog' && e[3] === 3)) bounced = true;
+      g.events = [];
+    }
+    if (!bounced) fail('le Hérisson roulé ne rebondit pas sur un mur');
+    if (k.x < 1 + k.r - 0.01 || k.x > W - 1 - k.r + 0.01) fail('le Hérisson roulé sort de la table');
+    k.hp = 1;
+    shoot(g, p, k);
+    for (let i = 0; i < 4; i++) { g.step(new Map()); g.events = []; }
+    if (k.alive) fail('un obus ne détruit pas le Hérisson déroulé et nu');
+  }
+  // the missions: the 108th, the generated ones, the workshop, the siege, the experience
+  const m108 = getMission(108);
+  if (m108.enemies.filter((e) => e.kind === 'hedgehog').length !== 2) fail('la 108ᵉ mission n’a pas ses deux Hérissons');
+  let gen = 0;
+  for (let m = 109; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'hedgehog')) gen++;
+  if (gen < 10 || gen > 140) fail(`${gen} mission(s) générée(s) avec un Hérisson entre la 109ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 109; m++) if (m !== 108 && getMission(m).enemies.some((e) => e.kind === 'hedgehog')) { fail(`un Hérisson dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'hedgehog')) { fail(`jour ${day} : un Hérisson dans le défi du jour`); break; }
+  const am = { name: 'Hérisson', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + 'd' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== 'd') fail('le Hérisson se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'hedgehog') fail('l’atelier ne pose pas le Hérisson');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Hérisson (${checkAtelier(am.map)})`);
+  if (killXp('hedgehog') !== 2) fail('le Hérisson ne rapporte pas deux galons');
+  // the AI beats « Le roncier »
+  let cleared = 0, spent = 0, steps = 0, curls = 0, dazes = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(108);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    curls += s2.hogCurls; dazes += s2.hogDazes;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Roncier »');
+  if (!curls) fail('les Hérissons ne se roulent jamais en boule pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Hérisson OK (${cleared} partie(s) gagnée(s) par l’IA, ${curls} boule(s), ${dazes} étourdi(s), ${gen} mission(s) générée(s) avec un Hérisson, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

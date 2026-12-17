@@ -33,6 +33,7 @@ import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE,
 import { LOB_GUN, OBUS_FAN, OBUS_FLIGHT, OBUS_MAX, OBUS_MIN, obusSpot } from './obusier';
 import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
+import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceHeading, type HogState } from './herisson';
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
 import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SCARAB_RINGS, SCARAB_RISE, SCARAB_SPEED, SCARAB_UNDER, type ScarabState } from './scarabee';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
@@ -108,6 +109,7 @@ export interface Tank {
   roo?: RooState; // « Le Kangourou » (iteration 90)
   scarab?: ScarabState; // « Le Scarabée » (iteration 94)
   skate?: SkateState; // « La Patineuse » (iteration 97)
+  hog?: HogState; // « Le Hérisson » (iteration 99)
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
   dizzy?: boolean; // « Les toupies » (iteration 87): knocked by a spinning top (with chill: the seconds it sees stars)
@@ -362,7 +364,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, spinner: 5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -661,6 +663,7 @@ export class Game {
     if (kind === 'bowler') t.bowl = { cd: BOWL_FIRST + Math.random() };
     if (kind === 'launcher') t.launch = { cd: LAUNCH_FIRST + Math.random(), warn: 0 };
     if (kind === 'kangaroo') t.roo = { side: Math.random() < 0.5 ? 1 : -1, thrown: 0 };
+    if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
     if (kind === 'skater') t.skate = { t: SKATE_FIRST + Math.random() * 1.5, spin: 0, foe: 0 };
     if (kind === 'scarab') t.scarab = { phase: 0, t: SCARAB_FIRST + Math.random() * 1.5, tx: x, ty: y, foe: 0 };
     if (kind === 'artificer') t.art = { t: ART_FIRST + Math.random() * 1.2, warn: 0, x, y };
@@ -813,6 +816,10 @@ export class Game {
       if (t.hop && this.updateHop(t)) continue; // crouching on its springs, or just leapt (iteration 41)
       if (t.scarab && this.updateScarab(t)) { // « Le Scarabée » (iteration 94): digging itself in, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
+        continue;
+      }
+      if (t.hog && this.updateHog(t)) { // « Le Hérisson » (iteration 99): rolled up, it rolls on its own
+        this.rideBelt(t);
         continue;
       }
       if (t.skate && this.updateSkate(t)) { // « La Patineuse » (iteration 97): a pirouette, it glides to a stop as it spins
@@ -3508,6 +3515,106 @@ export class Game {
     return true;
   }
 
+  // -------------------------------------------------------------- « Le Hérisson » (iteration 99)
+
+  /** Times a Hérisson rolled up, and foes it dazed (the tests read them). */
+  hogCurls = 0;
+  hogDazes = 0;
+
+  /** Its first hit: it rolls up into a spiny ball and rolls at whoever hit it (or its nearest foe). */
+  curlUp(t: Tank, by?: Tank) {
+    const h = t.hog!;
+    let foe = by && by.alive && by.team !== t.team && !under(by) ? by : undefined;
+    if (!foe) {
+      let bd = Infinity;
+      for (const o of this.tanks) {
+        if (!o.alive || o.team === t.team || under(o) || o.kind === 'fort') continue;
+        const d = Math.hypot(o.x - t.x, o.y - t.y);
+        if (d < bd) { bd = d; foe = o; }
+      }
+    }
+    h.curl = HOG_CURL;
+    h.dir = foe ? Math.atan2(foe.y - t.y, foe.x - t.x) + (Math.random() - 0.5) * 0.2 : t.body;
+    h.grow = 0;
+    h.hit = [];
+    t.vx = t.vy = 0;
+    t.buffs.invuln = 0;
+    if (t.ai) { t.ai.path = []; t.ai.dodgeT = 0; }
+    this.hogCurls++;
+    this.events.push(['hog', r2(t.x), r2(t.y), 0, t.id]);
+  }
+
+  /**
+   * The Hérisson, once a tick: true while it is rolled up (it rolls on its own, the AI must not drive it). Rolled up, it
+   * rolls straight on, bounces off walls and tanks, dazes the foes it meets (once each); then it unrolls, bare, and its
+   * spines grow back HOG_REGROW seconds later.
+   */
+  updateHog(t: Tank): boolean {
+    const h = t.hog!;
+    if (h.curl <= 0) {
+      if (h.grow > 0 && t.hp < t.maxHp) {
+        h.grow -= DT;
+        if (h.grow <= 0) { h.grow = 0; t.hp = t.maxHp; this.events.push(['hog', r2(t.x), r2(t.y), 4, t.id]); }
+      }
+      return false;
+    }
+    h.curl -= DT;
+    if (h.curl <= 0) {
+      h.curl = 0;
+      h.grow = HOG_REGROW;
+      t.vx = t.vy = 0;
+      t.fireCd = Math.max(t.fireCd, 0.6);
+      if (t.ai) { t.ai.path = []; t.ai.dodgeT = 0; }
+      this.events.push(['hog', r2(t.x), r2(t.y), 1, t.id]);
+      return true;
+    }
+    const sp = HOG_ROLL * Math.min(1, 0.25 + h.curl / HOG_BRAKE);
+    const dx = Math.cos(h.dir) * sp * DT, dy = Math.sin(h.dir) * sp * DT;
+    const [nx, ny] = moveCircle(this.tiles, t.x, t.y, dx, dy, t.r);
+    const ex = nx - (t.x + dx), ey = ny - (t.y + dy);
+    const e = Math.hypot(ex, ey);
+    if (e > 1e-4) { // a wall pushed it back: it bounces off along that push
+      h.dir = bounceHeading(h.dir, ex / e, ey / e);
+      this.events.push(['hog', r2(nx), r2(ny), 3, t.id]);
+    }
+    t.x = nx; t.y = ny;
+    t.body = h.dir;
+    t.vx = Math.cos(h.dir) * sp; t.vy = Math.sin(h.dir) * sp;
+    for (const o of this.tanks) {
+      if (o === t || !o.alive || under(o) || (o.hop && o.hop.air >= 0)) continue;
+      let ox = o.x - t.x, oy = o.y - t.y;
+      const d = Math.hypot(ox, oy), min = t.r + o.r + 0.02;
+      if (d >= min) continue;
+      if (d < 1e-6) { ox = 1; oy = 0; } else { ox /= d; oy /= d; }
+      h.dir = bounceHeading(h.dir, -ox, -oy);
+      if (o.team === t.team || h.hit.includes(o.id)) continue;
+      h.hit.push(o.id);
+      const big = !!o.boss || o.kind === 'fort' || o.kind === 'turret' || !!o.rail || !!o.car || o.r > 0.5;
+      if (big || o.chill !== undefined || o.buffs.invuln > 0) continue;
+      o.chill = HOG_DAZE; o.dizzy = true; o.vx = o.vy = 0;
+      if (o.ai) o.ai.dodgeT = 0;
+      [o.x, o.y] = resolveCircle(this.tiles, o.x + ox * HOG_KNOCK, o.y + oy * HOG_KNOCK, o.r);
+      this.hogDazes++;
+      this.events.push(['hog', r2(o.x), r2(o.y), 2, o.id]);
+      if (o.ai && o.kind === 'player' && Math.random() < 0.4) this.botSay(o, EMOTE_OUPS);
+    }
+    return true;
+  }
+
+  /** A shell meets a rolled-up Hérisson: it glances off the spines, back the way it came, now the Hérisson's own shell. */
+  spikeBack(t: Tank, b: Bullet) {
+    let nx = b.x - t.x, ny = b.y - t.y;
+    const d = Math.hypot(nx, ny) || 1;
+    nx /= d; ny /= d;
+    const dot = b.vx * nx + b.vy * ny;
+    if (dot < 0) { b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; }
+    const out = t.r + BULLET_R + 0.03;
+    b.x = t.x + nx * out; b.y = t.y + ny * out;
+    b.owner = t.id;
+    b.volley = undefined;
+    this.events.push(['deflect', r2(b.x), r2(b.y), t.id]);
+  }
+
   // -------------------------------------------------------------- « La Patineuse » (iteration 97)
 
   /** Stars thrown by the Patineuses so far (the tests read it). */
@@ -5755,6 +5862,7 @@ export class Game {
           if (this.siege && b.owner !== t.id && this.tankById(b.owner)?.kind === 'turret' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // and a turret's shell never hurts a defender
           if (t.kind === 'fort' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Le siège »: a friendly shell thuds into the palisade
           if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
+          if (t.hog && t.hog.curl > 0) { this.spikeBack(t, b); break; } // « Le Hérisson » (iteration 99): it glances off the spines
           if ((t.kind === 'rampart' || t.kind === 'train' || t.kind === 'plow') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
           if (t.mag?.on && b.owner !== t.id) { this.catchShell(t, b); break; } // the Aimant catches it (iteration 27)
           b.dead = true;
@@ -6088,6 +6196,7 @@ export class Game {
   /** cause and n (« Le ralenti », iteration 32): what did it (KO_*) and, for a shell, the walls it bounced off first. */
   killTank(t: Tank, killer: Tank | undefined, cause = KO_SHELL, n = 0) {
     if (!t.alive || t.buffs.invuln > 0 || under(t)) return;
+    if (t.hog && t.hog.curl > 0 && cause !== KO_FALL && cause !== KO_QUICK) return; // « Le Hérisson » (iteration 99): rolled up, nothing hurts it
     if ((t.kind === 'fort' || t.kind === 'turret') && (!killer || killer.team === t.team)) return; // « Le siège » (iteration 76): only the enemies hurt the fort (and its turrets, iteration 78)
     if (this.balloons && t.kind === 'player') {
       // « Les baudruches » (iteration 98): a hit cuts a string (a shield still takes it first); a pit takes them all
@@ -6113,6 +6222,7 @@ export class Game {
       if (t.boss && t.hp <= t.maxHp / 2) this.enrage(t);
       if (t.kind === 'steel') this.strip(t);
       if (t.kind === 'magus') this.vanish(t);
+      if (t.hog) this.curlUp(t, killer); // « Le Hérisson » (iteration 99): it rolls up into a spiny ball
       return;
     }
     if (t.buffs.shield) {
@@ -6126,6 +6236,7 @@ export class Game {
     if (t.rail) this.derail(t, killer); // first, so the locomotive's own blast is the last one (the replay shows it)
     t.alive = false;
     t.chill = t.netted = t.dizzy = undefined;
+    if (t.hog) { t.hog.curl = 0; t.hog.grow = 0; }
     if (t.garden && t.garden.snip > 0) { this.events.push(['shear', t.garden.cell % W, (t.garden.cell / W) | 0, t.id, 2]); t.garden.snip = 0; t.garden.cell = -1; } // « Le Jardinier »: the shears drop
     if (t.gnaw && t.gnaw.cell >= 0) { this.events.push(['gnaw', t.gnaw.cell % W, (t.gnaw.cell / W) | 0, t.id, 2]); t.gnaw.cell = -1; } // « Le Castor »: the block is left half-gnawed
     if (t.conj) { t.conj.warn = 0; for (const d of this.decoys) if (d.owner === t.id) this.poofDecoy(d); } // the trick ends with it
@@ -6307,7 +6418,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
@@ -6382,6 +6493,7 @@ export class Game {
         const u = segCircle(s, o.x, o.y, o.r + 0.9);
         if (u >= 0 && u < bestT) return { len: acc + segLen * u };
       }
+      if (best && best.hog && best.hog.curl > 0 && best !== t) return { len: acc + segLen * bestT }; // « Le Hérisson » (iteration 99): rolled up, its spines send it back
       if (best && (best.kind === 'rampart' || best.kind === 'train' || best.kind === 'plow') && best !== t) {
         // the shield would send it back: no use (and the AI-driven players learn to go round it)
         const hx = s.x0 + (s.x1 - s.x0) * bestT, hy = s.y0 + (s.y1 - s.y0) * bestT;

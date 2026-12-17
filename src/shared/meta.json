@@ -1,7 +1,7 @@
 {
-  "iteration": 98,
-  "date": "2026-12-16",
-  "title": "Les baudruches",
+  "iteration": 99,
+  "date": "2026-12-17",
+  "title": "Le Hérisson",
   "journal": [
     {
       "iteration": 1,
@@ -1194,6 +1194,18 @@
         "Un ballon envolé flotte quelques secondes au ras de la table, son ombre sur le bois : passe dessous pour l’attacher à ta tourelle, jusqu’à cinq ! Les tiens comme ceux des autres (pour les tiens, il faut attendre un peu).",
         "Au bout d’une minute, les ballons se dégonflent : plus moyen de les rattraper, et chacun en perd un toutes les sept secondes jusqu’au dernier. Le chrono du haut de l’écran te prévient.",
         "Les rivaux pilotés par l’ordinateur savent jouer aux baudruches (et courent après les ballons), le manuel présente le mode, et les ficelles coupées passent au ralenti de fin de manche."
+      ]
+    },
+    {
+      "iteration": 99,
+      "date": "2026-12-17",
+      "title": "Le Hérisson",
+      "notes": [
+        "Un nouvel ennemi couleur biscuit, hérissé de piquants de bois : le Hérisson. Il tient deux coups.",
+        "Au premier obus, il se roule en boule : rien ne le blesse, tes obus ricochent sur ses piquants et te reviennent, et il fonce sur toi en rebondissant sur les murs. S’il te percute, tu vois trente-six chandelles un instant.",
+        "Quand il se déroule, il est tout nu : un seul obus suffit, mais ses piquants repoussent au bout de quelques secondes. Ne traîne pas !",
+        "Une nouvelle mission faite main, la 108ᵉ, « Le roncier », puis des Hérissons dans les missions générées et les vagues du siège.",
+        "Le Hérisson a sa fiche au bestiaire, son pinceau dans l’atelier, ses sons et ses bruits écrits ; tes coéquipiers pilotés par l’ordinateur savent qu’il ne sert à rien de tirer sur une boule de piquants."
       ]
     }
   ]

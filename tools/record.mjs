@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { baudruche: [0, [3, 3, 3, 3]], seconds: 22, cuts: [3, 7.5, 12], caption: 'Itération 98 : les baudruches', sub: 'Un nouveau mode : trois ballons sur chaque tourelle, chaque coup en coupe un' },
-  { baudruche: [8, [3, 3, 3, 3], [5, 2, 4, 1]], seconds: 18, cuts: [2.5, 6, 10], caption: 'Attrape-les !', sub: 'Un ballon envolé flotte au ras de la table : passe dessous pour l’attacher à ta tourelle, jusqu’à cinq' },
-  { baudruche: [6, [3, 3, 3, 3], [2, 2, 1, 2]], seconds: 14, cuts: [2.5], caption: 'Le dernier debout', sub: 'Sans ballon, éliminé ! Et au bout d’une minute, ils se dégonflent un à un' },
-  { manual: [7, ['modes']], seconds: 7, caption: 'Dans le salon', sub: 'Choisis « Baudruches », et ajoute des rivaux si tu joues seul' },
+  { mission: 108, seconds: 24, hud: true, toughen: 3, toughenKind: 'hedgehog', hogs: [2.5, 9, 15.5], caption: 'Itération 99 : le Hérisson', sub: 'Un nouvel ennemi tout en piquants : au premier obus, il se roule en boule' },
+  { mission: 108, seconds: 14, hogs: [1.5, 7.5], caption: 'Ça pique !', sub: 'En boule, il renvoie les obus et fonce en rebondissant sur les murs : s’il te percute, tu es étourdi' },
+  { mission: 141, seconds: 13, hogs: [2], caption: 'Tout nu !', sub: 'Déroulé, il n’a plus de piquants : un obus suffit… avant qu’ils repoussent' },
+  { manual: [7, ['bestiaire'], 'hedgehog'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Hérisson a sa fiche, son pinceau dans l’atelier et sa mission, « Le roncier »' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -115,6 +115,7 @@ try {
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
       for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
+      for (const s of shot.hogs ?? []) setTimeout(() => d.hog?.(), s * 1000); // « Le Hérisson » (iteration 99): every Hérisson rolls up and rolls at its nearest hero
       for (const s of shot.skates ?? []) setTimeout(() => d.skate?.(), s * 1000); // « La Patineuse » (iteration 97): every Patineuse starts a pirouette at her nearest hero
       for (const s of shot.scarabs ?? []) setTimeout(() => d.scarab?.(), s * 1000); // « Le Scarabée » (iteration 94): every Scarabée on the surface digs in at its nearest hero
       for (const s of shot.roos ?? []) setTimeout(() => d.roo?.(), s * 1000); // « Le Kangourou » (iteration 90): every Kangourou throws a boomerang in a curve, round a wall if it can

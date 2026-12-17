@@ -125,6 +125,7 @@ export type GameEvent =
   | ['dig', number, number, number] // x y tankId: the Foreur goes under the table (iteration 11)
   | ['quake', number, number, number, number] // x y seconds tankId: the ground shakes where the Foreur is about to burst out
   | ['erupt', number, number, number] // x y tankId: it bursts out (older clients ignore all three and just see the damage)
+  | ['hog', number, number, number, number] // x y what tankId: « Le Hérisson » (iteration 99): 0 it rolls up, 1 it unrolls (bare), 2 it dazes that foe (tankId: the foe), 3 it bounces off a wall, 4 its spines grow back; older clients ignore it
   | ['skate', number, number, number, number, number?] // x y what tankId [angle]: « La Patineuse » (iteration 97): 0 she starts a pirouette, 1 the star of shells flies (angle: the spoke aimed at her target); older clients ignore it
   | ['scarab', number, number, number, number] // x y what tankId: « Le Scarabée » (iteration 94): 0 digs in, 1 goes under, 2 the sand bulges where it will come out, 3 out
   | ['build', number, number, number] // cx cy tankId: the Maçon lays a cork block on that cell (iteration 12; older tabs are told to reload)

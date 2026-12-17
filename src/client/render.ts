@@ -28,6 +28,7 @@ import { SPIN_FUCHSIA, SPIN_GOLD, SPIN_TOP } from '../shared/manege';
 import { ROO_CREAM, ROO_HOP, ROO_NOSE, ROO_RED, ROO_STRIDE } from '../shared/kangourou';
 import { SCARAB_CASE, SCARAB_HORN } from '../shared/scarabee';
 import { SKATE_CREAM, SKATE_PINK, SKATE_SILVER } from '../shared/patineuse';
+import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
 import { isRivalId } from '../shared/rivals';
@@ -240,6 +241,7 @@ interface TankView {
   shears?: THREE.Group[]; // « Le Jardinier » (iteration 86): its two blades (they open wide on a hedge, then snap shut)
   shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
   skater?: { tails: THREE.Group[]; spin: number; lx: number; ly: number }; // « La Patineuse » (iteration 97): her scarf's two tails, how fast she whirls
+  hog?: { spines: THREE.Group; ball: THREE.Group; curled: boolean; lx: number; ly: number; bare: boolean }; // « Le Hérisson » (iteration 99): its spines, its rolled-up ball
   scarab?: { mound: THREE.Group; feelers: THREE.Group[]; under: boolean; dig: number }; // « Le Scarabée » (iteration 94): its bump of sand, its antennae
   roo?: { ears: THREE.Group[]; tail: THREE.Group; phase: number; amp: number; lx: number; ly: number; flick: number; landed: boolean }; // « Le Kangourou » (iteration 90): its ears, its tail, its hops
   launcher?: { mini: THREE.Group; handle: THREE.Group; cord: THREE.Mesh; gone: number; pull: number; base?: number }; // « Le Lanceur » (iteration 88): the little top in its cradle, its pull cord
@@ -792,6 +794,33 @@ const skateGeo = {
 const skateSilverMat = new THREE.MeshStandardMaterial({ color: SKATE_SILVER, roughness: 0.15, metalness: 0.85 });
 const skateCreamMat = new THREE.MeshStandardMaterial({ color: SKATE_CREAM, roughness: 0.9 });
 const skatePinkMat = new THREE.MeshStandardMaterial({ color: SKATE_PINK, roughness: 0.85 });
+
+// « Le Hérisson » (iteration 99): a crown of dark wooden spines with cream tips round its hull and over the back of its
+// turret, a little black snout and two beady eyes at the front; rolled up, a spiny ball
+const hogGeo = {
+  spine: new THREE.ConeGeometry(0.05, 0.24, 6),
+  tip: new THREE.ConeGeometry(0.022, 0.07, 6),
+  snout: new THREE.SphereGeometry(0.055, 10, 8),
+  eye: new THREE.SphereGeometry(0.03, 8, 6),
+  ball: new THREE.SphereGeometry(0.34, 20, 14),
+};
+const hogSpineMat = new THREE.MeshStandardMaterial({ color: HOG_SPINE, roughness: 0.75 });
+const hogTipMat = new THREE.MeshStandardMaterial({ color: HOG_TIP, roughness: 0.6 });
+const hogSnoutMat = new THREE.MeshStandardMaterial({ color: HOG_SNOUT, roughness: 0.25, metalness: 0.1 });
+const hogBallMat = new THREE.MeshStandardMaterial({ color: HOG_BISCUIT, roughness: 0.6 });
+/** One spine standing at (x, y, z) of its parent, pointing along (dx, dy, dz). */
+function hogSpine(x: number, y: number, z: number, dx: number, dy: number, dz: number, len = 1): THREE.Group {
+  const g = new THREE.Group();
+  const sp = new THREE.Mesh(hogGeo.spine, hogSpineMat);
+  sp.position.y = 0.12;
+  const tip = new THREE.Mesh(hogGeo.tip, hogTipMat);
+  tip.position.y = 0.255;
+  g.add(sp, tip);
+  g.position.set(x, y, z);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx, dy, dz).normalize());
+  g.scale.setScalar(len);
+  return g;
+}
 
 // « Le Scarabée » (iteration 94): a shiny dark wing case in two halves on the back of the hull, two curved mandibles at the
 // front, two antennae with little balls on the turret; under the table, a bump of sand
@@ -2583,6 +2612,46 @@ function buildTank(info: TankInfo): TankView {
       tails.push(g);
     }
     view.skater = { tails, spin: 0, lx: NaN, ly: NaN };
+    root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'hedgehog') {
+    // « Le Hérisson » (iteration 99): spines on the hull's rim (none at the front, where the gun is) and over the back of
+    // the turret, a snout and two eyes; its spiny ball waits hidden at the root
+    const spines = new THREE.Group();
+    for (let i = 0; i < 13; i++) {
+      const a = Math.PI * 0.3 + (i / 12) * Math.PI * 1.4;
+      const c = Math.cos(a), sn = Math.sin(a);
+      spines.add(hogSpine(c * 0.31, 0.36, sn * 0.31, c * 0.9 - 0.25, 0.75, sn * 0.9, 0.9 + (i % 2) * 0.15));
+    }
+    hull.add(spines);
+    const back = new THREE.Group();
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * 0.55 + (i / 6) * Math.PI * 0.9;
+      back.add(hogSpine(Math.cos(a) * 0.12, 0.1, Math.sin(a) * 0.12, Math.cos(a) * 0.8 - 0.3, 0.9, Math.sin(a) * 0.8, 0.85));
+    }
+    back.add(hogSpine(-0.05, 0.15, 0, -0.5, 1, 0, 0.9));
+    turret.add(back);
+    spines.userData.back = back;
+    const snout = new THREE.Mesh(hogGeo.snout, hogSnoutMat);
+    snout.position.set(0.39, 0.3, 0);
+    hull.add(snout);
+    for (const z of [-0.075, 0.075]) {
+      const eye = new THREE.Mesh(hogGeo.eye, hogSnoutMat);
+      eye.position.set(0.13, 0.14, z);
+      turret.add(eye);
+    }
+    const ball = new THREE.Group();
+    ball.position.y = 0.36;
+    ball.add(new THREE.Mesh(hogGeo.ball, hogBallMat));
+    const n = 30, gold = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < n; i++) { // spines spread evenly over the ball (a Fibonacci sphere)
+      const y = 1 - (i / (n - 1)) * 2, r = Math.sqrt(1 - y * y), a = i * gold;
+      const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+      ball.add(hogSpine(dx * 0.3, y * 0.3, dz * 0.3, dx, y, dz, 0.85));
+    }
+    ball.visible = false;
+    root.add(ball);
+    view.hog = { spines, ball, curled: false, lx: NaN, ly: NaN, bare: false };
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
   if (info.kind === 'scarab') {
@@ -6887,6 +6956,7 @@ export class Renderer {
       if (v.armor) this.tankArmor(v, t, visible, dt);
       if (v.wheels) { this.tankTrain(v, t, visible, dt); continue; } // « Le Tortillard »: on rails, no tread marks
       if (v.mound && this.tankDrill(v, t, dt)) continue;
+      if (v.hog && this.tankHog(v, t, dt, visible)) continue;
       if (v.scarab && this.tankScarab(v, t, dt, visible)) continue;
       if (v.legs && this.tankHopper(v, t, dt)) continue;
       // tread marks
@@ -7129,6 +7199,55 @@ export class Renderer {
     }
     if (what === 3) this.shake = Math.max(this.shake, 0.1);
     this.floorMark((g) => this.paintHole(g, x, y, 0.42));
+  }
+
+  // -------------------------------------------------------------- « Le Hérisson » (iteration 99)
+
+  /**
+   * The Hérisson: bare (one hit left), its spines are gone; rolled up (FLAG_CHARGING), the tank gives way to a spiny ball
+   * that rolls along the floor, throwing up dust. True while rolled up (no tread marks).
+   */
+  private tankHog(v: TankView, t: RTank, dt: number, visible: boolean): boolean {
+    const h = v.hog!;
+    const curled = t.alive && !!((t.fx ?? 0) & FLAG_CHARGING);
+    const bare = t.alive && !curled && (t.hp ?? 2) < 2;
+    if (h.bare !== bare) {
+      h.bare = bare;
+      h.spines.visible = !bare;
+      (h.spines.userData.back as THREE.Group).visible = !bare;
+    }
+    if (h.curled !== curled) {
+      h.curled = curled;
+      v.hull.visible = v.turret.visible = !curled;
+      h.ball.visible = curled;
+      h.lx = t.x; h.ly = t.y;
+    }
+    if (!curled) return false;
+    const mx = t.x - h.lx, my = t.y - h.ly, d = Math.hypot(mx, my);
+    h.lx = t.x; h.ly = t.y;
+    if (d > 1e-4 && d < 1) {
+      // it rolls: turn the ball about the axis across its path, by the distance over its radius
+      h.ball.rotateOnWorldAxis(new THREE.Vector3(my / d, 0, -mx / d), d / 0.36);
+      if (visible && Math.random() < 30 * dt) {
+        this.smoke.emit({ x: t.x - (mx / d) * 0.35 + (Math.random() - 0.5) * 0.3, y: 0.06, z: t.y - (my / d) * 0.35 + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 0.8, vy: 0.4 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.8, life: 0.5, s0: 0.06, s1: 0.18, c0: 0xe8d6b4, c1: 0xcfb894, drag: 2 });
+      }
+    }
+    v.lastMarkX = t.x; v.lastMarkY = t.y;
+    return true;
+  }
+
+  /** A puff as it rolls up (0) or unrolls (1), a burst of stars on a foe it dazes (2), a thud on a wall (3), its spines back (4). */
+  hogBurst(x: number, y: number, what: number) {
+    if (what === 3) {
+      for (let k = 0; k < 5; k++) this.smoke.emit({ x, y: 0.15, z: y, vx: (Math.random() - 0.5) * 1.6, vy: 0.6 + Math.random() * 0.6, vz: (Math.random() - 0.5) * 1.6, life: 0.4, s0: 0.05, s1: 0.14, c0: 0xf4e6c8, c1: 0xcfb894, drag: 2.5 });
+      return;
+    }
+    const n = what === 2 ? 14 : 10;
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + Math.random() * 0.3, sp = 1.2 + Math.random() * 1.4;
+      if (what === 2) this.glow.emit({ x, y: 0.6, z: y, vx: Math.cos(a) * sp, vy: 1 + Math.random(), vz: Math.sin(a) * sp, life: 0.55, s0: 0.09, s1: 0.02, c0: 0xfff2a8, c1: 0xffb43d, grav: 3, drag: 1.5 });
+      else this.debris.emit({ x: x + Math.cos(a) * 0.3, y: 0.35, z: y + Math.sin(a) * 0.3, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 1.5, vz: Math.sin(a) * sp, life: 0.6, s0: 0.05, s1: 0.03, c0: what === 4 ? HOG_TIP : HOG_SPINE, c1: what === 4 ? HOG_SPINE : HOG_BISCUIT, grav: 9, drag: 0.6 });
+    }
   }
 
   // -------------------------------------------------------------- « La Patineuse » (iteration 97)

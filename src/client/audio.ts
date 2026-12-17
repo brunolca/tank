@@ -393,6 +393,27 @@ export const sfx = {
     noise(t, 0.035, 2600, 3, 0.1, 'bandpass', 1700);
     tone(t + 0.05, 0.12, 880, 1320, 0.04, 'sine'); // and a little « ting » of satisfaction
   },
+  /** « Le Hérisson » (iteration 99): 0 it rolls up (a bristly rustle and a « boing » that drops), 1 it unrolls (a little puff and a squeak), 2 it pricks a foe (a sharp « ouch » blip), 3 a thud on a wall, 4 its spines grow back (a quick rising rustle). */
+  hog(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.25, 3200, 2, 0.07, 'bandpass', 4200);
+      tone(t + 0.04, 0.3, 520, 160, 0.06, 'triangle');
+    } else if (what === 1) {
+      noise(t, 0.15, 900, 1, 0.04, 'lowpass', 1200);
+      tone(t + 0.05, 0.12, 700, 1100, 0.04, 'sine');
+    } else if (what === 2) {
+      tone(t, 0.1, 1400, 600, 0.06, 'square');
+      tone(t + 0.08, 0.18, 990, 990, 0.035, 'sine');
+    } else if (what === 3) {
+      tone(t, 0.12, 180, 90, 0.07, 'sine');
+      noise(t, 0.06, 600, 1, 0.04, 'lowpass', 800);
+    } else {
+      noise(t, 0.3, 2400, 2, 0.05, 'bandpass', 5000);
+      [880, 1175, 1568].forEach((f, i) => tone(t + i * 0.07, 0.08, f, f, 0.03, 'sine'));
+    }
+  },
   /** « La Patineuse » (iteration 97): 0 a pirouette (a rising whirl of blades on wood, a little music-box twinkle), 1 the star flies (six soft « pops » round a chime). */
   skate(what: number) {
     if (!ctx) return;
