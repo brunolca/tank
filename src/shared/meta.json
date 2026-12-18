@@ -1,7 +1,7 @@
 {
-  "iteration": 100,
-  "date": "2026-12-17",
-  "title": "La Piñata",
+  "iteration": 101,
+  "date": "2026-12-18",
+  "title": "La glace qui craque",
   "journal": [
     {
       "iteration": 1,
@@ -1218,6 +1218,18 @@
         "À chaque coup, elle perd une rangée de franges et une gerbe de bonbons jaillit tout autour d’elle : tire-la de loin ! Plus légère, elle roule aussi plus vite.",
         "Au troisième coup, elle éclate en confettis, lâche une dernière gerbe de bonbons… et la caisse bonus cachée dedans tombe sur la table : va la chercher !",
         "Une nouvelle mission faite main, la 109ᵉ, « Le goûter d’anniversaire », en accueille trois ; ensuite, elle se glisse dans les missions générées et les vagues du siège. Elle a sa fiche au bestiaire, son pinceau dans l’atelier, ses sons et ses bruits écrits."
+      ]
+    },
+    {
+      "iteration": 101,
+      "date": "2026-12-18",
+      "title": "La glace qui craque",
+      "notes": [
+        "La glace des lacs gelés est fine : une explosion (mine, boulet, éclair) la fend, et une étoile de fissures blanches apparaît sur les dalles autour.",
+        "Une deuxième explosion sur une dalle fendue la perce : elle bascule et coule, « Plouf ! », et laisse un trou d’eau glacée où plus personne ne passe (les obus, eux, volent au-dessus).",
+        "Une dalle fendue gémit sous les chenilles : si un tank s’y attarde, elle craque… puis cède sous lui. Ne t’arrête pas sur les fissures, et attires-y les ennemis !",
+        "Une nouvelle mission faite main, la 111ᵉ, « Le lac gelé » : deux tanks jaunes sèment leurs mines sur la glace et un Mortier bombarde depuis la rive. Le lac se troue au fil du combat.",
+        "La glace craque aussi dans « La patinoire » et dans les missions de l’atelier ; le manuel l’explique à la page « Terrain », avec ses sons et ses bruits écrits."
       ]
     }
   ]

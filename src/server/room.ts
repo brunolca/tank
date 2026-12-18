@@ -724,6 +724,7 @@ export class Room extends DurableObject<Env> {
       bases: this.bases?.flat(),
       crown: this.game.crown ? [this.game.crown.hx, this.game.crown.hy] : undefined,
       gates: this.game.race ? this.game.race.gates.flat() : undefined,
+      cracks: this.game.netCracks(),
       puzzle: this.game.puzzle ? puzzleStyle(this.arenaBase + this.round) : undefined,
       ball: this.game.ball ? 1 : undefined,
       rail: this.level.rail,

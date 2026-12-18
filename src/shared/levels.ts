@@ -480,6 +480,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 101: « La glace qui craque ». A frozen lake fills the table: two yellow tanks sow their mines on it and a
+  // Mortier lobs its cannonballs from the far shore; every blast cracks the ice, a second one breaks it into icy water.
+  // The lake fills with holes as the fight goes on: keep moving over the cracks, and lure the foes onto them
+  111: {
+    name: 'Le lac gelé',
+    map: [
+      '......................',
+      '.1......~~~~~~........',
+      '......~~~~~~~~~~~..a..',
+      '....~~~~~~~~~~~~~~~...',
+      '...~~~~~~~##~~~~~~~~..',
+      '..~~~~~~~~~~~~~~~~~y..',
+      '..~~~~oo~~~~~~~~~~~...',
+      '..~~~~~~~~~~~~HH~~~...',
+      '.2~~~~~~~~~~~~HH~~~.M.',
+      '..~~~~~~~~~~~~~~~~~...',
+      '..~~~~oo~~~~~~~~~~~...',
+      '..~~~~~~~~~~~~~~~~~y..',
+      '...~~~~~~~##~~~~~~~~..',
+      '....~~~~~~~~~~~~~~~...',
+      '......~~~~~~~~~~~..a..',
+      '.........~~~~~~.......',
+      '......................',
+    ],
+  },
   // iteration 100: « La Piñata », for the hundredth iteration of the game. A birthday party: a long table of cork laid in
   // the middle of the room, three Piñatas waiting round it, a pink tank and a grey one keeping watch. Each hit shakes a
   // spray of sweets out of a Piñata: shoot from afar, then fetch the crate it drops when it bursts

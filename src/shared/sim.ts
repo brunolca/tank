@@ -40,6 +40,7 @@ import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SC
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
+import { BREAK_AT, CREAK_AT, HEAVY_HULL, ICE_BROKEN, ICE_CRACKED, ICE_CREAKING, crackReach } from './craque';
 import { SPIN_STAGGER, SPIN_ALL, SPIN_DAZE, SPIN_EVERY, SPIN_FAN, SPIN_FIRST, SPIN_OWN, SPIN_SAFE, SPIN_WARN, fanAngles } from './manege';
 import { LAUNCH_ALL, LAUNCH_EVERY, LAUNCH_FIRST, LAUNCH_OWN, LAUNCH_SAFE, LAUNCH_WARN, TOP_LIFE, TOP_RELAUNCH, TOP_SLOW, TOP_TIRED, type LaunchState } from './lanceur';
 import { GARDEN_EVERY, GARDEN_FIRST, GARDEN_MAX, GARDEN_SPROUT, SHEAR_COOL, SHEAR_REACH, SHEAR_TIME, type GardenState } from './jardinier';
@@ -498,6 +499,10 @@ export class Game {
    * cells of `belts` while they last (only on bare floor with no belt or ice of its own), so every rule of the ice holds.
    */
   frost = new Map<number, number>();
+  /** « La glace qui craque » (iteration 101): the cracked slabs of the map's ice, and the weight (seconds) they bore so far. */
+  cracks = new Map<number, number>();
+  /** The map has ice of its own (the Givré's frost never cracks). */
+  thinIce = false;
   /** Wind (iteration 23): where it mainly blows (radians), undefined on a calm table. It bends the shells in flight. */
   wind?: number;
   /** The pull of the wind this tick (tiles/s²), see windAt. */
@@ -623,6 +628,7 @@ export class Game {
     this.tiles = tiles.slice();
     if (belts?.some(Boolean)) this.belts = belts.slice();
     this.ice = this.belts.includes(ICE);
+    this.thinIce = this.ice;
     this.sand = this.belts.includes(SAND);
     this.snowy = this.belts.includes(SNOW);
     this.quick = this.belts.includes(QUICK);
@@ -891,6 +897,7 @@ export class Game {
     if (this.decoys.length) this.stepDecoys(DT);
     if (this.frost.size || this.tanks.some((t) => t.kind === 'frost')) this.stepFrost(DT);
     if (this.snowy) this.stepSnow(DT);
+    if (this.cracks.size) this.stepCracks(DT);
     if (this.mills.length) this.stepMills(DT);
     if (this.beacons.length) this.stepBeacons(DT);
     if (this.dominos) this.stepDominos(DT);
@@ -6223,6 +6230,7 @@ export class Game {
    * destroyed, credited to whoever set the blast off), mines and crates on it are gone.
    */
   collapseBridges(x: number, y: number, R: number, killer?: Tank) {
+    if (this.thinIce) this.crackIce(x, y, R, killer); // « La glace qui craque » (iteration 101): every blast that fells bridges cracks the ice
     const reach = R + BRIDGE_REACH;
     const fallen: number[] = [];
     for (let cy = Math.floor(y - reach); cy <= Math.floor(y + reach); cy++) {
@@ -6239,6 +6247,71 @@ export class Game {
     for (const t of this.tanks) if (t.alive && !under(t) && t.r <= PORTAL_MAX_R && on(t.x, t.y)) this.killTank(t, killer, KO_FALL);
     for (const o of this.mines) if (!o.dead && on(o.x, o.y)) o.dead = true;
     for (const c of this.bonuses) if (!c.dead && on(c.x, c.y)) c.dead = true;
+  }
+
+  /**
+   * « La glace qui craque » (iteration 101): a blast at (x, y) cracks the slabs of the map's ice within crackReach(R);
+   * a slab already cracked breaks into a hole of icy water.
+   */
+  crackIce(x: number, y: number, R: number, killer?: Tank) {
+    const reach = crackReach(R);
+    const broken: number[] = [];
+    for (let cy = Math.floor(y - reach); cy <= Math.floor(y + reach); cy++) {
+      for (let cx = Math.floor(x - reach); cx <= Math.floor(x + reach); cx++) {
+        if (cx < 0 || cy < 0 || cx >= W || cy >= H) continue;
+        const i = cy * W + cx;
+        if (this.tiles[i] !== Tile.Empty || this.belts[i] !== ICE || this.frost.has(i)) continue;
+        if (Math.hypot(cx + 0.5 - x, cy + 0.5 - y) >= reach) continue;
+        if (this.cracks.has(i)) broken.push(i);
+        else {
+          this.cracks.set(i, 0);
+          this.events.push(['ice', cx, cy, ICE_CRACKED]);
+        }
+      }
+    }
+    if (broken.length) this.breakIce(broken, killer);
+  }
+
+  /** Cracked slabs give way: holes of icy water; whatever stood on them sinks (a tank is lost, credited to `killer`). */
+  breakIce(cells: number[], killer?: Tank) {
+    for (const i of cells) {
+      this.cracks.delete(i);
+      this.tiles[i] = Tile.Hole; // the floor layer keeps its ice: the hole is drawn as water
+      this.events.push(['ice', i % W, (i / W) | 0, ICE_BROKEN]);
+    }
+    const on = (px: number, py: number) => px >= 0 && py >= 0 && px < W && py < H && cells.includes(Math.floor(py) * W + Math.floor(px));
+    for (const t of this.tanks) {
+      if (!t.alive || under(t) || t.r > PORTAL_MAX_R) continue;
+      if (on(t.x, t.y)) { t.buffs.shield = false; t.buffs.invuln = 0; this.killTank(t, killer, KO_FALL); } // no shield floats
+      else [t.x, t.y] = resolveCircle(this.tiles, t.x, t.y, t.r); // half over the edge: pushed back onto the ice
+    }
+    for (const o of this.mines) if (!o.dead && on(o.x, o.y)) o.dead = true;
+    for (const c of this.bonuses) if (!c.dead && on(c.x, c.y)) c.dead = true;
+  }
+
+  /** Cracked slabs creak under the tanks that linger on them, then give way (see craque.ts). */
+  stepCracks(dt: number) {
+    let gone: number[] | undefined;
+    for (const t of this.tanks) {
+      if (!t.alive || under(t) || t.x < 0 || t.y < 0 || t.x >= W || t.y >= H) continue;
+      if (t.kind === 'fort' || t.kind === 'turret' || t.rail) continue;
+      const i = Math.floor(t.y) * W + Math.floor(t.x);
+      const w = this.cracks.get(i);
+      if (w === undefined) continue;
+      const nw = w + dt * (t.r > PORTAL_MAX_R ? HEAVY_HULL : 1);
+      this.cracks.set(i, nw);
+      if (w < CREAK_AT && nw >= CREAK_AT) this.events.push(['ice', i % W, (i / W) | 0, ICE_CREAKING]);
+      if (nw >= BREAK_AT && !(gone ??= []).includes(i)) gone.push(i);
+    }
+    if (gone?.length) this.breakIce(gone);
+  }
+
+  /** The cracked slabs for the level message (a late arrival): flat [cell, stage…], undefined if none. */
+  netCracks(): number[] | undefined {
+    if (!this.cracks.size) return undefined;
+    const out: number[] = [];
+    for (const [i, w] of this.cracks) out.push(i, w >= CREAK_AT ? ICE_CREAKING : ICE_CRACKED);
+    return out;
   }
 
   /** cause and n (« Le ralenti », iteration 32): what did it (KO_*) and, for a shell, the walls it bounced off first. */

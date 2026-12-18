@@ -14,6 +14,7 @@ import { SCARAB_DIVE, SCARAB_RISE, SCARAB_UNDER } from '../src/shared/scarabee';
 import { SKATE_SPIN, SKATE_STAR } from '../src/shared/patineuse';
 import { HOG_CURL, HOG_REGROW } from '../src/shared/herisson';
 import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
+import { ICE_BROKEN, ICE_CRACKED, ICE_CREAKING } from '../src/shared/craque';
 import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, BONUS_KINDS, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
 import { beltStep, castRicochet, castWindy, tunnelAxis } from '../src/shared/physics';
 import { WIND_ACC, gustAt, windAt } from '../src/shared/wind';
@@ -780,7 +781,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 112; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 116; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -2029,7 +2030,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: handmade 37 and 38, then some generated ones; never in the daily challenge nor the mole
   const mm: number[] = [];
-  for (let mission = 1; mission <= 122; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission);
+  for (let mission = 1; mission <= 128; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission); // up to the 128th since iteration 101 (« Le lac gelé » took the 111th)
   if (!mm.includes(37) || !mm.includes(38)) fail('missions 37 et 38 sans Aimant');
   if (mm.some((x) => x < 37)) fail('Aimant avant la 37ᵉ mission');
   if (mm.length < 8) fail(`trop peu de missions avec des Aimants (${mm.length})`);
@@ -2829,7 +2830,7 @@ console.log('total', Date.now() - t0, 'ms');
   // the missions: two handmade ones, dunes in some generated missions from the 47th, never in the daily challenge
   for (const n of [46, 48]) if (!getMission(n).belts?.includes(SAND)) fail(`la mission ${n} devrait avoir du sable`);
   const dunes: number[] = [];
-  for (let n = 41; n <= 155; n++) { // up to the 155th since iteration 99: « Le roncier » (108) took a generated sandy mission; the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
+  for (let n = 41; n <= 160; n++) { // up to the 160th since iteration 101: « Le lac gelé » (111) took a generated mission; the 155th since iteration 99: « Le roncier » (108) took a generated sandy mission; the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
     const lvl = getMission(n);
     if (EXTRA_LEVELS[n] || isBossMission(n) || !lvl.belts?.includes(SAND)) continue;
     if (n < 47) fail(`du sable trop tôt (mission ${n})`);
@@ -8982,4 +8983,85 @@ console.log('total', Date.now() - t0, 'ms');
   if (!bursts) fail('aucune Piñata ne s’ouvre pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Piñata OK (${cleared} partie(s) gagnée(s) par l’IA, ${bursts} piñata(s) ouverte(s), ${sweets} bonbon(s), ${gen} mission(s) générée(s) avec une Piñata, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// ------------------------------------------------------------------ « La glace qui craque » (iteration 101)
+{
+  let bad = false;
+  const fail = (m: string) => { bad = true; console.error('ÉCHEC glace qui craque : ' + m); process.exitCode = 1; };
+  const tiles = new Array(W * H).fill(Tile.Empty);
+  const belts = new Array(W * H).fill(0);
+  for (let y = 4; y < 13; y++) for (let x = 5; x < 17; x++) belts[y * W + x] = ICE;
+  const boom = (g: Game, x: number, y: number) => {
+    g.mines.push({ id: 900 + g.tick, owner: 0, team: 0, x, y, t: 1, fuse: -1, dead: false });
+    g.explodeMine(g.mines[g.mines.length - 1]);
+  };
+  {
+    const g = new Game(tiles, belts);
+    g.frozen = false;
+    boom(g, 11.5, 8.5);
+    const c = g.events.filter((e) => e[0] === 'ice' && e[3] === ICE_CRACKED).length;
+    if (c < 3 || c > 9) fail(`${c} dalle(s) fendue(s) par une mine`);
+    if (!g.cracks.has(8 * W + 11)) fail('la dalle sous la mine n’est pas fendue');
+    if (g.tiles[8 * W + 11] !== Tile.Empty) fail('une seule mine perce déjà la glace');
+    const net = g.netCracks();
+    if (!net || net.length !== g.cracks.size * 2) fail('le message de niveau ne dit pas les fissures');
+    g.events = [];
+    boom(g, 11.5, 8.5);
+    if (g.tiles[8 * W + 11] !== Tile.Hole) fail('la deuxième mine ne perce pas la glace');
+    if (!g.events.some((e) => e[0] === 'ice' && e[3] === ICE_BROKEN)) fail('pas d’évènement « Plouf ! »');
+    if (g.floorBelts()?.[8 * W + 11] !== ICE) fail('le trou d’eau perd sa glace dans le sol de la carte (il serait dessiné en bois)');
+    // a mine far off the ice cracks nothing
+    g.events = [];
+    boom(g, 2.5, 2.5);
+    if (g.events.some((e) => e[0] === 'ice')) fail('une mine hors de la glace la fend');
+  }
+  {
+    // a tank lingering on a cracked slab: it creaks, then gives way under it
+    const g = new Game(tiles, belts);
+    g.frozen = false;
+    boom(g, 8.5, 6.5);
+    const p = g.addTank('player', 0, 8.5, 6.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0 };
+    let creak = false, fell = -1;
+    for (let i = 0; i < 30 * 4 && p.alive; i++) {
+      g.step(new Map());
+      if (g.events.some((e) => e[0] === 'ice' && e[3] === ICE_CREAKING)) creak = true;
+      if (!p.alive) fell = i;
+      g.events = [];
+    }
+    if (!creak) fail('la glace fendue ne craque pas sous le tank');
+    if (p.alive) fail('la glace fendue tient sous un tank immobile');
+    else if (fell < 30 * 1.5) fail(`la glace cède trop vite (${fell} ticks)`);
+    // frost of the Givré never cracks
+    const g2 = new Game(tiles, new Array(W * H).fill(0));
+    g2.frozen = false;
+    g2.frost.set(8 * W + 8, 5); g2.belts = new Array(W * H).fill(0); g2.belts[8 * W + 8] = ICE;
+    boom(g2, 8.5, 8.5);
+    if (g2.cracks.size) fail('le givre du Givré se fend');
+  }
+  // the 111th mission: a frozen lake, and the AI wins it; the blasts break holes in it
+  const m = getMission(111);
+  if (m.name !== 'Le lac gelé' || !m.belts?.filter((b) => b === ICE).length) fail('la 111ᵉ mission n’est pas « Le lac gelé »');
+  let cleared = 0, holes = 0, spent = 0, steps = 0;
+  for (let r = 0; r < 6 && cleared < 2; r++) {
+    const l = getMission(111);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      spent += performance.now() - t1; steps++;
+      s2.events = [];
+    }
+    holes += s2.tiles.filter((t, i) => t === Tile.Hole && l.tiles[i] !== Tile.Hole).length;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Lac gelé »');
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Glace qui craque OK (${cleared} partie(s) gagnée(s) par l’IA, ${holes} trou(s) d’eau, ${per.toFixed(3)} ms/tick)`);
 }

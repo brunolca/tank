@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { journal: 8, seconds: 8, caption: 'Itération 100 : joyeux centième !', sub: 'Tanks! fête sa centième itération : fanions, tampon doré et pluie de confettis' },
-  { mission: 109, seconds: 22, hud: true, toughen: 6, toughenKind: 'pinata', pinatas: [3, 8.5, 14], caption: 'La Piñata', sub: 'Une invitée surprise : elle tient trois coups, et chaque coup fait jaillir une gerbe de bonbons' },
-  { mission: 109, seconds: 15, toughen: 6, toughenKind: 'pinata', pinatas: [1.5], pinataPops: [4.5, 9.5], caption: 'Surprise !', sub: 'Au troisième coup, elle éclate en confettis et lâche la caisse bonus cachée dedans' },
-  { manual: [7, ['bestiaire'], 'pinata'], seconds: 7, caption: 'Au bestiaire', sub: 'La Piñata a sa fiche, son pinceau dans l’atelier et sa mission, « Le goûter d’anniversaire »' },
+  { journal: 8, seconds: 8, caption: 'Itération 101 : la glace qui craque', sub: 'Les lacs gelés de la table sont fins : gare aux explosions !' },
+  { mission: 111, seconds: 24, hud: true, iceBooms: [2.5], iceAgain: [6], iceTraps: [10.5, 16.5], caption: 'Le lac gelé', sub: 'Une explosion fend la glace, une deuxième la perce : plouf, un trou d’eau glacée' },
+  { mission: 107, seconds: 15, iceBooms: [2], iceAgain: [5], iceTraps: [9], caption: 'Ça craque…', sub: 'Une dalle fendue gémit sous les chenilles, puis cède : ne t’y attarde pas, et attires-y les ennemis' },
+  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'La glace fine a sa page dans « Terrain », et une nouvelle mission, la 111ᵉ, « Le lac gelé »' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -115,6 +115,9 @@ try {
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
       for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
+      for (const s of shot.iceBooms ?? []) setTimeout(() => d.iceBoom?.(), s * 1000); // « La glace qui craque » (iteration 101): a mine goes off on the ice, clear of the tanks
+      for (const s of shot.iceAgain ?? []) setTimeout(() => d.iceBoom?.(true), s * 1000); // a second one at the same spot: the cracked slabs break
+      for (const s of shot.iceTraps ?? []) setTimeout(() => d.iceTrap?.(), s * 1000); // the slab under an enemy cracks, groans and gives way
       for (const s of shot.pinatas ?? []) setTimeout(() => d.pinata?.(), s * 1000); // « La Piñata » (iteration 100): every Piñata is shaken as if hit, a spray of sweets bursts out
       for (const s of shot.pinataPops ?? []) setTimeout(() => d.pinata?.(true), s * 1000); // and the one nearest to the heroes bursts, its crate drops
       for (const s of shot.hogs ?? []) setTimeout(() => d.hog?.(), s * 1000); // « Le Hérisson » (iteration 99): every Hérisson rolls up and rolls at its nearest hero

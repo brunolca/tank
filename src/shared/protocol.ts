@@ -156,6 +156,7 @@ export type GameEvent =
   | ['emote', number, number, number, number] // x y tankId line: « Les bulles » (iteration 30), a quick-chat bubble (index in EMOTES) above that tank; older clients ignore it
   | ['hunt', number, number, number, number, number] // x y tankId points total: « La chasse aux caisses » (iteration 37), a crate picked up (points 1 or 3), dropped by a destroyed tank (-1), or the golden crate drops (tankId 0)
   | ['balloon', number, number, number, number, number, number] // x y tankId what balloons other: « Les baudruches » (iteration 98), a balloon escapes from that tank (what 0; balloons left; other: who hit it, 0 if nobody), or the tank catches a loose one (what 1; balloons now; other: the tank it escaped from), or one of its balloons deflates and flies off (what 2; balloons left), or the balloons start to deflate (what 3, tank 0) (older tabs ignore it)
+  | ['ice', number, number, number] // cx cy stage: « La glace qui craque » (iteration 101), a slab of ice cracks (1), creaks under the tracks (2) or breaks into a hole of icy water (3) (older tabs ignore it)
   | ['piece', number, number] // piece what: « Le puzzle » (iteration 91), that piece of the table comes loose and wobbles (what 0), or falls, its cells become pits (1) (older tabs ignore it)
   | ['race', number, number, number, number, number] // x y tankId what passed: « Le rallye » (iteration 82), a checkpoint passed (what 0), a lap (1), the finish line (2); passed: checkpoints so far (older tabs ignore it)
   | ['pinball', number, number, number, number, number] // x y tankId points what: « Le flipper » (iteration 72), 0 a bumper, 1 the jackpot, 2 a tank destroyed (older tabs ignore it)
@@ -243,6 +244,7 @@ export type ServerMsg =
       daily?: DailyState;
       rush?: RushState; // « La ronde des boss » (iteration 28)
       bases?: number[]; // « Drapeaux » (iteration 24): x1 y1 x2 y2, the bases of the Bleus (team 1) and the Rouges (team 2)
+      cracks?: number[]; // « La glace qui craque » (iteration 101): the cracked slabs, flat [cell, stage…] (older tabs ignore it)
       puzzle?: number; // « Le puzzle » (iteration 91): how the pieces fall this round (see puzzleStyle)
       gates?: number[]; // « Le rallye » (iteration 82): x y of the four checkpoints, clockwise from the top left
       crown?: number[]; // « La couronne » (iteration 50): x y of the crown's cushion

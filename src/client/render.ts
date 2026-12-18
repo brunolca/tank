@@ -3354,6 +3354,10 @@ export class Renderer {
   private iceGeo = new THREE.BoxGeometry(1, 0.03, 1);
   private iceMesh?: THREE.InstancedMesh;
   private iceCells = new Set<number>();
+  /** « La glace qui craque » (iteration 101): which instance of the ice mesh each slab is, and the holes of icy water. */
+  private iceIndex = new Map<number, number>();
+  private waterCells = new Set<number>();
+  private sinkingSlabs: { mesh: THREE.Mesh; t: number; spin: number }[] = [];
   /** Skate scratches (iteration 38): the ice slabs hide the floor's tread marks, so the tanks scratch a layer of their own above
    * the ice. That is how a white (invisible) tank gives itself away on the ice, as it does on the bare floor. */
   private scratchCanvas?: HTMLCanvasElement;
@@ -4052,6 +4056,9 @@ export class Renderer {
 
     this.sandCells = new Set(belts.flatMap((b, i) => (b === SAND && tiles[i] === Tile.Empty ? [i] : [])));
     this.setQuick(tiles, belts);
+    this.waterCells = new Set(belts.flatMap((b, i) => (b === ICE && tiles[i] === Tile.Hole ? [i] : []))); // (iteration 101) ice already broken
+    for (const s of this.sinkingSlabs) { this.levelGroup.remove(s.mesh); (s.mesh.material as THREE.Material).dispose(); }
+    this.sinkingSlabs = [];
     this.paintFloor(tiles);
     this.addBelts(belts);
     this.addIce(tiles, belts);
@@ -4191,6 +4198,7 @@ export class Renderer {
     this.flakes(this.iceCells.size > 0 || this.snowCells.size > 0);
     if (!this.iceCells.size) return;
     const cells = [...this.iceCells];
+    this.iceIndex = new Map(cells.map((c, k) => [c, k]));
     const mesh = new THREE.InstancedMesh(this.iceGeo, this.iceMat, cells.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
     cells.forEach((i, k) => {
@@ -5338,12 +5346,161 @@ export class Renderer {
       }
     }
     this.paintHoles(g, tiles);
+    for (const i of this.waterCells) this.paintWater(g, i % W, (i / W) | 0);
     this.floorTex.needsUpdate = true;
     if (this.scratchCtx) { this.scratchCtx.clearRect(0, 0, W * SPX, H * SPX); this.scratchDirty = true; }
   }
 
-  /** Two thin skate scratches under the tracks of a tank sliding on the ice (iteration 38). */
-  private iceScratch(x: number, y: number, ang: number, len: number) {
+  /**
+   * « La glace qui craque » (iteration 101): a slab of ice cracks (1: a white star of cracks), groans under the tracks
+   * (2: the star spreads and darkens, chips jump) or breaks (3: the slab tips and sinks, a splash, a hole of icy water).
+   * quiet: a late arrival catching up (no splash, no chips).
+   */
+  iceCrack(cx: number, cy: number, stage: number, quiet = false) {
+    const i = cy * W + cx;
+    if (cx < 0 || cy < 0 || cx >= W || cy >= H) return;
+    if (stage === 3) {
+      if (this.waterCells.has(i)) return;
+      this.waterCells.add(i);
+      const k = this.iceIndex.get(i);
+      if (this.iceMesh && k !== undefined) {
+        const m = new THREE.Matrix4().makeScale(0, 0, 0);
+        this.iceMesh.setMatrixAt(k, m);
+        this.iceMesh.instanceMatrix.needsUpdate = true;
+        // the slab itself tips over and sinks into the water
+        const slab = new THREE.Mesh(this.iceGeo, this.iceMat.clone());
+        (slab.material as THREE.MeshStandardMaterial).transparent = true;
+        slab.position.set(cx + 0.5, 0.012, cy + 0.5);
+        slab.scale.setScalar(0.94);
+        this.levelGroup.add(slab);
+        this.sinkingSlabs.push({ mesh: slab, t: 0, spin: Math.random() < 0.5 ? -1 : 1 });
+      }
+      this.iceCells.delete(i);
+      if (this.scratchCtx) { this.scratchCtx.clearRect(cx * SPX, cy * SPX, SPX, SPX); this.scratchDirty = true; }
+      this.paintWater(this.floorCtx, cx, cy);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.waterCells.has((cy + dy) * W + cx + dx) && cx + dx >= 0 && cx + dx < W) this.paintWater(this.floorCtx, cx + dx, cy + dy); // the pool grows into one
+      this.floorTex.needsUpdate = true;
+      if (quiet) return;
+      for (let n = 0; n < 26; n++) {
+        const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 1.6;
+        const water = n % 2 === 0;
+        this.debris.emit({
+          x: cx + 0.5 + (Math.random() - 0.5) * 0.7, y: 0.06, z: cy + 0.5 + (Math.random() - 0.5) * 0.7,
+          vx: Math.cos(a) * sp, vy: 1.8 + Math.random() * 2.2, vz: Math.sin(a) * sp,
+          life: 0.6 + Math.random() * 0.4, s0: water ? 0.07 : 0.06, s1: 0.02, c0: water ? 0x7fc4ec : 0xffffff, c1: water ? 0x2f6f9f : 0xbfe6fb, grav: 9, drag: 0.4,
+        });
+      }
+      return;
+    }
+    if (!this.iceCells.has(i)) return;
+    const g = this.scratch();
+    // a star of cracks from a point inside the slab, each branch zig-zagging and forking once
+    let seed = (i * 9301 + 49297 + stage * 233) % 233280;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const ox = (cx + 0.3 + rnd() * 0.4) * SPX, oy = (cy + 0.3 + rnd() * 0.4) * SPX;
+    g.save();
+    g.beginPath(); g.rect(cx * SPX, cy * SPX, SPX, SPX); g.clip();
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const arms = stage === 1 ? 5 : 7;
+    for (let pass = 0; pass < 2; pass++) {
+      seed = (i * 9301 + 49297 + stage * 233) % 233280; rnd(); rnd(); // the same branches for the edge and the light
+      g.strokeStyle = pass === 0 ? (stage === 1 ? 'rgba(60,110,150,0.55)' : 'rgba(30,70,110,0.8)') : 'rgba(255,255,255,0.95)';
+      g.lineWidth = pass === 0 ? (stage === 1 ? 2.2 : 3) : 1;
+      for (let a = 0; a < arms; a++) {
+        let ang = (a / arms) * Math.PI * 2 + rnd() * 0.7, x = ox, y = oy;
+        g.beginPath(); g.moveTo(x, y);
+        const len = (stage === 1 ? 0.45 : 0.75) * SPX;
+        for (let d = 0; d < len; ) {
+          const step = 3 + rnd() * 5;
+          ang += (rnd() - 0.5) * 0.9;
+          x += Math.cos(ang) * step; y += Math.sin(ang) * step; d += step;
+          g.lineTo(x, y);
+          if (rnd() < 0.18) { g.moveTo(x, y); g.lineTo(x + Math.cos(ang + 0.9) * step * 1.4, y + Math.sin(ang + 0.9) * step * 1.4); g.moveTo(x, y); }
+        }
+        g.stroke();
+      }
+      if (stage === 2) { g.beginPath(); g.arc(ox, oy, SPX * 0.18, 0, Math.PI * 2); g.stroke(); } // a ring where the slab sags
+    }
+    g.restore();
+    this.scratchDirty = true;
+    if (quiet) return;
+    for (let n = 0; n < (stage === 1 ? 6 : 10); n++) {
+      const a = Math.random() * Math.PI * 2;
+      this.debris.emit({ x: cx + 0.5 + (Math.random() - 0.5) * 0.6, y: 0.05, z: cy + 0.5 + (Math.random() - 0.5) * 0.6, vx: Math.cos(a) * 0.6, vy: 0.9 + Math.random() * 1.2, vz: Math.sin(a) * 0.6, life: 0.45, s0: 0.045, s1: 0.015, c0: 0xffffff, c1: 0xbfe6fb, grav: 8 });
+    }
+  }
+
+  /** A hole of icy water where a slab broke (iteration 101): dark blue water, a jagged rim of ice, floating shards. */
+  private paintWater(g: CanvasRenderingContext2D, x: number, y: number) {
+    const X = x * PX, Y = y * PX;
+    let seed = ((y * W + x) * 7919 + 17) % 233280;
+    const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const wet = (dx: number, dy: number) => { const nx = x + dx, ny = y + dy; return nx >= 0 && ny >= 0 && nx < W && ny < H && this.waterCells.has(ny * W + nx); };
+    g.save();
+    g.beginPath(); g.rect(X, Y, PX, PX); g.clip();
+    // the slab's own broken edge, pale ice, under the water
+    g.fillStyle = '#d3e9f5';
+    g.fillRect(X, Y, PX, PX);
+    // the jagged outline of the broken ice; it runs out of the cell where the next one is water too (one pool)
+    const pts: [number, number][] = [];
+    const N = 16;
+    for (let k = 0; k < N; k++) {
+      const a = (k / N) * Math.PI * 2;
+      const sx = Math.cos(a), sy = Math.sin(a);
+      const m = Math.max(Math.abs(sx), Math.abs(sy)); // squarish: a broken slab, not a round hole
+      const ux = sx / m, uy = sy / m;
+      const open = (Math.abs(ux) > 0.99 && wet(Math.sign(ux), 0) && (Math.abs(uy) < 0.99 || wet(0, Math.sign(uy)))) || (Math.abs(uy) > 0.99 && wet(0, Math.sign(uy)) && (Math.abs(ux) < 0.99 || wet(Math.sign(ux), 0)));
+      const r = open ? PX * 0.6 : PX * (0.4 + rnd() * 0.08);
+      pts.push([X + PX / 2 + ux * r, Y + PX / 2 + uy * r]);
+    }
+    const path = new Path2D();
+    pts.forEach(([px, py], k) => (k ? path.lineTo(px, py) : path.moveTo(px, py)));
+    path.closePath();
+    g.shadowColor = 'rgba(10,40,70,0.6)'; g.shadowBlur = 8;
+    const wg = g.createRadialGradient(X + PX * 0.45, Y + PX * 0.4, 2, X + PX / 2, Y + PX / 2, PX * 0.6);
+    wg.addColorStop(0, '#1d5c8a');
+    wg.addColorStop(0.6, '#123f66');
+    wg.addColorStop(1, '#0a2744');
+    g.fillStyle = wg;
+    g.fill(path);
+    g.shadowBlur = 0;
+    g.clip(path);
+    // ripples and a glint of sky
+    g.strokeStyle = 'rgba(160,215,245,0.35)'; g.lineWidth = 1.5;
+    for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(X + PX * (0.35 + rnd() * 0.3), Y + PX * (0.35 + rnd() * 0.3), PX * (0.08 + k * 0.07), PX * (0.04 + k * 0.035), 0, 0, Math.PI * 2); g.stroke(); }
+    // shards of ice afloat
+    for (let k = 0; k < 4; k++) {
+      const sx = X + PX * (0.2 + rnd() * 0.6), sy = Y + PX * (0.2 + rnd() * 0.6), r = PX * (0.05 + rnd() * 0.06);
+      g.beginPath();
+      for (let q = 0; q < 4; q++) { const a = q * 1.57 + rnd() * 0.8; g[q ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * r, sy + Math.sin(a) * r); }
+      g.closePath();
+      g.fillStyle = 'rgba(230,246,255,0.85)'; g.fill();
+      g.strokeStyle = 'rgba(90,150,190,0.7)'; g.lineWidth = 1; g.stroke();
+    }
+    g.restore();
+    // the white broken edge of the ice
+    g.save();
+    g.beginPath(); g.rect(X, Y, PX, PX); g.clip();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(240,250,255,0.95)'; g.stroke(path);
+    g.lineWidth = 1; g.strokeStyle = 'rgba(70,130,170,0.8)'; g.stroke(path);
+    g.restore();
+  }
+
+  private animateSlabs(dt: number) {
+    for (let k = this.sinkingSlabs.length - 1; k >= 0; k--) {
+      const s = this.sinkingSlabs[k];
+      s.t += dt;
+      const u = Math.min(1, s.t / 1.1);
+      s.mesh.rotation.x = s.spin * 0.5 * Math.min(1, u * 3);
+      s.mesh.position.y = 0.012 - u * u * 0.35;
+      s.mesh.scale.setScalar(0.94 * (1 - u * 0.5));
+      (s.mesh.material as THREE.MeshStandardMaterial).opacity = 1 - u;
+      if (u >= 1) { this.levelGroup.remove(s.mesh); (s.mesh.material as THREE.Material).dispose(); this.sinkingSlabs.splice(k, 1); }
+    }
+  }
+
+  /** The canvas of the skate scratches and of the cracks, made on first use. */
+  private scratch(): CanvasRenderingContext2D {
     if (!this.scratchCtx) {
       const c = (this.scratchCanvas = document.createElement('canvas'));
       c.width = W * SPX;
@@ -5358,7 +5515,12 @@ export class Renderer {
       this.scene.add(mesh);
       this.scratchMesh = mesh;
     }
-    const g = this.scratchCtx;
+    return this.scratchCtx;
+  }
+
+  /** Two thin skate scratches under the tracks of a tank sliding on the ice (iteration 38). */
+  private iceScratch(x: number, y: number, ang: number, len: number) {
+    const g = this.scratch();
     g.save();
     g.translate(x * SPX, y * SPX);
     g.rotate(ang);
@@ -5382,7 +5544,7 @@ export class Renderer {
    * outer corners, a sawn rim and the far wall of the pit lit, so they read as depth instead of black dots.
    */
   private paintHoles(g: CanvasRenderingContext2D, tiles: number[]) {
-    const hole = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && isPit(tiles[y * W + x]); // a bridge spans a pit (iteration 33)
+    const hole = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && isPit(tiles[y * W + x]) && !this.waterCells.has(y * W + x); // (icy water is painted on its own, iteration 101) // a bridge spans a pit (iteration 33)
     const I = 4, R = 12; // inset on open sides, radius of the outer corners
     const path = new Path2D();
     let any = false;
@@ -9500,6 +9662,7 @@ export class Renderer {
     if (this.gates.size || this.lifts.size || this.switches.length) this.animateGates(dt);
     this.animateFalling(dt);
     if (this.loosePieces.size || this.sinkingPieces.length) this.animatePuzzle(dt); // « Le puzzle » (iteration 91)
+    if (this.sinkingSlabs.length) this.animateSlabs(dt); // « La glace qui craque » (iteration 101)
     if (this.night > 0.5 && Math.random() < 5 * dt) {
       // fireflies drifting over the table
       this.glow.emit({

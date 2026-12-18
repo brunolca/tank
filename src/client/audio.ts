@@ -163,6 +163,31 @@ export const sfx = {
     noise(t + 0.4, 0.4, 700, 0.6, 0.18, 'lowpass', 150);
   },
   /**
+   * « La glace qui craque » (iteration 101): 1 a crack runs through the ice (a sharp glassy « tchik » and a high ping
+   * that rings away), 2 the cracked slab groans under the tracks (a low wobbling creak), 3 it breaks, « Plouf ! » (a
+   * crunch of ice, then a deep gulp of water and a few bubbles).
+   */
+  ice(stage: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (stage === 1) {
+      noise(t, 0.05, 5200, 3, 0.26, 'bandpass', 3000);
+      tone(t, 0.5, 2600, 1900, 0.05, 'sine');
+      tone(t + 0.04, 0.35, 3400, 2900, 0.03, 'sine');
+      return;
+    }
+    if (stage === 2) {
+      tone(t, 0.5, 95, 70, 0.1, 'sawtooth');
+      tone(t + 0.05, 0.4, 1400, 900, 0.025, 'sine');
+      for (let i = 0; i < 3; i++) noise(t + 0.08 + i * 0.11, 0.03, 4200, 3, 0.08, 'bandpass');
+      return;
+    }
+    noise(t, 0.12, 3800, 1.5, 0.3, 'bandpass', 1500);
+    tone(t + 0.06, 0.35, 260, 70, 0.22, 'sine');
+    noise(t + 0.08, 0.45, 600, 0.7, 0.2, 'lowpass', 180);
+    for (let i = 0; i < 4; i++) tone(t + 0.3 + i * 0.08 + Math.random() * 0.04, 0.06, 500 + Math.random() * 300, 900 + Math.random() * 300, 0.04, 'sine');
+  },
+  /**
    * « Le puzzle » (iteration 91): 0 a piece comes loose (a dry wooden creak and a rattle), 1 it falls into the dark (a
    * hollow « clonk », then the knock of wood far below).
    */

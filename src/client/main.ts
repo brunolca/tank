@@ -38,6 +38,7 @@ import { BOSS_NAMES, RUSH_DUO_HP, RUSH_LIVES, RUSH_STAGES, rushLevel, rushOrder,
 import type { BossKind } from '../shared/levels';
 import type { AtelierMap, BoardDay, ClientMsg, DailyState, RushState, GameEvent, Input, Mode, NetBonus, NetBullet, NetMine, NetTank, Phase, PlayerInfo, Results, ServerMsg, TankInfo } from '../shared/protocol';
 import { Game, driveStep, slideDrive, type Tank } from '../shared/sim';
+import { CREAK_AT, ICE_CREAKING } from '../shared/craque';
 import { BRANCHES, TRAINING_SECONDS, XP_PER_GALON, canBuy, cleanRanks, canBuyAny, freeGalons, trainSpec, type Progress, type Ranks } from '../shared/skills';
 import { renderTree } from './skills';
 import { COUNCIL_SECONDS, TAUPE_MIN_PLAYERS, TAUPE_STAGES, VERDICT_SECONDS, taupeLevel, type CouncilState } from '../shared/taupe';
@@ -459,6 +460,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   currentLevelName = msg.name;
   renderer.setLevel(tiles, msg.tanks, belts, msg.rail);
   renderer.setFrost(undefined);
+  if (Array.isArray(msg.cracks)) for (let k = 0; k + 1 < msg.cracks.length; k += 2) { const c = msg.cracks[k] | 0; if (c >= 0 && c < W * H) renderer.iceCrack(c % W, (c / W) | 0, msg.cracks[k + 1] | 0, true); } // « La glace qui craque » (iteration 101): a late arrival sees the cracks
   huntGot = new Map(); huntKey = '';
   if (msg.mode === 'caisses') { ctfLeft = HUNT_ROUND; ctfLeftAt = performance.now(); }
   // « La couronne » (iteration 50): the crown on its cushion
@@ -680,7 +682,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (tiles.some(isDrawbridge)) setTimeout(() => toast('Ponts-levis : un obus sur l’interrupteur, « Clac ! », et les ponts rouges et bleus s’abaissent ou se relèvent. Un pont levé laisse passer les obus, pas les tanks.' + (belts.some((b) => b >= 1 && b <= 4) ? ' Et les tapis roulants changent de sens !' : ''), 5200), 2200);
   else if (snowCells.length) setTimeout(() => toast('Neige : on s’y enfonce et on roule moins vite… mais chaque tank y trace une piste tassée, où l’on file à pleine vitesse jusqu’à ce que la neige la recouvre. Une mine posée dans la neige disparaît dessous, et même les tanks blancs y laissent des traces !', 6000), 2200);
   else if (belts.includes(SAND)) setTimeout(() => toast('Sable : on y roule moins vite. Une mine posée dans le sable s’enfouit : les ennemis ne la voient pas venir !', 4600), 2200);
-  else if (mapIce) setTimeout(() => toast('Glace : ton tank glisse et garde son élan. Freine tôt, braque en avance… et profite des glissades pour esquiver !', 4400), 2200);
+  else if (mapIce) setTimeout(() => toast('Glace : ton tank glisse et garde son élan. Attention, elle est fine : une explosion la fend, une deuxième la perce, et une dalle fendue cède sous qui s’y attarde !', 5200), 2200);
   else if (belts.some(Boolean)) setTimeout(() => toast('Tapis roulants : ils emportent les tanks, les mines et les caisses. Remonter le courant, ça ralentit !', 4200), 2200);
   else if (tiles.some(isTunnel)) setTimeout(() => toast('Tunnels : roule dedans pour disparaître aux yeux de l’ennemi. Les obus rebondissent dessus, mais on ne peut pas tirer de l’intérieur.', 4200), 2200);
   else if (tiles.some(isPortal)) setTimeout(() => toast('Portails : entre dans l’un, ressors par l’autre. Les obus aussi !', 3500), 2200);
@@ -1038,6 +1040,7 @@ function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
     if (e[0] === 'block') tiles[e[2] * W + e[1]] = Tile.Empty; // prediction sees the freshest map
     else if (e[0] === 'snowman') tiles[e[2] * W + e[1]] = Tile.SnowLow; // a headless snowman (iteration 53): still in the way
     else if (e[0] === 'build') tiles[e[2] * W + e[1]] = Tile.Cork; // the Maçon's new block stops my tank right away
+    else if (e[0] === 'ice' && e[3] === 3) tiles[e[2] * W + e[1]] = Tile.Hole; // « La glace qui craque » (iteration 101): icy water, no driving there
     else if (e[0] === 'bridge') tiles[e[2] * W + e[1]] = Tile.Hole; // a bridge gave way (iteration 33): no driving over it any more
     else if (e[0] === 'piece' && e[2] === 1) for (const c of pieceCells(e[1])) tiles[c] = Tile.Hole; // « Le puzzle » (iteration 91): a piece fell, pits for the prediction
     else if (e[0] === 'gate') tiles[e[2] * W + e[1]] = e[3]; // « Les interrupteurs » (iteration 40): a gate rose or sank
@@ -1514,6 +1517,8 @@ let myObus = false; // « L’Obusier » (iteration 95): my tank lobs cannonball
 let obusHinted = false; // and the first one that lands explains it
 let lastAimAt: { x: number; y: number } | null = null; // where the mouse (or the aiming finger) points on the table
 const CATCH_WORDS = ['Rattrapé !', 'Hop !', 'Au bercail !', 'Retour à l’envoyeur !'];
+/** « La glace qui craque » (iteration 101): when the last written sound of the ice was shown, and which. */
+let iceSaidAt = 0, iceSaid = 0;
 function handleEvent(e: GameEvent, audible: boolean) {
   if (!reel) film.event(e); // « Le ralenti » (iteration 32): everything that happens goes on film
   if (online) { eventLog.push([Math.round(renderTick), ...e]); if (eventLog.length > 60) eventLog.shift(); }
@@ -1998,6 +2003,17 @@ function handleEvent(e: GameEvent, audible: boolean) {
         if (audible) sfx.puzzle(1);
       }
       break;
+    case 'ice': { // « La glace qui craque » (iteration 101): a slab cracks (1), creaks (2) or breaks into icy water (3)
+      const st = e[3] | 0;
+      renderer.iceCrack(e[1], e[2], st);
+      const now = performance.now();
+      if (now - iceSaidAt > 500 || (st === 3 && iceSaid !== 3)) { // one written sound for a whole blast of cracks
+        iceSaidAt = now; iceSaid = st;
+        floater(e[1] + 0.5, e[2] + 0.5, st === 1 ? 'Crrac !' : st === 2 ? 'Ça craque…' : 'Plouf !', st === 3 ? 0x3f8fc4 : 0x9fd4ee);
+        if (audible) sfx.ice(st);
+      }
+      break;
+    }
     case 'bridge': // « Les ponts » (iteration 33): the planks fall into the pit
       if (renderer.collapseBridge(e[1], e[2])) floater(e[1] + 0.5, e[2] + 0.5, 'Crac !', 0xc98f55);
       if (audible) sfx.bridge();
@@ -3359,6 +3375,8 @@ function showResults(r: Results) {
 // ------------------------------------------------------------------ attract mode (background demo)
 
 let attract: Game | undefined;
+/** « La glace qui craque » (iteration 101): where the demo's last mine on the ice went off. */
+let iceSpot: [number, number] | undefined;
 let attractEnd = 0;
 let demoBilan = false; // « Le bilan » (iteration 45): the videos show the briefing and the sheet around the demo missions
 let attractTally: TallyCount | undefined;
@@ -4828,7 +4846,7 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['=', 'Tunnel', 'Un passage couvert : on s’y cache, les obus rebondissent sur son toit.'],
   ['*+', 'Portails', 'Entre dans l’un, ressors par l’autre de la même couleur. Les obus aussi.'],
   ['>', 'Tapis roulant', 'Il emporte les tanks, les mines et les caisses dans le sens de la flèche.'],
-  ['~', 'Glace', 'On y glisse : pour tourner, il faut s’y prendre tôt.'],
+  ['~', 'Glace', 'On y glisse : pour tourner, il faut s’y prendre tôt. Une explosion la fend ; une deuxième la perce, et la dalle fendue cède aussi sous un tank qui s’y attarde : plouf, dans l’eau glacée !', true],
   [',', 'Sable', 'On y roule moins vite, et une mine posée dans le sable s’y enfouit.'],
   ['&', 'Neige', 'On s’y enfonce et on y roule moins vite, mais chaque tank y trace une piste tassée, rapide, que la neige finit par recouvrir. Une mine posée dans la neige disparaît dessous, et les tanks blancs y laissent des traces.'],
   ['%', 'Interrupteur', 'Tire dessus : toutes les barrières basculent. Les ennemis aussi peuvent le toucher…'],
@@ -4852,7 +4870,7 @@ const WEATHER: [string, string, string, boolean?][] = [
   ['bolt', 'Orage', 'Quand le sol crépite, la foudre va tomber : écarte-toi, ou abrite-toi près d’un paratonnerre ! Chaque éclair montre tout le monde.'],
   ['wind', 'Vent', 'Il courbe les obus en vol : vise en amont, ou tire quand la manche à air retombe.'],
   ['fog', 'Brouillard', 'Des bancs de brume dérivent sur la table : on n’y voit que ses voisins proches.'],
-  ['wind', 'Tempête de sable', 'Brouillard et vent : un mur de sable doré traverse la table dans le sens du vent, à intervalles réguliers. Dedans, on ne voit que ses voisins proches ; la jauge du vent compte les secondes avant le prochain.', true],
+  ['wind', 'Tempête de sable', 'Brouillard et vent : un mur de sable doré traverse la table dans le sens du vent, à intervalles réguliers. Dedans, on ne voit que ses voisins proches ; la jauge du vent compte les secondes avant le prochain.'],
   ['snowflake', 'Blizzard', 'Neige et vent : toutes les quinze secondes, une bourrasque blanchit la table. Plus personne ne voit à plus de trois cases, le vent redouble et les pistes se comblent vite.'],
 ];
 function manualPage(tab: ManualTab) {
@@ -7281,6 +7299,55 @@ if (params.has('demo')) {
         if (best >= 0 && fire(h, Math.atan2(Math.floor(best / W) + 0.5 - h.y, (best % W) + 0.5 - h.x))) return true;
       }
       return false;
+    },
+    /**
+     * « La glace qui craque » (iteration 101): a mine goes off on the ice, away from every tank (the slabs around it
+     * crack); again (true): a second one at the same spot, and the cracked slabs break into icy water.
+     */
+    iceBoom(again = false) {
+      const g = attract;
+      if (!g || !g.thinIce) return false;
+      let spot = again ? iceSpot : undefined;
+      if (!spot) {
+        let best = -1, bd = -1;
+        for (let i = 0; i < W * H; i++) {
+          if (g.belts[i] !== ICE || g.tiles[i] !== Tile.Empty) continue;
+          const x = (i % W) + 0.5, y = Math.floor(i / W) + 0.5;
+          const near = Math.min(...g.tanks.filter((t) => t.alive).map((t) => Math.hypot(t.x - x, t.y - y)));
+          const d = Math.min(near, 3.2) - Math.hypot(x - W / 2, y - H / 2) * 0.08; // clear of the tanks, near the middle
+          if (d > bd) { bd = d; best = i; }
+        }
+        if (best < 0) return false;
+        spot = [(best % W) + 0.5, Math.floor(best / W) + 0.5];
+      }
+      iceSpot = spot;
+      const hero = g.tanks.find((t) => t.alive && t.kind === 'player');
+      g.mines.push({ id: 90000 + g.tick, owner: hero?.id ?? 0, team: hero?.team ?? 0, x: spot[0], y: spot[1], t: 1, fuse: 0.05, dead: false });
+      return true;
+    },
+    /**
+     * And the trap: the slab under an enemy on the ice cracks, groans, then gives way under it, « Plouf ! ».
+     */
+    iceTrap() {
+      const g = attract;
+      if (!g || !g.thinIce) return false;
+      const cellOf = (t: Tank) => Math.floor(t.y) * W + Math.floor(t.x);
+      const foe = g.tanks.find((t) => t.alive && t.kind !== 'player' && t.r <= TANK_R + 0.05 && g.belts[cellOf(t)] === ICE && g.tiles[cellOf(t)] === Tile.Empty);
+      if (!foe) return false;
+      const crack = () => { const c = cellOf(foe); if (foe.alive && g.belts[c] === ICE && g.tiles[c] === Tile.Empty) g.crackIce((c % W) + 0.5, Math.floor(c / W) + 0.5, 0.45); };
+      crack();
+      setTimeout(() => { // it groans…
+        const c = cellOf(foe);
+        if (attract !== g || !foe.alive || !g.cracks.has(c)) return;
+        g.cracks.set(c, CREAK_AT);
+        g.events.push(['ice', c % W, Math.floor(c / W), ICE_CREAKING]);
+      }, 650);
+      setTimeout(() => { // … and gives way (wherever it slid meanwhile)
+        if (attract !== g || !foe.alive) return;
+        if (!g.cracks.has(cellOf(foe))) crack();
+        crack();
+      }, 1300);
+      return true;
     },
     /**
      * « Les paratonnerres » (iteration 70): the storm strikes right by the rod nearest to a hero: the lightning goes for
