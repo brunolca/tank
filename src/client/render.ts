@@ -29,6 +29,7 @@ import { ROO_CREAM, ROO_HOP, ROO_NOSE, ROO_RED, ROO_STRIDE } from '../shared/kan
 import { SCARAB_CASE, SCARAB_HORN } from '../shared/scarabee';
 import { SKATE_CREAM, SKATE_PINK, SKATE_SILVER } from '../shared/patineuse';
 import { PIN_FRINGES, PIN_HAT, PIN_PINK, PIN_SWEETS } from '../shared/pinata';
+import { GP_CONES, GP_GOLD, GP_HANG, GP_PINK, GP_ROPE_TOP } from '../shared/grandepinata';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
@@ -242,7 +243,9 @@ interface TankView {
   shears?: THREE.Group[]; // « Le Jardinier » (iteration 86): its two blades (they open wide on a hedge, then snap shut)
   shrub?: THREE.Group; // and the little shrub in its pot (it sways as it drives)
   skater?: { tails: THREE.Group[]; spin: number; lx: number; ly: number }; // « La Patineuse » (iteration 97): her scarf's two tails, how fast she whirls
-  pinata?: { bands: THREE.Object3D[]; hat: THREE.Group; shake: number; hp: number }; // « La Piñata » (iteration 100): its rings of fringes (bottom up), its party hat, how hard it shakes
+  pinata?: { bands: THREE.Object3D[]; hat: THREE.Group; shake: number; hp: number };
+  /** « La Grande Piñata » (iteration 102): the hanging star (leaning with its rope), its spinning heart, the rope, where the rope is tied (the middle of its swings, learnt as it goes), a shake after a hit, its cones (they fall off as it takes hits). */
+  gp?: { hang: THREE.Group; spin: THREE.Group; rope: THREE.Mesh; ax: number; ay: number; seen: number; shake: number; cones: THREE.Object3D[]; shown: number }; // « La Piñata » (iteration 100): its rings of fringes (bottom up), its party hat, how hard it shakes
   hog?: { spines: THREE.Group; ball: THREE.Group; curled: boolean; lx: number; ly: number; bare: boolean }; // « Le Hérisson » (iteration 99): its spines, its rolled-up ball
   scarab?: { mound: THREE.Group; feelers: THREE.Group[]; under: boolean; dig: number }; // « Le Scarabée » (iteration 94): its bump of sand, its antennae
   roo?: { ears: THREE.Group[]; tail: THREE.Group; phase: number; amp: number; lx: number; ly: number; flick: number; landed: boolean }; // « Le Kangourou » (iteration 90): its ears, its tail, its hops
@@ -812,6 +815,25 @@ const pinFringeMats = PIN_FRINGES.map((c) => new THREE.MeshStandardMaterial({ co
 const pinHatMat = new THREE.MeshStandardMaterial({ color: PIN_HAT, roughness: 0.8 });
 const pinGoldMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.7 });
 const pinStringMat = new THREE.MeshStandardMaterial({ color: 0xf4e6c8, roughness: 0.9 });
+// « La Grande Piñata » (iteration 102): a star piñata of papier-mâché: a round pink heart ringed with paper fringes, six
+// striped cones of paper around it with a golden tassel and streamers at each tip, hung from a long rope
+const gpGeo = {
+  heart: new THREE.SphereGeometry(0.42, 22, 14),
+  band: new THREE.TorusGeometry(0.42, 0.035, 6, 28),
+  cone: new THREE.ConeGeometry(0.15, 0.5, 14),
+  stripe: new THREE.TorusGeometry(0.1, 0.022, 6, 14),
+  tassel: new THREE.SphereGeometry(0.055, 10, 8),
+  streamer: new THREE.BoxGeometry(0.03, 0.2, 0.012),
+  knot: new THREE.TorusGeometry(0.07, 0.022, 6, 14),
+  rope: new THREE.CylinderGeometry(0.018, 0.018, 1, 6),
+};
+/** How much bigger than its geometry the star is drawn (its heart then fills its hit circle, its cones reach past it). */
+const GP_LOOK = 1.2;
+const gpHeartMat = new THREE.MeshStandardMaterial({ color: GP_PINK, roughness: 0.9 });
+const gpConeMats = GP_CONES.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
+const gpGoldMat = new THREE.MeshStandardMaterial({ color: GP_GOLD, roughness: 0.5, metalness: 0.3 });
+const gpWhiteMat = new THREE.MeshStandardMaterial({ color: 0xfff6e8, roughness: 0.9 });
+const gpRopeMat = new THREE.MeshStandardMaterial({ color: 0xe8d6a2, roughness: 0.95 });
 const pinSweetMats = PIN_SWEETS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.25, emissive: c, emissiveIntensity: 0.25 }));
 /** One ring of fringes round the hull's rim, at height y: thin paper strips side by side, each a little askew. */
 function pinFringeRing(y: number, mat: THREE.Material, seed: number): THREE.InstancedMesh {
@@ -2678,6 +2700,63 @@ function buildTank(info: TankInfo): TankView {
     turret.add(hat);
     view.pinata = { bands, hat, shake: 0, hp: 3 };
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+  }
+  if (info.kind === 'bigpinata') {
+    // « La Grande Piñata » (iteration 102): no tank at all, a star piñata hanging from a rope
+    for (const c of [...hull.children, ...turret.children]) c.visible = false;
+    const hang = new THREE.Group();
+    const spin = new THREE.Group();
+    spin.position.y = GP_HANG;
+    const heartMat = gpHeartMat.clone();
+    const heart = new THREE.Mesh(gpGeo.heart, heartMat);
+    heart.scale.set(1, 0.92, 1);
+    spin.add(heart);
+    for (const [y, c] of [[-0.2, 0], [0, 1], [0.2, 2]] as const) {
+      const band = new THREE.Mesh(gpGeo.band, gpConeMats[c * 2]);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = y;
+      band.scale.setScalar(Math.sqrt(1 - (y / 0.44) ** 2) * 1.02);
+      spin.add(band);
+    }
+    const cones: THREE.Object3D[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const arm = new THREE.Group();
+      arm.rotation.y = -a;
+      const cone = new THREE.Mesh(gpGeo.cone, gpConeMats[i]);
+      cone.rotation.z = -Math.PI / 2;
+      cone.position.x = 0.6;
+      arm.add(cone);
+      for (const x of [0.48, 0.66]) {
+        const st = new THREE.Mesh(gpGeo.stripe, gpWhiteMat);
+        st.rotation.y = Math.PI / 2;
+        st.position.x = x;
+        st.scale.setScalar(x === 0.48 ? 1.05 : 0.6);
+        arm.add(st);
+      }
+      const tassel = new THREE.Mesh(gpGeo.tassel, gpGoldMat);
+      tassel.position.x = 0.87;
+      arm.add(tassel);
+      for (let k = 0; k < 3; k++) {
+        const sm = new THREE.Mesh(gpGeo.streamer, gpConeMats[(i + k + 1) % 6]);
+        sm.position.set(0.87 + (k - 1) * 0.03, -0.12, (k - 1) * 0.03);
+        sm.rotation.z = (k - 1) * 0.25;
+        arm.add(sm);
+      }
+      spin.add(arm);
+      cones.push(arm);
+    }
+    const knot = new THREE.Mesh(gpGeo.knot, gpRopeMat);
+    knot.position.y = 0.44;
+    spin.add(knot);
+    spin.scale.setScalar(GP_LOOK);
+    hang.add(spin);
+    const rope = new THREE.Mesh(gpGeo.rope, gpRopeMat);
+    rope.castShadow = true;
+    root.add(hang, rope);
+    hang.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+    view.gp = { hang, spin, rope, ax: NaN, ay: NaN, seen: 0, shake: 0, cones, shown: 6 };
+    view.materials = [heartMat];
   }
   if (info.kind === 'hedgehog') {
     // « Le Hérisson » (iteration 99): spines on the hull's rim (none at the front, where the gun is) and over the back of
@@ -7148,6 +7227,7 @@ export class Renderer {
       if (v.roo) this.tankKangaroo(v, t, dt, visible);
       if (v.skater) this.tankSkater(v, t, dt, visible);
       if (v.pinata) this.tankPinata(v, t, dt);
+      if (v.gp) this.tankGrandPinata(v, t, dt);
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
       v.recoil = Math.max(0, v.recoil - dt * 4);
@@ -7183,6 +7263,7 @@ export class Renderer {
       this.tankAlert(v, t, dt);
       if (v.armor) this.tankArmor(v, t, visible, dt);
       if (v.wheels) { this.tankTrain(v, t, visible, dt); continue; } // « Le Tortillard »: on rails, no tread marks
+      if (v.gp) continue; // « La Grande Piñata » (iteration 102): it hangs, no tread marks
       if (v.mound && this.tankDrill(v, t, dt)) continue;
       if (v.hog && this.tankHog(v, t, dt, visible)) continue;
       if (v.scarab && this.tankScarab(v, t, dt, visible)) continue;
@@ -7447,10 +7528,83 @@ export class Renderer {
     p.hat.rotation.x = Math.cos(this.time * 3.3 + t.id) * 0.08;
   }
 
-  /** A hit (0): a handful of torn fringes and confetti fly off, the tank shakes; it bursts (1): a cloud of confetti. */
+  /**
+   * « La Grande Piñata » (iteration 102): the rope is tied above the middle of its swing (where it hung at first, then
+   * the average of where it goes); the star leans along its rope, its heart turns with it (fast in a twirl); a hit shakes
+   * it, and its cones fall off one by one as it loses hit points.
+   */
+  private tankGrandPinata(v: TankView, t: RTank, dt: number) {
+    const g = v.gp!;
+    if (Number.isNaN(g.ax)) { g.ax = t.x; g.ay = t.y; }
+    g.seen += dt;
+    const k = Math.min(1, dt / (g.seen < 3 ? 1.5 : 12)); // the middle of the swing, learnt slowly (a tab that joins mid-fight)
+    g.ax += (t.x - g.ax) * k;
+    g.ay += (t.y - g.ay) * k;
+    const top = GP_HANG + 0.44 * GP_LOOK;
+    const dx = g.ax - t.x, dz = g.ay - t.y, dy = GP_ROPE_TOP - top;
+    const len = Math.hypot(dx, dy, dz);
+    const dir = new THREE.Vector3(dx / len, dy / len, dz / len);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    g.rope.quaternion.copy(q);
+    g.rope.scale.y = len;
+    g.rope.position.set(dx / 2, top + dy / 2, dz / 2);
+    // the star leans with its rope (pivoting on its knot), and shakes after a hit
+    g.shake = Math.max(0, g.shake - dt * 1.5);
+    const sk = g.shake * g.shake;
+    g.hang.position.set(0, top, 0);
+    g.hang.quaternion.copy(q);
+    g.hang.rotateX(Math.sin(this.time * 29) * 0.25 * sk);
+    g.hang.rotateZ(Math.cos(this.time * 23) * 0.25 * sk);
+    g.spin.position.y = -0.44 * GP_LOOK;
+    g.spin.rotation.y = -t.body;
+    const max = v.info.hp ?? 9, hp = Math.max(1, t.hp ?? max);
+    const shown = Math.max(1, Math.min(6, Math.ceil((6 * hp) / max)));
+    if (shown !== g.shown) {
+      g.shown = shown;
+      g.cones.forEach((c, i) => { c.visible = i < shown; });
+    }
+  }
+
+  /** « La Grande Piñata » (iteration 102) bursts: the rope snaps and falls, its cones scatter, a fountain of confetti. */
+  gpFall(x: number, y: number, id: number) {
+    const v = this.tanks.get(id);
+    const ax = v?.gp && !Number.isNaN(v.gp.ax) ? v.gp.ax : x, ay = v?.gp && !Number.isNaN(v.gp.ay) ? v.gp.ay : y;
+    for (let i = 0; i < 24; i++) {
+      const f = i / 23; // the rope, falling from where it was tied
+      this.debris.emit({ x: x + (ax - x) * f, y: GP_HANG + (GP_ROPE_TOP - GP_HANG) * f * 0.5, z: y + (ay - y) * f, vx: 0, vy: -1, vz: 0, life: 1 + f, s0: 0.04, s1: 0.04, c0: 0xe8d6a2, c1: 0xc9b07a, grav: 6, drag: 0.2 });
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      for (let k = 0; k < 8; k++) this.debris.emit({ x: x + Math.cos(a) * 0.6, y: GP_HANG, z: y + Math.sin(a) * 0.6, vx: Math.cos(a) * (2 + k * 0.3), vy: 2.5 + Math.random() * 2, vz: Math.sin(a) * (2 + k * 0.3), life: 1.2, s0: 0.09, s1: 0.05, c0: GP_CONES[i], c1: GP_CONES[i], grav: 6, drag: 0.6 });
+    }
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 2;
+      this.debris.emit({ x, y: GP_HANG + 0.3, z: y, vx: Math.cos(a) * sp, vy: 3.5 + Math.random() * 3.5, vz: Math.sin(a) * sp, life: 2 + Math.random(), s0: 0.06, s1: 0.05, c0: PIN_SWEETS[i % PIN_SWEETS.length], c1: PIN_SWEETS[(i + 2) % PIN_SWEETS.length], grav: 3, drag: 1.6 });
+    }
+    this.shake = Math.max(this.shake, 0.35);
+  }
+
+  /** A hit (0): a handful of torn fringes and confetti fly off, the tank shakes; it bursts (1): a cloud of confetti; « La Grande Piñata » (iteration 102): it twirls (2), a ring of sweets flies (3). */
   pinataBurst(x: number, y: number, what: number, id: number, hpLeft: number) {
     const v = this.tanks.get(id);
     if (v?.pinata) v.pinata.shake = 1;
+    if (v?.gp && what <= 1) v.gp.shake = 1;
+    if (what === 2) {
+      // a twirl starts: streamers of light spin round it
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        this.glow.emit({ x: x + Math.cos(a) * 0.9, y: GP_HANG, z: y + Math.sin(a) * 0.9, vx: -Math.sin(a) * 2.2, vy: 0.4, vz: Math.cos(a) * 2.2, life: 0.6, s0: 0.1, s1: 0.02, c0: 0xfff2a8, c1: GP_CONES[k % GP_CONES.length], drag: 1.5 });
+      }
+      return;
+    }
+    if (what === 3) {
+      // a ring of sweets flies: a flash of gold and a ring of glitter
+      for (let k = 0; k < 28; k++) {
+        const a = (k / 28) * Math.PI * 2;
+        this.glow.emit({ x, y: 0.55, z: y, vx: Math.cos(a) * 3.4, vy: 0.5, vz: Math.sin(a) * 3.4, life: 0.55, s0: 0.12, s1: 0.02, c0: 0xffffff, c1: PIN_SWEETS[k % PIN_SWEETS.length], drag: 1.8 });
+      }
+      return;
+    }
     const n = what === 1 ? 70 : 22;
     for (let k = 0; k < n; k++) {
       const a = Math.random() * Math.PI * 2, sp = (what === 1 ? 1.5 : 1) + Math.random() * (what === 1 ? 3.2 : 1.8);

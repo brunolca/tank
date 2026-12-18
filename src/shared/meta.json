@@ -1,7 +1,7 @@
 {
-  "iteration": 101,
+  "iteration": 102,
   "date": "2026-12-18",
-  "title": "La glace qui craque",
+  "title": "La Grande Piñata",
   "journal": [
     {
       "iteration": 1,
@@ -1230,6 +1230,18 @@
         "Une dalle fendue gémit sous les chenilles : si un tank s’y attarde, elle craque… puis cède sous lui. Ne t’arrête pas sur les fissures, et attires-y les ennemis !",
         "Une nouvelle mission faite main, la 111ᵉ, « Le lac gelé » : deux tanks jaunes sèment leurs mines sur la glace et un Mortier bombarde depuis la rive. Le lac se troue au fil du combat.",
         "La glace craque aussi dans « La patinoire » et dans les missions de l’atelier ; le manuel l’explique à la page « Terrain », avec ses sons et ses bruits écrits."
+      ]
+    },
+    {
+      "iteration": 102,
+      "date": "2026-12-18",
+      "title": "La Grande Piñata",
+      "notes": [
+        "Un douzième boss s’invite à la fête : la Grande Piñata, une étoile géante en papier mâché, six cornets de couleur et des glands dorés, suspendue au plafond par une longue corde.",
+        "Elle ne roule pas : elle se balance au-dessus de la table comme un pendule, et son balancier tourne lentement pour balayer toute la salle. Si elle passe sur toi, elle te bouscule.",
+        "Quand elle tourne sur elle-même, « Ça tourne ! », une couronne de bonbons part dans tous les sens, dont un droit sur toi : sors de leur chemin !",
+        "Chaque coup la secoue et fait jaillir des bonbons ; tous les trois coups, une caisse bonus tombe. Une mine posée sous son passage lui saute dessus. Quand elle éclate enfin, la corde cède et deux caisses de plus tombent.",
+        "Tu la rencontres dans une nouvelle mission faite main, la 112ᵉ, « La Grande Piñata », puis aux 310ᵉ, 710ᵉ… missions. Elle a sa fiche au bestiaire, sa barre de vie multicolore, ses sons et ses bruits écrits, et son pinceau dans l’atelier."
       ]
     }
   ]

@@ -700,11 +700,11 @@ console.log('total', Date.now() - t0, 'ms');
 // the Foreur (iteration 11): the boss of even tens; it digs, burrows toward a foe, shakes the ground, then bursts out
 {
   const fail = (m: string) => { console.error('FOREUR:', m); process.exitCode = 1; };
-  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'plow'], [150, 'bombard'], [200, 'plow'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'spinner'], [310, 'boss'], [220, 'drill']] as const) {
+  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'plow'], [150, 'bombard'], [200, 'plow'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'spinner'], [310, 'bigpinata'], [510, 'boss'], [220, 'drill']] as const) { // (iteration 102: the Grande Piñata took 310)
     if (!getMission(mission).enemies.some((e) => e.kind === kind)) fail(`la mission ${mission} devrait opposer ${kind}`);
   }
   if (getMission(20).night || getMission(120).night || getMission(20).storm) fail('le Foreur se bat de jour, sans orage');
-  if (!getMission(110).night || getMission(210).night || getMission(10).night || !getMission(310).night) fail('un Colosse sur deux se bat de nuit, à partir du 110ᵉ');
+  if (!getMission(110).night || getMission(210).night || getMission(10).night || !getMission(510).night) fail('un Colosse sur deux se bat de nuit, à partir du 110ᵉ');
   // the daily « Le Colosse attend » keeps its Colosse
   for (let day = SEVEN_TWISTS_FROM; day < SEVEN_TWISTS_FROM + 14; day++) {
     if (dailyTwist(day) === 'colosse' && !dailyLevel(day, DAILY_STAGES).enemies.some((e) => e.kind === 'boss')) fail('le défi « Le Colosse attend » a perdu son Colosse');
@@ -8192,7 +8192,7 @@ console.log('total', Date.now() - t0, 'ms');
   const fail = (m: string) => { console.error('GRAND LANCEUR :', m); process.exitCode = 1; };
   const open = () => new Array(W * H).fill(Tile.Empty);
   if (!isBossKind('spinner') || killXp('spinner') !== 8 || SPECS.spinner.hp !== 8) fail('le Grand Lanceur devrait être un boss à 8 PV');
-  for (const [m, k] of [[210, 'spinner'], [410, 'spinner'], [610, 'spinner'], [10, 'boss'], [110, 'boss'], [310, 'boss'], [510, 'boss'], [60, 'train'], [160, 'train'], [260, 'train']] as const) {
+  for (const [m, k] of [[210, 'spinner'], [410, 'spinner'], [610, 'spinner'], [10, 'boss'], [110, 'boss'], [310, 'bigpinata'], [510, 'boss'], [60, 'train'], [160, 'train'], [260, 'train']] as const) {
     if (bossOf(m) !== k) fail(`la mission ${m} devrait opposer ${k} (et pas ${bossOf(m)})`);
     if (!getMission(m).enemies.some((e) => e.kind === k)) fail(`la mission ${m} n’a pas son boss ${k}`);
   }
@@ -9064,4 +9064,139 @@ console.log('total', Date.now() - t0, 'ms');
   const per = spent / Math.max(1, steps);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Glace qui craque OK (${cleared} partie(s) gagnée(s) par l’IA, ${holes} trou(s) d’eau, ${per.toFixed(3)} ms/tick)`);
+}
+
+// « La Grande Piñata » (iteration 102): a boss hung from a rope; it never drives, it swings like a pendulum round its
+// anchor (as wide as the room allows), the plane of its swing turning; it throws rings of sweets (one at its foe), it
+// swings through its own sweets; every hit shakes sweets out of it, every third a crate; it bursts into two crates; a
+// mine under its path goes off; the 112th mission and the 310th hold it; the workshop knows it; the AI beats it, cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('GRANDE PIÑATA :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (!isBossKind('bigpinata') || killXp('bigpinata') !== 8 || SPECS.bigpinata.hp !== 9) fail('la Grande Piñata devrait être un boss à 9 PV');
+  {
+    // the swing: stays round its anchor, never in a wall, reaches far, turns its plane
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('bigpinata', 99, 10.5, 8.5, 0);
+    const p = g.addTank('player', 0, 2.5, 2.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    if (!k.swing || k.swing.a < 4) fail(`la Grande Piñata se balance trop peu dans une salle vide (${k.swing?.a})`);
+    let far = 0, rings = 0, quadrants = new Set<number>(), twirl = false;
+    for (let i = 0; i < 30 * 20; i++) {
+      p.buffs.invuln = 1; // (the sweets would end the test)
+      g.step(new Map());
+      const d = Math.hypot(k.x - 10.5, k.y - 8.5);
+      far = Math.max(far, d);
+      if (d > 2) quadrants.add((Math.floor(((Math.atan2(k.y - 8.5, k.x - 10.5) + Math.PI) / (Math.PI / 2))) % 4));
+      if (d > (k.swing?.a ?? 0) + 0.05) { fail('la Grande Piñata sort de son balancier'); break; }
+      if (g.events.some((e) => e[0] === 'pinata' && e[3] === 2 && e[4] === k.id)) twirl = true;
+      if (g.events.some((e) => e[0] === 'pinata' && e[3] === 3 && e[4] === k.id)) rings++;
+      g.events = [];
+    }
+    if (!k.alive) fail('la Grande Piñata se crève toute seule (ses propres bonbons ?)');
+    if (far < 3.5) fail(`la Grande Piñata ne va pas loin (${far.toFixed(2)})`);
+    if (quadrants.size < 3) fail('le balancier de la Grande Piñata ne tourne pas');
+    if (!twirl || rings < 2) fail(`la Grande Piñata ne lance pas ses couronnes de bonbons (${rings})`);
+    if (g.gpRings !== rings) fail('le compte des couronnes ne suit pas');
+    if (k.x !== k.x || k.y !== k.y) fail('la Grande Piñata part dans les choux (NaN)');
+  }
+  {
+    // a cramped room: the swing shrinks to fit, never into the walls
+    const tiles = box();
+    for (let y = 5; y <= 11; y++) { tiles[y * W + 8] = Tile.Wall; tiles[y * W + 13] = Tile.Wall; }
+    const g = new Game(tiles);
+    g.frozen = false;
+    const k = g.addTank('bigpinata', 99, 10.5, 8.5, 0);
+    const p = g.addTank('player', 0, 2.5, 2.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0 };
+    if (!k.swing || k.swing.a > 2.5 - k.r) fail(`la Grande Piñata se balance dans les murs (${k.swing?.a})`);
+    for (let i = 0; i < 30 * 10; i++) {
+      g.step(new Map());
+      if (k.x - k.r < 9 - 0.02 || k.x + k.r > 13 + 0.02) { fail('la Grande Piñata traverse un mur'); break; }
+      g.events = [];
+    }
+  }
+  {
+    // hits: sweets each time, a crate every third, two more when it bursts
+    const g = new Game(box());
+    g.frozen = false;
+    g.bonusOn = true;
+    const k = g.addTank('bigpinata', 99, 10.5, 8.5, 0);
+    const p = g.addTank('player', 0, 2.5, 2.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    let hits = 0;
+    for (let i = 0; i < 9 && k.alive; i++) {
+      k.buffs.invuln = 0;
+      const before = g.pinataSweets;
+      g.killTank(k, p, 0);
+      hits++;
+      if (g.pinataSweets <= before) fail(`le ${hits}ᵉ coup ne secoue pas de bonbons`);
+      if (k.alive && g.gpCrates !== Math.floor(hits / 3)) { fail(`${g.gpCrates} caisse(s) après ${hits} coups`); break; }
+    }
+    if (k.alive) fail('neuf coups ne crèvent pas la Grande Piñata');
+    if (g.gpCrates !== 4) fail(`la Grande Piñata lâche ${g.gpCrates} caisse(s) en tout (4 attendues)`);
+    if (!k.boss?.rage) fail('la Grande Piñata ne se met pas en colère à mi-vie');
+  }
+  {
+    // a player's mine under its path goes off on it
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('bigpinata', 99, 10.5, 8.5, 0);
+    const p = g.addTank('player', 0, 2.5, 2.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    k.swing!.th = 0; // swings left and right
+    k.boss!.volleyT = 99;
+    g.mines.push({ id: 97000, owner: p.id, team: 0, x: 13.5, y: 8.5, t: 1, fuse: -1, dead: false });
+    const hp0 = k.hp;
+    for (let i = 0; i < 30 * 8 && k.hp === hp0; i++) { g.step(new Map()); g.events = []; }
+    if (k.hp === hp0) fail('une mine sous son balancier ne lui fait rien');
+  }
+  // missions
+  const m112 = getMission(112);
+  if (m112.name !== 'La Grande Piñata' || m112.enemies.filter((e) => e.kind === 'bigpinata').length !== 1) fail('la 112ᵉ mission n’a pas sa Grande Piñata');
+  if (getMission(310).enemies.filter((e) => e.kind === 'bigpinata').length !== 1 || getMission(710).enemies.filter((e) => e.kind === 'bigpinata').length !== 1) fail('les 310ᵉ et 710ᵉ missions n’ont pas leur Grande Piñata');
+  for (let m = 1; m < 300; m++) if (m !== 112 && getMission(m).enemies.some((e) => e.kind === 'bigpinata')) { fail(`une Grande Piñata dès la mission ${m}`); break; }
+  {
+    const g = new Game(m112.tiles, m112.belts);
+    const b = m112.enemies.find((e) => e.kind === 'bigpinata')!;
+    const k = g.addTank('bigpinata', 99, b.x, b.y, 0);
+    if ((k.swing?.a ?? 0) < 4) fail(`dans la 112ᵉ mission, la Grande Piñata se balance trop peu (${k.swing?.a.toFixed(2)})`);
+    const l310 = getMission(310), b3 = l310.enemies.find((e) => e.kind === 'bigpinata')!;
+    if ((new Game(l310.tiles, l310.belts).addTank('bigpinata', 99, b3.x, b3.y, 0).swing?.a ?? 0) < 4) fail('dans la 310ᵉ mission, la Grande Piñata se balance trop peu');
+  }
+  const am = { name: 'Grande Piñata', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 12) + 'n' + am.map[8].slice(13);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][12] !== 'n') fail('la Grande Piñata se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'bigpinata') fail('l’atelier ne pose pas la Grande Piñata');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec une Grande Piñata (${checkAtelier(am.map)})`);
+  // the AI beats the 112th mission, and the tick stays cheap
+  let cleared = 0, spent = 0, steps = 0, sweets = 0, crates = 0;
+  for (let r = 0; r < 12 && cleared < 2; r++) {
+    const l = getMission(112);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) { const t = s2.addTank(en.kind, 99, en.x, en.y, 0); }
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 240 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      spent += performance.now() - t1; steps++;
+      s2.events = [];
+    }
+    sweets += s2.pinataSweets; crates += s2.gpCrates;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La Grande Piñata »');
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Grande Piñata OK (${cleared} partie(s) gagnée(s) par l’IA, ${sweets} bonbon(s), ${crates} caisse(s), ${per.toFixed(3)} ms/tick)`);
 }

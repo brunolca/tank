@@ -25,6 +25,7 @@ import { SCARAB_OCHRE } from '../shared/scarabee';
 import { SKATE_PINK } from '../shared/patineuse';
 import { HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { PIN_PINK, SHELL_CANDY } from '../shared/pinata';
+import { GP_PINK } from '../shared/grandepinata';
 import { BEAVER_REACH, BEAVER_TOOTH } from '../shared/castor';
 import { SHEAR_HANDLE, SHEAR_REACH, SHEAR_TIME } from '../shared/jardinier';
 import { PLOW_BEACON } from '../shared/chasse';
@@ -575,6 +576,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   const trawlFight = enemies.some((e) => e.kind === 'trawler');
   const plowFight = enemies.some((e) => e.kind === 'plow');
   const spinFight = enemies.some((e) => e.kind === 'spinner');
+  const gpFight = enemies.some((e) => e.kind === 'bigpinata'); // « La Grande Piñata » (iteration 102)
   if (online && coopLike(msg.mode)) meetEnemies(enemies.map((e) => e.kind));
   if (coopLike(msg.mode)) {
     // « Le bilan » (iteration 45): a full-screen briefing, as in the original, instead of the banner
@@ -583,11 +585,11 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
       ? { kicker: 'Défi du jour · étape', big: `${msg.daily.stage}/${msg.daily.stages}`, sub: TWIST_INFO[msg.daily.twist]?.label ?? '', cls: 'daily' }
       : msg.mode === 'rush'
       ? (rushSt >= RUSH_STAGES ? { kicker: 'Ronde des boss · le bouquet final', big: `${rushSt}/${RUSH_STAGES}`, sub: 'Deux boss à la fois : sépare-les, et garde un œil sur chacun !', cls: 'boss rush' }
-        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight), cls: 'boss rush' })
+        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight), cls: 'boss rush' })
       : msg.mode === 'taupe' ? { kicker: 'La taupe · étape', big: `${msg.mission}/${TAUPE_STAGES}`, sub: '', cls: 'mole' }
       : msg.mode === 'atelier' ? { kicker: 'Atelier · mission maison', big: '', sub: `${ATELIER_LIVES} vies pour en venir à bout`, cls: 'atelier' }
-      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
-      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight), cls: 'boss' }
+      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
+      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight), cls: 'boss' }
       : { kicker: 'Mission', big: String(msg.mission), sub: '', cls: '' };
     hideBanner();
     hideSheet();
@@ -628,6 +630,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   }
   if (myTankId < 0) toast('Partie en cours : tu rejoindras à la prochaine manche.', 4000);
   else if (msg.mode === 'siege' && msg.mission === 1) setTimeout(() => toast('Le siège : les ennemis arrivent par les bords de la table et foncent sur le fort. Chaque obus qui le touche lui coûte un point de vie, et s’il tombe, c’est fini ! Toi, tu reviens près du fort quelques secondes après avoir sauté. Tes obus ne lui font rien.', 6400), 2200);
+  else if (gpFight) setTimeout(() => toast('La Grande Piñata : suspendue à sa corde, elle se balance au-dessus de la table et te bouscule au passage. Quand elle tourne sur elle-même, « Ça tourne ! », une couronne de bonbons part dans tous les sens : sors de leur chemin ! Chaque coup en secoue d’autres, tous les trois coups une caisse tombe… et une mine posée sous son passage lui saute dessus.', 5600), 2200);
   else if (spinFight) setTimeout(() => toast('Le Grand Lanceur : quand la grosse toupie de sa tourelle s’emballe, « Zzzziiiiip ! », il lâche toute une gerbe de toupies en éventail. Écarte-toi de son canon ! Ses toupies ne lui font rien… sauf celles que TU lui renvoies : tire sur une toupie pour l’envoyer sur lui, elle lui coûte un point de vie et il voit trente-six chandelles.', 7200), 2200);
   else if (plowFight) setTimeout(() => toast('Le Chasse-neige : quand son moteur gronde, « Vroum ! », son couloir s’allume en orange sur la neige… et il fonce tout droit, sans freiner ! Écarte-toi sur le côté. De face, sa lame renvoie tes obus : vise-le de côté, par-derrière, ou attire-le contre un mur, il en reste sonné. Une mine sur son chemin le blesse aussi.', 7000), 2200);
   else if (trawlFight) setTimeout(() => toast('Le Chalutier : il traîne son grand chalut derrière lui, et quand il passe tout près, le filet te ramasse au passage. Ne reste pas dans son sillage ! Quand sa corne sonne, « Tuuut ! », il lance une gerbe de filets droit devant : écarte-toi, ou déchire-les d’un obus.', 6400), 2200);
@@ -796,8 +799,9 @@ function siegeFortLine(tanks: TankInfo[], hp: unknown): string {
 }
 
 /** One line on how to beat the boss of the table (the intro banner of a boss fight). */
-function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false, spin = false) {
-  return spin ? 'Il lâche des gerbes de toupies. Tire sur une toupie pour la lui renvoyer : elle le blesse et l’étourdit !'
+function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false, spin = false, gp = false) {
+  return gp ? 'Elle se balance au bout de sa corde et lance des couronnes de bonbons. Chaque coup en secoue d’autres… et tous les trois coups, une caisse tombe !'
+    : spin ? 'Il lâche des gerbes de toupies. Tire sur une toupie pour la lui renvoyer : elle le blesse et l’étourdit !'
     : plow ? 'Quand son moteur gronde, il fonce tout droit dans son couloir orange : écarte-toi ! Sa lame renvoie les obus, mais contre un mur, il est sonné.'
     : trawl ? 'Son chalut traîne derrière lui et ramasse qui passe dans son sillage. À sa corne, gare à la gerbe de filets !'
     : mill ? 'Ses grandes ailes renvoient tes obus. Tire entre deux ailes, et file quand elles grincent !'
@@ -1503,6 +1507,8 @@ const HOG_CURL_WORDS = ['Roulé en boule !', 'Piquants !', 'En boule !'];
 const HOG_BARE_WORDS = ['Tout nu !', 'Déroulé !', 'Plus de piquants !'];
 const HOG_DAZE_WORDS = ['Aïe, ça pique !', 'Ouille !', 'Piqué !'];
 /** « La Piñata » (iteration 100): what you hear as it is hit, and as it bursts. */
+const GP_TWIRL_WORDS = ['Ça tourne !', 'Et que ça tourne !', 'Youpi !', 'Tourne, tourne !'];
+const GP_RING_WORDS = ['Bonbons pour tous !', 'Une couronne !', 'Servez-vous !', 'Pluie de bonbons !'];
 const PIN_HIT_WORDS = ['Bonbons !', 'Des bonbons !', 'Ça secoue !', 'Encore !'];
 const PIN_BURST_WORDS = ['Surprise !', 'Hourra !', 'Youpi !', 'Joyeux centième !'];
 const SKATE_SPIN_WORDS = ['Pirouette !', 'Et un tour !', 'Tournez !', 'Hop, pirouette !'];
@@ -1676,12 +1682,13 @@ function handleEvent(e: GameEvent, audible: boolean) {
         const kind = renderer.tankKind(e[3])!;
         renderer.explosion(e[1], e[2], true, renderer.tankColor(e[3]));
         for (let i = 1; i <= 3; i++) setTimeout(() => renderer.explosion(e[1] + (Math.random() - 0.5) * 1.4, e[2] + (Math.random() - 0.5) * 1.4, false, kind === 'drill' ? 0x8a5a33 : kind === 'thunder' ? 0x8fc0ff : kind === 'sower' ? 0x7fd05a : kind === 'bombard' ? 0xc9a66b : kind === 'train' ? 0x8a8a8a : kind === 'magus' ? 0xc9a7f2 : kind === 'windmill' ? 0xf2e6c6 : kind === 'trawler' ? 0x9fd8e8 : kind === 'plow' ? 0xffffff : kind === 'spinner' ? 0x3d7bff : 0xf2c14e), i * 180);
+        if (kind === 'bigpinata') { renderer.gpFall(e[1], e[2], e[3]); if (audible) setTimeout(() => sfx.pinata(1), 200); } // « La Grande Piñata » (iteration 102): the rope snaps, its cones scatter
         if (kind === 'spinner') { renderer.spinnerFall(e[1], e[2]); if (audible) setTimeout(() => sfx.top(4), 300); } // « Le Grand Lanceur » (iteration 92): its tops scatter, the giant one rolls away
         if (kind === 'plow') { renderer.plowFall(e[1], e[2]); if (audible) setTimeout(() => sfx.plow(3), 250); } // « Le Chasse-neige » (iteration 84): its blade and cab fly apart in the snow
         if (kind === 'trawler') { renderer.trawlerFall(e[1], e[2]); if (audible) setTimeout(() => sfx.horn(true), 300); } // « Le Chalutier » (iteration 75): its floats fly, a last sad toot
         if (kind === 'windmill') { renderer.millFall(e[1], e[2]); if (audible) setTimeout(() => sfx.flour(false), 300); } // « Le Grand Moulin » (iteration 65): its sails fly off, a great puff of flour
         if (kind === 'magus') { renderer.doves(e[1], e[2]); renderer.starPuff(e[1], e[2], 1.6); if (audible) setTimeout(() => sfx.tada(), 420); } // « Le Grand Illusionniste » (iteration 60): doves fly out of its hat
-        floater(e[1], e[2], `${specOf(kind).label} vaincu !`, 0xf2c14e);
+        floater(e[1], e[2], `${specOf(kind).label} ${kind === 'bigpinata' ? 'vaincue' : 'vaincu'} !`, 0xf2c14e);
         if (audible) { sfx.boom(true); setTimeout(() => sfx.boom(false), 250); }
         if (online && bossFight) setMusicIntensity(1);
       } else {
@@ -2356,8 +2363,13 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (e[3] === 2 && online && e[4] === myTankId) controls.rumble(0.5, 220);
       if (audible) sfx.hog(e[3]);
       break;
-    case 'pinata': // « La Piñata » (iteration 100): 0 a hit, a spray of sweets; 1 it bursts (its crate drops)
+    case 'pinata': // « La Piñata » (iteration 100): 0 a hit, a spray of sweets; 1 it bursts (its crate drops); « La Grande Piñata » (iteration 102): 2 it twirls, 3 a ring of sweets flies
       renderer.pinataBurst(e[1], e[2], e[3], e[4], e[5]);
+      if (e[3] >= 2) {
+        floater(e[1], e[2], (e[3] === 2 ? GP_TWIRL_WORDS : GP_RING_WORDS)[Math.floor(Math.random() * 4)], e[3] === 2 ? GP_PINK : 0xffd23f); // the sounds, written: readable without them
+        if (audible) sfx.pinata(e[3]);
+        break;
+      }
       floater(e[1], e[2], (e[3] === 1 ? PIN_BURST_WORDS : PIN_HIT_WORDS)[Math.floor(Math.random() * (e[3] === 1 ? PIN_BURST_WORDS : PIN_HIT_WORDS).length)], e[3] === 1 ? 0xffd23f : PIN_PINK); // the sounds, written: readable without them
       if (audible) sfx.pinata(e[3]);
       break;
@@ -2535,6 +2547,7 @@ function updateBoss(tanks: RTank[], hpOf: (id: number) => number, maxOf: (id: nu
   bar.classList.toggle('trawler', bossKind === 'trawler');
   bar.classList.toggle('plow', bossKind === 'plow');
   bar.classList.toggle('spinner', bossKind === 'spinner');
+  bar.classList.toggle('bigpinata', bossKind === 'bigpinata');
   $('#boss-hp').textContent = `${hp} / ${max}`;
   $('#boss-fill').style.width = `${(100 * hp) / max}%`;
 }
@@ -4322,6 +4335,7 @@ function enemyName(kind: string) {
   if (kind === 'skater') return 'la Patineuse';
   if (kind === 'hedgehog') return 'le Hérisson';
   if (kind === 'pinata') return 'la Piñata';
+  if (kind === 'bigpinata') return 'la Grande Piñata';
   if (kind === 'magnet') return 'l’Aimant';
   if (kind === 'mechanic') return 'le Mécano';
   if (kind === 'spectre') return 'le Spectre';
@@ -4639,6 +4653,7 @@ const BESTIARY: [TankKind, string][] = [
   ['wagon', 'accroché derrière le Tortillard, son petit canon tire sur les côtés de la voie'],
   ['train', 'boss : fait le tour de la table sur ses rails et écrase tout ce qui est sur la voie ; de face, son chasse-pierres renvoie les obus'],
   ['magus', 'boss : devient quatre d’un coup de baguette, et chaque coup reçu l’échange avec un de ses mirages'],
+  ['bigpinata', 'boss : suspendue à une corde, elle se balance au-dessus de la table et bouscule qui elle croise ; elle tourne sur elle-même et lance une couronne de bonbons ; chaque coup en secoue d’autres, et tous les trois coups une caisse tombe ; une mine sous son passage lui saute dessus'],
   ['spinner', 'boss : la grosse toupie de sa tourelle s’emballe, et il lâche une gerbe de toupies en éventail ; ses toupies ne lui font rien, sauf celles que tes obus lui renvoient : elles le blessent et l’étourdissent'],
   ['plow', 'boss : quand son moteur gronde, il fonce tout droit dans son couloir et renverse tout ce qui s’y trouve ; sa lame renvoie les obus de face, et contre un mur, il reste sonné'],
   ['trawler', 'boss : traîne derrière lui un grand chalut qui ramasse ceux qui croisent son sillage ; à sa corne, il lance une gerbe de filets'],
@@ -4704,6 +4719,16 @@ function tankSvg(kind: string, known: boolean) {
   const barrel = s.maxBullets === 0
     ? `<circle cx="24" cy="24" r="5" fill="${dark}"/><circle cx="24" cy="24" r="3" fill="${c}" opacity=".6"/>` // a mortar: a wide round mouth
     : `<rect x="24" y="${s.rocket ? 21 : 22}" width="${s.rocket ? 19 : 17}" height="${s.rocket ? 6 : 4}" rx="2" fill="${dark}"/>`;
+  if (kind === 'bigpinata' && known) {
+    // « La Grande Piñata » (iteration 102): a star piñata seen from above, its rope knot in the middle
+    const cones = ['#2ec4b6', '#ffd23f', '#8e6cef', '#ff8a3d', '#7bd389', '#4cc9f0'];
+    const pts = cones.map((col, i) => {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+      const tip = [24 + ca * 21, 24 + sa * 21], l = [24 + Math.cos(a - 0.42) * 9, 24 + Math.sin(a - 0.42) * 9], r = [24 + Math.cos(a + 0.42) * 9, 24 + Math.sin(a + 0.42) * 9];
+      return `<path d="M${l[0].toFixed(1)} ${l[1].toFixed(1)} L${tip[0].toFixed(1)} ${tip[1].toFixed(1)} L${r[0].toFixed(1)} ${r[1].toFixed(1)} Z" fill="${col}" stroke="${dark}" stroke-width="1.1"/><circle cx="${tip[0].toFixed(1)}" cy="${tip[1].toFixed(1)}" r="2.1" fill="#f2c14e"/>`;
+    }).join('');
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">${ring}${pts}<circle cx="24" cy="24" r="10" fill="${c}" stroke="${dark}" stroke-width="1.4"/><path d="M16 21 h16 M15 25 h18 M16 29 h16" stroke="#fff" stroke-width="1.2" opacity=".55"/><circle cx="24" cy="24" r="2.2" fill="#e8d6a2" stroke="${dark}" stroke-width=".8"/></svg>`;
+  }
   const extra = !known ? '<text x="24" y="29" text-anchor="middle" font-size="15" font-weight="900" fill="#c9b391">?</text>'
     : kind === 'rampart' ? '<path d="M37 13 q6 11 0 22" fill="none" stroke="#e8b04a" stroke-width="3" stroke-linecap="round"/>'
     : kind === 'magnet' ? '<path d="M36 17 v-4 h4 v4 m0 14 v4 h-4 v-4" fill="none" stroke="#d8392f" stroke-width="2.4"/>'
@@ -4744,10 +4769,10 @@ const pips = (n: number, of = 5) => `<span class="pips" aria-label="${n} sur ${o
 /** The sheet of an enemy: what its colour says, in a few pips and labels. */
 function enemySheet(kind: string) {
   const s = specOf(kind);
-  const speed = kind === 'train' || kind === 'wagon' ? 3 : s.speed <= 0 ? 0 : Math.max(1, Math.min(5, Math.round((s.speed / 3.3) * 5))); // the Tortillard's rails drive it (iteration 49)
+  const speed = kind === 'train' || kind === 'wagon' || kind === 'bigpinata' ? 3 : s.speed <= 0 ? 0 : Math.max(1, Math.min(5, Math.round((s.speed / 3.3) * 5))); // the Tortillard's rails drive it (iteration 49)
   const rate = Math.max(1, Math.min(5, Math.round(5 - (s.fireCd - 0.65) / 0.6)));
   const tags: string[] = [];
-  if (kind === 'train') tags.push('Pas de canon');
+  if (kind === 'train' || kind === 'bigpinata') tags.push('Pas de canon');
   else if (s.maxBullets === 0) tags.push('Tirs en cloche');
   else tags.push(`${s.maxBullets} obus à la fois`, s.rocket ? `Fusées${s.bounces ? ` · ${s.bounces} rebond${s.bounces > 1 ? 's' : ''}` : ' sans rebond'}` : `${s.bounces} rebond${s.bounces > 1 ? 's' : ''}`);
   if (s.mines) tags.push(`${s.mines} mine${s.mines > 1 ? 's' : ''}`);
@@ -4774,6 +4799,7 @@ function enemySheet(kind: string) {
   if (kind === 'yoyo') tags.push('Yo-yo à ficelle', 'Aller et retour', 'Immobile au lancer');
   if (kind === 'artificer') tags.push('Pétards collants', 'Par-dessus les murs');
   if (kind === 'magus') tags.push('Trois mirages', 'Escamotage');
+  if (kind === 'bigpinata') tags.push('Se balance au bout d’une corde', 'Couronnes de bonbons', 'Une caisse tous les trois coups');
   if (kind === 'spinner') tags.push('Gerbes de toupies', 'Renvoie-lui ses toupies', 'Étourdi au retour');
   if (kind === 'plow') tags.push('Charge en ligne droite', 'Lame qui renvoie', 'Sonné contre un mur');
   if (kind === 'trawler') tags.push('Chalut traînant', 'Coup de filet', 'Corne de brume');
@@ -6719,6 +6745,39 @@ if (params.has('demo')) {
         if (!a.alive || a.kind !== 'pinata' || a.hp <= 1) continue;
         a.hp--;
         g.pinataSpray(a, false);
+        n++;
+      }
+      return n;
+    },
+    /** « La Grande Piñata » (iteration 102): every Grande Piñata starts twirling now (a ring of sweets flies GP_WARN later). */
+    gpRing() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.swing || !t.boss || t.boss.warn > 0 || t.chill !== undefined) continue;
+        t.boss.volleyT = 0;
+        n++;
+      }
+      return n;
+    },
+    /** Every hero standing gets a shield bubble, as from a crate (the videos: the heroes last a long scene under the sweets). */
+    heroShields() {
+      let n = 0;
+      for (const t of attract?.tanks ?? []) if (t.alive && t.kind === 'player' && !t.buffs.shield) { t.buffs.shield = true; attract!.events.push(['bonus', t.x, t.y, BONUS_KINDS.indexOf('shield'), t.id]); n++; }
+      return n;
+    },
+    /** « La Grande Piñata »: a hero's hit lands on it (sweets, and a crate every third); pop: it bursts. */
+    gpHit(pop = false) {
+      const g = attract;
+      if (!g) return 0;
+      const hero = g.tanks.find((h) => h.alive && h.kind === 'player');
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.swing) continue;
+        if (pop) t.hp = 1;
+        t.buffs.invuln = 0;
+        g.killTank(t, hero);
         n++;
       }
       return n;

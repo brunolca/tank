@@ -422,6 +422,19 @@ export const sfx = {
   pinata(what: number) {
     if (!ctx) return;
     const t = ctx.currentTime;
+    if (what === 2) {
+      // « La Grande Piñata » (iteration 102): it twirls on its rope, a creak of rope and a rising whirr
+      noise(t, 0.5, 500, 0.6, 0.05, 'bandpass', 1400);
+      tone(t, 0.9, 220, 660, 0.04, 'triangle');
+      [784, 988, 1175].forEach((f, i) => tone(t + 0.3 + i * 0.16, 0.12, f, f, 0.03, 'sine'));
+      return;
+    }
+    if (what === 3) {
+      // a ring of sweets flies: a shower of little rattles all round, and a cheerful « ta-da »
+      for (let i = 0; i < 12; i++) tone(t + i * 0.025, 0.05, 1500 + ((i * 431) % 1100), 1300, 0.022, 'square');
+      [659, 880].forEach((f, i) => tone(t + 0.1 + i * 0.1, 0.14, f, f, 0.04, 'triangle'));
+      return;
+    }
     noise(t, 0.12, 1800, 1.5, 0.08, 'bandpass', 2600); // the papier-mâché crunches
     for (let i = 0; i < (what === 1 ? 9 : 5); i++) tone(t + 0.04 + i * 0.035, 0.05, 1900 + ((i * 377) % 900), 1700, 0.025, 'square'); // sweets rattling out
     if (what === 0) tone(t + 0.08, 0.16, 1320, 1320, 0.035, 'sine');

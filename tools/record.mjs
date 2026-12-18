@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { journal: 8, seconds: 8, caption: 'Itération 101 : la glace qui craque', sub: 'Les lacs gelés de la table sont fins : gare aux explosions !' },
-  { mission: 111, seconds: 24, hud: true, iceBooms: [2.5], iceAgain: [6], iceTraps: [10.5, 16.5], caption: 'Le lac gelé', sub: 'Une explosion fend la glace, une deuxième la perce : plouf, un trou d’eau glacée' },
-  { mission: 107, seconds: 15, iceBooms: [2], iceAgain: [5], iceTraps: [9], caption: 'Ça craque…', sub: 'Une dalle fendue gémit sous les chenilles, puis cède : ne t’y attarde pas, et attires-y les ennemis' },
-  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'La glace fine a sa page dans « Terrain », et une nouvelle mission, la 111ᵉ, « Le lac gelé »' },
+  { mission: 112, seconds: 22, hud: true, toughen: 40, shields: [0.5, 7, 14], gpRings: [3, 10, 16], gpHits: [6.5, 7.2, 8, 13.5], caption: 'Itération 102 : la Grande Piñata', sub: 'Un douzième boss, suspendu à une corde, se balance au-dessus de la table' },
+  { mission: 112, seconds: 14, toughen: 40, shields: [0.5, 7], gpRings: [2.5, 8.5], gpHits: [5, 5.6, 6.2], caption: 'Ça tourne !', sub: 'Quand elle tourne sur elle-même, une couronne de bonbons part dans tous les sens' },
+  { mission: 112, seconds: 12, toughen: 6, shields: [0.5], gpHits: [1.5, 3], gpPops: [6.5], caption: 'Une caisse tous les trois coups', sub: 'Chaque coup secoue des bonbons… et elle éclate enfin en confettis' },
+  { manual: [7, ['bestiaire'], 'bigpinata'], seconds: 7, caption: 'Au bestiaire', sub: 'La Grande Piñata a sa fiche, son pinceau dans l’atelier et sa mission, la 112ᵉ' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -118,6 +118,10 @@ try {
       for (const s of shot.iceBooms ?? []) setTimeout(() => d.iceBoom?.(), s * 1000); // « La glace qui craque » (iteration 101): a mine goes off on the ice, clear of the tanks
       for (const s of shot.iceAgain ?? []) setTimeout(() => d.iceBoom?.(true), s * 1000); // a second one at the same spot: the cracked slabs break
       for (const s of shot.iceTraps ?? []) setTimeout(() => d.iceTrap?.(), s * 1000); // the slab under an enemy cracks, groans and gives way
+      for (const s of shot.shields ?? []) setTimeout(() => d.heroShields?.(), s * 1000); // every hero standing gets a shield bubble (a long scene under fire)
+      for (const s of shot.gpRings ?? []) setTimeout(() => d.gpRing?.(), s * 1000); // « La Grande Piñata » (iteration 102): it twirls on its rope, then a ring of sweets flies
+      for (const s of shot.gpHits ?? []) setTimeout(() => d.gpHit?.(), s * 1000); // a hero's shell lands on it: sweets, and a crate every third hit
+      for (const s of shot.gpPops ?? []) setTimeout(() => d.gpHit?.(true), s * 1000); // and it bursts: confetti, sweets, two crates
       for (const s of shot.pinatas ?? []) setTimeout(() => d.pinata?.(), s * 1000); // « La Piñata » (iteration 100): every Piñata is shaken as if hit, a spray of sweets bursts out
       for (const s of shot.pinataPops ?? []) setTimeout(() => d.pinata?.(true), s * 1000); // and the one nearest to the heroes bursts, its crate drops
       for (const s of shot.hogs ?? []) setTimeout(() => d.hog?.(), s * 1000); // « Le Hérisson » (iteration 99): every Hérisson rolls up and rolls at its nearest hero

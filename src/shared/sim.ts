@@ -33,6 +33,7 @@ import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE,
 import { LOB_GUN, OBUS_FAN, OBUS_FLIGHT, OBUS_MAX, OBUS_MIN, obusSpot } from './obusier';
 import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
+import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATES, GP_MAX_SWEETS, GP_PERIOD, GP_RING, GP_SWING, GP_TURN, GP_WARN, freeReach, swingAt } from './grandepinata';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceHeading, type HogState } from './herisson';
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
@@ -112,6 +113,7 @@ export interface Tank {
   scarab?: ScarabState; // « Le Scarabée » (iteration 94)
   skate?: SkateState; // « La Patineuse » (iteration 97)
   hog?: HogState; // « Le Hérisson » (iteration 99)
+  swing?: SwingState; // « La Grande Piñata » (iteration 102): hung from a rope, it swings like a pendulum
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
   dizzy?: boolean; // « Les toupies » (iteration 87): knocked by a spinning top (with chill: the seconds it sees stars)
@@ -229,6 +231,16 @@ export interface MagnetState {
 export interface MasonState {
   t: number;
   cells: number[];
+}
+
+/** « La Grande Piñata » (iteration 102): its anchor, the amplitude, phase and plane of its swing, and the hits it took. */
+export interface SwingState {
+  ax: number;
+  ay: number;
+  a: number;
+  ph: number;
+  th: number;
+  lost: number;
 }
 
 /** The boss: a radial volley every few seconds (announced by a glow), and a rage mode at half health. */
@@ -656,7 +668,7 @@ export class Game {
       buffs: { shield: false, bounce: 0, turbo: 0, fan: 0, invuln: 0 },
       r: spec.size ?? TANK_R, hp: spec.hp ?? 1, maxHp: spec.hp ?? 1, reveal: 0, alert: false, vx: 0, vy: 0,
     };
-    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : kind === 'spinner' ? SPIN_FIRST + Math.random() : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
+    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : kind === 'spinner' ? SPIN_FIRST + Math.random() : kind === 'bigpinata' ? GP_FIRST + Math.random() : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
     if (kind === 'beaver') t.gnaw = { cell: -1, t: 0, rest: 0 };
     if (kind === 'gardener') t.garden = { t: GARDEN_FIRST + Math.random(), cells: [], last: cellOf(x, y), back: -1, cool: 1 + Math.random(), snip: 0, cell: -1 };
     if (kind === 'plow') t.plow = { phase: 0, t: PLOW_FIRST + Math.random(), dir: t.body, run: 0, foe: 0 };
@@ -671,6 +683,11 @@ export class Game {
     if (kind === 'bowler') t.bowl = { cd: BOWL_FIRST + Math.random() };
     if (kind === 'launcher') t.launch = { cd: LAUNCH_FIRST + Math.random(), warn: 0 };
     if (kind === 'kangaroo') t.roo = { side: Math.random() < 0.5 ? 1 : -1, thrown: 0 };
+    if (kind === 'bigpinata') {
+      // « La Grande Piñata » (iteration 102): hung where it stands, its swing as wide as the room round it allows
+      const reach = freeReach(x, y, W, H, (cx, cy) => this.tiles[cy * W + cx] !== Tile.Empty);
+      t.swing = { ax: x, ay: y, a: Math.max(0, Math.min(GP_SWING, reach - t.r - 0.12)), ph: 0, th: Math.random() * Math.PI * 2, lost: 0 };
+    }
     if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
     if (kind === 'skater') t.skate = { t: SKATE_FIRST + Math.random() * 1.5, spin: 0, foe: 0 };
     if (kind === 'scarab') t.scarab = { phase: 0, t: SCARAB_FIRST + Math.random() * 1.5, tx: x, ty: y, foe: 0 };
@@ -794,6 +811,7 @@ export class Game {
         }
         else { t.vx = t.vy = 0; this.rideBelt(t); continue; }
       }
+      if (t.swing) { this.updateSwing(t); continue; } // « La Grande Piñata » (iteration 102): the rope does the driving
       if (t.rail) { this.updateTrain(t); continue; } // « Le Tortillard » (iteration 49): the rails drive it, wagons and all
       if (t.car) this.placeWagon(t); // a wagon still in its slot behind the locomotive (it only aims and fires)
       if (t.plow) {
@@ -2720,7 +2738,7 @@ export class Game {
         if (f) { bs.tx = f.x; bs.ty = f.y; }
         t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 4 * DT);
       }
-      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else this.bossVolley(t); }
+      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else if (t.swing) this.sweetRing(t); else this.bossVolley(t); }
       return;
     }
     if (trawler) this.trawlSweep(t);
@@ -2749,10 +2767,16 @@ export class Game {
         if (!f) { bs.volleyT = 0.5; return; }
         bs.tx = r2(f.x); bs.ty = r2(f.y);
       }
+      if (t.swing) {
+        // « La Grande Piñata » (iteration 102): only with a foe on the table and room in the air for more sweets
+        if (!this.nearestFoe(t) || this.ownSweets(t) >= GP_MAX_SWEETS) { bs.volleyT = 0.5; return; }
+        this.events.push(['pinata', r2(t.x), r2(t.y), 2, t.id, t.hp]); // 2: it starts twirling on its rope
+      }
       const mill = t.kind === 'windmill';
       const spin = t.kind === 'spinner';
-      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : spin ? SPIN_WARN : BOSS_VOLLEY_WARN;
-      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : spin ? SPIN_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
+      const gp = !!t.swing;
+      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : spin ? SPIN_WARN : gp ? GP_WARN : BOSS_VOLLEY_WARN;
+      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : spin ? SPIN_EVERY : gp ? GP_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
     }
   }
 
@@ -3538,10 +3562,36 @@ export class Game {
    * sweets thrown.
    */
   pinataSpray(t: Tank, last: boolean): number {
-    const n0 = last ? PIN_BURST : PIN_CANDY;
+    const n = this.sweets(t, last ? PIN_BURST : PIN_CANDY, Math.random() * Math.PI * 2);
+    this.events.push(['pinata', r2(t.x), r2(t.y), last ? 1 : 0, t.id, t.hp]);
+    if (last) {
+      this.pinataBursts++;
+      if (this.dropPrize(t)) this.pinataCrates++;
+    }
+    return n;
+  }
+
+  /** A bonus crate falls out of a Piñata (any kind this mission allows) onto the nearest free cell: true if one fell. */
+  dropPrize(t: Tank): boolean {
+    if (!this.bonusOn) return false;
+    const pool = this.bonusKinds?.length ? this.bonusKinds : BONUS_KINDS;
+    const before = this.bonuses.length;
+    this.dropLoot(t, pool[Math.floor(Math.random() * pool.length)], false);
+    return this.bonuses.length > before;
+  }
+
+  /** Its own sweets still in the air. */
+  ownSweets(t: Tank): number {
+    let n = 0;
+    for (const b of this.bullets) if (b.candy && !b.dead && b.owner === t.id) n++;
+    return n;
+  }
+
+  /** A spray of n slow sweets all round t, the first at angle a0 (none at a friend, none into a wall): the sweets thrown. */
+  sweets(t: Tank, n0: number, a0: number): number {
     const tip = t.r + 0.2, sp = BULLET_SPEED * PIN_CANDY_SPEED;
     let n = 0, volley = 0;
-    for (const a of sprayAngles(Math.random() * Math.PI * 2, n0)) {
+    for (const a of sprayAngles(a0, n0)) {
       const dx = Math.cos(a), dy = Math.sin(a);
       const x = t.x + dx * tip, y = t.y + dy * tip;
       if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) continue;
@@ -3557,17 +3607,62 @@ export class Game {
     }
     this.pinataSweets += n;
     t.reveal = NIGHT_REVEAL;
-    this.events.push(['pinata', r2(t.x), r2(t.y), last ? 1 : 0, t.id, t.hp]);
-    if (last) {
-      this.pinataBursts++;
-      if (this.bonusOn) {
-        const pool = this.bonusKinds?.length ? this.bonusKinds : BONUS_KINDS;
-        const before = this.bonuses.length;
-        this.dropLoot(t, pool[Math.floor(Math.random() * pool.length)], false);
-        if (this.bonuses.length > before) this.pinataCrates++;
-      }
-    }
     return n;
+  }
+
+  // -------------------------------------------------------------- « La Grande Piñata » (iteration 102)
+
+  /** Rings of sweets it threw, hits it took, crates that fell out of it (the tests read them). */
+  gpRings = 0;
+  gpHits = 0;
+  gpCrates = 0;
+
+  /**
+   * Hung from its rope: the pendulum swings on (faster once enraged), its plane slowly turning; it twirls on itself (fast
+   * while a ring of sweets is coming). Walls a Maçon might put in its way push it aside. Then its boss timers.
+   */
+  updateSwing(t: Tank) {
+    const s = t.swing!, rage = t.boss?.rage ? 1 : 0;
+    s.ph = (s.ph + ((Math.PI * 2) / GP_PERIOD[rage]) * DT) % (Math.PI * 2);
+    s.th = (s.th + GP_TURN[rage] * DT) % (Math.PI * 2);
+    let [x, y] = swingAt(s.ax, s.ay, s.a, s.ph, s.th);
+    [x, y] = resolveCircle(this.tiles, x, y, t.r);
+    t.vx = (x - t.x) / DT;
+    t.vy = (y - t.y) / DT;
+    t.x = x;
+    t.y = y;
+    t.body = (t.body + (t.boss && t.boss.warn > 0 ? 7 : 0.7) * DT) % (Math.PI * 2);
+    t.turret = t.body;
+    if (t.boss) this.updateBoss(t);
+  }
+
+  /** The twirl is over: a ring of sweets all round it, one of them straight at its nearest foe. Returns the sweets thrown. */
+  sweetRing(t: Tank): number {
+    const f = this.nearestFoe(t);
+    const a0 = f ? Math.atan2(f.y - t.y, f.x - t.x) : Math.random() * Math.PI * 2;
+    const n = this.sweets(t, GP_RING[t.boss?.rage ? 1 : 0], a0);
+    this.gpRings++;
+    this.events.push(['pinata', r2(t.x), r2(t.y), 3, t.id, t.hp]); // 3: a ring of sweets flies
+    return n;
+  }
+
+  /** It is hit (hp left > 0): a spray of sweets, and every GP_CRATE_EVERY hits a crate falls out. */
+  bigPinataHit(t: Tank) {
+    const s = t.swing!;
+    s.lost++;
+    this.gpHits++;
+    this.sweets(t, GP_HIT, Math.random() * Math.PI * 2);
+    this.events.push(['pinata', r2(t.x), r2(t.y), 0, t.id, t.hp]);
+    if (s.lost % GP_CRATE_EVERY === 0 && this.dropPrize(t)) this.gpCrates++;
+    if (t.boss && t.boss.warn > 0) { t.boss.warn = 0; t.boss.volleyT = Math.max(t.boss.volleyT, 1.2); } // the twirl is cut short
+  }
+
+  /** It bursts: a last spray of sweets, a cloud of confetti and GP_LAST_CRATES crates. */
+  bigPinataBurst(t: Tank) {
+    this.sweets(t, PIN_BURST, Math.random() * Math.PI * 2);
+    this.events.push(['pinata', r2(t.x), r2(t.y), 1, t.id, 0]);
+    this.pinataBursts++;
+    for (let i = 0; i < GP_LAST_CRATES; i++) if (this.dropPrize(t)) this.gpCrates++;
   }
 
   // -------------------------------------------------------------- « Le Hérisson » (iteration 99)
@@ -5913,6 +6008,7 @@ export class Game {
           if (b.yoyo) { this.yoyoTank(t, b); if (b.dead) break; continue; } // « Le Yo-yo » (iteration 80): struck, and back it comes
           if (b.bowl) { this.bowlTank(t, b); continue; } // « Le Quilleur » (iteration 77): strike! and it rolls on
           if (b.mirage) { this.poofShell(b); break; } // « L’Illusionniste » (iteration 58): only stars
+          if (b.candy && t.swing && b.owner === t.id) continue; // « La Grande Piñata » (iteration 102): it swings through its own sweets
           if (t.kind === 'turret' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Les renforts » (iteration 78): a friendly shell thuds into the turret's planks
           if (this.siege && b.owner !== t.id && this.tankById(b.owner)?.kind === 'turret' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // and a turret's shell never hurts a defender
           if (t.kind === 'fort' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Le siège »: a friendly shell thuds into the palisade
@@ -6097,7 +6193,7 @@ export class Game {
         for (const t of this.tanks) {
           if (!t.alive || t.team === m.team || t.id === m.owner || under(t)) continue;
           if (t.crane && !t.crane.held) continue; // « Le Ferrailleur » (iteration 68): its magnet lifts the mine before it can go off
-          if (Math.hypot(t.x - m.x, t.y - m.y) < MINE_TRIGGER_R + t.r - TANK_R) { m.fuse = 0.55; break; }
+          if (Math.hypot(t.x - m.x, t.y - m.y) < MINE_TRIGGER_R + t.r - TANK_R) { m.fuse = t.swing ? GP_MINE_FUSE : 0.55; break; } // « La Grande Piñata » (iteration 102): it sweeps by fast, its tassels set the mine off at once
         }
       }
       if (m.fuse >= 0) {
@@ -6345,6 +6441,7 @@ export class Game {
       if (t.kind === 'magus') this.vanish(t);
       if (t.hog) this.curlUp(t, killer); // « Le Hérisson » (iteration 99): it rolls up into a spiny ball
       if (t.kind === 'pinata') this.pinataSpray(t, false); // « La Piñata » (iteration 100): a spray of sweets
+      if (t.swing) this.bigPinataHit(t); // « La Grande Piñata » (iteration 102): sweets, and now and then a crate
       return;
     }
     if (t.buffs.shield) {
@@ -6376,6 +6473,7 @@ export class Game {
     this.events.push(['ko', t.id, killer?.id ?? 0, cause, n]);
     if (t.loot && this.bonusOn) this.dropLoot(t, t.loot);
     if (t.kind === 'pinata' && cause !== KO_FALL && cause !== KO_QUICK) this.pinataSpray(t, true); // « La Piñata » (iteration 100): it bursts, and its crate drops
+    if (t.swing) this.bigPinataBurst(t); // « La Grande Piñata » (iteration 102): confetti, sweets and two crates
     if (this.siege) this.dropPlanks(t); // « Les renforts » (iteration 78)
     if (t.crane) this.scrapFall(t, killer);
     if (t.cracker) { this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 7, 0, 0]); t.cracker = undefined; } // « L’Artificier »: gone with its carrier
