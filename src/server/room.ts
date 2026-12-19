@@ -706,6 +706,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 89) tanks = tanks.map((t) => (t.w === 'boomerang' ? { ...t, w: undefined } : t));
     // tabs older than iteration 95 do not know the Obusier: a plain cannon for them (its cannonballs fly as the Mortier's)
     if (!att?.v || att.v < 95) tanks = tanks.map((t) => (t.w === 'obusier' ? { ...t, w: undefined } : t));
+    // tabs older than iteration 103 do not know the Tromblon: a plain cannon for them (its marbles fly as plain shells)
+    if (!att?.v || att.v < 103) tanks = tanks.map((t) => (t.w === 'tromblon' ? { ...t, w: undefined } : t));
     this.send(ws, {
       t: 'level',
       mode: this.mode,
@@ -1333,14 +1335,15 @@ export class Room extends DurableObject<Env> {
     const msg = { t: 'lobby' as const, players: this.lobbyPlayers(), mode: this.mode, phase: this.phase, from: this.from, atelier: this.atelier };
     // « Le Boomerang » (iteration 89): tabs older than it would choke on a cannon they do not know; a plain cannon for them
     // « L’Obusier » (iteration 95): the same for tabs older than it
-    const newer = (w: Weapon | undefined, v: number) => (w === 'boomerang' && v < 89) || (w === 'obusier' && v < 95);
+    // « Le Tromblon » (iteration 103): and for tabs older than it
+    const newer = (w: Weapon | undefined, v: number) => (w === 'boomerang' && v < 89) || (w === 'obusier' && v < 95) || (w === 'tromblon' && v < 103);
     const forTab = (v: number) => (msg.players.some((p) => newer(p.weapon, v)) ? JSON.stringify({ ...msg, players: msg.players.map((p) => (newer(p.weapon, v) ? { ...p, weapon: 'canon' as Weapon } : p)) }) : undefined);
-    const old89 = forTab(0), old95 = forTab(89);
+    const old89 = forTab(0), old95 = forTab(89), old103 = forTab(95);
     const s = JSON.stringify(msg);
     for (const p of this.players.values()) {
       if (!p.ws) continue;
       const v = p.v ?? 0;
-      try { p.ws.send((v < 89 ? old89 : v < 95 ? old95 : undefined) ?? s); } catch {}
+      try { p.ws.send((v < 89 ? old89 : v < 95 ? old95 : v < 103 ? old103 : undefined) ?? s); } catch {}
     }
   }
 

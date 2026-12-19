@@ -418,6 +418,21 @@ export const sfx = {
     noise(t, 0.035, 2600, 3, 0.1, 'bandpass', 1700);
     tone(t + 0.05, 0.12, 880, 1320, 0.04, 'sine'); // and a little « ting » of satisfaction
   },
+  /**
+   * « Le Tromblon » (iteration 103): 0 the spray (a deep « pof » of the flared barrel and a rattle of glass marbles),
+   * 1 a marble stops and pops (a tiny glassy « tic »).
+   */
+  marbles(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 1) {
+      tone(t, 0.04, 2400 + Math.random() * 900, 1800, 0.035, 'sine');
+      return;
+    }
+    noise(t, 0.16, 900, 0.8, 0.5, 'lowpass', 120);
+    tone(t, 0.14, 150, 55, 0.45, 'triangle');
+    for (let k = 0; k < 5; k++) tone(t + 0.03 + k * 0.022 + Math.random() * 0.01, 0.035, 2600 + Math.random() * 1400, 2100, 0.05, 'sine'); // the marbles clink as they leave
+  },
   /** « La Piñata » (iteration 100): 0 a hit (a papery crunch, a rattle of sweets and a little « ding »), 1 it bursts (a pop, a shower of rattles and a happy rising fanfare of four notes). */
   pinata(what: number) {
     if (!ctx) return;

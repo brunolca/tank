@@ -151,6 +151,7 @@ export type GameEvent =
   | ['plow', number, number, number, number, number] // x y tankId angle what: « Le Chasse-neige » (iteration 84), what 0: it revs up, its lane down `angle`; 1: it charges; 2: it hits a wall, dazed; 3: it brakes; 4: it comes to (older tabs ignore it)
   | ['shear', number, number, number, number] // cx cy tankId what: « Le Jardinier » (iteration 86), what 0: its shears open on the hedge of that cell, 1: clic clac, trimmed ('hedge' events come with it), 2: it dropped them (older tabs ignore it)
   | ['gnaw', number, number, number, number] // cx cy tankId what: « Le Castor » (iteration 83), what 0: its teeth go into that cork block, 1: the block is gnawed away (a 'block' event comes with it), 2: it stopped before the end (older tabs ignore it)
+  | ['marble', number, number, number] // x y tankId: « Le Tromblon » (iteration 103), a marble rolls to a stop and pops (older tabs ignore it)
   | ['snag', number, number, number] // x y angle: a net snags on a wall (or is torn) and drops there (older tabs ignore it)
   | ['unload', number, number, number, number] // x y tankId shells: the Aimant throws back the shells it caught (iteration 27; older clients ignore it)
   | ['emote', number, number, number, number] // x y tankId line: « Les bulles » (iteration 30), a quick-chat bubble (index in EMOTES) above that tank; older clients ignore it

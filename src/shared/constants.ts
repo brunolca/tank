@@ -754,7 +754,7 @@ export const FAN_SPREAD = 0.2;
 
 // ------------------------------------------------------------------ arsenal (iteration 7)
 // Each player picks a cannon in the lobby. The index in WEAPONS is the wire order: append, never reorder.
-export const WEAPONS = ['canon', 'ricochet', 'fusee', 'sapeur', 'boomerang', 'obusier'] as const;
+export const WEAPONS = ['canon', 'ricochet', 'fusee', 'sapeur', 'boomerang', 'obusier', 'tromblon'] as const;
 export type Weapon = (typeof WEAPONS)[number];
 export const WEAPON_INFO: Record<Weapon, { label: string; desc: string; spec: Partial<TankSpec> }> = {
   canon: { label: 'Canon', desc: '5 obus · 1 rebond · 2 mines', spec: {} },
@@ -763,6 +763,7 @@ export const WEAPON_INFO: Record<Weapon, { label: string; desc: string; spec: Pa
   sapeur: { label: 'Sapeur', desc: '3 obus · 1 rebond · 5 mines', spec: { maxBullets: 3, mines: 5 } },
   boomerang: { label: 'Boomerang', desc: '2 boomerangs · retour · 2 mines', spec: { maxBullets: 2, fireCd: 0.25 } }, // « Le Boomerang » (iteration 89): see boomerang.ts
   obusier: { label: 'Obusier', desc: '2 boulets en cloche · 1 mine', spec: { maxBullets: 2, fireCd: 0.9, mines: 1 } }, // « L’Obusier » (iteration 95): see obusier.ts
+  tromblon: { label: 'Tromblon', desc: '5 billes en gerbe · courte portée · 2 mines', spec: { maxBullets: 1, fireCd: 0.3 } }, // « Le Tromblon » (iteration 103): see tromblon.ts (maxBullets counts its marbles: one spray at a time)
 };
 /** The cannons the AI picks for its rivals and teammates (the boomerang curves: their aim follows straight lines). */
 export const BOT_WEAPONS: readonly Weapon[] = ['canon', 'ricochet', 'fusee', 'sapeur'];

@@ -34,6 +34,7 @@ import { LOB_GUN, OBUS_FAN, OBUS_FLIGHT, OBUS_MAX, OBUS_MIN, obusSpot } from './
 import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
 import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATES, GP_MAX_SWEETS, GP_PERIOD, GP_RING, GP_SWING, GP_TURN, GP_WARN, freeReach, swingAt } from './grandepinata';
+import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceHeading, type HogState } from './herisson';
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
@@ -307,6 +308,7 @@ export interface Bullet {
   yoyo?: YoyoState; // « Le Yo-yo » (iteration 80): a yo-yo on its string, out and back
   boom?: BoomState; // « Le Boomerang » (iteration 89): it swings out and comes home
   candy?: boolean; // « La Piñata » (iteration 100): a wrapped sweet out of a Piñata (a plain slow shell, drawn as a sweet)
+  roll?: number; // « Le Tromblon » (iteration 103): a marble, seconds since it left the barrel (it slows down, then stops and pops); its volley shares `struck`
 }
 
 /** A lightning strike announced on the floor (storm missions): it falls when t reaches BOLT_WARN. */
@@ -4782,7 +4784,7 @@ export class Game {
    * first), with nothing in the way (undefined: none to shoot, or a weapon that cannot: cannonballs, yo-yo, boomerang).
    */
   flakShot(t: Tank): { aim: number; ready: boolean } | undefined {
-    if (t.weapon === 'obusier' || t.weapon === 'boomerang' || t.roo || yoyoGun(t) || t.spec.skill === 0) return undefined;
+    if (t.weapon === 'obusier' || t.weapon === 'boomerang' || t.weapon === 'tromblon' || t.roo || yoyoGun(t) || t.spec.skill === 0) return undefined;
     const tip = t.r + 0.22, sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
     let best: { aim: number; ready: boolean } | undefined, bt = Infinity;
     for (const lb of this.lobs) {
@@ -5213,6 +5215,7 @@ export class Game {
       return this.throwYoyo(t, true);
     }
     if (t.weapon === 'obusier') return this.lobGun(t); // « L’Obusier » (iteration 95): a cannonball over the walls
+    if (t.weapon === 'tromblon') return this.spray(t); // « Le Tromblon » (iteration 103): a fan of marbles
     t.fireCd = t.spec.fireCd;
     t.reveal = NIGHT_REVEAL;
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
@@ -5244,6 +5247,43 @@ export class Game {
       }
     }
     if (t.conj) this.decoysFire(t, bounces);
+    return true;
+  }
+
+  // -------------------------------------------------------------- « Le Tromblon » (iteration 103)
+
+  /** Sprays of players' Tromblons so far, and the tanks their marbles blew up (the tests read them). */
+  sprays = 0;
+  marbleHits = 0;
+
+  /**
+   * Tank t's Tromblon goes off: a fan of marbles out of its flared barrel, all of one volley (they never meet one another,
+   * and they hurt a tank that takes several hits only once between them). The crates still count: heavy marbles go
+   * through cork, ghost ones through their first wall, and a « Tir en éventail » opens the fan wider.
+   */
+  spray(t: Tank): boolean {
+    t.fireCd = t.spec.fireCd;
+    t.reveal = NIGHT_REVEAL;
+    const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
+    const tip = t.r + 0.22;
+    const x = t.x + dx * tip, y = t.y + dy * tip;
+    this.sprays++;
+    this.events.push(['shot', r2(x), r2(y), r2(t.turret), SHELL_MARBLE | (t.buffs.heavy ? SHELL_HEAVY : 0) | (ghostGun(t) ? SHELL_GHOST : 0), t.id]);
+    if (bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) {
+      this.events.push(['pop', r2(x), r2(y)]);
+      return true;
+    }
+    const bounces = t.spec.bounces + (t.buffs.bounce > 0 ? 1 : 0) + (t.kind === 'player' ? this.playerBounces : 0);
+    const heavy = t.buffs.heavy ? true : undefined;
+    const cork = heavy || (t.ranks && t.ranks[0] >= 3) ? true : undefined;
+    const ghost = ghostGun(t) ? 1 : undefined;
+    const volley = this.nextId, struck: number[] = [];
+    for (const a of marbleAngles(t.turret, t.buffs.fan > 0)) {
+      const ex = Math.cos(a), ey = Math.sin(a);
+      const fx = t.x + ex * tip, fy = t.y + ey * tip;
+      if (bulletBlocked(this.tiles, fx, fy, BULLET_R)) continue;
+      this.bullets.push({ id: this.nextId++, owner: t.id, x: fx, y: fy, vx: ex * MARBLE_SPEED, vy: ey * MARBLE_SPEED, bounces, rocket: false, dead: false, volley, cork, heavy, ghost, roll: 0, struck });
+    }
     return true;
   }
 
@@ -5922,6 +5962,12 @@ export class Game {
     for (const b of this.bullets) {
       if (b.dead) continue;
       if (b.yoyo) { this.yoyoStep(b, dt); continue; } // « Le Yo-yo » (iteration 80): on its string, nothing else moves it
+      if (b.roll !== undefined) { // « Le Tromblon » (iteration 103): the marble slows down as it rolls, then stops and pops
+        b.roll += dt;
+        if (b.roll >= MARBLE_LIFE) { b.dead = true; this.events.push(['marble', r2(b.x), r2(b.y), b.owner]); continue; }
+        const k = Math.exp(-MARBLE_DRAG * dt);
+        b.vx *= k; b.vy *= k;
+      }
       if (b.boom && this.boomSteer(b, dt)) continue; // « Le Boomerang » (iteration 89): it swings round and comes home
       if (windy && !b.bowl) [b.vx, b.vy] = bend(b.vx, b.vy, gx, gy, dt); // the wind bends it, never speeds it up (not the heavy bowling ball)
       let bounced = false;
@@ -6006,6 +6052,7 @@ export class Game {
             continue;
           }
           if (b.yoyo) { this.yoyoTank(t, b); if (b.dead) break; continue; } // « Le Yo-yo » (iteration 80): struck, and back it comes
+          if (b.roll !== undefined && t.id === b.owner) continue; // « Le Tromblon » (iteration 103): its own marbles roll past it (it would drive into them)
           if (b.bowl) { this.bowlTank(t, b); continue; } // « Le Quilleur » (iteration 77): strike! and it rolls on
           if (b.mirage) { this.poofShell(b); break; } // « L’Illusionniste » (iteration 58): only stars
           if (b.candy && t.swing && b.owner === t.id) continue; // « La Grande Piñata » (iteration 102): it swings through its own sweets
@@ -6016,6 +6063,11 @@ export class Game {
           if (t.hog && t.hog.curl > 0) { this.spikeBack(t, b); break; } // « Le Hérisson » (iteration 99): it glances off the spines
           if ((t.kind === 'rampart' || t.kind === 'train' || t.kind === 'plow') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
           if (t.mag?.on && b.owner !== t.id) { this.catchShell(t, b); break; } // the Aimant catches it (iteration 27)
+          if (b.roll !== undefined && b.struck) { // « Le Tromblon » (iteration 103): one hit per volley on a tank that takes several
+            if (b.struck.includes(t.id)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; }
+            b.struck.push(t.id);
+            if (t.kind !== 'player' || t.team !== this.tankById(b.owner)?.team) this.marbleHits++;
+          }
           b.dead = true;
           this.killTank(t, this.tankById(b.owner), b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
           break;
@@ -6669,7 +6721,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {
@@ -6868,7 +6920,7 @@ export class Game {
           if (!ai.locked) { ai.locked = true; ai.hesitate = spec.reaction * (0.6 + Math.random() * 0.8); }
           else { this.rooThrow(t, arc); ai.locked = false; ai.arc = undefined; ai.hesitate = ROO_REST + Math.random() * 0.5; }
         } else if (!arc) ai.locked = false;
-      } else if (res?.hit && res.hit.team !== t.team && this.canSee(t, res.hit) && (!yoyoGun(t) || Math.hypot(res.hit.x - t.x, res.hit.y - t.y) < YOYO_REACH + 0.8)) { // the Yo-yo (iteration 80): only within its string's reach
+      } else if (res?.hit && res.hit.team !== t.team && this.canSee(t, res.hit) && (!yoyoGun(t) || Math.hypot(res.hit.x - t.x, res.hit.y - t.y) < YOYO_REACH + 0.8) && (t.weapon !== 'tromblon' || yoyoGun(t) || res.len < MARBLE_REACH - 0.3)) { // « Le Tromblon » (iteration 103): only within its marbles' reach // the Yo-yo (iteration 80): only within its string's reach
         if (!ai.locked) {
           // spotted a shot: take a human-ish moment before pulling the trigger
           ai.locked = true;

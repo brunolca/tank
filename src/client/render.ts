@@ -43,7 +43,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; owner?: number; color?: number } // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; owner?: number; color?: number } // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -703,6 +703,28 @@ const frostGeo = {
 const frostCrystalMat = new THREE.MeshStandardMaterial({ color: 0xeaf8ff, roughness: 0.08, metalness: 0.2, emissive: 0x7fd0ff, emissiveIntensity: 0.55, transparent: true, opacity: 0.92 });
 // the Mortier (iteration 34): a stubby wide barrel raised toward the sky, a little pyramid of cannonballs on its back deck
 const MORTAR_TILT = 0.9; // elevation of the barrel (radians)
+// « Le Tromblon » (iteration 103): the flared barrel, and the glass marbles it sprays (a coloured swirl inside each)
+const trombGeo = {
+  pipe: new THREE.CylinderGeometry(0.06, 0.055, 0.26, 14),
+  bell: new THREE.CylinderGeometry(0.13, 0.065, 0.16, 18, 1, true),
+  rim: new THREE.TorusGeometry(0.125, 0.018, 8, 22),
+  marble: new THREE.SphereGeometry(0.14, 16, 12),
+  swirl: new THREE.TorusGeometry(0.136, 0.024, 6, 20),
+  bag: new THREE.SphereGeometry(0.12, 12, 8),
+};
+const MARBLE_TINTS = [0x7ec8e3, 0xf4c542, 0xe86a8a, 0x8fd16a, 0xb08cf0];
+const marbleGlass = new Map<number, THREE.MeshStandardMaterial>();
+const marbleSwirls = new Map<number, THREE.MeshStandardMaterial>();
+function marbleMat(color: number) {
+  let m = marbleGlass.get(color);
+  if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: 0.06, metalness: 0.25, emissive: color, emissiveIntensity: 0.35 }); marbleGlass.set(color, m); }
+  return m;
+}
+function swirlMat(color: number) {
+  let m = marbleSwirls.get(color);
+  if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: 0.25 }); marbleSwirls.set(color, m); }
+  return m;
+}
 const mortarGeo = {
   tube: new THREE.CylinderGeometry(0.105, 0.125, 0.4, 16),
   lip: new THREE.TorusGeometry(0.105, 0.03, 8, 18),
@@ -1834,6 +1856,30 @@ function buildTank(info: TankInfo): TankView {
     boomRest = buildBoomerang(0.95, info.color);
     boomRest.position.set(-0.26, 0.4, 0);
     hull.add(boomRest);
+  } else if (w === 'tromblon') {
+    // « Le Tromblon » (iteration 103): a short brass-hooped pipe flaring into a trumpet bell, and a little bag of marbles on the back deck
+    barrel.geometry = trombGeo.pipe;
+    barrel.position.x = 0.27;
+    muzzle.geometry = trombGeo.bell;
+    muzzle.rotation.z = Math.PI / 2;
+    muzzle.position.x = 0.47;
+    const rim = new THREE.Mesh(trombGeo.rim, brassMat);
+    rim.rotation.y = Math.PI / 2;
+    rim.position.set(0.55, 0.09, 0);
+    const hoop = new THREE.Mesh(geo.collar, brassMat);
+    hoop.rotation.y = Math.PI / 2;
+    hoop.position.set(0.2, 0.09, 0);
+    turret.add(rim, hoop);
+    const bag = new THREE.Mesh(trombGeo.bag, new THREE.MeshStandardMaterial({ color: 0xb98a55, roughness: 0.9 }));
+    bag.scale.set(1, 0.75, 1);
+    bag.position.set(-0.3, 0.42, 0.12);
+    hull.add(bag);
+    MARBLE_TINTS.slice(0, 3).forEach((c, i) => {
+      const m = new THREE.Mesh(trombGeo.marble, marbleMat(c));
+      m.scale.setScalar(0.6);
+      m.position.set(-0.26 + i * 0.05, 0.5, 0.06 + i * 0.05);
+      hull.add(m);
+    });
   } else if (w === 'obusier') {
     // « L’Obusier » (iteration 95): no straight barrel, a fat tube raised toward the sky (brass hoops, the player's colour on its lip) and two cannonballs on the back deck
     barrel.visible = false;
@@ -9096,14 +9142,72 @@ export class Renderer {
     }
   }
 
+  // « Le Tromblon » (iteration 103): glass marbles rolling on the table, a swirl of colour turning inside each
+  private marbles = new Map<number, THREE.Group>();
+  /** How many marbles are drawn right now (the tools read it). */
+  marblesDrawn() { return this.marbles.size; }
+  private syncMarbles(list: RBullet[], dt: number) {
+    const seen = new Set<number>();
+    for (const b of list) {
+      if (!b.marble) continue;
+      seen.add(b.id);
+      let g = this.marbles.get(b.id);
+      if (!g) {
+        g = new THREE.Group();
+        const roll = new THREE.Group();
+        const tint = b.color ?? MARBLE_TINTS[b.id % MARBLE_TINTS.length];
+        const ball = new THREE.Mesh(trombGeo.marble, marbleMat(tint));
+        ball.castShadow = true;
+        const swirl = new THREE.Mesh(trombGeo.swirl, swirlMat(MARBLE_TINTS[b.id % MARBLE_TINTS.length]));
+        const swirl2 = new THREE.Mesh(trombGeo.swirl, swirlMat(0xffffff));
+        swirl2.rotation.y = Math.PI / 2;
+        swirl2.scale.setScalar(0.99);
+        roll.add(ball, swirl, swirl2);
+        if (b.heavy) roll.scale.setScalar(1.45); // « Gros calibre »
+        g.add(roll);
+        g.userData.roll = roll;
+        this.scene.add(g);
+        this.marbles.set(b.id, g);
+      }
+      const sp = Math.hypot(b.vx, b.vy);
+      g.position.set(b.x, 0.14 + Math.max(0, Math.sin(this.time * 31 + b.id) * 0.015 * Math.min(1, sp / 6)), b.y);
+      if (sp > 0.05) g.rotation.y = -Math.atan2(b.vy, b.vx);
+      const roll = g.userData.roll as THREE.Group;
+      roll.rotation.z -= (sp * dt) / 0.14; // it really rolls along
+      if (b.ghost) roll.visible = Math.floor(this.time * 20) % 2 === 0;
+      else roll.visible = true;
+      if (sp > 4 && Math.random() < 14 * dt) this.glow.emit({ x: b.x, y: 0.12, z: b.y, life: 0.2, s0: 0.05, s1: 0.01, c0: 0xffffff, c1: b.color ?? 0xbfe6ff }); // a glint of glass behind it
+    }
+    for (const [id, g] of this.marbles) if (!seen.has(id)) { this.scene.remove(g); this.marbles.delete(id); }
+  }
+  /** The Tromblon goes off: a puff of smoke out of its bell and a spray of glints along the fan. */
+  marbleSpray(x: number, y: number, ang: number, color: number) {
+    for (let i = 0; i < 6; i++) {
+      const a = ang + (Math.random() - 0.5) * 0.9, sp = 1.2 + Math.random() * 1.8;
+      this.smoke.emit({ x, y: 0.42, z: y, vx: Math.cos(a) * sp, vy: 0.3 + Math.random() * 0.5, vz: Math.sin(a) * sp, life: 0.4, s0: 0.08, s1: 0.2, c0: 0xe9e2d4, c1: 0xf6f3ee, drag: 5 });
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = ang + (Math.random() - 0.5) * 0.7, sp = 2 + Math.random() * 3;
+      this.glow.emit({ x, y: 0.4, z: y, vx: Math.cos(a) * sp, vy: 0.5 + Math.random(), vz: Math.sin(a) * sp, life: 0.25, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: i % 2 ? color : MARBLE_TINTS[i % MARBLE_TINTS.length], drag: 3 });
+    }
+  }
+  /** A marble rolls to a stop: a tiny burst of glass glints. */
+  marbleStop(x: number, y: number, color: number) {
+    for (let i = 0; i < 6; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 0.9;
+      this.glow.emit({ x, y: 0.12, z: y, vx: Math.cos(a) * sp, vy: 0.6 + Math.random() * 0.8, vz: Math.sin(a) * sp, life: 0.3, s0: 0.05, s1: 0.01, c0: 0xffffff, c1: i % 2 ? color : 0xbfe6ff, drag: 3 });
+    }
+  }
+
   syncBullets(list: RBullet[], dt: number) {
     this.syncNets(list, dt);
     this.syncBalls(list);
     this.syncYoyos(list, dt);
     this.syncBooms(list, dt);
+    this.syncMarbles(list, dt);
     const seen = new Set<number>();
     for (const b of list) {
-      if (b.net || b.bowl || b.yoyo || b.boom) continue;
+      if (b.net || b.bowl || b.yoyo || b.boom || b.marble) continue;
       seen.add(b.id);
       let m = this.bullets.get(b.id);
       if (!m && b.candy) {

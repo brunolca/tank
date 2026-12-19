@@ -53,6 +53,7 @@ import { BOOM_LIFE, BOOM_MAX, SHELL_BOOM, boomThrow } from '../src/shared/boomer
 import { LOB_GUN, OBUS_MAX, OBUS_MIN, OBUS_REACH, obusSpot } from '../src/shared/obusier';
 import { LOB_LOW, lobFloor } from '../src/shared/balltrap';
 import { BOT_WEAPONS } from '../src/shared/constants';
+import { MARBLES, MARBLES_FAN, MARBLE_LIFE, MARBLE_REACH, SHELL_MARBLE, marbleAngles } from '../src/shared/tromblon';
 import { randomWeapon } from '../src/shared/rivals';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
 
@@ -516,6 +517,8 @@ console.log('total', Date.now() - t0, 'ms');
     if (w === 'obusier') { // « L’Obusier » (iteration 95): cannonballs in the air, never a shell
       const lobs = g.lobs.filter((l) => l.gun && l.owner === p.id).length;
       if (lobs !== spec.maxBullets || g.bullets.length) fail(`${w} : ${lobs} boulet(s) et ${g.bullets.length} obus en vol au lieu de ${spec.maxBullets} boulets`);
+    } else if (w === 'tromblon') { // « Le Tromblon » (iteration 103): one spray of marbles at a time
+      if (fired !== 1 || g.bullets.length !== MARBLES || g.bullets.some((b) => b.roll === undefined)) fail(`${w} : ${fired} tir(s), ${g.bullets.length} bille(s) au lieu d’une gerbe de ${MARBLES}`);
     } else {
       if (g.bullets.length !== spec.maxBullets) fail(`${w} : ${g.bullets.length} obus en vol au lieu de ${spec.maxBullets}`);
       if (g.bullets.some((b) => b.rocket !== spec.rocket || b.bounces !== spec.bounces)) fail(`${w} : obus mal réglés`);
@@ -8534,6 +8537,119 @@ console.log('total', Date.now() - t0, 'ms');
   if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Obusier OK (${settled}/8 manches terminées, ${lobs} boulet(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Le Tromblon » (iteration 103): a seventh cannon; a fan of marbles that slow down and stop a few tiles out (one spray at a
+// time), deadly up close and harmless far away; a volley hurts a boss only once; the snapshot flags the marbles; the AI fires it
+// only within reach; old tabs see a plain cannon; the tick stays cheap
+{
+  const fail = (m: string) => { console.error('TROMBLON:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (WEAPONS.indexOf('tromblon') !== 6) fail('le tromblon n’est pas le septième canon');
+  if (BOT_WEAPONS.includes('tromblon' as never)) fail('les rivaux ne doivent pas tirer le tromblon au sort (pas encore)');
+  if (MARBLE_REACH < 3.5 || MARBLE_REACH > 5.5) fail(`portée des billes mal réglée (${MARBLE_REACH.toFixed(2)} cases)`);
+  const angs = marbleAngles(0, false), wide = marbleAngles(0, true);
+  if (angs.length !== MARBLES || wide.length !== MARBLES + MARBLES_FAN || Math.abs(angs[2]) > 1e-9 || wide[0] >= angs[0]) fail('l’éventail des billes est mal formé');
+  // the spray: marbles flagged in the snapshot, they stop and pop within their reach, one spray at a time
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'tromblon');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    if (g.bullets.length !== MARBLES) fail(`${g.bullets.length} billes au lieu de ${MARBLES}`);
+    const shot = g.events.find((e) => e[0] === 'shot');
+    if (!shot || !((shot[4] as number) & SHELL_MARBLE)) fail('l’événement du tir ne dit pas « billes »');
+    if (!g.netBullets().every((b) => b[5] & SHELL_MARBLE)) fail('l’instantané ne signale pas les billes');
+    p.fireCd = 0;
+    if (g.tryFire(p)) fail('une deuxième gerbe part alors que la première roule encore');
+    let far = 0, stops = 0, ticks = 0;
+    while (g.bullets.length && ticks < 120) {
+      g.step(new Map()); ticks++;
+      for (const b of g.bullets) far = Math.max(far, Math.hypot(b.x - p.x, b.y - p.y));
+      stops += g.events.filter((e) => e[0] === 'marble').length;
+      g.events = [];
+    }
+    if (g.bullets.length) fail('les billes ne s’arrêtent jamais');
+    if (ticks > Math.ceil(MARBLE_LIFE / DT) + 2) fail(`les billes roulent ${ticks} ticks`);
+    if (far > MARBLE_REACH + 1 || far < MARBLE_REACH - 0.5) fail(`les billes vont à ${far.toFixed(2)} cases (portée ${MARBLE_REACH.toFixed(2)})`);
+    if (stops !== MARBLES) fail(`${stops} arrêt(s) de bille annoncé(s) au lieu de ${MARBLES}`);
+    p.fireCd = 0;
+    if (!g.tryFire(p)) fail('le tromblon ne recharge pas une fois les billes arrêtées');
+    if (g.sprays !== 2) fail('sprays ne compte pas les gerbes');
+  }
+  // up close it hits, far away it does not
+  for (const [d, want] of [[2.5, true], [9, false]] as const) {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g.addTank('ash', 99, 4.5 + d, 8.5, 0);
+    f.ai = undefined;
+    g.arm(p, 'tromblon');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    for (let i = 0; i < 40; i++) { g.step(new Map()); g.events = []; }
+    if (f.alive === want) fail(want ? `un ennemi à ${d} cases n’est pas touché` : `un ennemi à ${d} cases est touché`);
+    if (want && g.marbleHits < 1) fail('marbleHits ne compte pas le coup');
+  }
+  // its own marbles never hurt it (it drives after them)
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'tromblon');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    for (let i = 0; i < 10 && p.alive; i++) { g.applyInput(p, { s: i + 2, mx: 1, my: 0, a: 0, f: 0, m: 0 }); g.step(new Map()); g.events = []; }
+    if (!g.bullets.length) fail('les billes ont disparu trop tôt (test mal posé)');
+    for (const b of g.bullets) { b.x = p.x; b.y = p.y; }
+    g.step(new Map());
+    if (!p.alive) fail('ses propres billes détruisent le tromblon');
+  }
+  // a volley hurts a tank that takes several hits only once
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g.addTank('pinata', 99, 5.9, 8.5, 0);
+    f.ai = undefined;
+    g.arm(p, 'tromblon');
+    p.buffs.fan = 5;
+    const hp0 = f.hp;
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    if (g.bullets.length !== MARBLES + MARBLES_FAN) fail('le tir en éventail n’ajoute pas deux billes');
+    for (let i = 0; i < 40; i++) { g.step(new Map()); g.events = []; }
+    if (hp0 - f.hp !== 1) fail(`une gerbe ôte ${hp0 - f.hp} point(s) de vie à la Piñata au lieu d’un`);
+  }
+  // the AI (a rival armed with it) closes in and fires only within reach; versus rounds still settle, the tick stays cheap
+  let settled = 0, spent = 0, steps = 0, sprays = 0, hits = 0;
+  for (let round = 0; round < 8; round++) {
+    const lvl = versusArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    lvl.spawns.forEach(([x, y], i) => {
+      const t = g.addTank('player', i + 1, x, y, 0x3d7bff, `ia:${i + 1}`, `R${i}`);
+      g.arm(t, i % 2 ? 'tromblon' : WEAPONS[(round + i) % 4]);
+      makeRival(g, t, 2);
+    });
+    g.frozen = false;
+    for (let i = 0; i < 30 * 120 && g.tanks.filter((t) => t.alive).length > 1; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netBullets(); g.netTanks();
+      spent += performance.now() - t1; steps++;
+      g.events = [];
+    }
+    sprays += g.sprays; hits += g.marbleHits;
+    if (g.tanks.filter((t) => t.alive).length <= 1) settled++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!sprays) fail('les rivaux armés d’un tromblon ne tirent jamais');
+  if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Tromblon OK (${settled}/8 manches terminées, ${sprays} gerbe(s), ${hits} coup(s) de bille, ${per.toFixed(3)} ms/tick, portée ${MARBLE_REACH.toFixed(2)} cases)`);
 }
 
 // « Le ball-trap » (iteration 96): a foe's shell bursts a cannonball low in its fall (no blast on the floor), not high up,

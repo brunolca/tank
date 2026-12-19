@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 112, seconds: 22, hud: true, toughen: 40, shields: [0.5, 7, 14], gpRings: [3, 10, 16], gpHits: [6.5, 7.2, 8, 13.5], caption: 'Itération 102 : la Grande Piñata', sub: 'Un douzième boss, suspendu à une corde, se balance au-dessus de la table' },
-  { mission: 112, seconds: 14, toughen: 40, shields: [0.5, 7], gpRings: [2.5, 8.5], gpHits: [5, 5.6, 6.2], caption: 'Ça tourne !', sub: 'Quand elle tourne sur elle-même, une couronne de bonbons part dans tous les sens' },
-  { mission: 112, seconds: 12, toughen: 6, shields: [0.5], gpHits: [1.5, 3], gpPops: [6.5], caption: 'Une caisse tous les trois coups', sub: 'Chaque coup secoue des bonbons… et elle éclate enfin en confettis' },
-  { manual: [7, ['bestiaire'], 'bigpinata'], seconds: 7, caption: 'Au bestiaire', sub: 'La Grande Piñata a sa fiche, son pinceau dans l’atelier et sa mission, la 112ᵉ' },
+  { playAtelier: { name: 'La foire aux billes', map: ['......................', '......................', '.....b.......b........', '......................', '...........u..........', '..o.............b.....', '..o...................', '.......1....b.........', '..o.........o.....u...', '.......2....b.........', '..o...................', '..o.............b.....', '...........u..........', '......................', '.....b.......b........', '......................', '......................'] }, arms: ['tromblon', 'tromblon'], seconds: 22, shields: [0.5, 7.5, 14.5], sprays: [2, 3.6, 5.2, 7, 8.8, 10.5, 12.3, 14, 15.8, 17.6, 19.4], caption: 'Itération 103 : le Tromblon', sub: 'Un septième canon pour l’arsenal : une gerbe de billes de verre à chaque tir' },
+  { versus: [2, [1, 2, 2, 1]], arms: ['tromblon', 'canon', 'tromblon', 'fusee'], seconds: 14, sprays: [2.5, 5, 7.5, 10, 12.5], caption: 'Redoutable de près', sub: 'Les billes roulent vite, ralentissent… et s’arrêtent à quatre cases : approche-toi !' },
+  { mission: 109, seconds: 12, arms: ['tromblon', 'canon'], shields: [0.5, 6], sprays: [2, 4, 6, 8, 10], caption: 'Une gerbe, un coup', sub: 'Un boss ou une Piñata ne prend qu’un coup par gerbe, et tes billes ne te touchent jamais' },
+  { arsenal: 7, seconds: 7, caption: 'Dans le salon', sub: 'Choisis le Tromblon parmi les sept canons : une gerbe à la fois, deux mines' },
+  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les sept canons' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -113,6 +114,7 @@ try {
       for (const s of shot.topRams ?? []) setTimeout(() => d.topRam?.(), s * 1000); // and a top spins straight at the nearest foe
       for (const s of shot.spinFans ?? []) setTimeout(() => d.spinFan?.(), s * 1000); // « Le Grand Lanceur » (iteration 92): its giant top spins up, a fan of tops flies
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
+      for (const s of shot.sprays ?? []) setTimeout(() => d.spray?.(), s * 1000); // « Le Tromblon » (iteration 103): every hero with a foe close enough in sight sprays a fan of marbles at it
       for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)
       for (const s of shot.iceBooms ?? []) setTimeout(() => d.iceBoom?.(), s * 1000); // « La glace qui craque » (iteration 101): a mine goes off on the ice, clear of the tanks

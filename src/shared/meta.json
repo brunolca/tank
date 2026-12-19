@@ -1,7 +1,7 @@
 {
-  "iteration": 102,
-  "date": "2026-12-18",
-  "title": "La Grande Piñata",
+  "iteration": 103,
+  "date": "2026-12-19",
+  "title": "Le Tromblon",
   "journal": [
     {
       "iteration": 1,
@@ -1242,6 +1242,18 @@
         "Quand elle tourne sur elle-même, « Ça tourne ! », une couronne de bonbons part dans tous les sens, dont un droit sur toi : sors de leur chemin !",
         "Chaque coup la secoue et fait jaillir des bonbons ; tous les trois coups, une caisse bonus tombe. Une mine posée sous son passage lui saute dessus. Quand elle éclate enfin, la corde cède et deux caisses de plus tombent.",
         "Tu la rencontres dans une nouvelle mission faite main, la 112ᵉ, « La Grande Piñata », puis aux 310ᵉ, 710ᵉ… missions. Elle a sa fiche au bestiaire, sa barre de vie multicolore, ses sons et ses bruits écrits, et son pinceau dans l’atelier."
+      ]
+    },
+    {
+      "iteration": 103,
+      "date": "2026-12-19",
+      "title": "Le Tromblon",
+      "notes": [
+        "Un septième canon rejoint l’arsenal du salon : le Tromblon, un canon court évasé comme une trompette, cerclé de laiton, avec un petit sac de billes sur le dos du tank.",
+        "Chaque tir crache une gerbe de cinq billes de verre à ta couleur, rayées de blanc. Elles roulent vite sur la table, ralentissent… et s’arrêtent à quatre cases environ dans un petit « tic ».",
+        "Redoutable de près, inutile de loin : approche-toi pour faire mouche ! Une seule gerbe à la fois, deux mines, et tes propres billes ne te touchent jamais.",
+        "Une gerbe n’ôte qu’un seul point de vie à un boss, une Piñata ou un tank d’acier, même si toutes les billes le touchent. Avec une caisse « Tir en éventail », la gerbe s’ouvre plus large et deux billes de plus partent.",
+        "Les rivaux de l’accueil s’essaient parfois au Tromblon, le manuel le présente à la page « Commandes », et dans le salon le septième canon trône au milieu, sous les six autres."
       ]
     }
   ]
