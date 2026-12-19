@@ -22,7 +22,7 @@ import { FOG_MAX, FOG_SIGHT, SAND_BANKS, fogBanks, fogDensity, fogHides, sandBan
 import { BLIZZARD_PERIOD, BLIZZARD_REFILL, SQUALL_FULL, SQUALL_RISE, squallIn, whiteoutAt } from '../src/shared/blizzard';
 import { RIVAL_LEVELS, makeRival, rivalLevel } from '../src/shared/rivals';
 import { HUNT_CRATES, HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, huntArena, huntLeader, newHunt } from '../src/shared/caisses';
-import { BALL_IDLE, BALL_PITCH_COUNT, BALL_R, BALL_ROUND, GOAL_BOTTOM, GOAL_TOP, KICKOFF, ballArena, goalAt, newBall } from '../src/shared/ballon';
+import { BALL_CRATES, BALL_IDLE, BALL_PITCH_COUNT, BALL_R, BALL_ROUND, GOAL_BOTTOM, GOAL_TOP, KICKOFF, ballArena, goalAt, newBall } from '../src/shared/ballon';
 import { FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROUND, FLIP_TABLES, decodeFlip, flipArena, flipFmt, flipLeader, flipPoints, newFlip } from '../src/shared/flipper';
 import { PAINT_BURST, PAINT_RESPAWN, PAINT_ROUND, decodePaint, encodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct } from '../src/shared/peinture';
 import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petardArena } from '../src/shared/petard';
@@ -3849,7 +3849,7 @@ console.log('total', Date.now() - t0, 'ms');
     const l = ballArena(round);
     const g = new Game(l.tiles, l.belts);
     g.ball = newBall();
-    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12];
+    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12]; g.bonusKinds = BALL_CRATES;
     l.spawns.slice(0, round % 3 === 2 ? 2 : 4).forEach(([x, y], i) => makeRival(g, g.addTank('player', (i % 2) + 1, x, y, 0, `ia:${i + 1}`, `R${i}`), 2));
     g.frozen = false;
     while (g.ball.time < BALL_ROUND && !g.ball.scored) {
@@ -9315,4 +9315,136 @@ console.log('total', Date.now() - t0, 'ms');
   const per = spent / Math.max(1, steps);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Grande Piñata OK (${cleared} partie(s) gagnée(s) par l’IA, ${sweets} bonbon(s), ${crates} caisse(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « L’Aimant de poche » (iteration 104): a bonus crate; its field bends the foes' shells away (not the teammates'), pulls in
+// the crates around, shows in the snapshot, wears off; the 113th mission drops only magnets (and shields), the AI beats it
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('AIMANT DE POCHE:', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (BONUS_KINDS.indexOf('magnet') !== 9) fail('la caisse « Aimant de poche » doit être la dixième (ajoutée à la fin)');
+  const flags = Object.values(BONUS_INFO).map((i) => i.flag).filter(Boolean);
+  if (new Set(flags).size !== flags.length) fail('deux bonus partagent le même drapeau');
+  // a shell fired straight at a tank: it hits without the magnet, it bends past with it (plain shells and missiles)
+  for (const rocket of [false, true]) {
+    for (const on of [false, true]) {
+      const g = new Game(box());
+      g.frozen = false;
+      const p = g.addTank('player', 0, 12.5, 8.5, 0x3d7bff, 'p1', 'P');
+      p.spec = { ...p.spec, speed: 0 };
+      const f = g.addTank('ash', 99, 3.5, 8.5, 0);
+      f.ai = undefined;
+      if (on) g.giveBonus(p, 'magnet');
+      const sp = rocket ? BULLET_SPEED * 1.6 : BULLET_SPEED;
+      g.bullets.push({ id: 90000, owner: f.id, x: 4.4, y: 8.5, vx: sp, vy: 0, bounces: 0, rocket, dead: false });
+      let repelEv = 0;
+      for (let i = 0; i < 60 && p.alive; i++) { g.step(new Map()); repelEv += g.events.filter((e) => e[0] === 'repel').length; g.events = []; }
+      if (on && !p.alive) fail(`${rocket ? 'un missile' : 'un obus'} tiré droit sur le tank aimanté le touche quand même`);
+      if (!on && p.alive) fail(`sans aimant, ${rocket ? 'le missile' : 'l’obus'} ne touche pas (test mal posé)`);
+      if (on && (repelEv !== 1 || g.repels !== 1)) fail(`déviation annoncée ${repelEv} fois, comptée ${g.repels} fois (1 attendue)`);
+    }
+  }
+  // point-blank, the field cannot save it: not a shield
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 12.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g.addTank('ash', 99, 3.5, 8.5, 0);
+    f.ai = undefined;
+    g.giveBonus(p, 'magnet');
+    g.bullets.push({ id: 90001, owner: f.id, x: 11.95, y: 8.5, vx: BULLET_SPEED, vy: 0, bounces: 0, rocket: false, dead: false });
+    for (let i = 0; i < 10 && p.alive; i++) { g.step(new Map()); g.events = []; }
+    if (p.alive) fail('un obus tiré à bout portant est dévié : l’aimant ne doit pas être un bouclier');
+  }
+  // a teammate's shell flies on, straight
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 12.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const q = g.addTank('player', 0, 3.5, 3.5, 0xff5a3c, 'p2', 'Q');
+    g.giveBonus(p, 'magnet');
+    g.bullets.push({ id: 90002, owner: q.id, x: 9.5, y: 7.6, vx: BULLET_SPEED, vy: 0, bounces: 0, rocket: false, dead: false });
+    for (let i = 0; i < 6; i++) { g.step(new Map()); g.events = []; }
+    const b = g.bullets.find((o) => o.id === 90002);
+    if (!b || Math.abs(b.vy) > 1e-9) fail('l’aimant dévie l’obus d’un coéquipier');
+    // but in a free-for-all every other tank is a foe
+    const v = new Game(box());
+    v.frozen = false;
+    const a = v.addTank('player', 1, 12.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const r = v.addTank('player', 2, 3.5, 3.5, 0xff5a3c, 'p2', 'Q');
+    v.giveBonus(a, 'magnet');
+    v.bullets.push({ id: 90003, owner: r.id, x: 9.5, y: 7.6, vx: BULLET_SPEED, vy: 0, bounces: 0, rocket: false, dead: false });
+    for (let i = 0; i < 6; i++) { v.step(new Map()); v.events = []; }
+    const vb = v.bullets.find((o) => o.id === 90003);
+    if (!vb || vb.vy > -1e-3) fail('en versus, l’aimant ne dévie pas l’obus d’un rival');
+  }
+  // the crates around slide in and get picked up; a far one stays put; the buff shows in the snapshot and wears off
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    g.bonusOn = true; g.bonusNext = 999;
+    const p = g.addTank('player', 0, 6.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    g.giveBonus(p, 'magnet');
+    const near = g.spawnBonus('turbo')!, far = g.spawnBonus('bounce')!;
+    near.x = 9.5; near.y = 10.5; near.t = 1;
+    far.x = 17.5; far.y = 8.5; far.t = 1;
+    const snap = g.netTanks().find((n) => n[0] === p.id);
+    if (!snap || !((snap[5] as number) & BONUS_INFO.magnet.flag)) fail('l’instantané ne signale pas l’aimant');
+    for (let i = 0; i < 60; i++) { g.step(new Map()); g.events = []; }
+    if (!(p.buffs.turbo > 0)) fail('la caisse proche ne vient pas jusqu’au tank aimanté');
+    if (Math.hypot(far.x - 17.5, far.y - 8.5) > 1e-6) fail('une caisse lointaine bouge');
+    for (let i = 0; i < Math.ceil(BONUS_INFO.magnet.duration / DT); i++) { g.step(new Map()); g.events = []; }
+    if (p.buffs.magnet) fail('l’aimant ne s’use pas');
+  }
+  // the crates do not go through walls
+  {
+    const tiles = box();
+    for (let y = 1; y < H - 1; y++) tiles[y * W + 9] = Tile.Wall;
+    const g = new Game(tiles);
+    g.frozen = false;
+    g.bonusOn = true; g.bonusNext = 999;
+    const p = g.addTank('player', 0, 6.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    g.giveBonus(p, 'magnet');
+    const c = g.spawnBonus('turbo')!;
+    c.x = 10.5; c.y = 8.5; c.t = 1;
+    for (let i = 0; i < 60; i++) { g.step(new Map()); g.events = []; }
+    if (c.x < 9.9 || p.buffs.turbo > 0) fail('une caisse traverse un mur pour rejoindre l’aimant');
+  }
+  // the 113th mission: magnets and shields only, and the AI beats it with them; the tick stays cheap
+  const m113 = getMission(113);
+  if (m113.name !== 'Le champ magnétique') fail(`la 113ᵉ mission s’appelle « ${m113.name} »`);
+  if (!EXTRA_LEVELS[113]?.crates?.includes('magnet')) fail('la 113ᵉ mission ne fait pas tomber d’aimants');
+  let cleared = 0, spent = 0, steps = 0, repels = 0;
+  for (let r = 0; r < 12 && cleared < 2; r++) {
+    const l = getMission(113);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    s2.bonusKinds = EXTRA_LEVELS[113].crates;
+    s2.bonusNext = 1;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 240 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      if (i % 90 === 0) for (const t of s2.tanks) if (t.alive && t.kind === 'player') s2.giveBonus(t, 'magnet');
+      const t1 = performance.now();
+      s2.step(new Map());
+      spent += performance.now() - t1; steps++;
+      s2.events = [];
+    }
+    repels += s2.repels;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Champ magnétique »');
+  if (!repels) fail('aucun obus dévié pendant les parties du « Champ magnétique »');
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Aimant de poche OK (${cleared} partie(s) gagnée(s) par l’IA, ${repels} obus dévié(s), ${per.toFixed(3)} ms/tick)`);
 }

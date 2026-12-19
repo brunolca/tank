@@ -3,9 +3,12 @@
 // along, and a mine's blast throws it across the table. Put the ball in the goal of the other team (the Bleus attack
 // the goal on the right, the Rouges the one on the left) to take the round. Destroyed tanks come back at their side
 // a moment later. No goal before the clock runs out: a draw. First team to BALL_TARGET goals.
-import { H, ICE, W } from './constants';
+import { BONUS_KINDS, H, ICE, W } from './constants';
 import { mirrorRow } from './drapeau';
 import { nearestFree, parseLevel, type ParsedLevel } from './levels';
+
+/** The crates of a match: every kind but « L’Aimant de poche » (iteration 104), whose field would keep a goal shut. */
+export const BALL_CRATES = BONUS_KINDS.filter((k) => k !== 'magnet');
 
 export const BALL_TARGET = 3; // goals (rounds) to win the match
 export const BALL_ROUND = 100; // seconds a round lasts at most (then it is a draw)

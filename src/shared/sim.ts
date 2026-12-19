@@ -39,6 +39,7 @@ import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PI
 import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceHeading, type HogState } from './herisson';
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
 import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SCARAB_RINGS, SCARAB_RISE, SCARAB_SPEED, SCARAB_UNDER, type ScarabState } from './scarabee';
+import { CRATE_PULL_R, CRATE_PULL_SPEED, REPEL_R, REPEL_TURN, repellable } from './aimant';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
@@ -267,6 +268,7 @@ export interface Buffs {
   ghost?: number; // « Passe-muraille » (iteration 52)
   remote?: number; // « Détonateur » (iteration 52)
   yoyo?: number; // « Le yo-yo de poche » (iteration 81)
+  magnet?: number; // « L’Aimant de poche » (iteration 104)
   invuln: number; // grace period right after a shield breaks
 }
 
@@ -308,6 +310,7 @@ export interface Bullet {
   yoyo?: YoyoState; // « Le Yo-yo » (iteration 80): a yo-yo on its string, out and back
   boom?: BoomState; // « Le Boomerang » (iteration 89): it swings out and comes home
   candy?: boolean; // « La Piñata » (iteration 100): a wrapped sweet out of a Piñata (a plain slow shell, drawn as a sweet)
+  repelled?: boolean; // « L’Aimant de poche » (iteration 104): a field bent it (announced once, counted once)
   roll?: number; // « Le Tromblon » (iteration 103): a marble, seconds since it left the barrel (it slows down, then stops and pops); its volley shares `struck`
 }
 
@@ -635,6 +638,8 @@ export class Game {
   onRescue?: ReviveCb;
   /** « Le ball-trap » (iteration 96): a shell of `by` shot a cannonball down in flight. */
   onFlak?: (by: Tank) => void;
+  /** « L’Aimant de poche » (iteration 104): tank t's field just bent a foe's shell away (the room counts it for the bilan). */
+  onRepel?: (t: Tank) => void;
   /** Cannonballs shot down so far (the tests read it). */
   flaks = 0;
 
@@ -788,6 +793,7 @@ export class Game {
       if (bf.ghost) bf.ghost = bf.ghost > DT ? bf.ghost - DT : undefined;
       if (bf.remote) bf.remote = bf.remote > DT ? bf.remote - DT : undefined;
       if (bf.yoyo) bf.yoyo = bf.yoyo > DT ? bf.yoyo - DT : undefined;
+      if (bf.magnet) bf.magnet = bf.magnet > DT ? bf.magnet - DT : undefined;
       if (bf.invuln > 0) bf.invuln -= DT;
       if (t.slip) t.slip = t.slip > DT ? t.slip - DT : undefined;
       if (t.reveal > 0) t.reveal -= DT;
@@ -2493,7 +2499,7 @@ export class Game {
       t.hp = t.maxHp;
       t.buffs.bounce = t.buffs.turbo = t.buffs.fan = 0;
       t.buffs.heavy = t.chill = undefined;
-      t.buffs.ghost = t.buffs.remote = t.buffs.yoyo = undefined;
+      t.buffs.ghost = t.buffs.remote = t.buffs.yoyo = t.buffs.magnet = undefined;
       t.buffs.shield = false;
       t.buffs.invuln = CTF_SAFE;
       t.fireCd = 0.4;
@@ -2668,6 +2674,7 @@ export class Game {
       if (c.t >= BONUS_LIFE && !c.gold) { c.dead = true; continue; }
       if (c.t < 0.5) continue; // still dropping in
       if (this.belts.length) [c.x, c.y] = beltStep(this.tiles, this.belts, c.x, c.y, BONUS_R, dt); // and so do the crates
+      if (!c.gold) this.pullCrates(c, dt); // « L’Aimant de poche » (iteration 104): a magnet nearby draws it in (never the golden crate)
       for (const t of this.tanks) {
         if (!t.alive || (t.kind !== 'player' && t.kind !== 'thief')) continue;
         const rr = TANK_R + BONUS_R;
@@ -4243,7 +4250,7 @@ export class Game {
     w.chill = w.dizzy = undefined;
     w.buffs.shield = false;
     w.buffs.bounce = w.buffs.turbo = w.buffs.fan = 0;
-    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = undefined;
+    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = w.buffs.magnet = undefined;
     w.buffs.invuln = MECA_SAFE;
     w.fireCd = Math.max(w.fireCd, MECA_SAFE + 0.7);
     w.loot = undefined;
@@ -4565,7 +4572,7 @@ export class Game {
     w.sinkWarned = false;
     w.buffs.shield = false;
     w.buffs.bounce = w.buffs.turbo = w.buffs.fan = 0;
-    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = undefined;
+    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = w.buffs.magnet = undefined;
     w.buffs.invuln = RESCUE_SAFE;
     w.fireCd = Math.max(w.fireCd, 0.6);
     w.mineCd = Math.max(w.mineCd, 1);
@@ -5084,6 +5091,62 @@ export class Game {
     }
   }
 
+  /**
+   * « L’Aimant de poche » (iteration 104): the field of a tank with the « Aimant » bonus turns the shells of its foes
+   * away from it, the closer the harder (a shell fired point-blank still gets through). Each shell bent is announced once.
+   */
+  repelShells(dt: number) {
+    const [p0, p1] = REPEL_TURN;
+    for (const t of this.tanks) {
+      if (!t.alive || !t.buffs.magnet || under(t)) continue;
+      for (const b of this.bullets) {
+        if (b.dead || b.owner === t.id || !repellable(b)) continue;
+        const o = this.tanks.find((k) => k.id === b.owner);
+        if (o && o.team === t.team) continue; // a teammate's shell flies on (in a free-for-all, every tank has its own team)
+        const dx = b.x - t.x, dy = b.y - t.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > REPEL_R * REPEL_R) continue;
+        const d = Math.sqrt(d2);
+        const away = Math.atan2(dy, dx), cur = Math.atan2(b.vy, b.vx);
+        if (Math.abs(angDiff(cur, away)) < 0.05) continue; // already flying straight away
+        const a = rotateToward(cur, away, (p0 + (p1 - p0) * (1 - d / REPEL_R)) * dt);
+        const sp = Math.hypot(b.vx, b.vy);
+        b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
+        if (!b.repelled && Math.abs(angDiff(cur, away)) > Math.PI / 2) { // it was coming this way: « Dévié ! »
+          b.repelled = true;
+          this.repels++;
+          this.onRepel?.(t);
+          this.events.push(['repel', r2(b.x), r2(b.y), t.id]);
+        }
+      }
+    }
+  }
+
+  /** A plain shell from tank t toward ang, whatever its kind (the demo's crossfire on a magnet, iteration 104). */
+  plainShell(t: Tank, ang: number): boolean {
+    const dx = Math.cos(ang), dy = Math.sin(ang), x = t.x + dx * (t.r + 0.2), y = t.y + dy * (t.r + 0.2);
+    if (bulletBlocked(this.tiles, x, y, BULLET_R)) return false;
+    this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * BULLET_SPEED, vy: dy * BULLET_SPEED, bounces: 1, rocket: false, dead: false });
+    t.turret = ang;
+    this.events.push(['shot', r2(x), r2(y), r2(ang), 0, t.id]);
+    return true;
+  }
+
+  /** « L’Aimant de poche » (iteration 104): the crates around a tank with the « Aimant » bonus slide to it across the floor. */
+  pullCrates(c: Bonus, dt: number) {
+    let best: Tank | undefined, bd = CRATE_PULL_R * CRATE_PULL_R;
+    for (const t of this.tanks) {
+      if (!t.alive || !t.buffs.magnet || under(t)) continue;
+      const d2 = (t.x - c.x) ** 2 + (t.y - c.y) ** 2;
+      if (d2 < bd) { bd = d2; best = t; }
+    }
+    if (!best) return;
+    const d = Math.sqrt(bd);
+    if (d < 0.05) return;
+    const step = Math.min(d, CRATE_PULL_SPEED * dt);
+    [c.x, c.y] = moveCircle(this.tiles, c.x, c.y, ((best.x - c.x) / d) * step, ((best.y - c.y) / d) * step, BONUS_R);
+  }
+
   /** Best free cell for a cover block between the Maçon and a foe (-1 when none fits). */
   masonSpot(t: Tank, foe: Pt): number {
     let ux = foe.x - t.x, uy = foe.y - t.y;
@@ -5255,6 +5318,8 @@ export class Game {
   /** Sprays of players' Tromblons so far, and the tanks their marbles blew up (the tests read them). */
   sprays = 0;
   marbleHits = 0;
+  /** « L’Aimant de poche » (iteration 104): foes' shells bent away by a magnet field (the bilan and the tests read it). */
+  repels = 0;
 
   /**
    * Tank t's Tromblon goes off: a fan of marbles out of its flared barrel, all of one volley (they never meet one another,
@@ -5959,6 +6024,7 @@ export class Game {
     const windy = this.wind !== undefined, [gx, gy] = this.gust;
     const magnets = this.tanks.some((t) => t.alive && t.mag?.on);
     if (magnets) this.magnetPull(dt);
+    if (this.tanks.some((t) => t.alive && t.buffs.magnet)) this.repelShells(dt); // « L’Aimant de poche » (iteration 104)
     for (const b of this.bullets) {
       if (b.dead) continue;
       if (b.yoyo) { this.yoyoStep(b, dt); continue; } // « Le Yo-yo » (iteration 80): on its string, nothing else moves it
@@ -6690,7 +6756,7 @@ export class Game {
     const b = t.buffs;
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
-      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
+      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);

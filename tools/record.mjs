@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { playAtelier: { name: 'La foire aux billes', map: ['......................', '......................', '.....b.......b........', '......................', '...........u..........', '..o.............b.....', '..o...................', '.......1....b.........', '..o.........o.....u...', '.......2....b.........', '..o...................', '..o.............b.....', '...........u..........', '......................', '.....b.......b........', '......................', '......................'] }, arms: ['tromblon', 'tromblon'], seconds: 22, shields: [0.5, 7.5, 14.5], sprays: [2, 3.6, 5.2, 7, 8.8, 10.5, 12.3, 14, 15.8, 17.6, 19.4], caption: 'Itération 103 : le Tromblon', sub: 'Un septième canon pour l’arsenal : une gerbe de billes de verre à chaque tir' },
-  { versus: [2, [1, 2, 2, 1]], arms: ['tromblon', 'canon', 'tromblon', 'fusee'], seconds: 14, sprays: [2.5, 5, 7.5, 10, 12.5], caption: 'Redoutable de près', sub: 'Les billes roulent vite, ralentissent… et s’arrêtent à quatre cases : approche-toi !' },
-  { mission: 109, seconds: 12, arms: ['tromblon', 'canon'], shields: [0.5, 6], sprays: [2, 4, 6, 8, 10], caption: 'Une gerbe, un coup', sub: 'Un boss ou une Piñata ne prend qu’un coup par gerbe, et tes billes ne te touchent jamais' },
-  { arsenal: 7, seconds: 7, caption: 'Dans le salon', sub: 'Choisis le Tromblon parmi les sept canons : une gerbe à la fois, deux mines' },
-  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les sept canons' },
+  { mission: 113, seconds: 22, magnets: [0.3, 9.5, 19], shields: [0.4, 8, 15.5], magnetVolleys: [2, 3.6, 5.2, 6.8, 8.4, 10.6, 12.2, 13.8, 15.4, 17, 18.6, 20.2], caption: 'Itération 104 : l’aimant de poche', sub: 'Une nouvelle caisse : pendant 10 secondes, les obus ennemis se détournent de toi' },
+  { mission: 113, seconds: 14, magnets: [0.3, 7.5], shields: [0.4], magnetCrates: [1.4, 4.6, 7.8, 11], magnetVolleys: [3, 6.2, 9.4, 12.6], caption: 'Il attire les caisses', sub: 'Les caisses des environs glissent toutes seules jusqu’à ton tank' },
+  { mission: 113, seconds: 11, hud: true, magnets: [0.3], shields: [0.4, 6], magnetVolleys: [1.6, 3.2, 4.8, 6.4, 8, 9.6], caption: 'Le champ magnétique, 113ᵉ mission', sub: 'Ici ne tombent que des aimants : traverse la fusillade… mais gare aux tirs à bout portant !' },
+  { manual: [7, ['caisses']], seconds: 7, caption: 'Au manuel', sub: 'La caisse « Aimant de poche » rejoint les bonus' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -114,6 +113,9 @@ try {
       for (const s of shot.topRams ?? []) setTimeout(() => d.topRam?.(), s * 1000); // and a top spins straight at the nearest foe
       for (const s of shot.spinFans ?? []) setTimeout(() => d.spinFan?.(), s * 1000); // « Le Grand Lanceur » (iteration 92): its giant top spins up, a fan of tops flies
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
+      for (const s of shot.magnets ?? []) setTimeout(() => d.magnet?.(), s * 1000); // « L’Aimant de poche » (iteration 104): every hero gets the bonus (renewed)
+      for (const s of shot.magnetVolleys ?? []) setTimeout(() => d.magnetVolley?.(), s * 1000); // and every foe in sight fires a plain shell straight at a magnet hero
+      for (const s of shot.magnetCrates ?? []) setTimeout(() => d.magnetCrates?.(), s * 1000); // and crates drop near a magnet hero, which draws them in
       for (const s of shot.sprays ?? []) setTimeout(() => d.spray?.(), s * 1000); // « Le Tromblon » (iteration 103): every hero with a foe close enough in sight sprays a fan of marbles at it
       for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)

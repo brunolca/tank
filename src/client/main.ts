@@ -32,7 +32,7 @@ import { SHEAR_HANDLE, SHEAR_REACH, SHEAR_TIME } from '../shared/jardinier';
 import { PLOW_BEACON } from '../shared/chasse';
 import { RESCUE_COLOR } from '../shared/releve';
 import { FORT_COLOR, FORT_MEND, PLANK_BLINK, PLANKS_PER_TURRET, SIEGE_BEST_KEY, SIEGE_REPAIR, SIEGE_RESPAWN, fortMaxHp, isSiegeBossWave, isSiegeNight, settleWorks, siegeLevel, siegeWave, turretSites } from '../shared/siege';
-import { BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballArena, goalOf, newBall } from '../shared/ballon';
+import { BALL_CRATES, BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballArena, goalOf, newBall } from '../shared/ballon';
 import { MAX_RIVALS, RIVAL_LEVELS, RIVAL_NAMES, isRivalId, makeRival, rivalLevel, rivalMode } from '../shared/rivals';
 import META from '../shared/meta.json';
 import { angDiff, beltStep, castRicochet, floorSpeed, segCircle } from '../shared/physics';
@@ -643,6 +643,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (msg.mode === 'coop' && msg.mission === 113) setTimeout(() => toast('Le champ magnétique : ici ne tombent que des caisses « Aimant de poche ». Attrape-en une, et pendant 10 secondes les obus ennemis se détournent de toi, et les caisses viennent toutes seules ! Mais un obus tiré à bout portant passe quand même.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
   else if (enemies.some((e) => e.kind === 'hedgehog')) setTimeout(() => toast('Le Hérisson : au premier obus, il se roule en boule ! Ses piquants renvoient tes obus, rien ne le blesse, et il fonce sur toi en rebondissant sur les murs : écarte-toi, il t’étourdit. Quand il se déroule, il est tout nu : un obus suffit… avant que ses piquants repoussent !', 6800), 2200); // « Le Hérisson » (iteration 99)
   else if (enemies.some((e) => e.kind === 'skater')) setTimeout(() => toast('La Patineuse : elle glisse partout comme sur la glace et ne s’arrête jamais net. Quand elle freine et tourne sur elle-même, « Pirouette ! », une étoile de six obus va partir tout autour d’elle : sors de ses lignes… ou vise-la, elle ne bouge plus pendant qu’elle tourne !', 6400), 2200); // « La Patineuse » (iteration 97)
@@ -1524,6 +1525,7 @@ const ROO_SHOUTS = ['Boing !', 'Hop là !', 'Et hop !', 'Attrape !'];
 let boomHinted = false; // « Le Boomerang » (iteration 89): the first catch explains it
 let myBoom = false; // and my tank throws boomerangs this mission
 let myObus = false; // « L’Obusier » (iteration 95): my tank lobs cannonballs this mission
+const REPEL_SHOUTS = ['Dévié !', 'Zwing !', 'Pas par ici !', 'Repoussé !']; // « L’Aimant de poche » (iteration 104)
 const TROMB_SHOUTS = ['Pof !', 'Gerbe !', 'Billes !', 'Tac-tac-tac !'];
 let myTromb = false; // « Le Tromblon » (iteration 103): my tank sprays marbles this mission
 let trombHinted = false; // and the first spray explains it
@@ -1649,6 +1651,12 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'pop':
       renderer.pop(e[1], e[2]);
       if (audible) sfx.pop();
+      break;
+    case 'repel': // « L’Aimant de poche » (iteration 104): [x, y, tankId] a field bends a foe's shell away
+      renderer.repelSpark(e[1], e[2]);
+      if (audible) sfx.repel();
+      if (Math.random() < 0.55) floater(e[1], e[2], REPEL_SHOUTS[Math.floor(Math.random() * REPEL_SHOUTS.length)], BONUS_INFO.magnet.color);
+      if (online && e[3] === myTankId) controls.rumble(0.25, 60);
       break;
     case 'marble': // « Le Tromblon » (iteration 103): [x, y, tankId] a marble rolls to a stop and pops
       renderer.marbleStop(e[1], e[2], infos.get(e[3])?.color ?? 0xffffff);
@@ -2244,9 +2252,10 @@ function handleEvent(e: GameEvent, audible: boolean) {
       floater(e[1], e[2], `${info.label} !`, info.color);
       if (audible && kind !== 'freeze') sfx.bonus(); // the frost has its own sound
       // the two crates of iteration 52 explain themselves the first time one is grabbed
-      if (online && e[4] === myTankId && (kind === 'ghost' || kind === 'remote' || kind === 'yoyo') && !crateTips.has(kind)) {
+      if (online && e[4] === myTankId && (kind === 'ghost' || kind === 'remote' || kind === 'yoyo' || kind === 'magnet') && !crateTips.has(kind)) {
         crateTips.add(kind);
         toast(kind === 'ghost' ? 'Passe-muraille : pendant 10 secondes, tes obus traversent le premier mur qu’ils touchent !'
+          : kind === 'magnet' ? 'Aimant de poche : pendant 10 secondes, ton champ détourne les obus ennemis qui arrivent sur toi, et les caisses des environs glissent jusqu’à toi ! Méfie-toi des tirs à bout portant.'
           : kind === 'yoyo' ? 'Yo-yo : pendant 10 secondes, ton canon lance un yo-yo ! Il traverse les ennemis à l’aller comme au retour, revient vers toi où que tu sois, et rapporte les caisses qu’il frôle.'
           : 'Détonateur : tes mines ne sautent plus au passage… Rappuie sur la touche des mines pour les faire sauter !', 5200);
       }
@@ -3530,6 +3539,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
   g.rescue = !!opts.heroes && !opts.daily && !opts.rush && !opts.taupe && !opts.siege;
   g.onRescue = () => { if (attractTally && !attractEnd) attractTally.up++; };
   g.onFlak = (by) => { if (attractTally && !attractEnd && by.kind === 'player') attractTally.flak++; }; // « Le ball-trap » (iteration 96)
+  g.onRepel = (t) => { if (attractTally && !attractEnd && t.kind === 'player') attractTally.repel++; }; // « L’Aimant de poche » (iteration 104)
   g.frozen = false;
   attract = g;
   if (demoBilan && opts.siege) {
@@ -3841,7 +3851,7 @@ function startAttractBall(c: AttractBall, arms?: Weapon[]) {
   const lvl = ballArena(c.round);
   const g = new Game(lvl.tiles, lvl.belts);
   g.bonusOn = true;
-  g.bonusNext = 5; g.bonusEvery = [8, 12];
+  g.bonusNext = 5; g.bonusEvery = [8, 12]; g.bonusKinds = BALL_CRATES;
   g.ball = newBall();
   g.ball.time = Math.max(0, BALL_ROUND - (c.seconds ?? BALL_ROUND)); // a shorter round for the videos
   attractBallPrev = [g.ball.x, g.ball.y];
@@ -4687,6 +4697,7 @@ const CRATES: [BonusKind, string][] = [
   ['ghost', 'tes obus passent à travers le premier mur qu’ils touchent, puis ricochent comme d’habitude'],
   ['remote', 'tes mines ne sautent plus au passage : elles attendent que tu rappuies sur la touche des mines'],
   ['yoyo', 'ton canon lance un yo-yo : il traverse tous les ennemis à l’aller comme au retour, revient vers toi et rapporte les caisses qu’il frôle'],
+  ['magnet', 'un aimant flotte au-dessus de ton tank : son champ détourne les obus ennemis (pas ceux tirés à bout portant) et attire les caisses des environs'],
 ];
 // enemies met in the campaign, the challenges, the boss rush… (iteration 35): the others are greyed out in the bestiary
 const MET_KEY = 'tanks.vus';
@@ -4924,7 +4935,7 @@ function manualPage(tab: ManualTab) {
     <p class="tip">Les obus rebondissent une fois sur les murs : attention à tes propres ricochets ! Ton canon se choisit dans le salon, avant chaque partie.</p>`;
   if (tab === 'modes') return `<ul class="modes">${MODES.map(([i, n, p, d]) => `<li><i>${icon(i)}</i><div><b>${escapeHtml(n)}</b><small>${escapeHtml(p)} joueurs</small><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <p class="tip">Crée une salle, choisis le mode dans le salon et partage le code : tes amis n’ont qu’à le taper.</p>`;
-  if (tab === 'caisses') return `<ul class="crates">${CRATES.map(([k, line]) => `<li style="--c:${hex(BONUS_INFO[k].color)}"><i></i><div><b>${escapeHtml(BONUS_INFO[k].label)}</b><span>${escapeHtml(line)}</span></div></li>`).join('')}</ul>
+  if (tab === 'caisses') return `<ul class="crates">${CRATES.map(([k, line]) => `<li class="${k === 'magnet' ? 'new' : ''}" style="--c:${hex(BONUS_INFO[k].color)}"><i></i><div><b>${escapeHtml(BONUS_INFO[k].label)}</b><span>${escapeHtml(line)}</span></div></li>`).join('')}</ul>
     <p class="tip">Les caisses tombent du ciel pendant les missions : roule dessus pour les ouvrir. Le Pilleur, lui aussi, les convoite.</p>`;
   if (tab === 'terrain') return `<ul class="terrain">${TERRAIN.map(([chs, n, d, fresh]) => `<li class="${fresh ? 'new' : ''}">${[...chs].map((c) => `<img src="${cellImage(c)}" alt="">`).join('')}<div><b>${escapeHtml(n)}</b><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <h3 class="weather-h">Le temps qu’il fait</h3>
@@ -5809,6 +5820,7 @@ if (params.has('demo')) {
         // the bestiary jumps to the newest card (« Le Tortillard », iteration 49), the terrain page rolls down to the weather
         if (t === 'bestiaire') later(() => page.querySelector(`[data-k="${focusKind}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900);
         else if (t === 'commandes') later(() => page.querySelector('.arsenal-list li.new')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // « Le Boomerang » (iteration 89), « L’Obusier » (iteration 95): the arsenal
+        else if (t === 'caisses') later(() => page.querySelector('.crates li.new')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // « L’Aimant de poche » (iteration 104): the newest crate
         else if (t === 'modes') later(() => [...page.querySelectorAll('.modes li')].find((li) => /baudruches/i.test(li.textContent ?? ''))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // the newest mode (« Les baudruches », iteration 98)
         else if (t === 'terrain') {
           // the newest cell (« Les ponts-levis », iteration 48) comes into view; without one, the page rolls down to the weather
@@ -6805,6 +6817,57 @@ if (params.has('demo')) {
         if (!t.alive || !t.swing || !t.boss || t.boss.warn > 0 || t.chill !== undefined) continue;
         t.boss.volleyT = 0;
         n++;
+      }
+      return n;
+    },
+    /** « L’Aimant de poche » (iteration 104): every hero standing gets the « Aimant de poche » bonus (renewed). */
+    magnet() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || t.kind !== 'player') continue;
+        if (!t.buffs.magnet) g.events.push(['bonus', t.x, t.y, BONUS_KINDS.indexOf('magnet'), t.id]);
+        t.buffs.magnet = BONUS_INFO.magnet.duration;
+        n++;
+      }
+      return n;
+    },
+    /** And the crossfire: every foe with a clear line to a magnet hero within `reach` tiles fires a plain shell straight at it. */
+    magnetVolley(reach = 11) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const f of g.tanks) {
+        if (!f.alive || f.kind === 'player' || f.kind === 'fort' || f.team === 0) continue;
+        let best: Tank | undefined, bd = reach;
+        for (const h of g.tanks) {
+          if (!h.alive || h.kind !== 'player' || !h.buffs.magnet) continue;
+          const d = Math.hypot(h.x - f.x, h.y - f.y);
+          if (d < bd && d > 3 && g.lineClear(f.x, f.y, h.x, h.y)) { best = h; bd = d; }
+        }
+        if (best && g.plainShell(f, Math.atan2(best.y - f.y, best.x - f.x))) n++;
+      }
+      return n;
+    },
+    /** And a crate or two drop a few tiles from a magnet hero, in a clear line: they slide to it across the floor. */
+    magnetCrates(kinds: BonusKind[] = ['shield', 'turbo']) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player' || !h.buffs.magnet || n >= kinds.length) continue;
+        for (let k = 0; k < 24 && n < kinds.length; k++) {
+          const a = h.body + Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+          const x = Math.floor(h.x + Math.cos(a) * 3.6) + 0.5, y = Math.floor(h.y + Math.sin(a) * 3.6) + 0.5;
+          if (x < 1 || y < 1 || x > W - 1 || y > H - 1 || g.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.Empty || !g.lineClear(h.x, h.y, x, y)) continue;
+          if (g.tanks.some((o) => o.alive && Math.hypot(o.x - x, o.y - y) < 1.4)) continue;
+          const c = g.spawnBonus(kinds[n]);
+          if (!c) return n;
+          c.x = x; c.y = y;
+          n++;
+          break;
+        }
       }
       return n;
     },

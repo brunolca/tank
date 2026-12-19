@@ -1,7 +1,7 @@
 {
-  "iteration": 103,
+  "iteration": 104,
   "date": "2026-12-19",
-  "title": "Le Tromblon",
+  "title": "L’aimant de poche",
   "journal": [
     {
       "iteration": 1,
@@ -1254,6 +1254,18 @@
         "Redoutable de près, inutile de loin : approche-toi pour faire mouche ! Une seule gerbe à la fois, deux mines, et tes propres billes ne te touchent jamais.",
         "Une gerbe n’ôte qu’un seul point de vie à un boss, une Piñata ou un tank d’acier, même si toutes les billes le touchent. Avec une caisse « Tir en éventail », la gerbe s’ouvre plus large et deux billes de plus partent.",
         "Les rivaux de l’accueil s’essaient parfois au Tromblon, le manuel le présente à la page « Commandes », et dans le salon le septième canon trône au milieu, sous les six autres."
+      ]
+    },
+    {
+      "iteration": 104,
+      "date": "2026-12-19",
+      "title": "L’aimant de poche",
+      "notes": [
+        "Une nouvelle caisse bonus, rouge et argent : l’Aimant de poche. Ramasse-la, et un petit aimant en fer à cheval flotte au-dessus de ton tank pendant 10 secondes, entouré d’un cercle rouge sur la table.",
+        "Son champ détourne les obus ennemis : ils se courbent et passent à côté de toi, « Dévié ! ». Mais ce n’est pas un bouclier : un obus tiré à bout portant passe quand même.",
+        "Il attire aussi les caisses bonus des environs : elles glissent toutes seules jusqu’à toi, sans traverser les murs.",
+        "Une nouvelle mission faite main, la 113ᵉ, « Le champ magnétique » : il n’y tombe que des aimants (et quelques boucliers), au milieu d’une fusillade qui vient de tous les côtés, avec un Aimant ennemi qui tire les obus dans l’autre sens.",
+        "Le bilan de mission compte les obus déviés, et le manuel présente la nouvelle caisse à la page « Caisses ». En versus, chaque rival est un ennemi : l’aimant détourne aussi leurs obus."
       ]
     }
   ]

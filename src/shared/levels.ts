@@ -480,6 +480,33 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 104: « L’Aimant de poche ». Only « Aimant » crates fall here (and a shield now and then): crossfire from
+  // every side, two teal tanks and two pinks pouring shells into the open middle where the crates drop, a green one
+  // bouncing its missiles from the far corner, and an Aimant of its own that pulls the shells the other way. Grab a
+  // magnet and drive right through the storm: the shells bend round you, the crates come to you
+  113: {
+    name: 'Le champ magnétique',
+    crates: ['magnet', 'magnet', 'shield'],
+    map: [
+      '......................',
+      '.1.......m............',
+      '...........##......p..',
+      '..##.......##.........',
+      '..#...................',
+      '......................',
+      '.......o......o.......',
+      '.........A............',
+      '.2.....o......o.....g.',
+      '......................',
+      '......................',
+      '..#...................',
+      '..##.......##.........',
+      '...........##......p..',
+      '.........m............',
+      '......................',
+      '......................',
+    ],
+  },
   // iteration 102: « La Grande Piñata ». A party room: the Grande Piñata hangs from the ceiling over the middle of the
   // table and swings back and forth, its swing slowly turning, throwing rings of sweets; two Piñatas and a pink tank
   // keep the party going. Cover in the corners only: the middle of the room is its playground

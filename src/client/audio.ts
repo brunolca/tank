@@ -433,6 +433,14 @@ export const sfx = {
     tone(t, 0.14, 150, 55, 0.45, 'triangle');
     for (let k = 0; k < 5; k++) tone(t + 0.03 + k * 0.022 + Math.random() * 0.01, 0.035, 2600 + Math.random() * 1400, 2100, 0.05, 'sine'); // the marbles clink as they leave
   },
+  /** « L’Aimant de poche » (iteration 104): a shell bends away from the field, a springy metallic « zwing » sliding down, a crackle. */
+  repel() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    tone(t, 0.16, 1500, 420, 0.06, 'sawtooth');
+    tone(t + 0.01, 0.2, 2200, 900, 0.045, 'sine');
+    noise(t, 0.06, 4200, 2, 0.05, 'bandpass', 3000);
+  },
   /** « La Piñata » (iteration 100): 0 a hit (a papery crunch, a rattle of sweets and a little « ding »), 1 it bursts (a pop, a shower of rattles and a happy rising fanfare of four notes). */
   pinata(what: number) {
     if (!ctx) return;

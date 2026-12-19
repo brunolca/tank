@@ -13,6 +13,7 @@ import { GARDEN_POT, SHEAR_BLADE, SHEAR_HANDLE, SHEAR_TIME } from '../shared/jar
 import { FLAG_DAZED, FLAG_PLOW, PLOW_BEACON, PLOW_BLACK, PLOW_YELLOW, plowLane } from '../shared/chasse';
 import { DERRICK_COLOR, FUNNEL_COLOR, TRAWL_LEN, TRAWL_MOUTH, WHEELHOUSE_COLOR, trawlStern, trawlTail } from '../shared/chalut';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
+import { REPEL_R } from '../shared/aimant';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
 import { GRAND_MILL_HUB, GRAND_MILL_R, MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
@@ -260,6 +261,7 @@ interface TankView {
   shieldMat?: THREE.MeshStandardMaterial; // the Rempart (iteration 22): its brass shield, which flares when a shell bounces off
   shieldGlow?: number;
   magnet?: MagnetView; // the Aimant (iteration 27)
+  pmag?: { shoe: THREE.Group; field: THREE.Mesh; ripple: THREE.Mesh; on: number }; // « L’Aimant de poche » (iteration 104): the bonus's horseshoe and field
   flake?: THREE.Group; // the Givré (iteration 31): the snowflake of ice crystals spinning on its turret
   tube?: THREE.Group; // the Mortier (iteration 34): its stubby barrel raised toward the sky
   under?: boolean;
@@ -408,6 +410,13 @@ function crateTexture(kind: BonusKind) {
     g.lineWidth = 5;
     g.beginPath(); g.arc(64, 40, 18, -2.4, -0.74); g.stroke();
     g.beginPath(); g.arc(64, 40, 28, -2.3, -0.84); g.stroke();
+  } else if (kind === 'magnet') {
+    // « L’Aimant de poche » (iteration 104): a horseshoe magnet, its two silver tips, and two little arcs of its field
+    g.lineWidth = 14; g.lineCap = 'butt';
+    g.beginPath(); g.arc(64, 60, 20, Math.PI, 0); g.moveTo(44, 60); g.lineTo(44, 80); g.moveTo(84, 60); g.lineTo(84, 80); g.stroke();
+    g.fillStyle = '#c9ced6'; g.fillRect(37, 80, 14, 10); g.fillRect(77, 80, 14, 10);
+    g.lineWidth = 4; g.lineCap = 'round';
+    g.beginPath(); g.arc(64, 60, 34, -2.5, -0.64); g.stroke();
   } else if (kind === 'yoyo') {
     // « Le yo-yo de poche » (iteration 81): a yo-yo seen from the side, its string curling up to a finger loop
     g.beginPath(); g.arc(64, 72, 20, 0, Math.PI * 2); g.fill();
@@ -692,6 +701,30 @@ const magnetGeo = {
 };
 const magnetPoleMat = new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: 0.2, metalness: 0.9, emissive: 0x1a2028, emissiveIntensity: 0.4 });
 const magnetShellMat = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.3, metalness: 0.6, emissive: 0x7fc8ff, emissiveIntensity: 0.5 });
+// « L’Aimant de poche » (iteration 104): a little horseshoe magnet floating over the tank, its field a red ring on the floor
+const pmagGeo = {
+  shoe: new THREE.TorusGeometry(0.13, 0.045, 10, 18, Math.PI),
+  leg: new THREE.BoxGeometry(0.09, 0.1, 0.09),
+  tip: new THREE.BoxGeometry(0.092, 0.06, 0.092),
+  field: new THREE.RingGeometry(REPEL_R - 0.07, REPEL_R, 64),
+};
+const pmagRedMat = new THREE.MeshStandardMaterial({ color: 0xe23a4e, roughness: 0.3, metalness: 0.3, emissive: 0xff5a6a, emissiveIntensity: 0.35 });
+function buildPocketMagnet() {
+  const g = new THREE.Group();
+  const shoe = new THREE.Mesh(pmagGeo.shoe, pmagRedMat);
+  g.add(shoe);
+  for (const x of [-0.13, 0.13]) {
+    const leg = new THREE.Mesh(pmagGeo.leg, pmagRedMat);
+    leg.position.set(x, -0.05, 0);
+    const tip = new THREE.Mesh(pmagGeo.tip, magnetPoleMat);
+    tip.position.set(x, -0.125, 0);
+    g.add(leg, tip);
+  }
+  g.rotation.x = -Math.PI / 2 + 0.5; // lying almost flat, tilted toward the camera: a red « U » seen from above
+  const holder = new THREE.Group();
+  holder.add(g);
+  return holder;
+}
 // the Givré (iteration 31): a snowflake of ice crystals on its turret, skate blades along its treads
 const frostGeo = {
   arm: new THREE.BoxGeometry(0.58, 0.035, 0.05),
@@ -8701,6 +8734,7 @@ export class Renderer {
       const k = 1 + Math.sin(this.time * 5 + t.id) * 0.04;
       v.bubble.scale.set(k, k * 0.8, k);
     }
+    this.tankPocketMagnet(v, t, visible, dt);
     if (!visible) return;
     if (fx & BONUS_INFO.turbo.flag && Math.random() < 40 * dt) {
       const bx = t.x - Math.cos(t.body) * 0.42, by = t.y - Math.sin(t.body) * 0.42;
@@ -8710,6 +8744,52 @@ export class Renderer {
       if (!(fx & BONUS_INFO[kind].flag) || Math.random() > 18 * dt) continue;
       const a = this.time * 3 + (kind === 'fan' ? Math.PI : kind === 'heavy' ? Math.PI / 2 : kind === 'ghost' ? -Math.PI / 2 : kind === 'remote' ? Math.PI / 4 : kind === 'yoyo' ? -Math.PI * 0.75 : 0);
       this.glow.emit({ x: t.x + Math.cos(a) * 0.5, y: 0.55, z: t.y + Math.sin(a) * 0.5, vy: 0.5, life: 0.45, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: BONUS_INFO[kind].color });
+    }
+  }
+
+  /**
+   * « L’Aimant de poche » (iteration 104): while the bonus lasts, a red horseshoe floats and turns over the tank, its field
+   * glows as a red ring on the floor, ripples run outward (the opposite of the Aimant's) and sparks fly off its edge.
+   */
+  private tankPocketMagnet(v: TankView, t: RTank, visible: boolean, dt: number) {
+    const on = (t.fx ?? 0) & BONUS_INFO.magnet.flag ? 1 : 0;
+    if (!on && !v.pmag) return;
+    if (!v.pmag) {
+      const shoe = buildPocketMagnet();
+      shoe.position.y = 1.0;
+      const field = new THREE.Mesh(pmagGeo.field, new THREE.MeshBasicMaterial({ color: BONUS_INFO.magnet.color, transparent: true, opacity: 0, depthWrite: false }));
+      field.rotation.x = -Math.PI / 2;
+      field.position.y = 0.04;
+      const ripple = new THREE.Mesh(magnetGeo.ripple, new THREE.MeshBasicMaterial({ color: 0xff8a96, transparent: true, opacity: 0, depthWrite: false }));
+      ripple.rotation.x = -Math.PI / 2;
+      ripple.position.y = 0.045;
+      v.root.add(shoe, field, ripple);
+      v.pmag = { shoe, field, ripple, on: 0 };
+    }
+    const m = v.pmag;
+    m.on += (on - m.on) * Math.min(1, dt * 8);
+    const show = visible && m.on > 0.02;
+    m.shoe.visible = m.field.visible = m.ripple.visible = show;
+    if (!show) return;
+    m.shoe.scale.setScalar(m.on);
+    m.shoe.rotation.y += dt * 2.2;
+    m.shoe.position.y = 1.0 + Math.sin(this.time * 3 + t.id) * 0.06;
+    (m.field.material as THREE.MeshBasicMaterial).opacity = m.on * (0.5 + Math.sin(this.time * 6) * 0.15);
+    const u = (this.time * 0.8 + t.id * 0.29) % 1;
+    const rs = REPEL_R * (0.2 + u * 0.8);
+    m.ripple.scale.set(rs, rs, rs);
+    (m.ripple.material as THREE.MeshBasicMaterial).opacity = m.on * 0.5 * Math.sin(u * Math.PI);
+    if (on && Math.random() < 16 * dt) {
+      const a = Math.random() * Math.PI * 2, d = REPEL_R * (0.9 + Math.random() * 0.1);
+      this.glow.emit({ x: t.x + Math.cos(a) * d, y: 0.12, z: t.y + Math.sin(a) * d, vx: Math.cos(a) * 1.4, vz: Math.sin(a) * 1.4, life: 0.4, s0: 0.05, s1: 0.012, c0: 0xffffff, c1: BONUS_INFO.magnet.color, drag: 0.8 });
+    }
+  }
+
+  /** « L’Aimant de poche » (iteration 104): a shell bends away from a field, a crackle of red and white sparks where it was. */
+  repelSpark(x: number, y: number) {
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1.2 + Math.random() * 2;
+      this.glow.emit({ x, y: 0.45, z: y, vx: Math.cos(a) * sp, vy: 0.4 + Math.random() * 1.6, vz: Math.sin(a) * sp, life: 0.25 + Math.random() * 0.2, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: BONUS_INFO.magnet.color, grav: 4, drag: 1.2 });
     }
   }
 

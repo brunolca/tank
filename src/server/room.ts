@@ -20,7 +20,7 @@ import { RALLY_LAPS, RALLY_ROUND, RALLY_TARGET, RALLY_TOTAL, newRally, rallyAren
 import { PUZZLE_TARGET, newPuzzle, puzzleArena, puzzleStyle } from '../shared/puzzle';
 import { BALLOON_MAX, BALLOON_START, BALLOON_SUDDEN, BALLOON_TARGET, newBalloons } from '../shared/baudruche';
 import { PAINT_ROUND, PAINT_TARGET, newPaint, paintArena, paintCounts, paintLeader, paintPct } from '../shared/peinture';
-import { BALL_ROUND, BALL_TARGET, ballArena, newBall } from '../shared/ballon';
+import { BALL_CRATES, BALL_ROUND, BALL_TARGET, ballArena, newBall } from '../shared/ballon';
 import { CTF_ROUND, CTF_TARGET, TEAM_NAMES, TEAM_TANK_COLORS, ctfArena, ctfTeam, newFlags } from '../shared/drapeau';
 import { COUNCIL_SECONDS, councilVerdict, TAUPE_LIVES, TAUPE_MIN_PLAYERS, TAUPE_STAGES, taupeLevel, VERDICT_SECONDS, type CouncilState, type TaupeResult } from '../shared/taupe';
 
@@ -597,7 +597,7 @@ export class Room extends DurableObject<Env> {
       for (const t of game.tanks) if (t.kind === 'player') game.setHp(t, BALLOON_START, BALLOON_MAX);
       game.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy', 'ghost'];
     }
-    if (this.mode === 'ballon') game.ball = newBall(); // « Le ballon » (iteration 55): on the kick-off spot
+    if (this.mode === 'ballon') { game.ball = newBall(); game.bonusKinds = BALL_CRATES; } // « Le ballon » (iteration 55): on the kick-off spot (iteration 104: no magnet, it would keep a goal shut)
     if (this.mode === 'daily') applyTwist(game, dailyTwist(this.day));
     // « La relève » (iteration 66): in the campaign and the workshop's missions, a teammate can put a wreck back on its tracks
     game.rescue = this.mode === 'coop' || this.mode === 'atelier';
@@ -610,6 +610,7 @@ export class Room extends DurableObject<Env> {
       if (this.tally && this.phase === 'playing') this.tally.flak++;
       if (this.mode === 'coop' && by.pid) this.addXp(this.players.get(by.pid), 1);
     };
+    game.onRepel = (t) => { if (t.kind === 'player' && this.tally && this.phase === 'playing') this.tally.repel++; }; // « L’Aimant de poche » (iteration 104)
     game.onKill = (victim, killer) => this.onKill(victim, killer);
     game.onRevive = (t) => { // « Le Mécano » (iteration 51): a repaired enemy is no longer destroyed for the next try
       const idx = this.enemyIndexByTank.get(t.id);
