@@ -1,7 +1,7 @@
 {
-  "iteration": 105,
+  "iteration": 106,
   "date": "2026-12-20",
-  "title": "Le Bonhomme",
+  "title": "Le billard",
   "journal": [
     {
       "iteration": 1,
@@ -1278,6 +1278,18 @@
         "Sa neige avale le premier obus ou la première explosion : il en sort sans une égratignure. Une fois dehors, un seul obus suffit.",
         "Quand plus personne ne rôde autour de lui, il s’arrête et se refait un déguisement là où il est : retiens bien où il se cache. L’indice : un vrai bonhomme ne respire pas, lui souffle un petit nuage de vapeur.",
         "Une nouvelle mission faite main, la 114ᵉ, « Un bonhomme de trop », en cache trois dans un jardin d’hiver ; ensuite, il se glisse dans les missions générées. Il a sa fiche au bestiaire, son pinceau dans l’atelier, ses sons et ses bruits écrits."
+      ]
+    },
+    {
+      "iteration": 106,
+      "date": "2026-12-20",
+      "title": "Le billard",
+      "notes": [
+        "Un nouveau mode versus, « Le billard » : un tapis vert à six poches et dix billes numérotées, rangées en triangle au milieu de la table.",
+        "Tes obus frappent les billes comme une queue de billard : vise le centre pour les envoyer droit dans une poche. Tes chenilles les poussent, tes mines les dispersent, et elles s’entrechoquent avec un joli « clac ».",
+        "Chaque bille empochée rapporte un point à qui l’a touchée en dernier, même par carambolage sur une autre bille ; la noire, le 8, en vaut trois.",
+        "Quand la table est vide ou au bout de 90 secondes, le plus gros score gagne la manche ; premier à trois manches. Un tank touché revient dans son coin, et ses points restent au tableau.",
+        "Trois tables en alternance (« Le tapis vert », « Le café du coin », « Le grand salon »), des rivaux qui savent viser une poche, une page dans le manuel et une place dans le fond d’écran de l’accueil."
       ]
     }
   ]

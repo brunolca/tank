@@ -46,6 +46,7 @@ import { KO_PLOW } from '../src/shared/constants';
 import { KO_YOYO } from '../src/shared/constants';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO, isSolidBullet } from '../src/shared/constants';
 import { BALLOON_DEFLATE, BALLOON_GRACE, BALLOON_LIFE, BALLOON_MAX, BALLOON_OWN, BALLOON_START, BALLOON_SUDDEN, newBalloons } from '../src/shared/baudruche';
+import { BILLARD_BLACK, BILLARD_ROUND, BILLARD_TOTAL, BILLES, billardArena, billardLeader, decodeBillard, encodeBillard, newBillard, pocketsOf, rackBalls } from '../src/shared/billard';
 import { PUZZLE_CALM, PUZZLE_N, PUZZLE_WARN, newPuzzle, pieceAt, pieceCells, pieceEmpty, pieceRect, piecesLeft, puzzleArena, puzzleGap, puzzleOrder, puzzleStyle } from '../src/shared/puzzle';
 import { RALLY_GATES, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader } from '../src/shared/rallye';
 import { CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_ROUND, crownArena, crownLeader, newCrown } from '../src/shared/couronne';
@@ -9577,4 +9578,100 @@ console.log('total', Date.now() - t0, 'ms');
   if (!wakes) fail('les Bonshommes ne jaillissent jamais pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Bonhomme OK (${cleared} partie(s) gagnée(s) par l’IA, ${wakes} embuscade(s), ${hides} nouveau(x) déguisement(s), ${gen} mission(s) générée(s) avec un Bonhomme, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le billard » (iteration 106): a shell strikes a ball away from the impact, balls knock into one another, a ball in
+// a pocket scores for the tank that touched it last (3 for the black one), a blast scatters them, cushions bounce them;
+// AI rounds on the three tables pot balls, end, and stay cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('BILLARD:', m); process.exitCode = 1; bad = true; };
+  const tables = [0, 1, 2].map((r) => billardArena(r));
+  for (const [r, l] of tables.entries()) {
+    if (pocketsOf(l.tiles).length !== 6) fail(`la table ${r} n’a pas six poches (${pocketsOf(l.tiles).length})`);
+    if (l.spawns.length !== 4) fail(`la table ${r} n’a pas quatre départs`);
+    for (const [x, y] of l.spawns) if (l.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.Empty) fail(`un départ de la table ${r} n’est pas libre`);
+    for (const b of rackBalls(1)) if (l.tiles[Math.floor(b.y) * W + Math.floor(b.x)] !== Tile.Empty) fail(`une bille du triangle de la table ${r} est posée sur un obstacle`);
+  }
+  if (BILLARD_TOTAL !== BILLES.length - 1 + BILLARD_BLACK) fail('le total des points du triangle est faux');
+  {
+    const l = billardArena(0);
+    const g = new Game(l.tiles);
+    g.billard = newBillard(g.tiles, 5000);
+    g.billard.balls = [{ id: 1, kind: 3, x: 15, y: 8.5, vx: 0, vy: 0, last: 0 }];
+    const a = g.addTank('player', 1, 9.5, 8.5, 0x3d7bff, 'a', 'A');
+    g.frozen = false;
+    a.turret = 0; a.fireCd = 0;
+    if (!g.tryFire(a)) fail('le tank ne tire pas');
+    for (let i = 0; i < 90 && !g.billard.balls[0].vx; i++) g.step(new Map());
+    const b = g.billard.balls[0];
+    if (!b || b.vx <= 2) fail(`un obus ne pousse pas la bille (${b?.vx})`);
+    if (b && b.last !== a.id) fail('la bille ne retient pas son tireur');
+    if (!g.events.some((e) => e[0] === 'cue' && e[3] === 0) && !b) fail('pas d’événement « coup de queue »');
+    if (g.bullets.some((s) => s.owner === a.id)) fail('l’obus continue après la bille');
+    // into the right middle pocket? no: it rolls to the right cushion and bounces back
+    let back = false;
+    for (let i = 0; i < 30 * 4; i++) { g.step(new Map()); if (g.billard.balls[0] && g.billard.balls[0].vx < 0) back = true; }
+    if (!back) fail('la bille ne rebondit pas sur la bande');
+    // the ball is drawn into a pocket and scores for the last toucher
+    const g2 = new Game(l.tiles);
+    g2.billard = newBillard(g2.tiles, 5000);
+    const s2 = g2.addTank('player', 2, 10.5, 8.5, 0xff4d5e, 's', 'S');
+    g2.billard.balls = [{ id: 1, kind: 0, x: 3, y: 3, vx: -3, vy: -3, last: s2.id }, { id: 2, kind: 5, x: 10.5, y: 3, vx: 0, vy: -4, last: 0 }];
+    g2.frozen = false;
+    for (let i = 0; i < 60; i++) g2.step(new Map());
+    if (g2.billard.balls.length) fail(`les billes ne tombent pas dans les poches (${g2.billard.balls.map((x) => `${x.x.toFixed(2)},${x.y.toFixed(2)}`).join(' ')})`);
+    if ((g2.billard.pts.get(s2.id) ?? 0) !== BILLARD_BLACK) fail(`la noire ne rapporte pas ${BILLARD_BLACK} points à son tireur (${g2.billard.pts.get(s2.id)})`);
+    if (g2.billard.potted !== 2) fail('les billes empochées ne sont pas comptées');
+    if (!g2.events.some((e) => e[0] === 'cue' && e[3] === 2 && e[4] === 0 && e[5] === 5)) fail('une bille sans tireur rapporte des points ou n’est pas annoncée');
+    // two balls: the moving one stops, the other one goes on (and belongs to the same shooter)
+    const g3 = new Game(l.tiles);
+    g3.billard = newBillard(g3.tiles, 5000);
+    const p3 = g3.addTank('player', 1, 3.5, 13.5, 0, 'p', 'P');
+    g3.billard.balls = [{ id: 1, kind: 1, x: 8, y: 8.5, vx: 4, vy: 0, last: p3.id }, { id: 2, kind: 2, x: 9.5, y: 8.5, vx: 0, vy: 0, last: 0 }];
+    g3.frozen = false;
+    for (let i = 0; i < 15; i++) g3.step(new Map());
+    const [c1, c2] = g3.billard.balls;
+    if (!c1 || !c2 || Math.abs(c1.vx) > 0.6 || c2.vx < 2.5) fail(`le choc entre deux billes est faux (${c1?.vx}, ${c2?.vx})`);
+    if (c2 && c2.last !== p3.id) fail('la bille heurtée n’appartient pas au tireur');
+    // a blast scatters them
+    g3.blastBilles(9, 8.5, 1.5, p3.id);
+    if (g3.billard.balls.some((x) => Math.hypot(x.vx, x.vy) < 2)) fail('le souffle d’une mine ne disperse pas les billes');
+    // the snapshot field round-trips
+    const dec = decodeBillard(encodeBillard(g2.billard));
+    if (!dec || dec.balls.length !== 0 || dec.pts.get(s2.id) !== BILLARD_BLACK) fail('les billes se perdent dans les instantanés');
+    const dec2 = decodeBillard(encodeBillard(newBillard(l.tiles, 7)));
+    if (!dec2 || dec2.balls.length !== BILLES.length || dec2.balls.filter((x) => x.kind === 0).length !== 1) fail('le triangle se perd dans les instantanés');
+    if (billardLeader(new Map([[1, 3], [2, 3]])) !== 0 || billardLeader(new Map([[1, 4], [2, 3]])) !== 1) fail('le vainqueur de la manche est faux');
+  }
+  // AI rounds: four rivals pot balls, the rounds end, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, ended = 0, potted = 0, credited = 0, secs = 0;
+  const ROUNDS = 6;
+  for (let round = 0; round < ROUNDS; round++) {
+    const lvl = billardArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12];
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
+    g.billard = newBillard(g.tiles, 900000);
+    lvl.spawns.slice(0, 4).forEach(([x, y], i) => { const t = g.addTank('player', i + 1, x, y, 0, `ia:${i + 1}`, `R${i}`); makeRival(g, t, 2); });
+    g.frozen = false;
+    let i = 0;
+    for (; i < 30 * BILLARD_ROUND && g.billard.balls.length; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netBillard(); g.netTanks(); g.netBullets();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      g.events = [];
+    }
+    secs += i / 30;
+    if (!g.billard.balls.length) ended++;
+    potted += g.billard.potted;
+    credited += [...g.billard.pts.values()].reduce((x, y) => x + y, 0);
+  }
+  const per = spent / Math.max(1, steps);
+  if (potted < ROUNDS * 2) fail(`les rivaux n’empochent presque rien (${potted} bille(s) en ${ROUNDS} manches)`);
+  if (!credited) fail('aucun point marqué par les rivaux');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`billard OK (${potted} bille(s) empochée(s) en ${ROUNDS} manches, ${credited} point(s), ${ended} table(s) vidée(s), ${Math.round(secs / ROUNDS)} s par manche en moyenne, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

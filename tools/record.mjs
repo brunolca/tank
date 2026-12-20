@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 114, seconds: 24, hud: true, shields: [0.4, 8, 16], caption: 'Itération 105 : le Bonhomme', sub: 'Un nouvel ennemi se cache parmi les bonshommes de neige… et jaillit quand tu t’approches' },
-  { mission: 114, seconds: 15, shields: [0.4, 7.5], snowHides: [8.5], caption: 'Un bonhomme de trop', sub: 'Sa neige avale le premier obus ; seul, il se refait un déguisement ailleurs' },
-  { mission: 114, seconds: 12, shields: [0.4, 6], snowguys: [5], caption: 'Lequel respire ?', sub: 'Un vrai bonhomme ne bouge pas ; le Bonhomme, lui, souffle un petit nuage de vapeur' },
-  { manual: [7, ['bestiaire'], 'bonhomme'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Bonhomme a sa fiche, son pinceau dans l’atelier et sa mission, la 114ᵉ' },
+  { billard: [0, [3, 3, 3, 3]], seconds: 26, hud: true, caption: 'Itération 106 : le billard', sub: 'Un nouveau mode : dix billes sur un tapis vert, six poches, et tes obus en guise de queue' },
+  { billard: [1, [3, 3, 3, 3]], seconds: 20, caption: 'La noire vaut trois points', sub: 'Chaque bille empochée rapporte un point à qui l’a touchée en dernier' },
+  { billard: [2, [3, 3, 3, 3]], seconds: 16, caption: 'Carambolage !', sub: 'Les billes s’entrechoquent, rebondissent sur les bandes, et les mines les dispersent' },
+  { manual: [7, ['modes']], seconds: 7, caption: 'Dans le salon', sub: 'Choisis « Billard », et ajoute des rivaux si tu joues seul' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -64,6 +64,7 @@ try {
       else if (shot.playAtelier) { const a = d.atelierSample(); d.playAtelier({ ...a, ...shot.playAtelier }, shot.arms); }
       else if (shot.arsenal) { d.play(3, true, false, undefined, undefined, ['canon', 'fusee']); d.arsenal(shot.arsenal * 1000); }
       else if (shot.versus) d.versus(shot.versus[0], shot.versus[1], shot.arms);
+      else if (shot.billard) d.billard(shot.billard[0], shot.billard[1], shot.arms, shot.billard[2], true); // « Le billard » (iteration 106): [round, levels, seconds]
       else if (shot.baudruche) d.baudruche(shot.baudruche[0], shot.baudruche[1], shot.arms, shot.baudruche[2], true); // « Les baudruches » (iteration 98): [round, levels, balloons of each rival at the start]
       else if (shot.puzzle) d.puzzle(shot.puzzle[0], shot.puzzle[1], shot.arms, shot.puzzle[2], shot.puzzle[3], true); // « Le puzzle » (iteration 91): [round, levels, seconds of calm, pieces already fallen]
       else if (shot.rallye) d.rallye(shot.rallye[0], shot.rallye[1], shot.arms, shot.rallye[2], !!shot.rallye[3], shot.rallye[4]); // « Le rallye » (iteration 82): [round, levels, seconds, chain, checkpoints already passed]

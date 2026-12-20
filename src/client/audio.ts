@@ -1234,6 +1234,31 @@ export const sfx = {
       noise(t, 0.06, 420, 1, v * 0.6, 'lowpass');
     }
   },
+  /**
+   * « Le billard » (iteration 106): 0 a shell strikes a ball (a dry « toc »), 1 two balls knock (a bright click, louder
+   * the harder), 2 a ball rolls into a pocket (a rumble down the rail, then a wooden clunk; the black one gets a fanfare
+   * when it is ours), 3 off a cushion (a soft thump).
+   */
+  cue(what: number, speed = 3, mine = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      tone(t, 0.05, 1900, 1500, 0.09, 'triangle');
+      noise(t, 0.04, 2400, 2, 0.08, 'bandpass');
+    } else if (what === 1) {
+      const v = Math.min(0.16, 0.04 + speed * 0.018);
+      tone(t, 0.035, 3400, 3100, v, 'sine');
+      noise(t, 0.025, 5200, 3, v * 0.7, 'bandpass');
+    } else if (what === 2) {
+      noise(t, 0.38, 380, 1, 0.12, 'lowpass', 160);
+      tone(t + 0.36, 0.12, 190, 120, 0.16, 'sine');
+      noise(t + 0.36, 0.06, 700, 1, 0.1, 'lowpass');
+      if (mine) [[659, 0.5], [784, 0.6], [988, 0.7]].forEach(([f, d]) => tone(t + d, d > 0.65 ? 0.32 : 0.1, f, f, 0.09, 'square'));
+    } else {
+      const v = Math.min(0.14, 0.03 + speed * 0.015);
+      tone(t, 0.08, 120, 70, v, 'sine');
+    }
+  },
   /** « Le blizzard » (iteration 54): a squall rises, a long howl of wind that swells and whistles through the walls. */
   squall() {
     if (!ctx) return;

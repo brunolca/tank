@@ -40,6 +40,7 @@ const P: Record<string, string> = {
   // the skill branches
   burst: '<path d="M12 2l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3z"/>',
   paint: '<path d="M6 9h12l-1.3 11a1.5 1.5 0 0 1-1.5 1.3H8.8a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M5 9h14M8 9c0-3 1.5-5 4-5s4 2 4 5"/><path d="M9.5 9v3.5a1.2 1.2 0 0 0 2.4 0V9"/>', // « La peinture » (iteration 67): a pot of paint with a drip
+  billard: '<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".25"/><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10.5" r="3.6"/><path d="M12 8.4v4.2M10.6 9.4l1.4-1"/>', // « Le billard » (iteration 106): a numbered billiard ball
   balloon: '<path d="M12 3c3.6 0 6 2.8 6 6.3 0 3.8-3 6.9-6 6.9s-6-3.1-6-6.9C6 5.8 8.4 3 12 3z" fill="currentColor" fill-opacity=".25"/><path d="M12 3c3.6 0 6 2.8 6 6.3 0 3.8-3 6.9-6 6.9s-6-3.1-6-6.9C6 5.8 8.4 3 12 3z"/><path d="M11 16.2h2l-1 1.4zM12 17.6c-1.2 1.4 1.2 2.2 0 4"/><path d="M9.2 7.4a3 3 0 0 1 1.8-1.6"/>', // « Les baudruches » (iteration 98): a balloon on its string
   puzzle: '<path d="M4 8h4a2.2 2.2 0 1 1 4 0h4v4a2.2 2.2 0 1 1 0 4v4H4v-4.2a2.2 2.2 0 1 0 0-4.1z" fill="currentColor" fill-opacity=".25"/><path d="M4 8h4a2.2 2.2 0 1 1 4 0h4v4a2.2 2.2 0 1 1 0 4v4H4v-4.2a2.2 2.2 0 1 0 0-4.1z"/>', // « Le puzzle » (iteration 91): a jigsaw piece
   race: '<path d="M5 21V3.5"/><path d="M5 4h14v9H5"/><path d="M5 8.5h14M9.7 4v9M14.3 4v9"/><path d="M5 4h4.7v4.5H5zM14.3 4H19v4.5h-4.7zM9.7 8.5h4.6V13H9.7z" fill="currentColor"/>', // « Le rallye » (iteration 82): a chequered flag

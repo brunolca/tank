@@ -26,6 +26,7 @@ import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NE
 import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
 import { HEDGE_REGROW, HEDGE_SIGHT, cellOf, inHedge } from './haie';
 import { BALLOON_DEFLATE, BALLOON_GRAB, BALLOON_GRACE, BALLOON_KICK, BALLOON_LIFE, BALLOON_MAX, BALLOON_OWN, BALLOON_RISE, BALLOON_SUDDEN, balloonLow, driftBalloon, encodeBalloons, type BalloonState } from './baudruche';
+import { BILLARD_RESPAWN, BILLE_BLAST, BILLE_BOUNCE, BILLE_CLACK, BILLE_DRAG, BILLE_KICK, BILLE_MAX, BILLE_PUSH, BILLE_R, POCKET_PULL, billePoints, encodeBillard, type BillardState } from './billard';
 import { PUZZLE_WARN, pieceAt, pieceCells, pieceEmpty, puzzleGap, type PuzzleState } from './puzzle';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
@@ -561,6 +562,10 @@ export class Game {
   puzzle?: PuzzleState;
   /** « Les baudruches » (iteration 98): the balloons that escaped and drift over the table (undefined in every other mode). */
   balloons?: BalloonState;
+  /** « Le billard » (iteration 106): the balls on the baize and the points of the round (undefined in every other mode). */
+  billard?: BillardState;
+  /** « Le billard »: each AI tank's plan, [ball id, pocket index, 0]. */
+  private cuePlans = new Map<number, [number, number, number]>();
   /** Where each tank stood last tick (« Le ballon »: how fast it drives into the ball). */
   private ballPrev = new Map<number, [number, number]>();
   /**
@@ -957,6 +962,7 @@ export class Game {
     if (this.race) this.stepRally(DT);
     if (this.puzzle) this.stepPuzzle(DT);
     if (this.balloons) this.stepBalloons(DT);
+    if (this.billard) this.stepBillard(DT);
     if (this.siege) this.ctfRespawn(DT, SIEGE_RESPAWN); // « Le siège » (iteration 76): back beside the fort
     if (this.siege && this.siteIds.length) this.stepPlanks(DT); // « Les renforts » (iteration 78)
   }
@@ -1012,6 +1018,245 @@ export class Game {
 
   netBalloons(): number[] | undefined {
     return this.balloons ? encodeBalloons(this.balloons) : undefined;
+  }
+
+  // -------------------------------------------------------------- « Le billard » (iteration 106)
+
+  /**
+   * The balls roll on the baize: shells strike them (and die), tanks push them, they knock into one another, bounce off
+   * the cushions, set off the mines they roll over, and drop into the pockets (a point for whoever touched them last).
+   */
+  stepBillard(dt: number) {
+    const s = this.billard!;
+    s.time += dt;
+    this.ctfRespawn(dt, BILLARD_RESPAWN);
+    if (!s.balls.length) return;
+    const felt = this.tiles.map((c) => (c === Tile.Hole ? Tile.Empty : c)); // the cushions: the pockets let the balls in
+    // shells, checked along their last step (a fast one cannot slip through)
+    let shot = false;
+    for (const sh of this.bullets) {
+      if (sh.dead || sh.yoyo || sh.bowl || sh.ghost === 2) continue;
+      const sx = sh.x - sh.vx * dt, sy = sh.y - sh.vy * dt;
+      for (const b of s.balls) {
+        if (segPointDist(sx, sy, sh.x, sh.y, b.x, b.y) >= BILLE_R + BULLET_R) continue;
+        if (sh.mirage) { this.poofShell(sh); shot = true; break; }
+        const sp = Math.hypot(sh.vx, sh.vy) || 1, dx = b.x - sh.x, dy = b.y - sh.y, d = Math.hypot(dx, dy);
+        // mostly along the line from the impact to the centre (as with a cue), a little along the shell's own path
+        let kx = (d > 1e-6 ? dx / d : sh.vx / sp) * 0.75 + (sh.vx / sp) * 0.25, ky = (d > 1e-6 ? dy / d : sh.vy / sp) * 0.75 + (sh.vy / sp) * 0.25;
+        const k = Math.hypot(kx, ky) || 1;
+        kx /= k; ky /= k;
+        const kick = BILLE_KICK * (sh.heavy ? 1.5 : sh.rocket ? 1.2 : sh.roll !== undefined ? 0.45 : 1);
+        b.vx += kx * kick; b.vy += ky * kick;
+        b.last = sh.owner;
+        sh.dead = true;
+        shot = true;
+        this.events.push(['cue', r2(sh.x), r2(sh.y), 0, sh.owner, b.kind]);
+        break;
+      }
+    }
+    if (shot) this.bullets = this.bullets.filter((sh) => !sh.dead);
+    // tanks: a ball is pushed out of the hull, and rolls on at least at the speed the tank drove into it
+    for (const t of this.tanks) {
+      if (!t.alive || under(t)) { this.ballPrev.delete(t.id); continue; }
+      const prev = this.ballPrev.get(t.id);
+      this.ballPrev.set(t.id, [t.x, t.y]);
+      const tvx = prev ? (t.x - prev[0]) / dt : 0, tvy = prev ? (t.y - prev[1]) / dt : 0;
+      for (const b of s.balls) {
+        let nx = b.x - t.x, ny = b.y - t.y;
+        const d = Math.hypot(nx, ny), min = t.r + BILLE_R;
+        if (d >= min) continue;
+        if (d < 1e-6) { nx = 1; ny = 0; } else { nx /= d; ny /= d; }
+        b.x = t.x + nx * min; b.y = t.y + ny * min;
+        const into = tvx * nx + tvy * ny;
+        const want = Math.max(into * 1.2, into > 0.3 ? BILLE_PUSH * 0.6 : 0.3);
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < want) { b.vx += nx * (want - vn); b.vy += ny * (want - vn); }
+        if (into > 0.3) b.last = t.id;
+        // pinned against a cushion: the tank is held back instead
+        const [rx, ry] = resolveCircle(felt, b.x, b.y, BILLE_R);
+        if (Math.hypot(rx - b.x, ry - b.y) > 0.01) {
+          b.x = rx; b.y = ry;
+          const ex = t.x - b.x, ey = t.y - b.y, e = Math.hypot(ex, ey) || 1;
+          if (e < min) { t.x = b.x + (ex / e) * min; t.y = b.y + (ey / e) * min; [t.x, t.y] = resolveCircle(this.tiles, t.x, t.y, t.r); }
+        }
+      }
+    }
+    // rolling, in short steps, bouncing off the cushions (walls, cork, the edge of the table; the pockets let them in)
+    let thud = 0, tx = 0, ty = 0;
+    for (const b of s.balls) {
+      let sp = Math.hypot(b.vx, b.vy);
+      if (sp > BILLE_MAX) { b.vx *= BILLE_MAX / sp; b.vy *= BILLE_MAX / sp; sp = BILLE_MAX; }
+      const steps = Math.max(1, Math.ceil((sp * dt) / (BILLE_R * 0.5)));
+      for (let i = 0; i < steps; i++) {
+        const h = dt / steps;
+        const nx = b.x + b.vx * h;
+        if (this.billeBlocked(nx, b.y)) { if (Math.abs(b.vx) > thud) { thud = Math.abs(b.vx); tx = b.x; ty = b.y; } b.vx = -b.vx * BILLE_BOUNCE; b.vy *= 0.95; } else b.x = nx;
+        const ny = b.y + b.vy * h;
+        if (this.billeBlocked(b.x, ny)) { if (Math.abs(b.vy) > thud) { thud = Math.abs(b.vy); tx = b.x; ty = b.y; } b.vy = -b.vy * BILLE_BOUNCE; b.vx *= 0.95; } else b.y = ny;
+      }
+      // the lip of a pocket draws a ball hanging over it in
+      const pit = this.billeLip(b.x, b.y);
+      if (pit) { b.vx += pit[0] * POCKET_PULL * dt; b.vy += pit[1] * POCKET_PULL * dt; }
+      const f = Math.max(0, 1 - BILLE_DRAG * dt);
+      b.vx *= f; b.vy *= f;
+      if (Math.hypot(b.vx, b.vy) < 0.05 && !pit) b.vx = b.vy = 0;
+      // mines: a ball sets them off like a tank would
+      for (const m of this.mines) {
+        if (m.dead || m.fuse >= 0 || m.t < 0.4 || m.seed !== undefined || m.remote) continue;
+        if (Math.hypot(m.x - b.x, m.y - b.y) < BILLE_R + MINE_R + 0.05) { m.fuse = 0.55; m.by ??= b.last || undefined; }
+      }
+    }
+    if (thud > 1.4) this.events.push(['cue', r2(tx), r2(ty), 3, Math.round(thud * 10), 0]);
+    // two balls that meet: equal weights, they swap their speeds along the line between them
+    let knocks = 0;
+    for (let i = 0; i < s.balls.length; i++) {
+      for (let j = i + 1; j < s.balls.length; j++) {
+        const a = s.balls[i], b = s.balls[j];
+        let nx = b.x - a.x, ny = b.y - a.y;
+        const d = Math.hypot(nx, ny);
+        if (d >= BILLE_R * 2 || d < 1e-6) continue;
+        nx /= d; ny /= d;
+        const va = a.vx * nx + a.vy * ny, vb = b.vx * nx + b.vy * ny;
+        if (va - vb > 0) {
+          const ka = vb * BILLE_CLACK + va * (1 - BILLE_CLACK), kb = va * BILLE_CLACK + vb * (1 - BILLE_CLACK);
+          a.vx += (ka - va) * nx; a.vy += (ka - va) * ny;
+          b.vx += (kb - vb) * nx; b.vy += (kb - vb) * ny;
+          // the ball that was hit belongs to whoever sent the other one
+          if (va > 0.2 && a.last) b.last = a.last;
+          if (vb < -0.2 && b.last) a.last = b.last;
+          if (va - vb > 1.2 && knocks++ < 2) this.events.push(['cue', r2((a.x + b.x) / 2), r2((a.y + b.y) / 2), 1, Math.round((va - vb) * 10), 0]);
+        }
+        const push = (BILLE_R * 2 - d) / 2 + 0.002;
+        a.x -= nx * push; a.y -= ny * push;
+        b.x += nx * push; b.y += ny * push;
+      }
+    }
+    // the pockets
+    for (const b of s.balls) {
+      if (!this.billePit(b.x, b.y)) { [b.x, b.y] = resolveCircle(felt, b.x, b.y, BILLE_R); continue; }
+      b.kind = -1 - b.kind; // marked: into the pocket
+    }
+    const gone = s.balls.filter((b) => b.kind < 0);
+    if (gone.length) {
+      s.balls = s.balls.filter((b) => b.kind >= 0);
+      for (const b of gone) {
+        const kind = -1 - b.kind;
+        const who = this.tankById(b.last);
+        const credit = who && who.kind === 'player' ? who : undefined;
+        s.potted++;
+        if (credit) {
+          s.pts.set(credit.id, (s.pts.get(credit.id) ?? 0) + billePoints(kind));
+          if (kind === 0 || Math.random() < 0.3) this.botSay(credit, EMOTE_HEHE);
+        }
+        this.events.push(['cue', r2(b.x), r2(b.y), 2, credit?.id ?? 0, kind]);
+      }
+    }
+    this.billardBrains();
+  }
+
+  /** Is (x, y) inside a pocket (the ball drops in)? */
+  private billePit(x: number, y: number): boolean {
+    return tileAt(this.tiles, Math.floor(x), Math.floor(y)) === Tile.Hole;
+  }
+
+  /** A ball at (x, y) hanging over the lip of a pocket: the way in (unit vector), undefined otherwise. */
+  private billeLip(x: number, y: number): [number, number] | undefined {
+    for (let cy = Math.floor(y - BILLE_R); cy <= Math.floor(y + BILLE_R); cy++)
+      for (let cx = Math.floor(x - BILLE_R); cx <= Math.floor(x + BILLE_R); cx++) {
+        if (cx < 0 || cy < 0 || cx >= W || cy >= H || this.tiles[cy * W + cx] !== Tile.Hole) continue;
+        const px = Math.max(cx, Math.min(x, cx + 1)), py = Math.max(cy, Math.min(y, cy + 1));
+        if ((px - x) ** 2 + (py - y) ** 2 >= BILLE_R * BILLE_R * 0.5) continue;
+        const dx = cx + 0.5 - x, dy = cy + 0.5 - y, d = Math.hypot(dx, dy) || 1;
+        return [dx / d, dy / d];
+      }
+    return undefined;
+  }
+
+  /** Would a ball at (x, y) overlap a cushion (anything solid for a tank but a pocket, or the edge of the table)? */
+  private billeBlocked(x: number, y: number): boolean {
+    for (let cy = Math.floor(y - BILLE_R); cy <= Math.floor(y + BILLE_R); cy++)
+      for (let cx = Math.floor(x - BILLE_R); cx <= Math.floor(x + BILLE_R); cx++) {
+        const tile = tileAt(this.tiles, cx, cy);
+        if (!isSolidTank(tile) || tile === Tile.Hole) continue;
+        const px = Math.max(cx, Math.min(x, cx + 1)), py = Math.max(cy, Math.min(y, cy + 1));
+        if ((px - x) ** 2 + (py - y) ** 2 < BILLE_R * BILLE_R) return true;
+      }
+    return false;
+  }
+
+  /** A blast throws the balls around it away (harder the closer they are). */
+  blastBilles(x: number, y: number, R: number, by: number) {
+    const s = this.billard;
+    if (!s) return;
+    let hit = false;
+    for (const b of s.balls) {
+      const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy), reach = R + 1.4;
+      if (d >= reach) continue;
+      const k = BILLE_BLAST * (0.4 + 0.6 * (1 - d / reach));
+      const a = d > 1e-6 ? Math.atan2(dy, dx) : Math.random() * Math.PI * 2;
+      b.vx += Math.cos(a) * k; b.vy += Math.sin(a) * k;
+      if (by) b.last = by;
+      hit = true;
+    }
+    if (hit) this.events.push(['cue', r2(x), r2(y), 4, by, 0]);
+  }
+
+  /**
+   * AI tanks of a billiard round: each one picks a ball and a pocket (the nearest clean shot, the black ball is worth
+   * more), drives to the spot behind the ball on the line from the pocket, and fires into the ball once lined up.
+   * They still shoot at the foes they see on the way.
+   */
+  private billardBrains() {
+    const s = this.billard!;
+    for (const t of this.tanks) {
+      if (!t.alive || !t.ai || t.kind !== 'player') continue;
+      const ai = t.ai;
+      ai.kick = undefined;
+      // a new plan now and then (and when its ball has gone)
+      let plan = this.cuePlans.get(t.id);
+      let ball = plan ? s.balls.find((b) => b.id === plan![0]) : undefined;
+      if (!ball || (this.tick + t.id * 7) % 20 === 0) {
+        let best: [number, number, number] | undefined, bs = Infinity;
+        for (const b of s.balls) {
+          for (let p = 0; p < s.pockets.length; p++) {
+            const [px, py] = s.pockets[p];
+            const dl = Math.hypot(px - b.x, py - b.y) || 1;
+            const ux = (px - b.x) / dl, uy = (py - b.y) / dl;
+            const ax = b.x - ux * (BILLE_R + t.r + 1.6), ay = b.y - uy * (BILLE_R + t.r + 1.6);
+            if (ax < 0.6 || ay < 0.6 || ax > W - 0.6 || ay > H - 0.6 || isSolidTank(tileAt(this.tiles, Math.floor(ax), Math.floor(ay)))) continue;
+            if (!this.lineClear(b.x, b.y, px - ux * 0.5, py - uy * 0.5)) continue;
+            const sc = Math.hypot(ax - t.x, ay - t.y) + dl * 0.35 - (b.kind === 0 ? 3 : 0) + ((b.id * 5 + p * 3 + t.id) % 4) * 0.2;
+            if (sc < bs) { bs = sc; best = [b.id, p, 0]; }
+          }
+        }
+        plan = best;
+        if (plan) this.cuePlans.set(t.id, plan); else this.cuePlans.delete(t.id);
+        ball = plan ? s.balls.find((b) => b.id === plan![0]) : undefined;
+      }
+      if (!plan || !ball) continue;
+      const [px, py] = s.pockets[plan[1]];
+      const dl = Math.hypot(px - ball.x, py - ball.y) || 1;
+      const ux = (px - ball.x) / dl, uy = (py - ball.y) / dl;
+      const dx = ball.x - t.x, dy = ball.y - t.y, d = Math.hypot(dx, dy) || 1;
+      const behind = (dx * ux + dy * uy) / d;
+      // lined up within what the pocket forgives: the shot
+      if (d < 9 && behind > Math.cos(Math.min(0.3, 0.7 / dl)) && this.lineClear(t.x, t.y, ball.x, ball.y)) {
+        const seg = { x0: t.x, y0: t.y, x1: ball.x, y1: ball.y };
+        const blocked = s.balls.some((o) => o !== ball && segCircle(seg, o.x, o.y, BILLE_R + BULLET_R) >= 0) || this.tanks.some((o) => o !== t && o.alive && segCircle(seg, o.x, o.y, o.r + BULLET_R) >= 0);
+        if (!blocked) ai.kick = Math.atan2(dy, dx);
+      }
+      // where to drive: behind the ball, on the line from the pocket
+      let gx = ball.x - ux * (BILLE_R + t.r + 1.6), gy = ball.y - uy * (BILLE_R + t.r + 1.6);
+      gx = Math.max(0.5, Math.min(W - 0.5, gx)); gy = Math.max(0.5, Math.min(H - 0.5, gy));
+      let cell = Math.floor(gy) * W + Math.floor(gx);
+      if (isSolidTank(this.tiles[cell])) cell = Math.floor(t.y) * W + Math.floor(t.x);
+      if (cell !== ai.goal) { ai.goal = cell; ai.path = []; ai.pathT = 0; }
+    }
+  }
+
+  /** For the snapshots: the balls on the table and the points of the round. */
+  netBillard(): number[] | undefined {
+    return this.billard ? encodeBillard(this.billard) : undefined;
   }
 
   // -------------------------------------------------------------- « Le puzzle » (iteration 91)
@@ -6485,6 +6730,7 @@ export class Game {
     }
     for (const d of this.decoys) if (d.life > 0 && Math.hypot(d.x - m.x, d.y - m.y) < R + TANK_R * 0.4) this.poofDecoy(d);
     if (this.ball) this.blastBall(m.x, m.y, R, m.by ?? m.owner);
+    if (this.billard) this.blastBilles(m.x, m.y, R, m.by ?? m.owner); // « Le billard » (iteration 106)
     if (this.tops.length) this.blastTops(m.x, m.y, R); // « Les toupies » (iteration 87)
     if (this.frost.size) this.meltFrost(m.x, m.y, R); // the blast melts the Givré's frost (iteration 31)
     if (this.clouds.length) this.blowFlour(m.x, m.y, R); // and blows the flour away (iteration 64)

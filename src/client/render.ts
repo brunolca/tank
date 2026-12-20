@@ -14,6 +14,7 @@ import { FLAG_DAZED, FLAG_PLOW, PLOW_BEACON, PLOW_BLACK, PLOW_YELLOW, plowLane }
 import { DERRICK_COLOR, FUNNEL_COLOR, TRAWL_LEN, TRAWL_MOUTH, WHEELHOUSE_COLOR, trawlStern, trawlTail } from '../shared/chalut';
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { REPEL_R } from '../shared/aimant';
+import { BILLES, BILLE_NUMBERS, BILLE_R } from '../shared/billard';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
 import { GRAND_MILL_HUB, GRAND_MILL_R, MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
@@ -4275,6 +4276,7 @@ export class Renderer {
     this.setCrown(undefined);
     this.setRace(undefined);
     this.setBall(false);
+    this.setBillard(false); // « Le billard » (iteration 106): the mode puts its baize back after the level
 
     this.sandCells = new Set(belts.flatMap((b, i) => (b === SAND && tiles[i] === Tile.Empty ? [i] : [])));
     this.setQuick(tiles, belts);
@@ -10628,6 +10630,166 @@ export class Renderer {
   }
 
   // -------------------------------------------------------------- « Drapeaux » (iteration 24)
+
+  // ------------------------------------------------------------ « Le billard » (iteration 106)
+
+  private billardView?: {
+    group: THREE.Group; mats: THREE.Material[]; geos: THREE.BufferGeometry[]; tex: THREE.Texture[];
+    skins: THREE.MeshStandardMaterial[]; ball: THREE.SphereGeometry;
+    balls: Map<number, { mesh: THREE.Mesh; x: number; y: number }>;
+    sinking: { mesh: THREE.Mesh; t: number; x: number; y: number }[];
+  };
+
+  /** The green baize over the table (the pockets stay open, leather rims round them), and the skins of the ten balls. */
+  setBillard(on: boolean, tiles?: number[]) {
+    const v = this.billardView;
+    if (v) {
+      this.scene.remove(v.group);
+      for (const m of v.mats) m.dispose();
+      for (const g of v.geos) g.dispose();
+      for (const t of v.tex) t.dispose();
+      this.billardView = undefined;
+    }
+    if (!on || !tiles) return;
+    const geos: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [], tex: THREE.Texture[] = [];
+    const group = new THREE.Group();
+    // the baize: a felt texture, transparent over the pockets
+    const S = 24;
+    const cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    const c2 = cv.getContext('2d')!;
+    c2.fillStyle = '#1f7a4a';
+    c2.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < 2600; i++) { // the nap of the cloth
+      c2.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)';
+      c2.fillRect(Math.random() * cv.width, Math.random() * cv.height, 2, 2);
+    }
+    const grad = c2.createRadialGradient(cv.width / 2, cv.height / 2, 40, cv.width / 2, cv.height / 2, cv.width * 0.62);
+    grad.addColorStop(0, 'rgba(255,255,255,0.08)'); grad.addColorStop(1, 'rgba(0,0,0,0.18)');
+    c2.fillStyle = grad;
+    c2.fillRect(0, 0, cv.width, cv.height);
+    // the head string, the foot spot, and the little diamonds along the cushions
+    c2.strokeStyle = 'rgba(255,255,255,0.22)'; c2.lineWidth = 2;
+    c2.beginPath(); c2.moveTo(5.5 * S, 1.5 * S); c2.lineTo(5.5 * S, (H - 1.5) * S); c2.stroke();
+    c2.fillStyle = 'rgba(255,255,255,0.35)';
+    c2.beginPath(); c2.arc((W / 2 - 1.3) * S, (H / 2) * S, 3, 0, Math.PI * 2); c2.fill();
+    c2.fillStyle = 'rgba(255,248,220,0.7)';
+    const diamond = (x: number, y: number) => { c2.beginPath(); c2.moveTo(x, y - 4); c2.lineTo(x + 3, y); c2.lineTo(x, y + 4); c2.lineTo(x - 3, y); c2.closePath(); c2.fill(); };
+    for (const fx of [0.25, 0.375, 0.625, 0.75]) { diamond(fx * W * S, 0.3 * S); diamond(fx * W * S, (H - 0.3) * S); }
+    for (const fy of [0.3, 0.5, 0.7]) { diamond(0.3 * S, fy * H * S); diamond((W - 0.3) * S, fy * H * S); }
+    for (let i = 0; i < tiles.length; i++) if (tiles[i] === Tile.Hole) c2.clearRect((i % W) * S, Math.floor(i / W) * S, S, S);
+    const felt = new THREE.CanvasTexture(cv);
+    felt.colorSpace = THREE.SRGBColorSpace;
+    tex.push(felt);
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: felt, transparent: true, roughness: 0.95, metalness: 0, depthWrite: false }));
+    geos.push(cloth.geometry); mats.push(cloth.material as THREE.Material);
+    cloth.rotation.x = -Math.PI / 2;
+    cloth.position.set(W / 2, 0.012, H / 2);
+    cloth.receiveShadow = true;
+    group.add(cloth);
+    // a dark leather rim round each pocket cell that borders the baize
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x3a2516, roughness: 0.6 });
+    mats.push(rimMat);
+    const rimH = new THREE.BoxGeometry(1, 0.05, 0.08), rimV = new THREE.BoxGeometry(0.08, 0.05, 1);
+    geos.push(rimH, rimV);
+    const hole = (cx: number, cy: number) => cx < 0 || cy < 0 || cx >= W || cy >= H || tiles[cy * W + cx] === Tile.Hole;
+    for (let i = 0; i < tiles.length; i++) {
+      if (tiles[i] !== Tile.Hole) continue;
+      const cx = i % W, cy = Math.floor(i / W);
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || hole(nx, ny)) continue;
+        const r = new THREE.Mesh(dy ? rimH : rimV, rimMat);
+        r.position.set(cx + 0.5 + dx * 0.5, 0.03, cy + 0.5 + dy * 0.5);
+        group.add(r);
+      }
+    }
+    // the skins: a colour, a white disc with the ball's number on both sides (the black one is the 8)
+    const skins = BILLES.map((col, k) => {
+      const sv = document.createElement('canvas');
+      sv.width = 128; sv.height = 64;
+      const s2 = sv.getContext('2d')!;
+      s2.fillStyle = `#${col.toString(16).padStart(6, '0')}`;
+      s2.fillRect(0, 0, 128, 64);
+      for (const cx of [32, 96]) {
+        s2.fillStyle = '#fffaf0';
+        s2.beginPath(); s2.ellipse(cx, 32, 11, 15, 0, 0, Math.PI * 2); s2.fill();
+        s2.fillStyle = '#1d1d22';
+        s2.font = 'bold 15px sans-serif'; s2.textAlign = 'center'; s2.textBaseline = 'middle';
+        s2.fillText(String(BILLE_NUMBERS[k]), cx, 33);
+      }
+      const t = new THREE.CanvasTexture(sv);
+      t.colorSpace = THREE.SRGBColorSpace;
+      tex.push(t);
+      const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.18, metalness: 0.05 });
+      mats.push(m);
+      return m;
+    });
+    const ball = new THREE.SphereGeometry(BILLE_R, 20, 14);
+    geos.push(ball);
+    this.scene.add(group);
+    this.billardView = { group, mats, geos, tex, skins, ball, balls: new Map(), sinking: [] };
+  }
+
+  /** The balls where they are (rolling on themselves as they go); the ones in the pockets sink out of sight. */
+  syncBilles(list: { id: number; x: number; y: number; kind: number }[], dt: number) {
+    const v = this.billardView;
+    if (!v) return;
+    const seen = new Set<number>();
+    for (const b of list) {
+      seen.add(b.id);
+      let o = v.balls.get(b.id);
+      if (!o) {
+        const mesh = new THREE.Mesh(v.ball, v.skins[b.kind] ?? v.skins[1]);
+        mesh.castShadow = true;
+        mesh.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+        v.group.add(mesh);
+        o = { mesh, x: b.x, y: b.y };
+        v.balls.set(b.id, o);
+      }
+      const dx = b.x - o.x, dz = b.y - o.y, d = Math.hypot(dx, dz);
+      if (d > 1e-4 && d < 2) o.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / d, 0, -dx / d), d / BILLE_R));
+      o.x = b.x; o.y = b.y;
+      o.mesh.position.set(b.x, BILLE_R + 0.012, b.y);
+    }
+    for (const [id, o] of v.balls) {
+      if (seen.has(id)) continue;
+      // gone from the table: it drops into the pocket it was over
+      v.balls.delete(id);
+      v.sinking.push({ mesh: o.mesh, t: 0, x: o.x, y: o.y });
+    }
+    for (let i = v.sinking.length - 1; i >= 0; i--) {
+      const s = v.sinking[i];
+      s.t += dt;
+      const cx = Math.floor(s.x) + 0.5, cy = Math.floor(s.y) + 0.5, k = Math.min(1, s.t / 0.45);
+      s.mesh.position.set(s.x + (cx - s.x) * k, BILLE_R + 0.012 - k * k * 0.9, s.y + (cy - s.y) * k);
+      s.mesh.scale.setScalar(1 - k * 0.5);
+      if (s.t > 0.5) { v.group.remove(s.mesh); v.sinking.splice(i, 1); }
+    }
+  }
+
+  /** A ball drops into a pocket: a puff of chalk dust and a ring of its colour. */
+  billePot(x: number, y: number, kind: number) {
+    const c = BILLES[kind] ?? 0xffffff;
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, s = 0.6 + Math.random() * 1.6;
+      this.glow.emit({ x, y: 0.15, z: y, vx: Math.cos(a) * s, vy: 0.8 + Math.random() * 1.4, vz: Math.sin(a) * s, life: 0.35 + Math.random() * 0.25, s0: 0.09, s1: 0.01, c0: 0xffffff, c1: kind === 0 ? 0xffd34a : c, drag: 3, grav: 2 });
+    }
+    const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: kind === 0 ? 0xffd34a : c, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(Math.floor(x) + 0.5, 0.05, Math.floor(y) + 0.5);
+    this.scene.add(ring);
+    this.shocks.push({ mesh: ring, t: 0, max: 0.4, size: kind === 0 ? 1.4 : 0.9 });
+    if (kind === 0) this.shake = Math.max(this.shake, 0.12);
+  }
+
+  /** Two balls knock together (or a shell strikes one): a little white flash. */
+  billeKnock(x: number, y: number, color?: number) {
+    for (let i = 0; i < (color !== undefined ? 8 : 4); i++) {
+      const a = Math.random() * Math.PI * 2, s = 0.8 + Math.random() * 1.6;
+      this.glow.emit({ x, y: BILLE_R, z: y, vx: Math.cos(a) * s, vy: 0.3 + Math.random() * 1.2, vz: Math.sin(a) * s, life: 0.18 + Math.random() * 0.15, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: color ?? 0xfff4d8, drag: 3, grav: 2 });
+    }
+  }
 
   // ------------------------------------------------------------ « Le ballon » (iteration 55)
 

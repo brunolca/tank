@@ -363,6 +363,33 @@ try {
   if (!/ballon/.test(bds.balloons?.hud ?? '') || !/en lice/.test(bds.balloons?.hud ?? '')) fail(`baudruches : le HUD ne compte pas les ballons (${bds.balloons?.hud})`);
   await bd.context().close();
 
+  // « Le billard » (iteration 106): alone against two rivals on a baize table, ten balls in the snapshots, the rivals pot
+  // some of them, the scoreboard and the clock show
+  const bl = await page('billard', server.url + '/');
+  await sleep(1500);
+  await bl.click('#btn-create');
+  await bl.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await bl.click('#mode-select button[data-mode="billard"]');
+  await bl.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  if (!/billes/.test(await bl.locator('#mode-desc').innerText())) fail('billard : le salon ne décrit pas le mode');
+  await bl.click('#btn-rival');
+  await sleep(500);
+  await bl.click('#btn-rival');
+  await sleep(1000);
+  await bl.click('#btn-start');
+  await sleep(4500);
+  let bls = await state(bl);
+  for (let i = 0; i < 10 && bls.phase !== 'playing'; i++) { await sleep(500); bls = await state(bl); }
+  if (!bls.online || bls.myTankId < 0) fail(`billard : pas en partie (écran ${bls.screen}, phase ${bls.phase})`);
+  if (!bls.billard?.on) fail('billard : le mode n’est pas reconnu par le client');
+  if (bls.billard?.balls !== 10) fail(`billard : ${bls.billard?.balls} bille(s) sur la table au départ`);
+  if (bls.billard?.board !== 3) fail('billard : le tableau ne montre pas les 3 tanks');
+  if (!/\d:\d\d/.test(bls.billard?.hud ?? '')) fail(`billard : pas de chrono (${bls.billard?.hud})`);
+  for (let i = 0; i < 80 && (bls.billard?.balls ?? 10) >= 10 && bls.phase === 'playing'; i++) { await sleep(500); bls = await state(bl); }
+  if (bls.phase === 'playing' && (bls.billard?.balls ?? 10) >= 10) fail(`billard : aucune bille empochée en 40 secondes (${JSON.stringify(bls.billard)})`);
+  await bl.context().close();
+
   // « Le ballon » (iteration 55): alone with three rivals, Bleus against Rouges, the ball leaves the kick-off spot
   const foot = await page('ballon', server.url + '/');
   await sleep(1500);
@@ -458,5 +485,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, baudruches, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, baudruches, billard, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
 process.exit(0);
