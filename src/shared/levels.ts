@@ -33,9 +33,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme',
 };
 
 export interface LevelDef {
@@ -480,6 +480,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 105: « Le Bonhomme ». A snowy garden full of snowmen… one too many: three of them are Bonhommes in disguise,
+  // they burst out when you come close (or when a shell hits their snow) and fire at once. A Givré and a grey tank hold
+  // the far side. Look closely: a real snowman never breathes; a Bonhomme puffs a little cloud of steam now and then
+  114: {
+    name: 'Un bonhomme de trop',
+    map: [
+      '......................',
+      '.&&&&&&&&&&&&&&&&&&&&.',
+      '.&&&8&&&&&&&&&&&&l&&a.',
+      '.&&&&&&&&###&&&&&&&&&.',
+      '.&&&&&&8&&&&&&8&&&&&&.',
+      '.&&8&&&&&&&&&&&&&&&&&.',
+      '..1&&&&&&8&&l&&&&&&8&.',
+      '.&&&&&&&&&&&&&&&&&&&&.',
+      '.&&&&8&&&&&&&&&&8&&&f.',
+      '.&&&&&&&&&&&&&&&&&&&&.',
+      '..2&&&&&&8&&8&&&&&&&&.',
+      '.&&8&&&&&&&&&&&&&&8&&.',
+      '.&&&&&&l&&&&&&8&&&&&&.',
+      '.&&&&&&&&###&&&&&&&&&.',
+      '.&&&8&&&&&&&&&&&&8&&&.',
+      '.&&&&&&&&&&&&&&&&&&&&.',
+      '......................',
+    ],
+  },
   // iteration 104: « L’Aimant de poche ». Only « Aimant » crates fall here (and a shield now and then): crossfire from
   // every side, two teal tanks and two pinks pouring shells into the open middle where the crates drop, a green one
   // bouncing its missiles from the far corner, and an Aimant of its own that pulls the shells the other way. Grab a
@@ -2637,6 +2662,8 @@ export function parseLevel(def: LevelDef): ParsedLevel {
   }
   // « Les bonshommes de neige » (iteration 53): on a snowy table, a snowman stands in the snow, and falls into a heap of it
   if (belts?.includes(SNOW)) for (let i = 0; i < W * H; i++) if (tiles[i] === Tile.Snowman) belts[i] = SNOW;
+  // « Le Bonhomme » (iteration 105): so does the tank hidden inside one (bare floor under it would give it away)
+  if (belts?.includes(SNOW)) for (const e of enemies) if (e.kind === 'bonhomme') belts[Math.floor(e.y) * W + Math.floor(e.x)] = SNOW;
   if (def.belts) {
     for (let y = 0; y < H; y++) {
       const row = def.belts[y] ?? '';
@@ -2922,6 +2949,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 109 && enemies.length >= 3) {
       const rq = rng(mission * 5231 + 100);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black' || e.kind === 'thief') && rq() < 0.1) { e.kind = 'pinata'; break; }
+    }
+    // the Bonhomme (iteration 105) hides from the 115th: at most one, in place of a plain tank, far likelier on a snowy table
+    if (opt.seed === undefined && mission > 114 && enemies.length >= 3) {
+      const rb = rng(mission * 6151 + 105), p = belts?.includes(SNOW) ? 0.6 : 0.15;
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black') && rb() < p) { e.kind = 'bonhomme'; break; }
     }
     // the daily twist « Retour à l’envoyeur » (iteration 90): a share of the enemies (never the steel ones) are Kangourous, at least one
     if ((opt.kangaroos ?? 0) > 0 && enemies.length) {

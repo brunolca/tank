@@ -125,6 +125,7 @@ export type GameEvent =
   | ['dig', number, number, number] // x y tankId: the Foreur goes under the table (iteration 11)
   | ['quake', number, number, number, number] // x y seconds tankId: the ground shakes where the Foreur is about to burst out
   | ['erupt', number, number, number] // x y tankId: it bursts out (older clients ignore all three and just see the damage)
+  | ['snowguy', number, number, number, number] // x y what tankId: « Le Bonhomme » (iteration 105): 0 it bursts out of its snowman, 1 it starts packing a new one, 2 it is hidden again; older clients ignore it
   | ['hog', number, number, number, number] // x y what tankId: « Le Hérisson » (iteration 99): 0 it rolls up, 1 it unrolls (bare), 2 it dazes that foe (tankId: the foe), 3 it bounces off a wall, 4 its spines grow back; older clients ignore it
   | ['pinata', number, number, number, number, number] // x y what tankId hpLeft: « La Piñata » (iteration 100): 0 a hit, a spray of sweets bursts out; 1 it bursts for good (its crate drops); older clients ignore it
   | ['skate', number, number, number, number, number?] // x y what tankId [angle]: « La Patineuse » (iteration 97): 0 she starts a pirouette, 1 the star of shells flies (angle: the spoke aimed at her target); older clients ignore it

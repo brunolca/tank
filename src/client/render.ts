@@ -31,6 +31,7 @@ import { SCARAB_CASE, SCARAB_HORN } from '../shared/scarabee';
 import { SKATE_CREAM, SKATE_PINK, SKATE_SILVER } from '../shared/patineuse';
 import { PIN_FRINGES, PIN_HAT, PIN_PINK, PIN_SWEETS } from '../shared/pinata';
 import { GP_CONES, GP_GOLD, GP_HANG, GP_PINK, GP_ROPE_TOP } from '../shared/grandepinata';
+import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
@@ -247,6 +248,7 @@ interface TankView {
   pinata?: { bands: THREE.Object3D[]; hat: THREE.Group; shake: number; hp: number };
   /** « La Grande Piñata » (iteration 102): the hanging star (leaning with its rope), its spinning heart, the rope, where the rope is tied (the middle of its swings, learnt as it goes), a shake after a hit, its cones (they fall off as it takes hits). */
   gp?: { hang: THREE.Group; spin: THREE.Group; rope: THREE.Mesh; ax: number; ay: number; seen: number; shake: number; cones: THREE.Object3D[]; shown: number }; // « La Piñata » (iteration 100): its rings of fringes (bottom up), its party hat, how hard it shakes
+  snowguy?: { disguise: THREE.Group; head: THREE.Group; hidden: boolean; build: number; puff: number; twig: THREE.Object3D[] }; // « Le Bonhomme » (iteration 105): its snowman disguise, its head
   hog?: { spines: THREE.Group; ball: THREE.Group; curled: boolean; lx: number; ly: number; bare: boolean }; // « Le Hérisson » (iteration 99): its spines, its rolled-up ball
   scarab?: { mound: THREE.Group; feelers: THREE.Group[]; under: boolean; dig: number }; // « Le Scarabée » (iteration 94): its bump of sand, its antennae
   roo?: { ears: THREE.Group[]; tail: THREE.Group; phase: number; amp: number; lx: number; ly: number; flick: number; landed: boolean }; // « Le Kangourou » (iteration 90): its ears, its tail, its hops
@@ -842,6 +844,16 @@ const rooNoseMat = new THREE.MeshStandardMaterial({ color: ROO_NOSE, roughness: 
 
 // « La Patineuse » (iteration 97): two silver skate blades under the treads (curled up at the toe), a knitted hat with a
 // pompom on her turret, and a striped scarf round its foot, two tails flying behind
+// « Le Bonhomme » (iteration 105): its scarf, carrot nose and little hat (the snowman disguise uses snowmanGeo)
+const bhGeo = {
+  scarf: new THREE.TorusGeometry(0.21, 0.05, 8, 22).rotateX(Math.PI / 2),
+  tail: new THREE.BoxGeometry(0.26, 0.03, 0.085),
+  nose: new THREE.ConeGeometry(0.04, 0.2, 10).rotateZ(-Math.PI / 2),
+  brim: new THREE.CylinderGeometry(0.13, 0.13, 0.025, 18),
+  crown: new THREE.CylinderGeometry(0.085, 0.09, 0.15, 16),
+};
+const bhScarfMat = new THREE.MeshStandardMaterial({ color: BH_SCARF, roughness: 0.75 });
+const bhCarrotMat = new THREE.MeshStandardMaterial({ color: BH_CARROT, roughness: 0.55 });
 const skateGeo = {
   blade: new THREE.BoxGeometry(0.98, 0.05, 0.035),
   toe: new THREE.TorusGeometry(0.075, 0.018, 6, 10, Math.PI * 0.9),
@@ -2836,6 +2848,58 @@ function buildTank(info: TankInfo): TankView {
     hang.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
     view.gp = { hang, spin, rope, ax: NaN, ay: NaN, seen: 0, shake: 0, cones, shown: 6 };
     view.materials = [heartMat];
+  }
+  if (info.kind === 'bonhomme') {
+    // « Le Bonhomme » (iteration 105): a knitted green scarf round its turret, a carrot nose and a little top hat; its
+    // snowman disguise (a twin of the real ones) waits at the root, the head turning with its gun
+    const scarf = new THREE.Mesh(bhGeo.scarf, bhScarfMat);
+    scarf.position.y = 0.02;
+    const tail = new THREE.Mesh(bhGeo.tail, bhScarfMat);
+    tail.position.set(-0.3, 0.0, 0.09);
+    tail.rotation.set(0.2, 0.25, -0.35);
+    const nose = new THREE.Mesh(bhGeo.nose, bhCarrotMat);
+    nose.position.set(0.2, 0.1, 0.11);
+    const brim = new THREE.Mesh(bhGeo.brim, hatMat);
+    brim.position.set(-0.04, 0.16, 0);
+    const crown = new THREE.Mesh(bhGeo.crown, hatMat);
+    crown.position.set(-0.04, 0.24, 0);
+    turret.add(scarf, tail, nose, brim, crown);
+    const disguise = new THREE.Group();
+    const part = (g: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number) => {
+      const o = new THREE.Mesh(g, m);
+      o.position.set(px, py, pz);
+      o.castShadow = true;
+      return o;
+    };
+    const body = part(snowmanGeo.body, snowMat, 0, 0.33, 0);
+    body.scale.y = 0.92;
+    disguise.add(body);
+    const twig: THREE.Object3D[] = [];
+    for (const side of [-1, 1]) {
+      const tw = part(snowmanGeo.twig, twigMat, 0, 0.47, side * 0.42);
+      tw.rotation.set(0, Math.PI / 2, side * 0.5);
+      disguise.add(tw);
+      twig.push(tw);
+    }
+    const head = new THREE.Group();
+    head.position.y = 0.8;
+    head.add(part(snowmanGeo.head, snowMat, 0, 0, 0));
+    for (const side of [-1, 1]) head.add(part(snowmanGeo.coal, coalMat, 0.208, 0.07, side * 0.085));
+    head.add(part(snowmanGeo.nose, carrotMat, 0.3, -0.01, 0));
+    head.add(part(snowmanGeo.brim, hatMat, 0, 0.2, 0), part(snowmanGeo.crown, hatMat, 0, 0.32, 0), part(snowmanGeo.band, scarfMat, 0, 0.25, 0));
+    head.rotation.z = 0.05;
+    disguise.add(head);
+    const coat = new THREE.Group(); // the buttons and the scarf turn with the head, as a real one's face the way it looks
+    for (const [bx, by] of [[0.352, 0.36], [0.31, 0.51]]) coat.add(part(snowmanGeo.coal, coalMat, bx, by, 0));
+    const ring = part(snowmanGeo.scarf, scarfMat, 0, 0.6, 0);
+    const end = part(snowmanGeo.tail, scarfMat, -0.06, 0.5, 0.2);
+    end.rotation.set(0.25, 0.3, 0.15);
+    coat.add(ring, end);
+    disguise.add(coat);
+    disguise.userData.coat = coat;
+    disguise.visible = false;
+    root.add(disguise);
+    view.snowguy = { disguise, head, hidden: false, build: 0, puff: 1 + Math.random() * 2, twig };
   }
   if (info.kind === 'hedgehog') {
     // « Le Hérisson » (iteration 99): spines on the hull's rim (none at the front, where the gun is) and over the back of
@@ -7344,6 +7408,7 @@ export class Renderer {
       if (v.wheels) { this.tankTrain(v, t, visible, dt); continue; } // « Le Tortillard »: on rails, no tread marks
       if (v.gp) continue; // « La Grande Piñata » (iteration 102): it hangs, no tread marks
       if (v.mound && this.tankDrill(v, t, dt)) continue;
+      if (v.snowguy && this.tankSnowguy(v, t, dt, visible)) continue;
       if (v.hog && this.tankHog(v, t, dt, visible)) continue;
       if (v.scarab && this.tankScarab(v, t, dt, visible)) continue;
       if (v.legs && this.tankHopper(v, t, dt)) continue;
@@ -7696,6 +7761,71 @@ export class Renderer {
         this.glow.emit({ x, y: 0.55, z: y, vx: Math.cos(a) * 2.4, vy: 1.2, vz: Math.sin(a) * 2.4, life: 0.5, s0: 0.12, s1: 0.02, c0: 0xfff2a8, c1: PIN_PINK, drag: 2 });
       }
     }
+  }
+
+  // -------------------------------------------------------------- « Le Bonhomme » (iteration 105)
+
+  /**
+   * The Bonhomme: disguised (FLAG_BURROW), only its snowman shows, its head turning with its gun, a little cloud of steam
+   * now and then (the tell: a real snowman never breathes); packing its snow (FLAG_CHARGING), the snowman grows round the
+   * tank. True while disguised (no tread marks).
+   */
+  private tankSnowguy(v: TankView, t: RTank, dt: number, visible: boolean): boolean {
+    const sg = v.snowguy!, fx = t.fx ?? 0;
+    const hidden = t.alive && !!(fx & FLAG_BURROW), packing = t.alive && !hidden && !!(fx & FLAG_CHARGING);
+    if (hidden !== sg.hidden) {
+      sg.hidden = hidden;
+      v.hull.visible = v.turret.visible = !hidden;
+      if (v.ring) v.ring.visible = !hidden;
+      if (hidden) sg.build = 1;
+    }
+    if (packing) sg.build = Math.min(1, sg.build + dt / 1.6);
+    else if (!hidden) sg.build = 0;
+    const k = sg.build;
+    sg.disguise.visible = hidden || (packing && k > 0.02);
+    if (!sg.disguise.visible) return false;
+    if (v.alert) v.alert.visible = false;
+    // the snowman, upright in the world whatever the hull does; it grows from the floor while packed
+    sg.disguise.scale.set(0.55 + 0.45 * k, Math.max(0.02, k), 0.55 + 0.45 * k);
+    const look = -t.turret;
+    sg.head.rotation.y += Math.atan2(Math.sin(look - sg.head.rotation.y), Math.cos(look - sg.head.rotation.y)) * Math.min(1, dt * 3);
+    (sg.disguise.userData.coat as THREE.Group).rotation.y = sg.head.rotation.y;
+    for (const [i, tw] of sg.twig.entries()) tw.rotation.x = Math.sin(this.time * 1.3 + i * 2 + t.id) * 0.03;
+    if (packing && visible && Math.random() < 30 * dt) this.snowPuff(t.x, 0.2 + k * 0.6, t.y, 1);
+    if (hidden && visible) {
+      sg.puff -= dt;
+      if (sg.puff <= 0) {
+        sg.puff = 1.6 + Math.random() * 1.6;
+        // a little cloud of steam from under its carrot: it breathes
+        const a = sg.head.rotation.y, fxw = Math.cos(-a), fzw = Math.sin(-a);
+        for (let i = 0; i < 5; i++) this.smoke.emit({ x: t.x + fxw * 0.3, y: 0.78, z: t.y + fzw * 0.3, vx: fxw * (0.5 + Math.random() * 0.3) + (Math.random() - 0.5) * 0.2, vy: 0.25 + Math.random() * 0.2, vz: fzw * (0.5 + Math.random() * 0.3) + (Math.random() - 0.5) * 0.2, life: 0.9, s0: 0.05, s1: 0.2, c0: 0xffffff, c1: 0xdfe9f3, drag: 1.6 });
+      }
+    }
+    v.lastMarkX = t.x; v.lastMarkY = t.y;
+    return hidden;
+  }
+
+  /** It bursts out of its snowman (0: snow flies, its head tumbles off), starts packing a new one (1), is hidden again (2). */
+  snowguyBurst(x: number, y: number, what: number) {
+    if (what === 0) {
+      this.snowPuff(x, 0.45, y, 46);
+      this.snowPuff(x, 0.85, y, 18);
+      for (let i = 0; i < 8; i++) {
+        const a = Math.random() * Math.PI * 2;
+        this.smoke.emit({ x, y: 0.3, z: y, vx: Math.cos(a) * 1.3, vy: 0.5, vz: Math.sin(a) * 1.3, life: 0.9, s0: 0.18, s1: 0.45, c0: 0xffffff, c1: 0xdfe9f3, drag: 2 });
+      }
+      this.shake = Math.max(this.shake, 0.08);
+      // a ring of snow left on the floor where it stood
+      this.floorMark((g) => {
+        g.fillStyle = 'rgba(255,255,255,0.55)';
+        for (let k = 0; k < 9; k++) {
+          const a = (k / 9) * Math.PI * 2 + Math.random() * 0.4, d = 0.3 + Math.random() * 0.25;
+          g.beginPath();
+          g.arc((x + Math.cos(a) * d) * PX, (y + Math.sin(a) * d) * PX, 4 + Math.random() * 6, 0, Math.PI * 2);
+          g.fill();
+        }
+      });
+    } else this.snowPuff(x, what === 2 ? 0.8 : 0.3, y, what === 2 ? 10 : 6);
   }
 
   // -------------------------------------------------------------- « Le Hérisson » (iteration 99)

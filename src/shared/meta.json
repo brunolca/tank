@@ -1,7 +1,7 @@
 {
-  "iteration": 104,
-  "date": "2026-12-19",
-  "title": "L’aimant de poche",
+  "iteration": 105,
+  "date": "2026-12-20",
+  "title": "Le Bonhomme",
   "journal": [
     {
       "iteration": 1,
@@ -1266,6 +1266,18 @@
         "Il attire aussi les caisses bonus des environs : elles glissent toutes seules jusqu’à toi, sans traverser les murs.",
         "Une nouvelle mission faite main, la 113ᵉ, « Le champ magnétique » : il n’y tombe que des aimants (et quelques boucliers), au milieu d’une fusillade qui vient de tous les côtés, avec un Aimant ennemi qui tire les obus dans l’autre sens.",
         "Le bilan de mission compte les obus déviés, et le manuel présente la nouvelle caisse à la page « Caisses ». En versus, chaque rival est un ennemi : l’aimant détourne aussi leurs obus."
+      ]
+    },
+    {
+      "iteration": 105,
+      "date": "2026-12-20",
+      "title": "Le Bonhomme",
+      "notes": [
+        "Un nouvel ennemi blanc neige, écharpe verte tricotée, nez en carotte et petit chapeau haut-de-forme : le Bonhomme. Il se cache dans un bonhomme de neige, au milieu des vrais.",
+        "Déguisé, il ne bouge pas et ne tire pas. Mais approche-toi trop, et il jaillit de sa neige, « Coucou ! », le canon déjà chargé : gare à l’embuscade !",
+        "Sa neige avale le premier obus ou la première explosion : il en sort sans une égratignure. Une fois dehors, un seul obus suffit.",
+        "Quand plus personne ne rôde autour de lui, il s’arrête et se refait un déguisement là où il est : retiens bien où il se cache. L’indice : un vrai bonhomme ne respire pas, lui souffle un petit nuage de vapeur.",
+        "Une nouvelle mission faite main, la 114ᵉ, « Un bonhomme de trop », en cache trois dans un jardin d’hiver ; ensuite, il se glisse dans les missions générées. Il a sa fiche au bestiaire, son pinceau dans l’atelier, ses sons et ses bruits écrits."
       ]
     }
   ]

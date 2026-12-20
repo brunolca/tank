@@ -133,6 +133,7 @@ export type TankKind =
   | 'scarab'
   | 'skater'
   | 'hedgehog'
+  | 'bonhomme'
   | 'pinata'
   | 'magus'
   | 'windmill'
@@ -250,6 +251,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   skater: { speed: 2.5, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 3, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, label: 'Patineuse' },
   // iteration 99: « Le Hérisson », a biscuit tank bristling with spines: two hits; at the first it rolls up into a spiny
   // ball that shells glance off, rolls at its foe and dazes it, then unrolls bare until its spines grow back (herisson.ts)
+  // iteration 105: « Le Bonhomme », a snow-white tank with a green scarf and a carrot nose: it hides inside a snowman,
+  // whose snow swallows the first hit, and bursts out with its gun loaded when a foe comes close (bonhomme.ts)
+  bonhomme: { speed: 2.2, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.3, turretSpeed: 3.2, mines: 0, skill: 1, reaction: 0.4, aimError: 0.06, label: 'Bonhomme' },
   hedgehog: { speed: 1.6, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 2.3, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, hp: 2, label: 'Hérisson' },
   // iteration 100: « La Piñata », a papier-mâché tank wrapped in paper fringes: three hits; each one bursts a spray of
   // slow sweets out of it all around, and at the last it bursts in confetti and drops the bonus crate hidden inside (pinata.ts)
@@ -340,6 +344,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   scarab: 0xd09a2a,
   skater: 0xc2185b,
   hedgehog: 0xcfae7f,
+  bonhomme: 0xdbe8f4,
   pinata: 0xf25c9a,
   magus: 0x6b46c1,
   windmill: 0xc0603a,

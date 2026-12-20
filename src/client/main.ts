@@ -25,6 +25,7 @@ import { ROO_RED } from '../shared/kangourou';
 import { SCARAB_OCHRE } from '../shared/scarabee';
 import { SKATE_PINK } from '../shared/patineuse';
 import { HOG_SPINE, HOG_TIP } from '../shared/herisson';
+import { BH_SCARF } from '../shared/bonhomme';
 import { PIN_PINK, SHELL_CANDY } from '../shared/pinata';
 import { GP_PINK } from '../shared/grandepinata';
 import { BEAVER_REACH, BEAVER_TOOTH } from '../shared/castor';
@@ -645,6 +646,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
   else if (msg.mode === 'coop' && msg.mission === 113) setTimeout(() => toast('Le champ magnétique : ici ne tombent que des caisses « Aimant de poche ». Attrape-en une, et pendant 10 secondes les obus ennemis se détournent de toi, et les caisses viennent toutes seules ! Mais un obus tiré à bout portant passe quand même.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
+  else if (enemies.some((e) => e.kind === 'bonhomme')) setTimeout(() => toast('Le Bonhomme : il se cache dans un bonhomme de neige, parmi les vrais ! Approche-toi trop, et il jaillit en tirant aussitôt. Sa neige avale le premier obus. Regarde bien : un vrai bonhomme ne respire pas… lui, il souffle un petit nuage de vapeur.', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'hedgehog')) setTimeout(() => toast('Le Hérisson : au premier obus, il se roule en boule ! Ses piquants renvoient tes obus, rien ne le blesse, et il fonce sur toi en rebondissant sur les murs : écarte-toi, il t’étourdit. Quand il se déroule, il est tout nu : un obus suffit… avant que ses piquants repoussent !', 6800), 2200); // « Le Hérisson » (iteration 99)
   else if (enemies.some((e) => e.kind === 'skater')) setTimeout(() => toast('La Patineuse : elle glisse partout comme sur la glace et ne s’arrête jamais net. Quand elle freine et tourne sur elle-même, « Pirouette ! », une étoile de six obus va partir tout autour d’elle : sors de ses lignes… ou vise-la, elle ne bouge plus pendant qu’elle tourne !', 6400), 2200); // « La Patineuse » (iteration 97)
   else if (enemies.some((e) => e.kind === 'scarab')) setTimeout(() => toast('Le Scarabée : de temps en temps, il s’enfouit sous la table… et ressort derrière toi, là où ton canon ne regarde pas ! Sous le sable, rien ne le touche. Suis la bosse : là où elle s’arrête et gonfle, il va sortir. Vise l’endroit !', 5800), 2200);
@@ -1508,6 +1510,8 @@ function syncPlanks(W: number[] | undefined) {
 const crateTips = new Set<BonusKind>();
 /** « La Patineuse » (iteration 97): what you hear as she starts a pirouette. */
 /** « Le Hérisson » (iteration 99): what you hear as it rolls up, as it unrolls, and as it dazes someone. */
+/** « Le Bonhomme » (iteration 105): what you hear as it bursts out of its snowman. */
+const SNOWGUY_OUT = ['Coucou !', 'Surprise !', 'Bouh !', 'C’était moi !'];
 const HOG_CURL_WORDS = ['Roulé en boule !', 'Piquants !', 'En boule !'];
 const HOG_BARE_WORDS = ['Tout nu !', 'Déroulé !', 'Plus de piquants !'];
 const HOG_DAZE_WORDS = ['Aïe, ça pique !', 'Ouille !', 'Piqué !'];
@@ -2378,6 +2382,12 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.quake(e[1], e[2], e[3]);
       floater(e[1], e[2], 'Le sol tremble !', 0xff8a2a); // the rumble, written: readable without the sound
       if (audible) sfx.quake(e[3]);
+      break;
+    case 'snowguy': // « Le Bonhomme » (iteration 105): 0 bursts out of its snowman, 1 packs a new one, 2 hidden again
+      renderer.snowguyBurst(e[1], e[2], e[3]);
+      if (e[3] === 0) floater(e[1], e[2], SNOWGUY_OUT[Math.floor(Math.random() * SNOWGUY_OUT.length)], BH_SCARF); // the sounds, written: readable without them
+      else if (e[3] === 1) floater(e[1], e[2], 'Il se cache…', 0xdfe9f3);
+      if (audible && e[3] !== 2) sfx.snowguy(e[3]);
       break;
     case 'hog': // « Le Hérisson » (iteration 99): 0 rolls up, 1 unrolls bare, 2 dazes a foe, 3 bounces off a wall, 4 spines back
       if (e[3] !== 3 || Math.random() < 0.5) renderer.hogBurst(e[1], e[2], e[3]);
@@ -4361,6 +4371,7 @@ function enemyName(kind: string) {
   if (kind === 'hopper') return 'la Sauterelle';
   if (kind === 'skater') return 'la Patineuse';
   if (kind === 'hedgehog') return 'le Hérisson';
+  if (kind === 'bonhomme') return 'le Bonhomme';
   if (kind === 'pinata') return 'la Piñata';
   if (kind === 'bigpinata') return 'la Grande Piñata';
   if (kind === 'magnet') return 'l’Aimant';
@@ -4663,6 +4674,7 @@ const BESTIARY: [TankKind, string][] = [
   ['bowler', 'de temps en temps, son canon fait rouler une grosse boule de bois qui rebondit trois fois et renverse tous ceux qu’elle croise ; tes obus s’y écrasent, une mine la fend'],
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
   ['pinata', 'elle tient trois coups. À chaque coup, une gerbe de bonbons jaillit tout autour d’elle : tire de loin ! Plus légère, elle roule plus vite. Au troisième, elle éclate en confettis et lâche la caisse bonus cachée dedans'],
+  ['bonhomme', 'il se déguise en bonhomme de neige, parmi les vrais : approche-toi trop, et il jaillit en tirant aussitôt ; sa neige avale le premier obus. Un vrai bonhomme ne respire pas… lui souffle un petit nuage de vapeur. Une fois seul, il se refait un déguisement ailleurs.'],
   ['hedgehog', 'il tient deux coups. Au premier, il se roule en boule : tes obus ricochent sur ses piquants et te reviennent, rien ne le blesse, et il fonce en rebondissant sur les murs ; s’il te percute, tu es étourdi. Déroulé, il est tout nu : vise-le avant que ses piquants repoussent !'],
   ['skater', 'elle glisse partout comme sur la glace et ne s’arrête jamais net ; de temps en temps, elle freine et fait une pirouette, puis lance une étoile de six obus tout autour d’elle. Pendant qu’elle tourne, elle ne bouge plus : vise-la !'],
   ['scarab', 'de temps en temps, il s’enfouit sous la table : rien ne le touche, seule une bosse de sable glisse ; il ressort derrière toi et tire aussitôt. Là où la bosse s’arrête et gonfle, vise !'],
@@ -4770,6 +4782,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'pinata' ? '<g stroke-width="2.2" stroke-linecap="round"><path d="M6 10 V14 M10 10 V14 M14 10 V14 M18 10 V14 M22 10 V14 M26 10 V14 M30 10 V14 M34 10 V14 M38 10 V14 M6 34 V38 M10 34 V38 M14 34 V38 M18 34 V38 M22 34 V38 M26 34 V38 M30 34 V38 M34 34 V38 M38 34 V38" stroke="#2ec4b6"/><path d="M8 7 V11 M12 7 V11 M16 7 V11 M20 7 V11 M24 7 V11 M28 7 V11 M32 7 V11 M36 7 V11 M8 37 V41 M12 37 V41 M16 37 V41 M20 37 V41 M24 37 V41 M28 37 V41 M32 37 V41 M36 37 V41" stroke="#ffd23f"/></g><path d="M17 17 L31 24 L17 31 Z" fill="#8e6cef" stroke="#2a1d12" stroke-width="1"/><path d="M21 19 V29 M26 21.5 V26.5" stroke="#ffd23f" stroke-width="1.6"/><circle cx="32" cy="24" r="2.4" fill="#ffd23f"/><circle cx="43" cy="14" r="2" fill="#2ec4b6"/><circle cx="45" cy="33" r="2" fill="#ffd23f"/><circle cx="41" cy="40" r="1.6" fill="#8e6cef"/>'
+    : kind === 'bonhomme' ? '<circle cx="24" cy="24" r="9.5" fill="none" stroke="#2e9e6a" stroke-width="3.2"/><path d="M15 29 L6 36" stroke="#2e9e6a" stroke-width="3" stroke-linecap="round"/><path d="M31 22 L42 24 L31 26 Z" fill="#ff8a2a"/><circle cx="22" cy="24" r="4.2" fill="#23242c"/>'
     : kind === 'hedgehog' ? '<g stroke="#5a3f2c" stroke-width="2.4" stroke-linecap="round"><path d="M12 9 L6 3 M18 7 L16 0 M24 7 L26 0 M10 15 L2 11 M9 22 L1 21 M9 28 L1 29 M10 34 L2 38 M12 40 L6 46 M18 41 L16 48 M24 41 L26 48"/></g><g fill="#f4e6c8"><circle cx="6" cy="3" r="1.2"/><circle cx="16" cy="0.8" r="1.2"/><circle cx="26" cy="0.8" r="1.2"/><circle cx="2" cy="11" r="1.2"/><circle cx="1.2" cy="21" r="1.2"/><circle cx="1.2" cy="29" r="1.2"/><circle cx="2" cy="38" r="1.2"/><circle cx="6" cy="46" r="1.2"/><circle cx="16" cy="47.2" r="1.2"/><circle cx="26" cy="47.2" r="1.2"/></g><circle cx="41" cy="24" r="2.6" fill="#1e1612"/><circle cx="27" cy="20.5" r="1.4" fill="#1e1612"/><circle cx="27" cy="27.5" r="1.4" fill="#1e1612"/>'
     : kind === 'skater' ? '<path d="M3 12 H40 Q45 12 44 8 M3 36 H40 Q45 36 44 40" fill="none" stroke="#dfe6ee" stroke-width="1.8" stroke-linecap="round"/><path d="M14 22 L2 17 L3 21 L14 24 Z M14 26 L3 31 L2 27 L14 24 Z" fill="#fbeedb" stroke="#c2185b" stroke-width=".8"/><circle cx="22" cy="24" r="5" fill="#fbeedb" stroke="#c2185b" stroke-width="1.4"/><circle cx="22" cy="24" r="2" fill="#c2185b"/>'
     : kind === 'scarab' ? '<path d="M11 14 Q21 13 23 23.4 L11 23.4 Z M11 34 Q21 35 23 24.6 L11 24.6 Z" fill="#3b2a4a" stroke="#2a1d12" stroke-width="1"/><path d="M13 16.5 Q18 16.5 20 21 M13 31.5 Q18 31.5 20 27" stroke="#8d7aa6" stroke-width="1" fill="none" opacity=".8"/><path d="M38 15 Q47 15 46 22 M38 33 Q47 33 46 26" stroke="#2a1d12" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M27 20 L33 10 M27 28 L33 38" stroke="#2a1d12" stroke-width="1.2"/><circle cx="33" cy="10" r="1.7" fill="#2a1d12"/><circle cx="33" cy="38" r="1.7" fill="#2a1d12"/>'
@@ -4818,6 +4831,7 @@ function enemySheet(kind: string) {
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
   if (kind === 'pinata') tags.push('Trois coups', 'Gerbes de bonbons', 'Lâche une caisse');
+  if (kind === 'bonhomme') tags.push('Déguisé en bonhomme de neige', 'Embuscade', 'Il respire');
   if (kind === 'hedgehog') tags.push('Roulé en boule', 'Renvoie les obus', 'T’étourdit');
   if (kind === 'skater') tags.push('Glisse partout', 'Pirouette en étoile', 'Immobile en tournant');
   if (kind === 'scarab') tags.push('S’enfouit sous la table', 'Ressort derrière toi', 'Intouchable sous le sable');
@@ -6889,6 +6903,27 @@ if (params.has('demo')) {
         t.buffs.invuln = 0;
         g.killTank(t, hero);
         n++;
+      }
+      return n;
+    },
+    /**
+     * « Le Bonhomme » (iteration 105): every disguised Bonhomme bursts out of its snowman now (as if a hero came close);
+     * hide: every Bonhomme out starts packing a new snowman round itself instead. Returns how many.
+     */
+    snowguy(hide = false) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const a of g.tanks) {
+        if (!a.alive || !a.snowy || a.chill !== undefined) continue;
+        if (!hide && a.snowy.phase === 0) { g.unmask(a); n++; }
+        else if (hide && a.snowy.phase === 1) {
+          a.snowy.phase = 2;
+          a.snowy.t = 1.6;
+          a.vx = a.vy = 0;
+          g.events.push(['snowguy', Math.round(a.x * 100) / 100, Math.round(a.y * 100) / 100, 1, a.id]);
+          n++;
+        }
       }
       return n;
     },

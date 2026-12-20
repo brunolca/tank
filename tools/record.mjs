@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 113, seconds: 22, magnets: [0.3, 9.5, 19], shields: [0.4, 8, 15.5], magnetVolleys: [2, 3.6, 5.2, 6.8, 8.4, 10.6, 12.2, 13.8, 15.4, 17, 18.6, 20.2], caption: 'Itération 104 : l’aimant de poche', sub: 'Une nouvelle caisse : pendant 10 secondes, les obus ennemis se détournent de toi' },
-  { mission: 113, seconds: 14, magnets: [0.3, 7.5], shields: [0.4], magnetCrates: [1.4, 4.6, 7.8, 11], magnetVolleys: [3, 6.2, 9.4, 12.6], caption: 'Il attire les caisses', sub: 'Les caisses des environs glissent toutes seules jusqu’à ton tank' },
-  { mission: 113, seconds: 11, hud: true, magnets: [0.3], shields: [0.4, 6], magnetVolleys: [1.6, 3.2, 4.8, 6.4, 8, 9.6], caption: 'Le champ magnétique, 113ᵉ mission', sub: 'Ici ne tombent que des aimants : traverse la fusillade… mais gare aux tirs à bout portant !' },
-  { manual: [7, ['caisses']], seconds: 7, caption: 'Au manuel', sub: 'La caisse « Aimant de poche » rejoint les bonus' },
+  { mission: 114, seconds: 24, hud: true, shields: [0.4, 8, 16], caption: 'Itération 105 : le Bonhomme', sub: 'Un nouvel ennemi se cache parmi les bonshommes de neige… et jaillit quand tu t’approches' },
+  { mission: 114, seconds: 15, shields: [0.4, 7.5], snowHides: [8.5], caption: 'Un bonhomme de trop', sub: 'Sa neige avale le premier obus ; seul, il se refait un déguisement ailleurs' },
+  { mission: 114, seconds: 12, shields: [0.4, 6], snowguys: [5], caption: 'Lequel respire ?', sub: 'Un vrai bonhomme ne bouge pas ; le Bonhomme, lui, souffle un petit nuage de vapeur' },
+  { manual: [7, ['bestiaire'], 'bonhomme'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Bonhomme a sa fiche, son pinceau dans l’atelier et sa mission, la 114ᵉ' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -128,6 +128,8 @@ try {
       for (const s of shot.gpPops ?? []) setTimeout(() => d.gpHit?.(true), s * 1000); // and it bursts: confetti, sweets, two crates
       for (const s of shot.pinatas ?? []) setTimeout(() => d.pinata?.(), s * 1000); // « La Piñata » (iteration 100): every Piñata is shaken as if hit, a spray of sweets bursts out
       for (const s of shot.pinataPops ?? []) setTimeout(() => d.pinata?.(true), s * 1000); // and the one nearest to the heroes bursts, its crate drops
+      for (const s of shot.snowguys ?? []) setTimeout(() => d.snowguy?.(), s * 1000); // « Le Bonhomme » (iteration 105): every disguised Bonhomme bursts out of its snowman
+      for (const s of shot.snowHides ?? []) setTimeout(() => d.snowguy?.(true), s * 1000); // and every Bonhomme out packs a new snowman round itself
       for (const s of shot.hogs ?? []) setTimeout(() => d.hog?.(), s * 1000); // « Le Hérisson » (iteration 99): every Hérisson rolls up and rolls at its nearest hero
       for (const s of shot.skates ?? []) setTimeout(() => d.skate?.(), s * 1000); // « La Patineuse » (iteration 97): every Patineuse starts a pirouette at her nearest hero
       for (const s of shot.scarabs ?? []) setTimeout(() => d.scarab?.(), s * 1000); // « Le Scarabée » (iteration 94): every Scarabée on the surface digs in at its nearest hero

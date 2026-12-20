@@ -36,6 +36,7 @@ import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } fr
 import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATES, GP_MAX_SWEETS, GP_PERIOD, GP_RING, GP_SWING, GP_TURN, GP_WARN, freeReach, swingAt } from './grandepinata';
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
+import { BH_AMBUSH, BH_BUILD, BH_CALM, BH_OUT, BH_SET, BH_WAKE, type SnowguyState } from './bonhomme';
 import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceHeading, type HogState } from './herisson';
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
 import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SCARAB_RINGS, SCARAB_RISE, SCARAB_SPEED, SCARAB_UNDER, type ScarabState } from './scarabee';
@@ -115,6 +116,7 @@ export interface Tank {
   scarab?: ScarabState; // « Le Scarabée » (iteration 94)
   skate?: SkateState; // « La Patineuse » (iteration 97)
   hog?: HogState; // « Le Hérisson » (iteration 99)
+  snowy?: SnowguyState; // « Le Bonhomme » (iteration 105)
   swing?: SwingState; // « La Grande Piñata » (iteration 102): hung from a rope, it swings like a pendulum
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
@@ -384,7 +386,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, pinata: 5.5, spinner: 5,
+  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -696,6 +698,7 @@ export class Game {
       t.swing = { ax: x, ay: y, a: Math.max(0, Math.min(GP_SWING, reach - t.r - 0.12)), ph: 0, th: Math.random() * Math.PI * 2, lost: 0 };
     }
     if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
+    if (kind === 'bonhomme') t.snowy = { phase: 0, t: 0 }; // « Le Bonhomme » (iteration 105): it starts disguised
     if (kind === 'skater') t.skate = { t: SKATE_FIRST + Math.random() * 1.5, spin: 0, foe: 0 };
     if (kind === 'scarab') t.scarab = { phase: 0, t: SCARAB_FIRST + Math.random() * 1.5, tx: x, ty: y, foe: 0 };
     if (kind === 'artificer') t.art = { t: ART_FIRST + Math.random() * 1.2, warn: 0, x, y };
@@ -850,6 +853,11 @@ export class Game {
       if (t.hop && this.updateHop(t)) continue; // crouching on its springs, or just leapt (iteration 41)
       if (t.scarab && this.updateScarab(t)) { // « Le Scarabée » (iteration 94): digging itself in, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
+        continue;
+      }
+      if (t.snowy && this.updateSnowguy(t)) { // « Le Bonhomme » (iteration 105): disguised as a snowman, or packing its snow, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
         continue;
       }
       if (t.hog && this.updateHog(t)) { // « Le Hérisson » (iteration 99): rolled up, it rolls on its own
@@ -3672,6 +3680,73 @@ export class Game {
     this.events.push(['pinata', r2(t.x), r2(t.y), 1, t.id, 0]);
     this.pinataBursts++;
     for (let i = 0; i < GP_LAST_CRATES; i++) if (this.dropPrize(t)) this.gpCrates++;
+  }
+
+  // -------------------------------------------------------------- « Le Bonhomme » (iteration 105)
+
+  /** Times a Bonhomme burst out of its snowman, and times it hid in a new one (the tests read them). */
+  snowguyWakes = 0;
+  snowguyHides = 0;
+
+  /** The nearest foe it can see within `range` tiles (a tank of another team, on the table). */
+  snowguyFoe(t: Tank, range: number): Tank | undefined {
+    let best: Tank | undefined, bd = range;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || o.kind === 'fort' || o.kind === 'turret') continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d < bd && this.canSee(t, o)) { bd = d; best = o; }
+    }
+    return best;
+  }
+
+  /** It bursts out of its snowman (a foe close by, or a hit on its snow): its gun swings onto the foe, loaded. */
+  unmask(t: Tank, by?: Tank) {
+    const s = t.snowy!;
+    s.phase = 1;
+    s.t = 0;
+    const foe = (by && by.alive && by.team !== t.team && !under(by) ? by : undefined) ?? this.snowguyFoe(t, 99);
+    if (foe) t.turret = Math.atan2(foe.y - t.y, foe.x - t.x);
+    t.fireCd = Math.min(t.fireCd, BH_AMBUSH);
+    t.vx = t.vy = 0;
+    if (t.ai) { t.ai.think = 0; t.ai.hesitate = 0; t.ai.path = []; t.ai.dodgeT = 0; t.ai.lastX = t.x; t.ai.lastY = t.y; }
+    this.snowguyWakes++;
+    this.events.push(['snowguy', r2(t.x), r2(t.y), 0, t.id]);
+  }
+
+  /**
+   * The Bonhomme, once a tick: true while the AI must not drive it (disguised, or packing its snow). Disguised, it waits
+   * until a foe in sight comes close (or its snow is hit, see killTank); out, it fights, and once it has been out a while
+   * with nobody near, it stops and packs a new snowman round itself, wherever it stands.
+   */
+  updateSnowguy(t: Tank): boolean {
+    const s = t.snowy!;
+    if (s.phase === 1) {
+      s.t += DT;
+      if (s.t < BH_OUT || t.cracker || this.inTunnel(t) || this.snowguyFoe(t, BH_CALM)) return false;
+      if (this.tiles[Math.floor(t.y) * W + Math.floor(t.x)] !== Tile.Empty) { s.t = BH_OUT - 0.5; return false; } // not on a bridge or in a hedge: a little further
+      s.phase = 2;
+      s.t = BH_BUILD;
+      t.vx = t.vy = 0;
+      if (t.ai) { t.ai.path = []; t.ai.dodgeT = 0; }
+      this.events.push(['snowguy', r2(t.x), r2(t.y), 1, t.id]);
+      return true;
+    }
+    if (s.phase === 2) {
+      if (this.snowguyFoe(t, BH_WAKE)) { this.unmask(t); s.t = BH_OUT * 0.5; return false; } // disturbed: it drops its snow and fights
+      s.t -= DT;
+      if (s.t > 0) return true;
+      s.phase = 0;
+      s.t = BH_SET;
+      this.snowguyHides++;
+      this.events.push(['snowguy', r2(t.x), r2(t.y), 2, t.id]);
+      return true;
+    }
+    t.vx = t.vy = 0;
+    if (s.t > 0) { s.t -= DT; return true; }
+    const near = this.snowguyFoe(t, 7);
+    if (near && Math.hypot(near.x - t.x, near.y - t.y) < BH_WAKE) { this.unmask(t); return false; }
+    if (near) t.turret = rotateToward(t.turret, Math.atan2(near.y - t.y, near.x - t.x), 2.5 * DT); // its head watches you, like a real snowman's
+    return true;
   }
 
   // -------------------------------------------------------------- « Le Hérisson » (iteration 99)
@@ -6532,6 +6607,7 @@ export class Game {
   killTank(t: Tank, killer: Tank | undefined, cause = KO_SHELL, n = 0) {
     if (!t.alive || t.buffs.invuln > 0 || under(t)) return;
     if (t.hog && t.hog.curl > 0 && cause !== KO_FALL && cause !== KO_QUICK) return; // « Le Hérisson » (iteration 99): rolled up, nothing hurts it
+    if (t.snowy && t.snowy.phase === 0 && cause !== KO_FALL && cause !== KO_QUICK) { this.unmask(t, killer); return; } // « Le Bonhomme » (iteration 105): its snow takes the hit
     if ((t.kind === 'fort' || t.kind === 'turret') && (!killer || killer.team === t.team)) return; // « Le siège » (iteration 76): only the enemies hurt the fort (and its turrets, iteration 78)
     if (this.balloons && t.kind === 'player') {
       // « Les baudruches » (iteration 98): a hit cuts a string (a shield still takes it first); a pit takes them all
@@ -6757,7 +6833,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }

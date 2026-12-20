@@ -467,6 +467,22 @@ export const sfx = {
     }
   },
   /** « Le Hérisson » (iteration 99): 0 it rolls up (a bristly rustle and a « boing » that drops), 1 it unrolls (a little puff and a squeak), 2 it pricks a foe (a sharp « ouch » blip), 3 a thud on a wall, 4 its spines grow back (a quick rising rustle). */
+  /** « Le Bonhomme » (iteration 105): 0 it bursts out (a soft « flomp » of snow and a cheeky rising « coucou » of two notes), 1 it packs its snow (a crunchy shuffle), 2 hidden again (a last pat). */
+  snowguy(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.35, 700, 1.2, 0.09, 'lowpass', 1400);
+      tone(t, 0.2, 140, 70, 0.06, 'sine');
+      tone(t + 0.12, 0.14, 660, 660, 0.05, 'triangle');
+      tone(t + 0.28, 0.2, 523, 523, 0.05, 'triangle');
+    } else if (what === 1) {
+      for (let i = 0; i < 4; i++) noise(t + i * 0.22, 0.12, 2600, 1.5, 0.035, 'bandpass', 3400);
+    } else {
+      noise(t, 0.1, 900, 1, 0.05, 'lowpass', 1200);
+      tone(t + 0.02, 0.08, 220, 160, 0.04, 'sine');
+    }
+  },
   hog(what: number) {
     if (!ctx) return;
     const t = ctx.currentTime;
