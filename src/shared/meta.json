@@ -1,7 +1,7 @@
 {
-  "iteration": 106,
-  "date": "2026-12-20",
-  "title": "Le billard",
+  "iteration": 107,
+  "date": "2026-12-21",
+  "title": "Le Grand Bonhomme",
   "journal": [
     {
       "iteration": 1,
@@ -1290,6 +1290,18 @@
         "Chaque bille empochée rapporte un point à qui l’a touchée en dernier, même par carambolage sur une autre bille ; la noire, le 8, en vaut trois.",
         "Quand la table est vide ou au bout de 90 secondes, le plus gros score gagne la manche ; premier à trois manches. Un tank touché revient dans son coin, et ses points restent au tableau.",
         "Trois tables en alternance (« Le tapis vert », « Le café du coin », « Le grand salon »), des rivaux qui savent viser une poche, une page dans le manuel et une place dans le fond d’écran de l’accueil."
+      ]
+    },
+    {
+      "iteration": 107,
+      "date": "2026-12-21",
+      "title": "Le Grand Bonhomme",
+      "notes": [
+        "Premier jour de l’hiver : un treizième boss débarque, le Grand Bonhomme, un bonhomme de neige géant en trois boules, avec son chapeau haut de forme, sa carotte et sa longue écharpe rouge.",
+        "Quand il lève ses deux bras, « Boules de neige ! », un éventail de boules de neige part droit sur toi ; son bras-bâton en lance aussi entre deux éventails.",
+        "Chaque fois que tu lui enlèves un tiers de ses forces, une boule tombe du haut du bonhomme et roule à travers la table en renversant tout sur son passage : écarte-toi, tes obus s’y perdent ! Une caisse tombe de la neige au passage.",
+        "Sans sa tête, puis sans son ventre, il file de plus en plus vite et ses éventails s’élargissent, jusqu’à fondre en un tas de neige… d’où son chapeau s’envole.",
+        "Il t’attend à la 115ᵉ mission, « Le Grand Bonhomme », puis reprend une mission du Foreur sur deux à partir de la 120ᵉ (120, 320, 520…), et il rejoint l’atelier et le bestiaire."
       ]
     }
   ]

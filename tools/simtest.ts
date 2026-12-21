@@ -32,6 +32,7 @@ import { MILL_SPIN, sailHit } from '../src/shared/moulin';
 import { BEACON_REACH, BEACON_REVEAL, BEACON_SPIN, inBeam } from '../src/shared/phare';
 import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_SPEED, SHELL_BOWL } from '../src/shared/quille';
+import { SHELL_SNOW, ballsFor } from '../src/shared/grandbonhomme';
 import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
 import { DOMINO_RESET } from '../src/shared/domino';
 import { HEDGE_REGROW } from '../src/shared/haie';
@@ -705,7 +706,7 @@ console.log('total', Date.now() - t0, 'ms');
 // the Foreur (iteration 11): the boss of even tens; it digs, burrows toward a foe, shakes the ground, then bursts out
 {
   const fail = (m: string) => { console.error('FOREUR:', m); process.exitCode = 1; };
-  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'plow'], [150, 'bombard'], [200, 'plow'], [110, 'boss'], [120, 'drill'], [160, 'train'], [170, 'magus'], [210, 'spinner'], [310, 'bigpinata'], [510, 'boss'], [220, 'drill']] as const) { // (iteration 102: the Grande Piñata took 310)
+  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'plow'], [150, 'bombard'], [200, 'plow'], [110, 'boss'], [120, 'bigsnowman'], [320, 'bigsnowman'], [420, 'drill'], [160, 'train'], [170, 'magus'], [210, 'spinner'], [310, 'bigpinata'], [510, 'boss'], [220, 'drill']] as const) { // (iteration 102: the Grande Piñata took 310)
     if (!getMission(mission).enemies.some((e) => e.kind === kind)) fail(`la mission ${mission} devrait opposer ${kind}`);
   }
   if (getMission(20).night || getMission(120).night || getMission(20).storm) fail('le Foreur se bat de jour, sans orage');
@@ -995,7 +996,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, 'q'))], // ('j' since iteration 90: the Kangourou)
+    ['caractère inconnu', edit((m) => set(m, 0, 0, 'z'))], // ('j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -9317,6 +9318,137 @@ console.log('total', Date.now() - t0, 'ms');
   const per = spent / Math.max(1, steps);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Grande Piñata OK (${cleared} partie(s) gagnée(s) par l’IA, ${sweets} bonbon(s), ${crates} caisse(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Le Grand Bonhomme » (iteration 107): a boss of three balls of snow; it throws fans of snowballs (wider with each
+// ball gone), its gun throws snowballs too; every third of its hit points a ball tumbles off and rolls at the nearest foe
+// like a bowling ball (it knocks the foe down), a crate falls out; lighter, it drives faster; it melts into a last
+// crate; the 115th mission and the 120th, 320th… hold it; the workshop knows it; the AI beats it, cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('GRAND BONHOMME :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (!isBossKind('bigsnowman') || killXp('bigsnowman') !== 8 || SPECS.bigsnowman.hp !== 9) fail('le Grand Bonhomme devrait être un boss à 9 PV');
+  if (ballsFor(9, 9) !== 3 || ballsFor(7, 9) !== 3 || ballsFor(6, 9) !== 2 || ballsFor(4, 9) !== 2 || ballsFor(3, 9) !== 1 || ballsFor(1, 9) !== 1 || ballsFor(12, 12) !== 3 || ballsFor(8, 12) !== 2) fail('le compte des boules ne suit pas les points de vie');
+  {
+    // the fans: arms up, then a fan of snowballs at the foe; its gun throws snowballs too; all drawn as snow
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('bigsnowman', 99, 15.5, 8.5, 0);
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    let arms = 0, fans = 0, snowSeen = false, plain = false;
+    for (let i = 0; i < 30 * 20; i++) {
+      p.buffs.invuln = 1;
+      g.step(new Map());
+      for (const e of g.events) {
+        if (e[0] === 'gsnow' && e[3] === 2 && e[4] === k.id) arms++;
+        if (e[0] === 'gsnow' && e[3] === 3 && e[4] === k.id) { fans++; if ((e[5] as number) !== 3) fail(`un éventail de ${e[5]} boules au lieu de 3`); }
+      }
+      for (const b of g.netBullets()) if (b[6] === k.id) { if (b[5] & SHELL_SNOW) snowSeen = true; else plain = true; }
+      g.events = [];
+    }
+    if (!k.alive) fail('le Grand Bonhomme fond tout seul (ses propres boules ?)');
+    if (arms < 2 || fans < 2 || g.gbFans !== fans) fail(`le Grand Bonhomme ne lance pas ses éventails (${arms} bras levés, ${fans} éventails)`);
+    if (!snowSeen || plain) fail('les boules de neige du Grand Bonhomme ne sont pas dessinées en neige');
+    if (k.x !== k.x || k.y !== k.y) fail('le Grand Bonhomme part dans les choux (NaN)');
+  }
+  {
+    // hits: a ball tumbles off every third of its hit points (it rolls as a ball of snow), a crate falls; faster; it melts
+    const g = new Game(box());
+    g.frozen = false;
+    g.bonusOn = true;
+    const k = g.addTank('bigsnowman', 99, 15.5, 8.5, 0);
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    const v0 = g.speedOf(k);
+    let hits = 0;
+    for (let i = 0; i < 9 && k.alive; i++) {
+      k.buffs.invuln = 0;
+      const rolling = g.bullets.filter((b) => b.bowl && b.snow).length;
+      g.killTank(k, p, 0);
+      hits++;
+      const fell = g.bullets.filter((b) => b.bowl && b.snow).length > rolling;
+      if (k.alive && fell !== (hits % 3 === 0)) { fail(`après ${hits} coups, une boule ${fell ? 'tombe' : 'ne tombe pas'}`); break; }
+      if (k.alive && k.gsnow!.balls !== 3 - Math.floor(hits / 3)) { fail(`${k.gsnow!.balls} boule(s) après ${hits} coups`); break; }
+      if (hits === 6 && !(g.speedOf(k) > v0 * 1.6)) fail(`sans deux boules, il ne va pas plus vite (${g.speedOf(k).toFixed(2)} contre ${v0.toFixed(2)})`);
+    }
+    if (k.alive) fail('neuf coups ne font pas fondre le Grand Bonhomme');
+    if (g.gbBalls !== 2) fail(`${g.gbBalls} boule(s) tombée(s) en tout (2 attendues)`);
+    if (g.gbCrates !== 3) fail(`le Grand Bonhomme lâche ${g.gbCrates} caisse(s) en tout (3 attendues)`);
+    if (!g.events.some((e) => e[0] === 'gsnow' && e[3] === 1)) fail('le Grand Bonhomme ne fond pas');
+    if (!g.netBullets().some((b) => (b[5] & SHELL_SNOW) && (b[5] & SHELL_BOWL))) fail('les boules tombées ne sont pas des boules de neige qui roulent');
+  }
+  {
+    // a fallen ball rolls at the nearest foe and knocks it down
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('bigsnowman', 99, 15.5, 8.5, 0);
+    k.spec = { ...k.spec, speed: 0, maxBullets: 0 };
+    k.boss!.volleyT = 99;
+    const p = g.addTank('player', 0, 9.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    k.hp = 7;
+    g.killTank(k, p, 0);
+    let struck = false;
+    for (let i = 0; i < 30 * 4 && p.alive; i++) { g.step(new Map()); if (g.events.some((e) => e[0] === 'strike' && e[3] === p.id)) struck = true; g.events = []; }
+    if (p.alive || !struck) fail('la boule tombée ne renverse pas le joueur sur sa route');
+    // and it bursts into snow when it is spent (a split event marked 1)
+    const g2 = new Game(box());
+    g2.frozen = false;
+    const k2 = g2.addTank('bigsnowman', 99, 15.5, 8.5, 0);
+    k2.spec = { ...k2.spec, speed: 0, maxBullets: 0 };
+    k2.boss!.volleyT = 99;
+    const p2 = g2.addTank('player', 0, 3.5, 2.5, 0x3d7bff, 'p1', 'P');
+    p2.spec = { ...p2.spec, speed: 0, maxBullets: 0 };
+    k2.hp = 4;
+    g2.killTank(k2, p2, 0);
+    let split = false;
+    for (let i = 0; i < 30 * 20 && !split; i++) { p2.buffs.invuln = 1; g2.step(new Map()); if (g2.events.some((e) => e[0] === 'split' && e[3] === 1)) split = true; g2.events = []; }
+    if (!split) fail('la boule tombée ne finit pas en neige');
+  }
+  // missions
+  const m115 = getMission(115);
+  if (m115.name !== 'Le Grand Bonhomme' || m115.enemies.filter((e) => e.kind === 'bigsnowman').length !== 1) fail('la 115ᵉ mission n’a pas son Grand Bonhomme');
+  for (const m of [120, 320, 520]) if (getMission(m).enemies.filter((e) => e.kind === 'bigsnowman').length !== 1) fail(`la ${m}ᵉ mission n’a pas son Grand Bonhomme`);
+  for (const m of [20, 220, 420]) if (!getMission(m).enemies.some((e) => e.kind === 'drill')) fail(`le Foreur a perdu la ${m}ᵉ mission`);
+  for (let m = 1; m < 120; m++) if (m !== 115 && getMission(m).enemies.some((e) => e.kind === 'bigsnowman')) { fail(`un Grand Bonhomme dès la mission ${m}`); break; }
+  const am = { name: 'Grand Bonhomme', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 12) + 'q' + am.map[8].slice(13);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][12] !== 'q') fail('le Grand Bonhomme se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'bigsnowman') fail('l’atelier ne pose pas le Grand Bonhomme');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Grand Bonhomme (${checkAtelier(am.map)})`);
+  // the AI beats the 115th mission (and the 120th), and the tick stays cheap
+  let cleared = 0, cleared120 = 0, spent = 0, steps = 0, balls = 0, fans = 0;
+  for (let r = 0; r < 28 && (cleared < 1 || cleared120 < 1); r++) {
+    const mission = r % 2 ? 120 : 115;
+    const l = getMission(mission);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 240 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      spent += performance.now() - t1; steps++;
+      s2.events = [];
+    }
+    balls += s2.gbBalls; fans += s2.gbFans;
+    if (s2.aliveCount(99) === 0) { if (mission === 115) cleared++; else cleared120++; }
+  }
+  if (!cleared) fail('l’IA ne vient jamais à bout de « Le Grand Bonhomme »');
+  if (!cleared120) fail('l’IA ne vient jamais à bout de la 120ᵉ mission');
+  if (!fans) fail('le Grand Bonhomme ne lance aucun éventail en vraie partie');
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Grand Bonhomme OK (${cleared} + ${cleared120} partie(s) gagnée(s) par l’IA, ${balls} boule(s) tombée(s), ${fans} éventail(s), ${per.toFixed(3)} ms/tick)`);
 }
 
 // « L’Aimant de poche » (iteration 104): a bonus crate; its field bends the foes' shells away (not the teammates'), pulls in

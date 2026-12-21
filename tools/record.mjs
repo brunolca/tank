@@ -7,10 +7,9 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { billard: [0, [3, 3, 3, 3]], seconds: 26, hud: true, caption: 'Itération 106 : le billard', sub: 'Un nouveau mode : dix billes sur un tapis vert, six poches, et tes obus en guise de queue' },
-  { billard: [1, [3, 3, 3, 3]], seconds: 20, caption: 'La noire vaut trois points', sub: 'Chaque bille empochée rapporte un point à qui l’a touchée en dernier' },
-  { billard: [2, [3, 3, 3, 3]], seconds: 16, caption: 'Carambolage !', sub: 'Les billes s’entrechoquent, rebondissent sur les bandes, et les mines les dispersent' },
-  { manual: [7, ['modes']], seconds: 7, caption: 'Dans le salon', sub: 'Choisis « Billard », et ajoute des rivaux si tu joues seul' },
+  { mission: 115, toughen: 40, toughenKind: 'bigsnowman', seconds: 22, hud: true, shields: [0.4, 12], gbFans: [3.5, 10, 16.5], caption: 'Itération 107 : le Grand Bonhomme', sub: 'Premier jour de l’hiver : un treizième boss, un bonhomme de neige géant en trois boules' },
+  { mission: 115, toughen: 40, toughenKind: 'bigsnowman', seconds: 20, shields: [0.4, 11], gbHits: [3, 11], gbFans: [7, 15.5], caption: 'Attention, ça roule !', sub: 'Tous les trois coups, une boule tombe de sa tête et roule à travers la table : écarte-toi !' },
+  { mission: 120, toughen: 30, toughenKind: 'bigsnowman', seconds: 18, shields: [0.4, 9], gbHits: [1.5, 2.6], gbFans: [5, 10], gbPops: [14], caption: 'Plus léger, plus rapide', sub: 'Sans sa tête puis sans son ventre, il file plus vite et ses éventails s’élargissent… jusqu’à fondre' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -124,6 +123,9 @@ try {
       for (const s of shot.iceAgain ?? []) setTimeout(() => d.iceBoom?.(true), s * 1000); // a second one at the same spot: the cracked slabs break
       for (const s of shot.iceTraps ?? []) setTimeout(() => d.iceTrap?.(), s * 1000); // the slab under an enemy cracks, groans and gives way
       for (const s of shot.shields ?? []) setTimeout(() => d.heroShields?.(), s * 1000); // every hero standing gets a shield bubble (a long scene under fire)
+      for (const s of shot.gbFans ?? []) setTimeout(() => d.gbFan?.(), s * 1000); // « Le Grand Bonhomme » (iteration 107): it raises its arms, then a fan of snowballs flies
+      for (const s of shot.gbHits ?? []) setTimeout(() => d.gbHit?.(), s * 1000); // a hero's hit knocks its top ball off: it rolls across the table
+      for (const s of shot.gbPops ?? []) setTimeout(() => d.gbHit?.(true), s * 1000); // and the last ball falls: it melts
       for (const s of shot.gpRings ?? []) setTimeout(() => d.gpRing?.(), s * 1000); // « La Grande Piñata » (iteration 102): it twirls on its rope, then a ring of sweets flies
       for (const s of shot.gpHits ?? []) setTimeout(() => d.gpHit?.(), s * 1000); // a hero's shell lands on it: sweets, and a crate every third hit
       for (const s of shot.gpPops ?? []) setTimeout(() => d.gpHit?.(true), s * 1000); // and it bursts: confetti, sweets, two crates

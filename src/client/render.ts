@@ -32,6 +32,7 @@ import { SCARAB_CASE, SCARAB_HORN } from '../shared/scarabee';
 import { SKATE_CREAM, SKATE_PINK, SKATE_SILVER } from '../shared/patineuse';
 import { PIN_FRINGES, PIN_HAT, PIN_PINK, PIN_SWEETS } from '../shared/pinata';
 import { GP_CONES, GP_GOLD, GP_HANG, GP_PINK, GP_ROPE_TOP } from '../shared/grandepinata';
+import { GB_CARROT, GB_SCARF, ballsFor } from '../shared/grandbonhomme';
 import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
@@ -46,7 +47,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; owner?: number; color?: number } // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; owner?: number; color?: number } // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -213,6 +214,8 @@ interface FlagView {
 
 interface TankView {
   info: TankInfo;
+  /** « Le Grand Bonhomme » (iteration 107): its stack of balls (bottom up), the face and hat that sit on the top one, its arms, the balls shown, how far its arms are raised, a shake after a hit. */
+  gb?: { stack: THREE.Group; balls: THREE.Object3D[]; face: THREE.Group; arms: THREE.Object3D[]; scarf: THREE.Object3D; shown: number; arms01: number; shake: number; look: number };
   /** « Le siège » (iteration 76): the fort's four tower roofs (they fall off as it takes hits), its flag, the last hit points shown. */
   fort?: { roofs: THREE.Object3D[]; flag: THREE.Object3D; shown: number };
   /** « Les renforts » (iteration 78): a turret's building site, shown while it is not standing (its planks in userData.planks). */
@@ -1222,6 +1225,27 @@ const carrotMat = new THREE.MeshStandardMaterial({ color: 0xff8a2a, roughness: 0
 const hatMat = new THREE.MeshStandardMaterial({ color: 0x23242c, roughness: 0.45 });
 const scarfMat = new THREE.MeshStandardMaterial({ color: 0xe2453c, roughness: 0.7 });
 const twigMat = new THREE.MeshStandardMaterial({ color: 0x6b4526, roughness: 0.9 });
+// « Le Grand Bonhomme » (iteration 107): three balls of snow stacked up (radius, height of the middle), a face and a top hat
+// that ride on the top one, a long red scarf, two twig arms with little twig fingers; its snowballs and its fallen balls
+const GB_STACK: [number, number][] = [[0.52, 0.47], [0.38, 1.18], [0.28, 1.68]];
+/** How much bigger than GB_STACK the snowman is drawn. */
+const GB_LOOK = 1.18;
+const gbGeo = {
+  ball: new THREE.SphereGeometry(1, 26, 18),
+  eye: new THREE.SphereGeometry(0.035, 8, 6),
+  nose: new THREE.ConeGeometry(0.055, 0.28, 10).rotateZ(-Math.PI / 2),
+  brim: new THREE.CylinderGeometry(0.27, 0.27, 0.035, 22),
+  crown: new THREE.CylinderGeometry(0.17, 0.18, 0.3, 20),
+  band: new THREE.CylinderGeometry(0.185, 0.185, 0.06, 20),
+  button: new THREE.SphereGeometry(0.045, 8, 6),
+  scarf: new THREE.TorusGeometry(0.3, 0.075, 8, 24).rotateX(Math.PI / 2),
+  tail: new THREE.BoxGeometry(0.12, 0.42, 0.05),
+  arm: new THREE.CylinderGeometry(0.022, 0.032, 0.62, 6).rotateZ(Math.PI / 2),
+  finger: new THREE.CylinderGeometry(0.012, 0.016, 0.16, 5).rotateZ(Math.PI / 2),
+  snowball: new THREE.SphereGeometry(0.11, 12, 9),
+};
+const gbScarfMat = new THREE.MeshStandardMaterial({ color: GB_SCARF, roughness: 0.75 });
+const gbCarrotMat = new THREE.MeshStandardMaterial({ color: GB_CARROT, roughness: 0.55 });
 const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
 const pupilMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1f, roughness: 0.2 });
 const hopRingMat = new THREE.MeshBasicMaterial({ color: 0x4a8a0e, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
@@ -1501,6 +1525,24 @@ function buildBall(scale = 1) {
     g.add(h);
   }
   g.scale.setScalar(scale);
+  return g;
+}
+/** « Le Grand Bonhomme » (iteration 107): a fallen ball of snow, a few coal pebbles and a carrot stuck in it (it turns as it rolls). */
+function buildSnowBall() {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(gbGeo.ball, snowMat);
+  b.scale.setScalar(BOWL_R);
+  b.castShadow = true;
+  g.add(b);
+  for (const [a, e] of [[0, 0.6], [0.5, 0.9], [-0.5, 0.9], [2.4, 1.6], [3.6, 2.2]] as [number, number][]) {
+    const n = new THREE.Vector3(Math.sin(e) * Math.cos(a), Math.cos(e), Math.sin(e) * Math.sin(a));
+    const c = new THREE.Mesh(gbGeo.button, coalMat);
+    c.position.copy(n.multiplyScalar(BOWL_R * 0.97));
+    g.add(c);
+  }
+  const nose = new THREE.Mesh(gbGeo.nose, gbCarrotMat);
+  nose.position.set(BOWL_R + 0.08, 0, 0.08);
+  g.add(nose);
   return g;
 }
 
@@ -2849,6 +2891,85 @@ function buildTank(info: TankInfo): TankView {
     hang.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
     view.gp = { hang, spin, rope, ax: NaN, ay: NaN, seen: 0, shake: 0, cones, shown: 6 };
     view.materials = [heartMat];
+  }
+  if (info.kind === 'bigsnowman') {
+    // « Le Grand Bonhomme » (iteration 107): no tank to see, a giant snowman of three balls, upright whatever the hull does
+    for (const c of [...hull.children, ...turret.children]) c.visible = false;
+    const stack = new THREE.Group();
+    const balls: THREE.Object3D[] = [];
+    for (const [r, y] of GB_STACK) {
+      const b = new THREE.Mesh(gbGeo.ball, snowMat);
+      b.scale.set(r, r * 0.94, r);
+      b.position.y = y;
+      stack.add(b);
+      balls.push(b);
+    }
+    // coal buttons down the front of the middle ball, three pebbles on the bottom one
+    for (const [i, h] of [[1, 0.12], [1, -0.08], [0, 0.28], [0, 0.08]] as const) {
+      const [r, y] = GB_STACK[i];
+      const bt = new THREE.Mesh(gbGeo.button, coalMat);
+      bt.position.set(Math.sqrt(Math.max(0, r * r - h * h)) * 0.98, y + h, 0);
+      balls[i].attach(bt);
+    }
+    const scarf = new THREE.Group();
+    const ring = new THREE.Mesh(gbGeo.scarf, gbScarfMat);
+    const tail = new THREE.Mesh(gbGeo.tail, gbScarfMat);
+    tail.position.set(-0.12, -0.2, 0.26);
+    tail.rotation.set(0.25, 0.3, 0.12);
+    scarf.add(ring, tail);
+    stack.add(scarf);
+    const face = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(gbGeo.eye, coalMat);
+      eye.position.set(0.88, 0.3, side * 0.3);
+      face.add(eye);
+    }
+    for (let k = 0; k < 5; k++) { // a coal smile
+      const m = new THREE.Mesh(gbGeo.eye, coalMat);
+      const a = (k - 2) * 0.28;
+      m.position.set(0.86, -0.32 + Math.abs(k - 2) * 0.06, Math.sin(a) * 0.55);
+      m.scale.setScalar(0.75);
+      face.add(m);
+    }
+    const nose = new THREE.Mesh(gbGeo.nose, gbCarrotMat);
+    nose.position.set(1.05, 0.02, 0);
+    nose.scale.setScalar(1 / 0.28);
+    face.add(nose);
+    const hat = new THREE.Group();
+    hat.add(new THREE.Mesh(gbGeo.brim, hatMat));
+    const crown = new THREE.Mesh(gbGeo.crown, hatMat);
+    crown.position.y = 0.16;
+    const band = new THREE.Mesh(gbGeo.band, gbScarfMat);
+    band.position.y = 0.05;
+    hat.add(crown, band);
+    hat.position.y = 0.9;
+    hat.rotation.z = -0.12;
+    face.add(hat);
+    face.userData.hat = hat;
+    stack.add(face);
+    const arms: THREE.Object3D[] = [];
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Group();
+      const stick = new THREE.Mesh(gbGeo.arm, twigMat);
+      stick.position.x = 0.31;
+      arm.add(stick);
+      for (const [fx, fa] of [[0.6, 0.6], [0.6, -0.5], [0.42, 0.8]] as const) {
+        const f = new THREE.Mesh(gbGeo.finger, twigMat);
+        f.position.x = fx + 0.06;
+        f.rotation.y = fa;
+        f.position.z = Math.sin(fa) * -0.05;
+        arm.add(f);
+      }
+      arm.position.set(0, GB_STACK[1][1] + 0.05, side * (GB_STACK[1][0] - 0.04));
+      arm.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; // pointing out sideways
+      arm.userData.side = side;
+      stack.add(arm);
+      arms.push(arm);
+    }
+    stack.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+    stack.scale.setScalar(GB_LOOK); // its bottom ball then fills its hit circle
+    root.add(stack);
+    view.gb = { stack, balls, face, arms, scarf, shown: -1, arms01: 0, shake: 0, look: NaN }; // shown -1: placed on the first frame
   }
   if (info.kind === 'bonhomme') {
     // « Le Bonhomme » (iteration 105): a knitted green scarf round its turret, a carrot nose and a little top hat; its
@@ -7198,7 +7319,7 @@ export class Renderer {
     this.falling.push({ obj: head, vy: 2.6, vx: dx * 1.6, vz: dy * 1.6, spin: new THREE.Vector3(dy * 6, (Math.random() - 0.5) * 4, -dx * 6), t: 0, life: 2.2 });
   }
 
-  private snowPuff(x: number, y: number, z: number, n: number) {
+  snowPuff(x: number, y: number, z: number, n: number) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       this.debris.emit({
@@ -7373,6 +7494,7 @@ export class Renderer {
       if (v.skater) this.tankSkater(v, t, dt, visible);
       if (v.pinata) this.tankPinata(v, t, dt);
       if (v.gp) this.tankGrandPinata(v, t, dt);
+      if (v.gb) this.tankGrandSnow(v, t, dt, visible);
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
       v.recoil = Math.max(0, v.recoil - dt * 4);
@@ -7409,6 +7531,7 @@ export class Renderer {
       if (v.armor) this.tankArmor(v, t, visible, dt);
       if (v.wheels) { this.tankTrain(v, t, visible, dt); continue; } // « Le Tortillard »: on rails, no tread marks
       if (v.gp) continue; // « La Grande Piñata » (iteration 102): it hangs, no tread marks
+      if (v.gb) continue; // « Le Grand Bonhomme » (iteration 107): its trail is drawn by tankGrandSnow
       if (v.mound && this.tankDrill(v, t, dt)) continue;
       if (v.snowguy && this.tankSnowguy(v, t, dt, visible)) continue;
       if (v.hog && this.tankHog(v, t, dt, visible)) continue;
@@ -7709,6 +7832,132 @@ export class Renderer {
       g.shown = shown;
       g.cones.forEach((c, i) => { c.visible = i < shown; });
     }
+  }
+
+  // -------------------------------------------------------------- « Le Grand Bonhomme » (iteration 107)
+
+  /**
+   * The Grand Bonhomme: its stack shows one ball per third of its hit points (the face and the hat ride on the top one),
+   * it faces its gun, sways as it drives, raises both arms while a fan of snowballs is coming (FLAG_CHARGING), and leaves
+   * a furrow of snow behind it.
+   */
+  private tankGrandSnow(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const g = v.gb!;
+    const max = v.info.hp ?? 9, hp = Math.max(1, t.hp ?? max);
+    const shown = t.alive ? ballsFor(hp, max) : 0;
+    if (shown !== g.shown) {
+      g.shown = shown;
+      g.balls.forEach((b, i) => { b.visible = i < shown; });
+      g.stack.visible = shown > 0;
+      if (shown > 0) {
+        const [r, y] = GB_STACK[shown - 1];
+        g.face.position.y = y;
+        g.face.scale.setScalar(r);
+        (g.face.userData.hat as THREE.Object3D).scale.setScalar(1 / r); // the same hat whichever ball wears it
+        // the scarf sits on the neck under the top ball (or round the last ball, low)
+        const neck = shown >= 2 ? GB_STACK[shown - 2] : GB_STACK[0];
+        g.scarf.position.y = shown >= 2 ? (neck[1] + neck[0] * 0.75 + (y - r) * 1) / 2 + 0.02 : neck[1] + neck[0] * 0.55;
+        g.scarf.scale.setScalar(shown >= 2 ? Math.max(0.8, r / 0.3) : 1.35);
+        for (const a of g.arms) { a.position.y = (shown >= 2 ? GB_STACK[1][1] : GB_STACK[0][1] + 0.12) + 0.05; a.position.z = a.userData.side * ((shown >= 2 ? GB_STACK[1][0] : GB_STACK[0][0]) - 0.04); }
+      }
+    }
+    if (!shown) return;
+    // it faces its gun, turning smoothly
+    const look = -t.turret;
+    if (Number.isNaN(g.look)) g.look = look;
+    g.look += Math.atan2(Math.sin(look - g.look), Math.cos(look - g.look)) * Math.min(1, dt * 5);
+    g.stack.rotation.y = g.look;
+    const charging = !!((t.fx ?? 0) & FLAG_CHARGING);
+    g.arms01 += ((charging ? 1 : 0) - g.arms01) * Math.min(1, dt * (charging ? 9 : 4));
+    for (const a of g.arms) {
+      const side = a.userData.side as number;
+      a.rotation.x = side * (0.35 + g.arms01 * 0.95) + Math.sin(this.time * 2 + side) * 0.05; // up for the throw, a little wave otherwise
+    }
+    // it sways as it drives, and shakes after a hit
+    const sp = Math.hypot(t.x - v.lastMarkX, t.y - v.lastMarkY) / Math.max(dt, 1e-3);
+    g.shake = Math.max(0, g.shake - dt * 2);
+    const moving = Number.isFinite(sp) && sp > 0.2 ? 1 : 0;
+    g.stack.rotation.z = Math.sin(this.time * 7) * 0.04 * moving + Math.sin(this.time * 31) * 0.12 * g.shake * g.shake;
+    g.stack.rotation.x = Math.cos(this.time * 7) * 0.03 * moving;
+    // a furrow of snow behind it
+    if (Number.isNaN(v.lastMarkX)) { v.lastMarkX = t.x; v.lastMarkY = t.y; }
+    const d = Math.hypot(t.x - v.lastMarkX, t.y - v.lastMarkY);
+    if (d > 0.3) {
+      const x0 = v.lastMarkX, y0 = v.lastMarkY, w = GB_STACK[0][0] * PX * 0.9;
+      this.floorMark((c) => {
+        c.strokeStyle = 'rgba(255,255,255,0.32)';
+        c.lineCap = 'round';
+        c.lineWidth = w;
+        c.beginPath();
+        c.moveTo(x0 * PX, y0 * PX);
+        c.lineTo(t.x * PX, t.y * PX);
+        c.stroke();
+      });
+      if (visible && Math.random() < 0.5) this.snowPuff(t.x, 0.1, t.y, 2);
+      v.lastMarkX = t.x; v.lastMarkY = t.y;
+    }
+  }
+
+  /** « Le Grand Bonhomme » (iteration 107): 0 a ball tumbles off its top (snow flies), 2 it raises its arms, 3 a fan of snowballs flies. */
+  gbFx(x: number, y: number, what: number, id: number, n: number, ang?: number) {
+    const v = this.tanks.get(id);
+    if (what === 0) {
+      if (v?.gb) v.gb.shake = 1;
+      const top = GB_STACK[Math.min(2, Math.max(0, n))];
+      this.snowPuff(x, top[1] * GB_LOOK, y, 40);
+      if (ang !== undefined && ang !== 9) {
+        for (let i = 0; i < 14; i++) {
+          const a = ang + (Math.random() - 0.5) * 0.8, sp = 1.5 + Math.random() * 2;
+          this.debris.emit({ x, y: top[1] * GB_LOOK, z: y, vx: Math.cos(a) * sp, vy: 1 + Math.random() * 2, vz: Math.sin(a) * sp, life: 0.8, s0: 0.08, s1: 0.03, c0: 0xffffff, c1: 0xcfe0f2, grav: 8, drag: 0.8 });
+        }
+      } else this.snowPuff(x, 0.3, y, 30);
+      this.shake = Math.max(this.shake, 0.18);
+      return;
+    }
+    if (what === 2) {
+      // a sparkle of frost round its raised arms
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        this.glow.emit({ x: x + Math.cos(a) * 0.7, y: 1.3, z: y + Math.sin(a) * 0.7, vx: -Math.sin(a) * 1.4, vy: 0.5, vz: Math.cos(a) * 1.4, life: 0.6, s0: 0.08, s1: 0.02, c0: 0xffffff, c1: 0x9fdcff, drag: 1.5 });
+      }
+      return;
+    }
+    if (what === 3) {
+      if (v) v.recoil = 1;
+      this.snowPuff(x, 1.2, y, 14);
+    }
+  }
+
+  /** « Le Grand Bonhomme » (iteration 107) melts: a great burst of snow, its hat flies off, a heap of snow stays on the floor. */
+  gbMelt(x: number, y: number) {
+    this.snowPuff(x, 0.5, y, 70);
+    this.snowPuff(x, 1, y, 30);
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2;
+      this.smoke.emit({ x, y: 0.4, z: y, vx: Math.cos(a) * 1.6, vy: 0.6, vz: Math.sin(a) * 1.6, life: 1.1, s0: 0.25, s1: 0.6, c0: 0xffffff, c1: 0xdfe9f3, drag: 2 });
+    }
+    for (let i = 0; i < 6; i++) this.debris.emit({ x, y: 0.8, z: y, vx: (Math.random() - 0.5) * 3, vy: 3 + Math.random() * 2, vz: (Math.random() - 0.5) * 3, life: 1.2, s0: 0.07, s1: 0.06, c0: i < 2 ? GB_CARROT : 0x1d1d22, c1: i < 2 ? GB_CARROT : 0x1d1d22, grav: 8, drag: 0.4 });
+    const hat = new THREE.Group();
+    hat.add(new THREE.Mesh(gbGeo.brim, hatMat));
+    const crown = new THREE.Mesh(gbGeo.crown, hatMat);
+    crown.position.y = 0.16;
+    const band = new THREE.Mesh(gbGeo.band, gbScarfMat);
+    band.position.y = 0.05;
+    hat.add(crown, band);
+    hat.position.set(x, 1.2, y);
+    this.levelGroup.add(hat);
+    const a = Math.random() * Math.PI * 2;
+    this.falling.push({ obj: hat, vy: 3.2, vx: Math.cos(a) * 1.2, vz: Math.sin(a) * 1.2, spin: new THREE.Vector3(Math.sin(a) * 5, 2, -Math.cos(a) * 5), t: 0, life: 2.4 });
+    this.floorMark((g) => {
+      g.fillStyle = 'rgba(255,255,255,0.7)';
+      for (let k = 0; k < 16; k++) {
+        const b = Math.random() * Math.PI * 2, d = Math.random() * 0.55;
+        g.beginPath();
+        g.arc((x + Math.cos(b) * d) * PX, (y + Math.sin(b) * d) * PX, 6 + Math.random() * 9, 0, Math.PI * 2);
+        g.fill();
+      }
+    });
+    this.shake = Math.max(this.shake, 0.3);
   }
 
   /** « La Grande Piñata » (iteration 102) bursts: the rope snaps and falls, its cones scatter, a fountain of confetti. */
@@ -9207,7 +9456,7 @@ export class Renderer {
       seen.add(b.id);
       let v = this.balls.get(b.id);
       if (!v) {
-        const g = buildBall();
+        const g = b.snow ? buildSnowBall() : buildBall(); // « Le Grand Bonhomme » (iteration 107): a fallen ball of snow
         g.rotation.set(Math.random() * 3, Math.random() * 3, 0);
         this.scene.add(g);
         v = { g, x: b.x, y: b.y };
@@ -9218,7 +9467,8 @@ export class Renderer {
         // roll: turn about the floor axis across its way, by the distance over the radius
         const axis = new THREE.Vector3(dy / d, 0, -dx / d);
         v.g.rotateOnWorldAxis(axis, -d / BOWL_R);
-        if (Math.random() < d * 6) this.smoke.emit({ x: b.x - dx / d * BOWL_R, y: 0.05, z: b.y - dy / d * BOWL_R, vy: 0.15, life: 0.5, s0: 0.08, s1: 0.2, c0: 0xd9c39a, c1: 0xefe3c8, drag: 2 });
+        if (b.snow) { if (Math.random() < d * 8) this.snowPuff(b.x - dx / d * BOWL_R, 0.05, b.y - dy / d * BOWL_R, 1); }
+        else if (Math.random() < d * 6) this.smoke.emit({ x: b.x - dx / d * BOWL_R, y: 0.05, z: b.y - dy / d * BOWL_R, vy: 0.15, life: 0.5, s0: 0.08, s1: 0.2, c0: 0xd9c39a, c1: 0xefe3c8, drag: 2 });
       }
       v.x = b.x; v.y = b.y;
       v.g.position.set(b.x, BOWL_R, b.y);
@@ -9439,6 +9689,16 @@ export class Renderer {
         this.scene.add(m);
         this.bullets.set(b.id, m);
       }
+      if (!m && b.snow) {
+        // « Le Grand Bonhomme » (iteration 107): a snowball
+        m = new THREE.Mesh(gbGeo.snowball, snowMat);
+        m.castShadow = true;
+        m.rotation.order = 'YXZ';
+        m.userData.mat = m.material;
+        m.userData.snow = true;
+        this.scene.add(m);
+        this.bullets.set(b.id, m);
+      }
       if (!m) {
         m = new THREE.Mesh(geo.bullet, b.color === undefined ? (b.rocket ? this.rocketMat : this.bulletMat) : this.shellMat(b.color, b.rocket));
         m.castShadow = true;
@@ -9458,6 +9718,10 @@ export class Renderer {
       m.position.set(b.x, 0.45, b.y);
       m.rotation.y = -Math.atan2(b.vy, b.vx);
       m.rotation.z = Math.PI / 2;
+      if (m.userData.snow) { // a few flakes of snow behind it
+        if (Math.random() < 30 * dt) this.debris.emit({ x: b.x, y: 0.45, z: b.y, vx: (Math.random() - 0.5) * 0.4, vy: 0.2, vz: (Math.random() - 0.5) * 0.4, life: 0.4, s0: 0.05, s1: 0.02, c0: 0xffffff, c1: 0xcfe0f2, grav: 2, drag: 1 });
+        continue;
+      }
       if (m.userData.candy) { // it tumbles as it flies, a few sparkles of its colour behind
         m.rotation.x = this.time * 13 + b.id;
         if (Math.random() < 40 * dt) this.glow.emit({ x: b.x, y: 0.45, z: b.y, life: 0.3, s0: 0.08, s1: 0.01, c0: 0xffffff, c1: PIN_SWEETS[b.id % PIN_SWEETS.length] });

@@ -37,6 +37,7 @@ import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } fr
 import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATES, GP_MAX_SWEETS, GP_PERIOD, GP_RING, GP_SWING, GP_TURN, GP_WARN, freeReach, swingAt } from './grandepinata';
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
+import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
 import { BH_AMBUSH, BH_BUILD, BH_CALM, BH_OUT, BH_SET, BH_WAKE, type SnowguyState } from './bonhomme';
 import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceHeading, type HogState } from './herisson';
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
@@ -118,6 +119,7 @@ export interface Tank {
   skate?: SkateState; // « La Patineuse » (iteration 97)
   hog?: HogState; // « Le Hérisson » (iteration 99)
   snowy?: SnowguyState; // « Le Bonhomme » (iteration 105)
+  gsnow?: GrandSnowState; // « Le Grand Bonhomme » (iteration 107): its balls of snow still stacked up
   swing?: SwingState; // « La Grande Piñata » (iteration 102): hung from a rope, it swings like a pendulum
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
@@ -312,6 +314,7 @@ export interface Bullet {
   struck?: number[]; // the tanks that ball already knocked into (each one counts once)
   yoyo?: YoyoState; // « Le Yo-yo » (iteration 80): a yo-yo on its string, out and back
   boom?: BoomState; // « Le Boomerang » (iteration 89): it swings out and comes home
+  snow?: boolean; // « Le Grand Bonhomme » (iteration 107): a snowball (a plain shell, drawn white), or with bowl a fallen ball of snow
   candy?: boolean; // « La Piñata » (iteration 100): a wrapped sweet out of a Piñata (a plain slow shell, drawn as a sweet)
   repelled?: boolean; // « L’Aimant de poche » (iteration 104): a field bent it (announced once, counted once)
   roll?: number; // « Le Tromblon » (iteration 103): a marble, seconds since it left the barrel (it slows down, then stops and pops); its volley shares `struck`
@@ -682,7 +685,7 @@ export class Game {
       buffs: { shield: false, bounce: 0, turbo: 0, fan: 0, invuln: 0 },
       r: spec.size ?? TANK_R, hp: spec.hp ?? 1, maxHp: spec.hp ?? 1, reveal: 0, alert: false, vx: 0, vy: 0,
     };
-    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : kind === 'spinner' ? SPIN_FIRST + Math.random() : kind === 'bigpinata' ? GP_FIRST + Math.random() : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
+    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : kind === 'spinner' ? SPIN_FIRST + Math.random() : kind === 'bigpinata' ? GP_FIRST + Math.random() : kind === 'bigsnowman' ? GB_FIRST + Math.random() : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
     if (kind === 'beaver') t.gnaw = { cell: -1, t: 0, rest: 0 };
     if (kind === 'gardener') t.garden = { t: GARDEN_FIRST + Math.random(), cells: [], last: cellOf(x, y), back: -1, cool: 1 + Math.random(), snip: 0, cell: -1 };
     if (kind === 'plow') t.plow = { phase: 0, t: PLOW_FIRST + Math.random(), dir: t.body, run: 0, foe: 0 };
@@ -703,6 +706,7 @@ export class Game {
       t.swing = { ax: x, ay: y, a: Math.max(0, Math.min(GP_SWING, reach - t.r - 0.12)), ph: 0, th: Math.random() * Math.PI * 2, lost: 0 };
     }
     if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
+    if (kind === 'bigsnowman') t.gsnow = { balls: 3 }; // « Le Grand Bonhomme » (iteration 107)
     if (kind === 'bonhomme') t.snowy = { phase: 0, t: 0 }; // « Le Bonhomme » (iteration 105): it starts disguised
     if (kind === 'skater') t.skate = { t: SKATE_FIRST + Math.random() * 1.5, spin: 0, foe: 0 };
     if (kind === 'scarab') t.scarab = { phase: 0, t: SCARAB_FIRST + Math.random() * 1.5, tx: x, ty: y, foe: 0 };
@@ -2978,7 +2982,8 @@ export class Game {
 
   speedOf(t: Tank) {
     return t.spec.speed * (t.buffs.turbo > 0 ? TURBO_MULT : 1) * (this.petard && this.petard.holder === t.id ? PETARD_SPEED : 1) // « Le pétard »: its carrier is in a hurry
-      * (t.kind === 'pinata' ? 1 + PIN_LIGHTER * (t.maxHp - t.hp) : 1); // « La Piñata » (iteration 100): lighter with each ring of fringes gone
+      * (t.kind === 'pinata' ? 1 + PIN_LIGHTER * (t.maxHp - t.hp) : 1) // « La Piñata » (iteration 100): lighter with each ring of fringes gone
+      * (t.gsnow ? 1 + GB_LIGHTER * (3 - t.gsnow.balls) : 1); // « Le Grand Bonhomme » (iteration 107): lighter with each ball gone
   }
 
   // -------------------------------------------------------------- boss
@@ -3000,7 +3005,7 @@ export class Game {
         if (f) { bs.tx = f.x; bs.ty = f.y; }
         t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 4 * DT);
       }
-      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else if (t.swing) this.sweetRing(t); else this.bossVolley(t); }
+      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else if (t.swing) this.sweetRing(t); else if (t.gsnow) this.snowFan(t); else this.bossVolley(t); }
       return;
     }
     if (trawler) this.trawlSweep(t);
@@ -3034,11 +3039,17 @@ export class Game {
         if (!this.nearestFoe(t) || this.ownSweets(t) >= GP_MAX_SWEETS) { bs.volleyT = 0.5; return; }
         this.events.push(['pinata', r2(t.x), r2(t.y), 2, t.id, t.hp]); // 2: it starts twirling on its rope
       }
+      if (t.gsnow) {
+        // « Le Grand Bonhomme » (iteration 107): only with a foe in sight and room in the air for more snowballs
+        if (!this.nearestFoe(t) || this.ownSnow(t) >= GB_MAX_SNOW) { bs.volleyT = 0.5; return; }
+        this.events.push(['gsnow', r2(t.x), r2(t.y), 2, t.id, t.gsnow.balls]); // 2: it raises both arms
+      }
       const mill = t.kind === 'windmill';
       const spin = t.kind === 'spinner';
       const gp = !!t.swing;
-      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : spin ? SPIN_WARN : gp ? GP_WARN : BOSS_VOLLEY_WARN;
-      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : spin ? SPIN_EVERY : gp ? GP_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
+      const gb = !!t.gsnow;
+      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : spin ? SPIN_WARN : gp ? GP_WARN : gb ? GB_WARN : BOSS_VOLLEY_WARN;
+      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : spin ? SPIN_EVERY : gp ? GP_EVERY : gb ? GB_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
     }
   }
 
@@ -3925,6 +3936,74 @@ export class Game {
     this.events.push(['pinata', r2(t.x), r2(t.y), 1, t.id, 0]);
     this.pinataBursts++;
     for (let i = 0; i < GP_LAST_CRATES; i++) if (this.dropPrize(t)) this.gpCrates++;
+  }
+
+  // -------------------------------------------------------------- « Le Grand Bonhomme » (iteration 107)
+
+  /** Fans of snowballs it threw, balls that tumbled off it, crates that fell out of its snow (the tests read them). */
+  gbFans = 0;
+  gbBalls = 0;
+  gbCrates = 0;
+
+  /** Its own snowballs still in the air (small ones; its fallen balls do not count). */
+  ownSnow(t: Tank): number {
+    let n = 0;
+    for (const b of this.bullets) if (b.snow && !b.bowl && !b.dead && b.owner === t.id) n++;
+    return n;
+  }
+
+  /** Its arms come down: a fan of slow snowballs at its nearest foe (wider with each ball gone). Returns the snowballs thrown. */
+  snowFan(t: Tank): number {
+    const f = this.nearestFoe(t);
+    const a0 = f ? Math.atan2(f.y - t.y, f.x - t.x) : t.turret;
+    const lost = 3 - (t.gsnow?.balls ?? 3);
+    const tip = t.r + 0.2, sp = BULLET_SPEED * GB_SNOW_SPEED;
+    let n = 0, volley = 0;
+    for (const a of snowFanAngles(a0, GB_FAN[Math.max(0, Math.min(2, lost))])) {
+      const dx = Math.cos(a), dy = Math.sin(a);
+      const x = t.x + dx * tip, y = t.y + dy * tip;
+      if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) continue;
+      const id = this.nextId++;
+      if (!volley) volley = id;
+      this.bullets.push({ id, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces: 0, rocket: false, dead: false, volley, snow: true });
+      n++;
+    }
+    this.gbFans++;
+    t.reveal = NIGHT_REVEAL;
+    this.events.push(['gsnow', r2(t.x), r2(t.y), 3, t.id, n]); // 3: the fan flies
+    return n;
+  }
+
+  /** It is hit (hp left > 0): when its hit points fall past a third, its top ball tumbles off and rolls at the nearest foe. */
+  grandSnowHit(t: Tank) {
+    const st = t.gsnow!;
+    const balls = ballsFor(t.hp, t.maxHp);
+    if (balls >= st.balls) return;
+    st.balls = balls;
+    this.gbBalls++;
+    if (t.boss && t.boss.warn > 0) { t.boss.warn = 0; t.boss.volleyT = Math.max(t.boss.volleyT, 1.4); } // the fan is cut short
+    // the ball rolls off toward the nearest foe (or anywhere it has room), from the edge of its base
+    const f = this.nearestFoe(t);
+    const a0 = f ? Math.atan2(f.y - t.y, f.x - t.x) : Math.random() * Math.PI * 2;
+    let rolled = false;
+    for (let k = 0; k < 12 && !rolled; k++) {
+      const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6);
+      const dx = Math.cos(a), dy = Math.sin(a), tip = t.r + BOWL_R + 0.05;
+      const x = t.x + dx * tip, y = t.y + dy * tip;
+      if (!inTable(x, y) || bulletBlocked(this.tiles, x, y, BOWL_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.7, t.y + dy * t.r * 0.7, BOWL_R)) continue;
+      this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * GB_ROLL_SPEED, vy: dy * GB_ROLL_SPEED, bounces: BOWL_BOUNCES, rocket: false, dead: false, bowl: true, struck: [], snow: true });
+      this.events.push(['gsnow', r2(t.x), r2(t.y), 0, t.id, balls, r2(a)]); // 0: a ball tumbles off (and rolls that way)
+      rolled = true;
+    }
+    if (!rolled) this.events.push(['gsnow', r2(t.x), r2(t.y), 0, t.id, balls, 9]); // no room: it just bursts on the floor
+    if (this.dropPrize(t)) this.gbCrates++;
+  }
+
+  /** The last ball falls: it melts into a heap of snow, a last crate in it. */
+  grandSnowMelt(t: Tank) {
+    this.events.push(['gsnow', r2(t.x), r2(t.y), 1, t.id, 0]);
+    if (t.gsnow) t.gsnow.balls = 0;
+    if (this.dropPrize(t)) this.gbCrates++;
   }
 
   // -------------------------------------------------------------- « Le Bonhomme » (iteration 105)
@@ -5615,6 +5694,7 @@ export class Game {
     const cork = heavy || (t.ranks && t.ranks[0] >= 3) ? true : undefined;
     const ghost = ghostGun(t) ? 1 : undefined;
     const main: Bullet = { id: this.nextId++, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces, rocket: t.spec.rocket, dead: false, cork, heavy, ghost };
+    if (t.gsnow) main.snow = true; // « Le Grand Bonhomme » (iteration 107): its stick arm throws snowballs
     this.bullets.push(main);
     if (t.weapon === 'boomerang' || t.roo) this.boomify(main, t, t.turret, sp); // « Le Boomerang » (iteration 89), « Le Kangourou » (iteration 90)
     if (t.buffs.fan > 0) {
@@ -6133,7 +6213,7 @@ export class Game {
   /** The ball stops and rolls apart (out of bounces, split by a heavy shell, or caught in a mine's blast). */
   splitBall(b: Bullet) {
     b.dead = true;
-    this.events.push(['split', r2(b.x), r2(b.y)]);
+    this.events.push(b.snow ? ['split', r2(b.x), r2(b.y), 1] : ['split', r2(b.x), r2(b.y)]); // 1: a ball of snow (iteration 107), it bursts into snow
   }
 
   tryMine(t: Tank): boolean {
@@ -6882,6 +6962,7 @@ export class Game {
       if (t.hog) this.curlUp(t, killer); // « Le Hérisson » (iteration 99): it rolls up into a spiny ball
       if (t.kind === 'pinata') this.pinataSpray(t, false); // « La Piñata » (iteration 100): a spray of sweets
       if (t.swing) this.bigPinataHit(t); // « La Grande Piñata » (iteration 102): sweets, and now and then a crate
+      if (t.gsnow) this.grandSnowHit(t); // « Le Grand Bonhomme » (iteration 107): its top ball may tumble off and roll
       return;
     }
     if (t.buffs.shield) {
@@ -6914,6 +6995,7 @@ export class Game {
     if (t.loot && this.bonusOn) this.dropLoot(t, t.loot);
     if (t.kind === 'pinata' && cause !== KO_FALL && cause !== KO_QUICK) this.pinataSpray(t, true); // « La Piñata » (iteration 100): it bursts, and its crate drops
     if (t.swing) this.bigPinataBurst(t); // « La Grande Piñata » (iteration 102): confetti, sweets and two crates
+    if (t.gsnow) this.grandSnowMelt(t); // « Le Grand Bonhomme » (iteration 107): a heap of snow and a last crate
     if (this.siege) this.dropPlanks(t); // « Les renforts » (iteration 78)
     if (t.crane) this.scrapFall(t, killer);
     if (t.cracker) { this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 7, 0, 0]); t.cracker = undefined; } // « L’Artificier »: gone with its carrier
@@ -7109,7 +7191,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {

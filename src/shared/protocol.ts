@@ -128,6 +128,8 @@ export type GameEvent =
   | ['erupt', number, number, number] // x y tankId: it bursts out (older clients ignore all three and just see the damage)
   | ['snowguy', number, number, number, number] // x y what tankId: « Le Bonhomme » (iteration 105): 0 it bursts out of its snowman, 1 it starts packing a new one, 2 it is hidden again; older clients ignore it
   | ['hog', number, number, number, number] // x y what tankId: « Le Hérisson » (iteration 99): 0 it rolls up, 1 it unrolls (bare), 2 it dazes that foe (tankId: the foe), 3 it bounces off a wall, 4 its spines grow back; older clients ignore it
+  | ['gsnow', number, number, number, number, number] // x y what tankId n: « Le Grand Bonhomme » (iteration 107): 1 it melts (n 0), 2 it raises its arms (n: balls left), 3 a fan of n snowballs flies; older clients ignore it
+  | ['gsnow', number, number, number, number, number, number] // x y 0 tankId ballsLeft angle: a ball tumbles off its top and rolls that way (angle 9: no room, it bursts on the spot)
   | ['pinata', number, number, number, number, number] // x y what tankId hpLeft: « La Piñata » (iteration 100): 0 a hit, a spray of sweets bursts out; 1 it bursts for good (its crate drops); older clients ignore it
   | ['skate', number, number, number, number, number?] // x y what tankId [angle]: « La Patineuse » (iteration 97): 0 she starts a pirouette, 1 the star of shells flies (angle: the spoke aimed at her target); older clients ignore it
   | ['scarab', number, number, number, number] // x y what tankId: « Le Scarabée » (iteration 94): 0 digs in, 1 goes under, 2 the sand bulges where it will come out, 3 out
@@ -147,6 +149,7 @@ export type GameEvent =
   | ['unnet', number, number, number] // x y tankId: it gets out of the net (older tabs ignore it)
   | ['strike', number, number, number, number] // x y tankId n: « Le Quilleur » (iteration 77), its bowling ball rolls into that tank (n: how many it has knocked down so far, 0 when that one held: a shield, the fort's palisade…; older tabs ignore it)
   | ['split', number, number] // x y: a bowling ball stops and rolls apart (older tabs ignore it)
+  | ['split', number, number, number] // x y 1: « Le Grand Bonhomme » (iteration 107): a fallen ball of snow bursts (older tabs show a bowling ball rolling apart)
   | ['boomerang', number, number, number, number] // x y tankId what: « Le Boomerang » (iteration 89), 0 that tank's boomerang turns home there, 1 its tank catches it there (older tabs ignore it)
   | ['tonk', number, number] // x y: a shell is spent on a bowling ball, which rolls on (older tabs ignore it)
   | ['yoyo', number, number, number, number] // x y tankId what: « Le Yo-yo » (iteration 80), what 0: that tank's yo-yo turns round on its string, 1: it is back in the barrel, 2: it hooks a bonus crate, 3: a Yo-yo brings its crate home and swallows it (iteration 81; older tabs ignore it)

@@ -483,6 +483,29 @@ export const sfx = {
       tone(t + 0.02, 0.08, 220, 160, 0.04, 'sine');
     }
   },
+  /** « Le Grand Bonhomme » (iteration 107): 0 a ball tumbles off (a heavy « flomp » and a falling « oh-oh »), 1 it melts (a long soft hiss and a sad three-note fall), 2 it raises its arms (a creak of twigs and a jolly « hop »), 3 a fan of snowballs flies (soft whooshes), 4 a fallen ball bursts (a crunch of snow). */
+  gsnow(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.45, 600, 1, 0.12, 'lowpass', 1000);
+      tone(t, 0.35, 120, 55, 0.09, 'sine');
+      tone(t + 0.15, 0.16, 587, 587, 0.045, 'triangle');
+      tone(t + 0.33, 0.24, 440, 440, 0.045, 'triangle');
+    } else if (what === 1) {
+      noise(t, 1.2, 1800, 0.6, 0.06, 'lowpass', 2400);
+      [523, 440, 349].forEach((f, i) => tone(t + 0.2 + i * 0.22, i === 2 ? 0.5 : 0.18, f, f * (i === 2 ? 0.94 : 1), 0.045, 'triangle'));
+    } else if (what === 2) {
+      noise(t, 0.12, 2400, 2, 0.04, 'bandpass', 3000);
+      tone(t + 0.08, 0.1, 392, 523, 0.045, 'triangle');
+      tone(t + 0.22, 0.12, 659, 659, 0.04, 'triangle');
+    } else if (what === 3) {
+      for (let i = 0; i < 3; i++) noise(t + i * 0.05, 0.18, 1400 + i * 300, 1.2, 0.05, 'bandpass', 2000);
+    } else {
+      noise(t, 0.22, 2600, 1.4, 0.07, 'bandpass', 3400);
+      tone(t, 0.1, 200, 120, 0.04, 'sine');
+    }
+  },
   hog(what: number) {
     if (!ctx) return;
     const t = ctx.currentTime;

@@ -33,9 +33,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)  q bigsnowman (the Grand Bonhomme, a boss, iteration 107)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme', q: 'bigsnowman',
 };
 
 export interface LevelDef {
@@ -480,6 +480,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 107: « Le Grand Bonhomme ». The first day of winter: a giant snowman of three balls rules a snowy garden.
+  // Every third of its hit points, a ball tumbles off its top and rolls across the table at you: side-step it. A Givré
+  // frosts the floor by the pond and a Bonhomme hides among the real snowmen. Lighter with each ball gone, it speeds up
+  115: {
+    name: 'Le Grand Bonhomme',
+    map: [
+      '......................',
+      '.1..........&&&&......',
+      '...........&&8&&&..f..',
+      '..##.......&&&&&......',
+      '..#...................',
+      '......&&&&............',
+      '......&&&&......&&&...',
+      '.2....&8&&...q..&l&...',
+      '......&&&&......&&&...',
+      '......&&&&............',
+      '......................',
+      '..#...................',
+      '..##.......&&&&&......',
+      '...........&&&8&&.....',
+      '............&&&&......',
+      '......................',
+      '......................',
+    ],
+  },
   // iteration 105: « Le Bonhomme ». A snowy garden full of snowmen… one too many: three of them are Bonhommes in disguise,
   // they burst out when you come close (or when a shell hits their snow) and fire at once. A Givré and a grey tank hold
   // the far side. Look closely: a real snowman never breathes; a Bonhomme puffs a little cloud of steam now and then
@@ -3661,7 +3686,28 @@ const PINATA_ARENA: string[] = [
   '......................',
 ];
 
-export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill' | 'trawler' | 'plow' | 'spinner' | 'bigpinata';
+/** « Le Grand Bonhomme » (iteration 107): its snowy garden, a frozen pond of snow in the middle, snowmen in the corners. */
+const SNOWBOSS_ARENA: string[] = [
+  '......................',
+  '.1....................',
+  '..&&&&..........&&&&..',
+  '..&8&&....HH....&&8&..',
+  '..&&&&..........&&&&..',
+  '......................',
+  '.......&&&&&&&&.......',
+  '.2.....&&&&&&&&.......',
+  '.......&&&&&&&&.......',
+  '.......&&&&&&&&.......',
+  '.......&&&&&&&&.......',
+  '......................',
+  '..&&&&..........&&&&..',
+  '..&8&&....HH....&&8&..',
+  '..&&&&..........&&&&..',
+  '......................',
+  '......................',
+];
+
+export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill' | 'trawler' | 'plow' | 'spinner' | 'bigpinata' | 'bigsnowman';
 /**
  * Which boss holds a boss mission, in turn: the Colosse (10, 110, 210…), the Foreur (20, 120, 220…), the Grondeur
  * (30, 80, 130…), the Semeur (40, 90, 140…), since iteration 35 the Bombardier (50, 100, 150…) and, since
@@ -3671,7 +3717,8 @@ export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'tra
  * other Semeur (90, 190, 290…), and since iteration 84 the Chasse-neige, which took over every other Bombardier (100,
  * 200, 300…; the Bombardier keeps 50, 150, 250…), and since iteration 92 the Grand Lanceur, which took over every other
  * daytime Colosse (210, 410, 610…; the Colosse keeps 10, 110, 310…), and since iteration 102 the Grande Piñata, which
- * took over the Colosse of 310, 710, 1110… (the Colosse keeps 10, 110, 510, 910…).
+ * took over the Colosse of 310, 710, 1110… (the Colosse keeps 10, 110, 510, 910…), and since iteration 107 the Grand
+ * Bonhomme, which took over every other Foreur from the 120th (120, 320, 520…; the Foreur keeps 20, 220, 420…).
  */
 export function bossOf(mission: number): BossKind {
   const k = Math.round(mission / 10) % 5;
@@ -3682,6 +3729,7 @@ export function bossOf(mission: number): BossKind {
   if (k === 0 && mission >= 100 && Math.floor(mission / 50) % 2 === 0) return 'plow';
   if (k === 1 && mission >= 200 && Math.floor(mission / 100) % 2 === 0) return 'spinner';
   if (k === 1 && Math.floor(mission / 100) % 4 === 3) return 'bigpinata'; // iteration 102: 310, 710, 1110…
+  if (k === 2 && mission >= 100 && Math.floor(mission / 100) % 2 === 1) return 'bigsnowman'; // iteration 107: 120, 320, 520…
   return k === 2 ? 'drill' : k === 3 ? 'thunder' : k === 4 ? 'sower' : k === 0 ? 'bombard' : 'boss';
 }
 
@@ -3753,6 +3801,14 @@ export function bossLevel(mission: number, who: BossKind = bossOf(mission)): Par
     lvl.enemies.push({ kind: 'bigpinata', x: 10.5, y: 8.5 });
     const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
     lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
+    return lvl;
+  }
+  if (who === 'bigsnowman') {
+    // « Le Grand Bonhomme » (iteration 107): its snowy garden, by day (you need to see its balls roll)
+    const lvl = parseLevel({ name: `Le Grand Bonhomme · ${mission}`, map: SNOWBOSS_ARENA });
+    lvl.enemies.push({ kind: 'bigsnowman', x: 16.5, y: 8.5 });
+    const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
+    lvl.enemies.push({ kind: esc[0], x: 19.5, y: 5.5 }, { kind: esc[1], x: 19.5, y: 11.5 });
     return lvl;
   }
   if (who === 'spinner') {
