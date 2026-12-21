@@ -143,6 +143,8 @@ export const BRUSHES: Brush[] = [
   { ch: 'l', label: 'Faux bonhomme', group: 'tank' },
   // iteration 107: « Le Grand Bonhomme », a boss (share code ~a)
   { ch: 'q', label: 'Grand Bonhomme', group: 'tank' },
+  // iteration 108: « Le Farceur » (share code ~b)
+  { ch: 'z', label: 'Farceur', group: 'tank' },
 ];
 /** The showcase mission of the videos (and a good first example). */
 export const ATELIER_SAMPLE: AtelierMap = {

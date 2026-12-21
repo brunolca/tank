@@ -134,6 +134,7 @@ export type TankKind =
   | 'skater'
   | 'hedgehog'
   | 'bonhomme'
+  | 'jester'
   | 'pinata'
   | 'magus'
   | 'windmill'
@@ -255,6 +256,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // iteration 105: « Le Bonhomme », a snow-white tank with a green scarf and a carrot nose: it hides inside a snowman,
   // whose snow swallows the first hit, and bursts out with its gun loaded when a foe comes close (bonhomme.ts)
   bonhomme: { speed: 2.2, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.3, turretSpeed: 3.2, mines: 0, skill: 1, reaction: 0.4, aimError: 0.06, label: 'Bonhomme' },
+  // iteration 108: « Le Farceur », a plum harlequin tank with a jester's cap: no mines, it leaves « boîtes à surprise »
+  // behind it, boxes that look just like bonus crates and go off like mines when a foe drives into them (farceur.ts)
+  jester: { speed: 1.9, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.5, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.5, aimError: 0.08, label: 'Farceur' },
   hedgehog: { speed: 1.6, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 2.3, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, hp: 2, label: 'Hérisson' },
   // iteration 100: « La Piñata », a papier-mâché tank wrapped in paper fringes: three hits; each one bursts a spray of
   // slow sweets out of it all around, and at the last it bursts in confetti and drops the bonus crate hidden inside (pinata.ts)
@@ -347,6 +351,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   skater: 0xc2185b,
   hedgehog: 0xcfae7f,
   bonhomme: 0xdbe8f4,
+  jester: 0x7a2a5e,
   pinata: 0xf25c9a,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
@@ -834,6 +839,7 @@ export const KO_BOWL = 15; // « Le Quilleur » (iteration 77): knocked down by 
 export const KO_BUMP = 14; // « Les champignons » (iteration 69): a shell kicked back by a bumper (older tabs read a plain shell)
 export const KO_YOYO = 17; // « Le Yo-yo » (iteration 80): struck by its yo-yo, on the way out or back (n: 1 on the way back; older tabs read a plain shell)
 export const KO_DOMINO = 16; // « Les dominos » (iteration 79): crushed by the last domino of a chain (older tabs read a plain shell)
+export const KO_BOX = 19; // « Le Farceur » (iteration 108): a surprise box went off under it (older tabs read a mine)
 export const KO_PLOW = 18; // « Le Chasse-neige » (iteration 84): knocked over by its charge (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)
 

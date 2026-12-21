@@ -33,9 +33,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)  q bigsnowman (the Grand Bonhomme, a boss, iteration 107)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)  q bigsnowman (the Grand Bonhomme, a boss, iteration 107)  z jester (the Farceur, iteration 108)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme', q: 'bigsnowman',
+  b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme', q: 'bigsnowman', z: 'jester',
 };
 
 export interface LevelDef {
@@ -480,6 +480,32 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 108: « Le Farceur ». A toy shop after closing time: plenty of bonus crates fall (only the plain ones)… and
+  // two Farceurs leave their surprise boxes among them, dressed up the same. Drive into one and it pops in your face.
+  // A real crate spins and sparkles; a surprise box never sparkles and shivers now and then. When in doubt, shoot it
+  116: {
+    name: 'La boîte à surprises',
+    crates: ['shield', 'bounce', 'turbo', 'fan'],
+    map: [
+      '......................',
+      '......................',
+      '..1.....##....##....a.',
+      '........#......#......',
+      '......................',
+      '...##.....z.......##..',
+      '...#..............#...',
+      '.........####.........',
+      '.2.......#..#.........',
+      '.........####.........',
+      '...#..............#...',
+      '...##.......z.....##..',
+      '......................',
+      '........#......#......',
+      '........##....##....y.',
+      '......................',
+      '......................',
+    ],
+  },
   // iteration 107: « Le Grand Bonhomme ». The first day of winter: a giant snowman of three balls rules a snowy garden.
   // Every third of its hit points, a ball tumbles off its top and rolls across the table at you: side-step it. A Givré
   // frosts the floor by the pond and a Bonhomme hides among the real snowmen. Lighter with each ball gone, it speeds up
@@ -2979,6 +3005,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 114 && enemies.length >= 3) {
       const rb = rng(mission * 6151 + 105), p = belts?.includes(SNOW) ? 0.6 : 0.15;
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black') && rb() < p) { e.kind = 'bonhomme'; break; }
+    }
+    // the Farceur (iteration 108) plays its tricks from the 117th: at most one, in place of a plain tank (never on the daily, which must stay stable)
+    if (opt.seed === undefined && mission > 116 && enemies.length >= 3) {
+      const rj = rng(mission * 6997 + 108);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black' || e.kind === 'thief') && rj() < 0.12) { e.kind = 'jester'; break; }
     }
     // the daily twist « Retour à l’envoyeur » (iteration 90): a share of the enemies (never the steel ones) are Kangourous, at least one
     if ((opt.kangaroos ?? 0) > 0 && enemies.length) {

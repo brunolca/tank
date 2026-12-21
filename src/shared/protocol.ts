@@ -63,7 +63,7 @@ export type NetTank = [number, number, number, number, number, number, (number |
 // bullet: [id, x, y, vx, vy, rocket, ownerTankId]  rocket is a bit field: 1 rocket, 2 « Gros calibre » (iteration 29), 4 a ghost shell of the « Passe-muraille » not yet through its wall (iteration 52), 8 a net of the Pêcheur (iteration 74), 16 a bowling ball of the Quilleur (iteration 77), 32 a yo-yo of the Yo-yo (iteration 80), 64 a boomerang (iteration 89), 128 a sweet of the Piñata (iteration 100)
 export type NetBullet = [number, number, number, number, number, number, number];
 // mine: [id, x, y, blinking]
-export type NetMine = [number, number, number, number] | [number, number, number, number, number] | [number, number, number, number, number, number] | [number, number, number, number, number, number, number]; // 7th (iteration 52): 1 for a remote mine of the « Détonateur » // 6th (iteration 44): the tank that laid it, for player mines only (the 5th is then 0) // 5th: a seed of the Semeur (iteration 25), 1 + its age in tenths of a second
+export type NetMine = [number, number, number, number] | [number, number, number, number, number] | [number, number, number, number, number, number] | [number, number, number, number, number, number, number] | [number, number, number, number, number, number, number, number]; // 8th (iteration 108): 1 + the crate a surprise box of the Farceur pretends to be // 7th (iteration 52): 1 for a remote mine of the « Détonateur » // 6th (iteration 44): the tank that laid it, for player mines only (the 5th is then 0) // 5th: a seed of the Semeur (iteration 25), 1 + its age in tenths of a second
 // bonus crate: [id, x, y, kind (index in BONUS_KINDS), blinking]
 export type NetBonus = [number, number, number, number, number] | [number, number, number, number, number, number]; // id x y kind blink [gold: 1, the golden crate of « La chasse aux caisses », iteration 37]
 
@@ -126,6 +126,7 @@ export type GameEvent =
   | ['dig', number, number, number] // x y tankId: the Foreur goes under the table (iteration 11)
   | ['quake', number, number, number, number] // x y seconds tankId: the ground shakes where the Foreur is about to burst out
   | ['erupt', number, number, number] // x y tankId: it bursts out (older clients ignore all three and just see the damage)
+  | ['jester', number, number, number, number, number?] // x y what tankId [foeId]: « Le Farceur » (iteration 108): 0 it leaves a surprise box, 1 a foe springs one (foeId), 2 one fizzles out; older clients ignore it
   | ['snowguy', number, number, number, number] // x y what tankId: « Le Bonhomme » (iteration 105): 0 it bursts out of its snowman, 1 it starts packing a new one, 2 it is hidden again; older clients ignore it
   | ['hog', number, number, number, number] // x y what tankId: « Le Hérisson » (iteration 99): 0 it rolls up, 1 it unrolls (bare), 2 it dazes that foe (tankId: the foe), 3 it bounces off a wall, 4 its spines grow back; older clients ignore it
   | ['gsnow', number, number, number, number, number] // x y what tankId n: « Le Grand Bonhomme » (iteration 107): 1 it melts (n 0), 2 it raises its arms (n: balls left), 3 a fan of n snowballs flies; older clients ignore it

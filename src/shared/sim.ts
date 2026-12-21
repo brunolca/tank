@@ -2,7 +2,7 @@ import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH,
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -38,6 +38,7 @@ import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATE
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
+import { BOX_ARM, BOX_EVERY, BOX_FIRST, BOX_GAP, BOX_LIFE, BOX_LOOKS, BOX_MAX, BOX_R, BOX_SHY, BOX_SPRING, type JesterState } from './farceur';
 import { BH_AMBUSH, BH_BUILD, BH_CALM, BH_OUT, BH_SET, BH_WAKE, type SnowguyState } from './bonhomme';
 import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceHeading, type HogState } from './herisson';
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
@@ -119,6 +120,7 @@ export interface Tank {
   skate?: SkateState; // « La Patineuse » (iteration 97)
   hog?: HogState; // « Le Hérisson » (iteration 99)
   snowy?: SnowguyState; // « Le Bonhomme » (iteration 105)
+  jest?: JesterState; // « Le Farceur » (iteration 108): its next surprise box
   gsnow?: GrandSnowState; // « Le Grand Bonhomme » (iteration 107): its balls of snow still stacked up
   swing?: SwingState; // « La Grande Piñata » (iteration 102): hung from a rope, it swings like a pendulum
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
@@ -341,6 +343,7 @@ export interface Mine {
   seed?: number; // a seed of the Semeur (iteration 25): seconds until it bursts on its own (no tank sets it off)
   by?: number; // tank whose shell set it off (directly or through a chain of blasts): the blast is theirs
   remote?: boolean; // « Détonateur » (iteration 52): no tank sets it off by rolling over it, its owner does (mine key)
+  box?: number; // « Le Farceur » (iteration 108): a surprise box dressed up as that bonus crate (index in BONUS_KINDS): a foe touching it springs it
   gulp?: number; // « Les sables mouvants » (iteration 59): seconds spent in quicksand (QUICK_MINE: swallowed, harmlessly)
 }
 
@@ -505,6 +508,7 @@ export class Game {
   }
   /** Is this mine buried, in the sand (iteration 36) or under the snow (iteration 42, deep or packed: the snowfall covers it)? */
   private buried(m: Mine): boolean {
+    if (m.box !== undefined) return false; // a surprise box sits on top of the sand and the snow, like a crate
     return (this.sand && onSand(this.belts, m.x, m.y)) || (this.snowy && onSnow(this.belts, m.x, m.y));
   }
   /** Some floor cells are snow (iteration 42): deep snow slows the tanks down, their tracks pack it into trails at full speed. */
@@ -707,6 +711,7 @@ export class Game {
     }
     if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
     if (kind === 'bigsnowman') t.gsnow = { balls: 3 }; // « Le Grand Bonhomme » (iteration 107)
+    if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
     if (kind === 'bonhomme') t.snowy = { phase: 0, t: 0 }; // « Le Bonhomme » (iteration 105): it starts disguised
     if (kind === 'skater') t.skate = { t: SKATE_FIRST + Math.random() * 1.5, spin: 0, foe: 0 };
     if (kind === 'scarab') t.scarab = { phase: 0, t: SCARAB_FIRST + Math.random() * 1.5, tx: x, ty: y, foe: 0 };
@@ -840,6 +845,7 @@ export class Game {
         if (this.updateDrill(t)) continue; // spinning up or under the table: no driving, no shooting
       } else if (t.boss) this.updateBoss(t);
       if (t.build) this.updateMason(t);
+      if (t.jest) this.updateJester(t);
       if (t.mag) this.updateMagnet(t);
       if (t.mortar) this.updateMortar(t);
       if (t.flour) this.updateMiller(t);
@@ -3798,7 +3804,7 @@ export class Game {
     [t.x, t.y] = resolveCircle(this.tiles, t.x, t.y, t.r); // a cork block built (or a gate risen) under it meanwhile
     this.events.push(['hopLand', r2(t.x), r2(t.y), t.id]);
     for (const m of this.mines) {
-      if (!m.dead && m.seed === undefined && Math.hypot(m.x - t.x, m.y - t.y) < MINE_R + t.r && (m.fuse < 0 || m.fuse > 0.12)) m.fuse = 0.12;
+      if (!m.dead && m.seed === undefined && !(m.box !== undefined && m.team === t.team) && Math.hypot(m.x - t.x, m.y - t.y) < MINE_R + t.r && (m.fuse < 0 || m.fuse > 0.12)) m.fuse = 0.12;
     }
     t.fireCd = Math.min(t.fireCd, 0.2);
     if (t.ai) { t.ai.think = 0; t.ai.hesitate = 0; t.ai.path = []; t.ai.lastX = t.x; t.ai.lastY = t.y; }
@@ -4007,6 +4013,39 @@ export class Game {
   }
 
   // -------------------------------------------------------------- « Le Bonhomme » (iteration 105)
+
+  /** « Le Farceur » (iteration 108): surprise boxes left on the table, and sprung by a foe (the tests read them). */
+  boxesLaid = 0;
+  boxesSprung = 0;
+
+  /**
+   * The Farceur, once a tick: when its timer runs out, it leaves a surprise box where it stands (dressed up as a plain
+   * bonus crate), unless it has BOX_MAX of them out already, a foe is too close (BOX_SHY), something already lies there
+   * (another box, a mine, a crate) or the floor is no place for a crate. It tries again a little later.
+   */
+  updateJester(t: Tank) {
+    const j = t.jest!;
+    j.t -= DT;
+    if (j.t > 0) return;
+    j.t = 0.5; // no room right now: look again in half a second
+    if (this.inTunnel(t) || t.chill !== undefined) return;
+    let mine = 0;
+    for (const m of this.mines) {
+      if (m.dead) continue;
+      if (m.owner === t.id && m.box !== undefined) mine++;
+      if (Math.hypot(m.x - t.x, m.y - t.y) < BOX_GAP) return;
+    }
+    if (mine >= BOX_MAX) return;
+    for (const c of this.bonuses) if (!c.dead && Math.hypot(c.x - t.x, c.y - t.y) < BOX_GAP) return;
+    for (const o of this.tanks) if (o.alive && o.team !== t.team && !under(o) && Math.hypot(o.x - t.x, o.y - t.y) < BOX_SHY) return;
+    const cx = Math.floor(t.x), cy = Math.floor(t.y);
+    if (tileAt(this.tiles, cx, cy) !== Tile.Empty || (this.quick && onQuick(this.belts, t.x, t.y))) return;
+    const look = BOX_LOOKS[Math.floor(Math.random() * BOX_LOOKS.length)];
+    this.mines.push({ id: this.nextId++, owner: t.id, team: t.team, x: r2(t.x), y: r2(t.y), t: 0, fuse: -1, dead: false, box: look });
+    this.boxesLaid++;
+    this.events.push(['jester', r2(t.x), r2(t.y), 0, t.id]);
+    j.t = BOX_EVERY * (0.8 + Math.random() * 0.4);
+  }
 
   /** Times a Bonhomme burst out of its snowman, and times it hid in a new one (the tests read them). */
   snowguyWakes = 0;
@@ -6579,7 +6618,7 @@ export class Game {
       for (const m of this.mines) {
         if (b.net) break; // « Le Pêcheur » (iteration 74): a net flies over the mines
         if (m.dead || (m.seed !== undefined && m.t < SEED_FLIGHT)) continue; // a seed still in the air: the shell flies under it
-        if (Math.hypot(m.x - b.x, m.y - b.y) < (m.seed !== undefined ? SEED_R : MINE_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R)) {
+        if (Math.hypot(m.x - b.x, m.y - b.y) < (m.seed !== undefined ? SEED_R : m.box !== undefined ? BOX_R : MINE_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R)) {
           if (b.mirage) { this.poofShell(b); break; } // it sets nothing off
           if (b.bowl) this.splitBall(b); // « Le Quilleur »: the ball is lost in the blast
           b.dead = true;
@@ -6707,6 +6746,27 @@ export class Game {
         m.gulp = (m.gulp ?? 0) + dt;
         if (m.gulp >= QUICK_MINE) { m.dead = true; this.events.push(['gulp', r2(m.x), r2(m.y), 0, m.owner]); continue; }
       }
+      if (m.box !== undefined) { // « Le Farceur » (iteration 108): a surprise box springs when a foe drives into it, and fizzles out in the end
+        if (m.fuse < 0 && m.t > BOX_ARM) {
+          for (const t of this.tanks) {
+            if (!t.alive || t.team === m.team || under(t) || t.kind === 'fort' || t.kind === 'turret') continue;
+            if (Math.hypot(t.x - m.x, t.y - m.y) < BOX_R + t.r) {
+              m.fuse = BOX_SPRING;
+              this.boxesSprung++;
+              this.events.push(['jester', r2(m.x), r2(m.y), 1, m.owner, t.id]);
+              break;
+            }
+          }
+        }
+        if (m.fuse >= 0) {
+          m.fuse -= dt;
+          if (m.fuse <= 0) this.explodeMine(m);
+        } else if (m.t >= BOX_LIFE) {
+          m.dead = true;
+          this.events.push(['jester', r2(m.x), r2(m.y), 2, m.owner]);
+        }
+        continue;
+      }
       if (m.fuse < 0 && m.t > 0.4 && m.seed === undefined && !m.remote) {
         for (const t of this.tanks) {
           if (!t.alive || t.team === m.team || t.id === m.owner || under(t)) continue;
@@ -6799,7 +6859,7 @@ export class Game {
     const owner = this.tankById(m.owner);
     const killer = m.by !== undefined ? this.tankById(m.by) ?? owner : owner;
     if (this.paint) { this.paintDisc(m.x, m.y, R, m.owner); this.events.push(['splat', r2(m.x), r2(m.y), m.owner, 1]); } // « La peinture » (iteration 67): a big splash of its owner's colour
-    const cause = m.seed !== undefined ? KO_MINE : this.sand && onSand(this.belts, m.x, m.y) ? KO_SAND : this.snowy && onSnow(this.belts, m.x, m.y) ? KO_SNOW : KO_MINE; // a buried mine (iterations 36 and 42)
+    const cause = m.box !== undefined ? KO_BOX : m.seed !== undefined ? KO_MINE : this.sand && onSand(this.belts, m.x, m.y) ? KO_SAND : this.snowy && onSnow(this.belts, m.x, m.y) ? KO_SNOW : KO_MINE; // a buried mine (iterations 36 and 42)
     for (const t of this.tanks) {
       if (t === owner && t.ranks && t.ranks[1] >= 3) continue; // « Sang-froid »: one's own mines spare one
       if (t === owner && m.seed !== undefined && m.by === undefined) continue; // a ripe seed spares the Semeur: only a shot one hurts it
@@ -7198,6 +7258,8 @@ export class Game {
       // « Le réticule » (iteration 44): a player's mine carries its owner (6th field, 5th left at 0) so the reticle can count them; older tabs ignore it
       // « Détonateur » (iteration 52): a remote mine has a 7th field at 1 (and the owner in the 6th, whoever laid it)
       if (m.remote) return [m.id, r2(m.x), r2(m.y), m.fuse >= 0 || m.t > REMOTE_LIFE - 2.5 ? 1 : 0, 0, m.owner, 1];
+      // « Le Farceur » (iteration 108): a surprise box has an 8th field, 1 + the crate it pretends to be; « blink » once sprung (older tabs see an enemy mine)
+      if (m.box !== undefined) return [m.id, r2(m.x), r2(m.y), m.fuse >= 0 ? 1 : 0, 0, m.owner, 0, 1 + m.box];
       if (m.seed === undefined) return this.tankById(m.owner)?.kind === 'player' ? [m.id, r2(m.x), r2(m.y), m.fuse >= 0 || m.t > MINE_FUSE - 2.5 ? 1 : 0, 0, m.owner] : [m.id, r2(m.x), r2(m.y), m.fuse >= 0 || m.t > MINE_FUSE - 2.5 ? 1 : 0];
       // a seed (iteration 25): fifth field, its age in tenths of a second plus one (older clients ignore it)
       return [m.id, r2(m.x), r2(m.y), m.fuse >= 0 || m.t > m.seed - SEED_BLINK ? 1 : 0, 1 + Math.round(m.t * 10)];

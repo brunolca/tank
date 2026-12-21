@@ -14,6 +14,8 @@ import { SCARAB_DIVE, SCARAB_RISE, SCARAB_UNDER } from '../src/shared/scarabee';
 import { SKATE_SPIN, SKATE_STAR } from '../src/shared/patineuse';
 import { HOG_CURL, HOG_REGROW } from '../src/shared/herisson';
 import { BH_AMBUSH, BH_BUILD, BH_OUT, BH_WAKE } from '../src/shared/bonhomme';
+import { BOX_ARM, BOX_LIFE, BOX_MAX, BOX_SPRING } from '../src/shared/farceur';
+import { KO_BOX } from '../src/shared/constants';
 import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
 import { ICE_BROKEN, ICE_CRACKED, ICE_CREAKING } from '../src/shared/craque';
 import { KO_MIRROR, KO_GHOST, SHELL_GHOST, REMOTE_LIFE, FLAG_REPAIR, FLAG_PATCHED, MECA_FIX, MECA_COOL, KO_TRAIN, TRAIN_SPEED, FLAG_SPOT, WATCH_RANGE, SNOW, PACKED, SNOW_SLOW, SNOW_REFILL, KO_SNOW, FLAG_AIR, HOP_MAX, HOP_MIN, KO_FALL, KO_LOB, KO_MINE, KO_SAND, SAND, SAND_SLOW, MORTAR_BLAST, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, FLAG_CHARGING, EMOTES, EMOTE_BOT_GAP, BONUS_INFO, BONUS_KINDS, FLAG_FROZEN, BOLT_R, BULLET_SPEED, FLAG_MAGNET, MAGNET_HELD_SHIFT, MAGNET_ON, MAGNET_R, ICE, BOLT_WARN, DT, FLAG_BURROW, MASON_MAX, H, SPECS, STEEL_STRIPPED, Tile, W, WEAPONS, isBossKind, isSolidTank, playerSpec } from '../src/shared/constants';
@@ -562,7 +564,7 @@ console.log('total', Date.now() - t0, 'ms');
   const fail = (m: string) => { console.error('ORAGE:', m); process.exitCode = 1; };
   if (!getMission(16).storm) fail('« Tempête » (16) devrait se jouer sous l’orage');
   const storms: number[] = [];
-  for (let mission = 1; mission <= 120; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 100th since iteration 59: the handmade missions fill the 50s and 60s (the 110th since iteration 77: « Le bowling » took the stormy 92nd; the 120th since iteration 79: the dominoes took the 93rd and 94th)
+  for (let mission = 1; mission <= 130; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 130th since iteration 108 (« La boîte à surprises » took the stormy 116th), up to the 100th since iteration 59: the handmade missions fill the 50s and 60s (the 110th since iteration 77: « Le bowling » took the stormy 92nd; the 120th since iteration 79: the dominoes took the 93rd and 94th)
   if (storms.length < 8) fail(`trop peu de missions d’orage (${storms.length})`);
   if (storms.some((m) => m < 21 && m !== 16)) fail('orage avant la 21ᵉ mission');
   if (![0, 1, 2, 3, 4, 5, 6, 7].some((r) => versusArena(r).storm)) fail('aucune manche versus sous l’orage');
@@ -787,7 +789,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 116; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 119; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -996,7 +998,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, 'z'))], // ('j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
+    ['caractère inconnu', edit((m) => set(m, 0, 0, '$'))], // ('z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -2836,7 +2838,7 @@ console.log('total', Date.now() - t0, 'ms');
   // the missions: two handmade ones, dunes in some generated missions from the 47th, never in the daily challenge
   for (const n of [46, 48]) if (!getMission(n).belts?.includes(SAND)) fail(`la mission ${n} devrait avoir du sable`);
   const dunes: number[] = [];
-  for (let n = 41; n <= 160; n++) { // up to the 160th since iteration 101: « Le lac gelé » (111) took a generated mission; the 155th since iteration 99: « Le roncier » (108) took a generated sandy mission; the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
+  for (let n = 41; n <= 165; n++) { // up to the 165th since iteration 108: « La boîte à surprises » (116) took a generated sandy mission; up to the 160th since iteration 101: « Le lac gelé » (111) took a generated mission; the 155th since iteration 99: « Le roncier » (108) took a generated sandy mission; the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
     const lvl = getMission(n);
     if (EXTRA_LEVELS[n] || isBossMission(n) || !lvl.belts?.includes(SAND)) continue;
     if (n < 47) fail(`du sable trop tôt (mission ${n})`);
@@ -9806,4 +9808,123 @@ console.log('total', Date.now() - t0, 'ms');
   if (!credited) fail('aucun point marqué par les rivaux');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`billard OK (${potted} bille(s) empochée(s) en ${ROUNDS} manches, ${credited} point(s), ${ended} table(s) vidée(s), ${Math.round(secs / ROUNDS)} s par manche en moyenne, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Farceur » (iteration 108): it never lays mines but leaves surprise boxes (8th field of the mine on the wire: the
+// crate it pretends to be), at most BOX_MAX at once; its own team rolls over them, a foe springs one (« jester » 1) and
+// it goes off BOX_SPRING later (KO_BOX); a shell sets one off from afar; an unsprung box fizzles out after BOX_LIFE; the
+// 116th mission has two Farceurs, the generated ones some from the 117th (never the daily challenge), the workshop knows
+// it; the AI beats « La boîte à surprises » and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('FARCEUR:', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const j = g.addTank('jester', 99, 15.5, 8.5, 0);
+    j.spec = { ...j.spec, maxBullets: 0 };
+    const p = g.addTank('player', 0, 2.5, 2.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0, speed: 0 };
+    let laid = 0;
+    for (let i = 0; i < 30 * 25; i++) {
+      g.step(new Map());
+      laid += g.events.filter((e) => e[0] === 'jester' && e[3] === 0 && e[4] === j.id).length;
+      g.events = [];
+    }
+    const boxes = g.mines.filter((m) => m.box !== undefined && m.owner === j.id);
+    if (!laid || !boxes.length) fail('le Farceur ne laisse jamais de boîte à surprise');
+    if (boxes.length > BOX_MAX) fail(`le Farceur a ${boxes.length} boîtes à la fois`);
+    if (g.mines.some((m) => m.box === undefined)) fail('le Farceur pose une vraie mine');
+    if (!j.alive) fail('le Farceur saute sur sa propre boîte');
+    const net = g.netMines().find((m) => m[0] === boxes[0]?.id);
+    if (!net || net.length !== 8 || net[7] !== 1 + boxes[0].box!) fail('l’instantané ne dit pas quelle caisse imite la boîte');
+    if (net && net[3] !== 0) fail('une boîte à surprise clignote avant d’être déclenchée');
+    // a foe drives into a box: it springs, then goes off
+    const b = boxes[0];
+    if (b) {
+      b.t = Math.max(b.t, BOX_ARM + 0.1);
+      p.x = b.x + 0.3; p.y = b.y;
+      let sprung = -1, boom = -1;
+      for (let i = 0; i < 30 && p.alive; i++) {
+        g.step(new Map());
+        if (sprung < 0 && g.events.some((e) => e[0] === 'jester' && e[3] === 1 && e[5] === p.id)) sprung = i;
+        if (boom < 0 && g.events.some((e) => e[0] === 'mboom')) boom = i;
+        g.events = [];
+      }
+      if (sprung < 0) fail('un joueur roule sur une boîte à surprise sans la déclencher');
+      if (p.alive) fail('la boîte à surprise déclenchée épargne le joueur dessus');
+      if (boom >= 0 && sprung >= 0 && (boom - sprung) / 30 < BOX_SPRING - 0.1) fail('la boîte éclate sans laisser lire « Surprise ! »');
+    }
+  }
+  {
+    // a shell sets a box off from afar; a lone box fizzles out; the KO says « surprise »
+    const g = new Game(box());
+    g.frozen = false;
+    const j = g.addTank('jester', 99, 18.5, 14.5, 0);
+    j.spec = { ...j.spec, maxBullets: 0, speed: 0 };
+    j.jest!.t = 999;
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0, speed: 0 };
+    g.mines.push({ id: 77001, owner: j.id, team: 99, x: 10.5, y: 8.5, t: 1, fuse: -1, dead: false, box: 2 });
+    g.bullets.push({ id: 77002, owner: p.id, x: 5, y: 8.5, vx: BULLET_SPEED, vy: 0, bounces: 1, rocket: false, dead: false });
+    for (let i = 0; i < 60; i++) { g.step(new Map()); g.events = []; }
+    if (g.mines.some((m) => m.id === 77001)) fail('un obus ne fait pas sauter la boîte à surprise');
+    g.mines.push({ id: 77003, owner: j.id, team: 99, x: 10.5, y: 3.5, t: BOX_LIFE - 0.5, fuse: -1, dead: false, box: 1 });
+    let fizz = false;
+    for (let i = 0; i < 30; i++) { g.step(new Map()); if (g.events.some((e) => e[0] === 'jester' && e[3] === 2)) fizz = true; g.events = []; }
+    if (!fizz || g.mines.some((m) => m.id === 77003)) fail('une boîte à surprise oubliée ne s’éteint jamais');
+    const k = g.addTank('player', 0, 6.5, 12.5, 0x3d7bff, 'p2', 'Q');
+    k.spec = { ...k.spec, maxBullets: 0, speed: 0 };
+    g.mines.push({ id: 77004, owner: j.id, team: 99, x: 6.5, y: 12.5, t: 1, fuse: -1, dead: false, box: 0 });
+    let cause = -1;
+    for (let i = 0; i < 30; i++) { g.step(new Map()); for (const e of g.events) if (e[0] === 'ko' && e[1] === k.id) cause = Number(e[3]); g.events = []; }
+    if (k.alive) fail('une boîte à surprise posée sous un joueur ne part pas');
+    if (cause >= 0 && cause !== KO_BOX) fail(`la boîte à surprise tue avec la cause ${cause} au lieu de ${KO_BOX}`);
+  }
+  // the missions: the 116th, the generated ones, the daily challenge, the workshop, the experience
+  const m116 = getMission(116);
+  if (m116.name !== 'La boîte à surprises' || m116.enemies.filter((e) => e.kind === 'jester').length !== 2) fail('la 116ᵉ mission n’a pas ses deux Farceurs');
+  let gen = 0;
+  for (let m = 117; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'jester')) gen++;
+  if (gen < 5 || gen > 140) fail(`${gen} mission(s) générée(s) avec un Farceur entre la 117ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 117; m++) if (m !== 116 && getMission(m).enemies.some((e) => e.kind === 'jester')) { fail(`un Farceur dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'jester')) { fail(`jour ${day} : un Farceur dans le défi du jour`); break; }
+  const am = { name: 'Farceur', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + 'z' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== 'z') fail('le Farceur se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'jester') fail('l’atelier ne pose pas le Farceur');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Farceur (${checkAtelier(am.map)})`);
+  if (killXp('jester') !== 2) fail('le Farceur ne rapporte pas deux galons');
+  // the AI beats « La boîte à surprises » (crates falling, as in the room)
+  let cleared = 0, spent = 0, steps = 0, laid = 0, sprung = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(116);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true; s2.bonusKinds = l.crates!; s2.bonusNext = 3; s2.bonusEvery = [7, 10];
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    laid += s2.boxesLaid; sprung += s2.boxesSprung;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La boîte à surprises »');
+  if (!laid) fail('les Farceurs ne laissent aucune boîte pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Farceur OK (${cleared} partie(s) gagnée(s) par l’IA, ${laid} boîte(s) laissée(s), ${sprung} déclenchée(s), ${gen} mission(s) générée(s) avec un Farceur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

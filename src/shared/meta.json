@@ -1,7 +1,7 @@
 {
-  "iteration": 107,
+  "iteration": 108,
   "date": "2026-12-21",
-  "title": "Le Grand Bonhomme",
+  "title": "Le Farceur",
   "journal": [
     {
       "iteration": 1,
@@ -1302,6 +1302,18 @@
         "Chaque fois que tu lui enlèves un tiers de ses forces, une boule tombe du haut du bonhomme et roule à travers la table en renversant tout sur son passage : écarte-toi, tes obus s’y perdent ! Une caisse tombe de la neige au passage.",
         "Sans sa tête, puis sans son ventre, il file de plus en plus vite et ses éventails s’élargissent, jusqu’à fondre en un tas de neige… d’où son chapeau s’envole.",
         "Il t’attend à la 115ᵉ mission, « Le Grand Bonhomme », puis reprend une mission du Foreur sur deux à partir de la 120ᵉ (120, 320, 520…), et il rejoint l’atelier et le bestiaire."
+      ]
+    },
+    {
+      "iteration": 108,
+      "date": "2026-12-21",
+      "title": "Le Farceur",
+      "notes": [
+        "Un nouvel ennemi aubergine à losanges jaunes, collerette rouge et or et bonnet à grelots : le Farceur. Il ne pose jamais de mines… il laisse des cadeaux.",
+        "Derrière lui, il dépose des boîtes à surprise déguisées en caisses bonus : même bois, même image, même halo de lumière. Roule dessus, et un pantin à ressort en jaillit, « Surprise ! », avant que la boîte n’éclate comme une mine.",
+        "Pour les reconnaître, regarde bien : une vraie caisse scintille, une boîte à surprise jamais, et de temps en temps elle frissonne comme si quelque chose s’impatientait dedans. Dans le doute, tire dessus : un obus la fait sauter de loin.",
+        "Une boîte oubliée finit par s’éteindre avec un petit « pfff ». Le Farceur en garde trois au plus sur la table et n’en dépose jamais sous ton nez.",
+        "Une nouvelle mission faite main, la 116ᵉ, « La boîte à surprises » : les caisses pleuvent, et deux Farceurs glissent les leurs au milieu. Ensuite, il se faufile dans les missions générées. Il a sa fiche au bestiaire, son pinceau dans l’atelier, ses sons et ses bruits écrits."
       ]
     }
   ]

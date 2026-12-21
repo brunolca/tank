@@ -7,9 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 115, toughen: 40, toughenKind: 'bigsnowman', seconds: 22, hud: true, shields: [0.4, 12], gbFans: [3.5, 10, 16.5], caption: 'Itération 107 : le Grand Bonhomme', sub: 'Premier jour de l’hiver : un treizième boss, un bonhomme de neige géant en trois boules' },
-  { mission: 115, toughen: 40, toughenKind: 'bigsnowman', seconds: 20, shields: [0.4, 11], gbHits: [3, 11], gbFans: [7, 15.5], caption: 'Attention, ça roule !', sub: 'Tous les trois coups, une boule tombe de sa tête et roule à travers la table : écarte-toi !' },
-  { mission: 120, toughen: 30, toughenKind: 'bigsnowman', seconds: 18, shields: [0.4, 9], gbHits: [1.5, 2.6], gbFans: [5, 10], gbPops: [14], caption: 'Plus léger, plus rapide', sub: 'Sans sa tête puis sans son ventre, il file plus vite et ses éventails s’élargissent… jusqu’à fondre' },
+  { mission: 116, rich: true, seconds: 22, hud: true, shields: [0.4, 8, 15.5], jesterBoxes: [1.2, 7, 13], boxTraps: [4.5, 11, 18], caption: 'Itération 108 : le Farceur', sub: 'Un nouvel ennemi laisse derrière lui des boîtes à surprise, déguisées en caisses bonus' },
+  { mission: 116, rich: true, seconds: 16, shields: [0.4, 8], jesterBoxes: [0.8, 5.5, 10], boxShots: [3.2, 8, 12.5], caption: 'Laquelle est la vraie ?', sub: 'Une vraie caisse scintille ; une boîte à surprise frissonne… Dans le doute, tire dessus !' },
+  { mission: 116, rich: true, seconds: 12, shields: [0.4, 6], jesterBoxes: [0.6, 5], boxTraps: [3, 8.5], caption: 'Surprise !', sub: 'Roule dessus, et un pantin à ressort en jaillit… juste avant que la boîte n’éclate' },
+  { manual: [7, ['bestiaire'], 'jester'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Farceur a sa fiche, son pinceau dans l’atelier et sa mission, la 116ᵉ' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -123,6 +124,9 @@ try {
       for (const s of shot.iceAgain ?? []) setTimeout(() => d.iceBoom?.(true), s * 1000); // a second one at the same spot: the cracked slabs break
       for (const s of shot.iceTraps ?? []) setTimeout(() => d.iceTrap?.(), s * 1000); // the slab under an enemy cracks, groans and gives way
       for (const s of shot.shields ?? []) setTimeout(() => d.heroShields?.(), s * 1000); // every hero standing gets a shield bubble (a long scene under fire)
+      for (const s of shot.jesterBoxes ?? []) setTimeout(() => d.jesterBox?.(), s * 1000); // « Le Farceur » (iteration 108): every Farceur leaves a surprise box behind it
+      for (const s of shot.boxTraps ?? []) setTimeout(() => d.boxTrap?.(), s * 1000); // and the hero nearest to a box drives into it: « Surprise ! »
+      for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar
       for (const s of shot.gbFans ?? []) setTimeout(() => d.gbFan?.(), s * 1000); // « Le Grand Bonhomme » (iteration 107): it raises its arms, then a fan of snowballs flies
       for (const s of shot.gbHits ?? []) setTimeout(() => d.gbHit?.(), s * 1000); // a hero's hit knocks its top ball off: it rolls across the table
       for (const s of shot.gbPops ?? []) setTimeout(() => d.gbHit?.(true), s * 1000); // and the last ball falls: it melts

@@ -34,6 +34,7 @@ import { PIN_FRINGES, PIN_HAT, PIN_PINK, PIN_SWEETS } from '../shared/pinata';
 import { GP_CONES, GP_GOLD, GP_HANG, GP_PINK, GP_ROPE_TOP } from '../shared/grandepinata';
 import { GB_CARROT, GB_SCARF, ballsFor } from '../shared/grandbonhomme';
 import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
+import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
@@ -48,7 +49,7 @@ import type { TankInfo } from '../shared/protocol';
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
 export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; owner?: number; color?: number } // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
-export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean } // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
+export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number } // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
 /** « Les baudruches » (iteration 98): a balloon that escaped and floats over the table (left: seconds before it flies away). */
@@ -252,6 +253,7 @@ interface TankView {
   pinata?: { bands: THREE.Object3D[]; hat: THREE.Group; shake: number; hp: number };
   /** « La Grande Piñata » (iteration 102): the hanging star (leaning with its rope), its spinning heart, the rope, where the rope is tied (the middle of its swings, learnt as it goes), a shake after a hit, its cones (they fall off as it takes hits). */
   gp?: { hang: THREE.Group; spin: THREE.Group; rope: THREE.Mesh; ax: number; ay: number; seen: number; shake: number; cones: THREE.Object3D[]; shown: number }; // « La Piñata » (iteration 100): its rings of fringes (bottom up), its party hat, how hard it shakes
+  jester?: { horns: THREE.Object3D[] }; // « Le Farceur » (iteration 108): the two horns of its cap, which jingle as it drives
   snowguy?: { disguise: THREE.Group; head: THREE.Group; hidden: boolean; build: number; puff: number; twig: THREE.Object3D[] }; // « Le Bonhomme » (iteration 105): its snowman disguise, its head
   hog?: { spines: THREE.Group; ball: THREE.Group; curled: boolean; lx: number; ly: number; bare: boolean }; // « Le Hérisson » (iteration 99): its spines, its rolled-up ball
   scarab?: { mound: THREE.Group; feelers: THREE.Group[]; under: boolean; dig: number }; // « Le Scarabée » (iteration 94): its bump of sand, its antennae
@@ -857,6 +859,25 @@ const bhGeo = {
   crown: new THREE.CylinderGeometry(0.085, 0.09, 0.15, 16),
 };
 const bhScarfMat = new THREE.MeshStandardMaterial({ color: BH_SCARF, roughness: 0.75 });
+// « Le Farceur » (iteration 108): a collar of red and yellow points round its turret, a two-horned jester's cap with a
+// golden bell at each tip, yellow harlequin diamonds on its hull; and the jack-in-the-box of its surprise boxes
+const jestGeo = {
+  point: new THREE.ConeGeometry(0.05, 0.16, 8).rotateZ(-Math.PI / 2).translate(0.08, 0, 0),
+  horn: new THREE.ConeGeometry(0.075, 0.34, 10).translate(0, 0.17, 0),
+  bell: new THREE.SphereGeometry(0.045, 10, 8),
+  diamond: new THREE.BoxGeometry(0.11, 0.012, 0.11).rotateY(Math.PI / 4),
+  spring: new THREE.TorusGeometry(0.07, 0.014, 6, 16).rotateX(Math.PI / 2),
+  head: new THREE.SphereGeometry(0.13, 16, 12),
+  nose: new THREE.SphereGeometry(0.035, 8, 6),
+  eye: new THREE.SphereGeometry(0.02, 6, 5),
+  hat: new THREE.ConeGeometry(0.1, 0.2, 10),
+};
+const jestRedMat = new THREE.MeshStandardMaterial({ color: JESTER_RED, roughness: 0.5 });
+const jestGoldMat = new THREE.MeshStandardMaterial({ color: JESTER_GOLD, roughness: 0.4, metalness: 0.25 });
+const jestBellMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness: 0.25, metalness: 0.7 });
+const jestSpringMat = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.3, metalness: 0.8 });
+const jestFaceMat = new THREE.MeshStandardMaterial({ color: 0xfbeedb, roughness: 0.6 });
+const jestInkMat = new THREE.MeshStandardMaterial({ color: 0x1e1a26, roughness: 0.6 });
 const bhCarrotMat = new THREE.MeshStandardMaterial({ color: BH_CARROT, roughness: 0.55 });
 const skateGeo = {
   blade: new THREE.BoxGeometry(0.98, 0.05, 0.035),
@@ -2970,6 +2991,36 @@ function buildTank(info: TankInfo): TankView {
     stack.scale.setScalar(GB_LOOK); // its bottom ball then fills its hit circle
     root.add(stack);
     view.gb = { stack, balls, face, arms, scarf, shown: -1, arms01: 0, shake: 0, look: NaN }; // shown -1: placed on the first frame
+  }
+  if (info.kind === 'jester') {
+    // « Le Farceur » (iteration 108): its collar of points, its jester's cap (the horns droop and jingle), its diamonds
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + 0.31;
+      const pt = new THREE.Mesh(jestGeo.point, i % 2 ? jestGoldMat : jestRedMat);
+      pt.rotation.y = -a;
+      pt.position.set(Math.cos(a) * 0.19, 0.03, Math.sin(a) * 0.19);
+      pt.rotation.z = -0.35;
+      turret.add(pt);
+    }
+    const horns: THREE.Object3D[] = [];
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Group();
+      horn.add(new THREE.Mesh(jestGeo.horn, side < 0 ? jestRedMat : jestGoldMat));
+      const bell = new THREE.Mesh(jestGeo.bell, jestBellMat);
+      bell.position.y = 0.35;
+      horn.add(bell);
+      horn.position.set(-0.04, 0.16, side * 0.07);
+      horn.rotation.x = side * 1.05;
+      horn.userData.side = side;
+      turret.add(horn);
+      horns.push(horn);
+    }
+    for (const [dx, dz] of [[-0.3, -0.19], [-0.3, 0.19], [0.3, -0.19], [0.3, 0.19], [-0.3, 0], [0.3, 0]]) {
+      const d = new THREE.Mesh(jestGeo.diamond, jestGoldMat);
+      d.position.set(dx, 0.374, dz);
+      hull.add(d);
+    }
+    view.jester = { horns };
   }
   if (info.kind === 'bonhomme') {
     // « Le Bonhomme » (iteration 105): a knitted green scarf round its turret, a carrot nose and a little top hat; its
@@ -7495,6 +7546,7 @@ export class Renderer {
       if (v.pinata) this.tankPinata(v, t, dt);
       if (v.gp) this.tankGrandPinata(v, t, dt);
       if (v.gb) this.tankGrandSnow(v, t, dt, visible);
+      if (v.jester) for (const h of v.jester.horns) h.rotation.x = h.userData.side * (1.05 + Math.sin(this.time * 7 + h.userData.side) * 0.12); // « Le Farceur » (iteration 108): its cap jingles
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
       v.recoil = Math.max(0, v.recoil - dt * 4);
@@ -9757,6 +9809,7 @@ export class Renderer {
       seen.add(mn.id);
       let g = this.mines.get(mn.id);
       if (!g && mn.seed !== undefined) g = this.newSeed(mn);
+      if (!g && mn.box !== undefined && BONUS_KINDS[mn.box]) g = this.newBox(mn); // « Le Farceur » (iteration 108)
       if (!g) {
         g = new THREE.Group();
         const base = new THREE.Mesh(geo.mineBase, this.mineMat);
@@ -9785,6 +9838,7 @@ export class Renderer {
         this.mines.set(mn.id, g);
       }
       if (g.userData.seed) { this.syncSeed(g, mn); continue; }
+      if (g.userData.box) { this.syncBox(g, mn); continue; }
       // mines ride the belts (iteration 16): glide to the new spot, jump when a portal took them
       const far = Math.abs(mn.x - g.position.x) + Math.abs(mn.y - g.position.z) > 1;
       g.position.x += (mn.x - g.position.x) * (far ? 1 : 0.5);
@@ -9814,6 +9868,7 @@ export class Renderer {
       if (!seen.has(id)) {
         this.scene.remove(g);
         if (g.userData.ring) this.scene.remove(g.userData.ring);
+        g.userData.dispose?.();
         this.mines.delete(id);
       }
     }
@@ -10144,6 +10199,108 @@ export class Renderer {
 
   /** Where the Semeur last sowed: its new seeds fly out of there (iteration 25). */
   private sowFrom?: { x: number; y: number; at: number };
+
+  /**
+   * « Le Farceur » (iteration 108): a surprise box, the twin of a bonus crate (same wood and picture, same halo and beam
+   * of light, same bobbing spin), with a jack-in-the-box folded inside. The tells: it never sparkles, and every few
+   * seconds it shivers and hops, as if something inside were impatient.
+   */
+  private newBox(mn: RMine): THREE.Group {
+    const kind = BONUS_KINDS[mn.box!];
+    const tint = BONUS_INFO[kind].color;
+    let mat = this.crateMats.get(kind);
+    if (!mat) { mat = new THREE.MeshStandardMaterial({ map: crateTexture(kind), roughness: 0.7 }); this.crateMats.set(kind, mat); }
+    const g = new THREE.Group();
+    const box = new THREE.Mesh(geo.crate, mat);
+    box.castShadow = true;
+    const haloMat = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.7, depthWrite: false });
+    const halo = new THREE.Mesh(geo.halo, haloMat);
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = 0.02;
+    const beamMat = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    const beam = new THREE.Mesh(geo.beam, beamMat);
+    beam.position.y = 0.9;
+    // the jack: a spring, a round face with a red nose and a little pointed hat, folded away until it springs
+    const jack = new THREE.Group();
+    const coils: THREE.Mesh[] = [];
+    for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(jestGeo.spring, jestSpringMat); coils.push(c); jack.add(c); }
+    const head = new THREE.Group();
+    head.add(new THREE.Mesh(jestGeo.head, jestFaceMat));
+    const nose = new THREE.Mesh(jestGeo.nose, jestRedMat);
+    nose.position.set(0.125, 0, 0);
+    head.add(nose);
+    for (const side of [-1, 1]) { const e = new THREE.Mesh(jestGeo.eye, jestInkMat); e.position.set(0.11, 0.05, side * 0.05); head.add(e); }
+    const hat = new THREE.Mesh(jestGeo.hat, jestRedMat);
+    hat.position.y = 0.17;
+    hat.rotation.z = 0.25;
+    const bell = new THREE.Mesh(jestGeo.bell, jestBellMat);
+    bell.position.set(-0.05, 0.27, 0);
+    head.add(hat, bell);
+    jack.add(head);
+    jack.visible = false;
+    g.add(box, halo, beam, jack);
+    g.position.set(mn.x, 0, mn.y);
+    this.scene.add(g);
+    this.mines.set(mn.id, g);
+    g.userData = { box: { box, halo, beam, jack, coils, head, born: this.time, sprung: -1 }, dispose: () => { haloMat.dispose(); beamMat.dispose(); } };
+    return g;
+  }
+
+  private syncBox(g: THREE.Group, mn: RMine) {
+    const v = g.userData.box as { box: THREE.Mesh; halo: THREE.Mesh; beam: THREE.Mesh; jack: THREE.Group; coils: THREE.Mesh[]; head: THREE.Group; born: number; sprung: number };
+    const far = Math.abs(mn.x - g.position.x) + Math.abs(mn.y - g.position.z) > 1;
+    g.position.x += (mn.x - g.position.x) * (far ? 1 : 0.5);
+    g.position.z += (mn.y - g.position.z) * (far ? 1 : 0.5);
+    const age = this.time - v.born;
+    const fall = Math.max(0, 1 - age / 0.45);
+    if (mn.blink && v.sprung < 0) {
+      v.sprung = this.time;
+      for (let i = 0; i < 22; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2;
+        this.glow.emit({ x: mn.x, y: 0.7, z: mn.y, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 2, vz: Math.sin(a) * sp, life: 0.6, s0: 0.07, s1: 0.03, c0: [JESTER_RED, JESTER_GOLD, 0x5ad1ff, 0x7be37b][i % 4], drag: 2.5, grav: 4 });
+      }
+    }
+    if (v.sprung >= 0) {
+      // sprung: the box stops spinning and rattles, the jack bounces out of it on its spring
+      const u = this.time - v.sprung;
+      v.box.position.y = 0.32 + Math.abs(Math.sin(u * 40)) * 0.04;
+      v.box.rotation.z = Math.sin(u * 55) * 0.1;
+      v.jack.visible = true;
+      const ext = Math.min(1, u / 0.12) * (1 + Math.sin(u * 30) * Math.exp(-u * 6) * 0.35);
+      const top = 0.62;
+      v.coils.forEach((c, i) => { c.position.y = top + ext * 0.09 * (i + 0.5); });
+      v.head.position.y = top + ext * 0.62;
+      v.head.rotation.z = Math.sin(u * 18) * 0.25;
+      v.jack.position.set(0, 0, 0);
+      v.jack.rotation.y = v.box.rotation.y;
+      (v.halo.material as THREE.MeshBasicMaterial).opacity = Math.sin(this.time * 24) > 0 ? 0.8 : 0.1;
+      (v.beam.material as THREE.MeshBasicMaterial).opacity = 0;
+      return;
+    }
+    // waiting: the very twin of a crate… but every few seconds it shivers and hops a little
+    const cycle = (this.time + mn.id * 0.37) % 3.1;
+    const shiver = cycle < 0.38 ? Math.sin((cycle / 0.38) * Math.PI) : 0;
+    v.box.position.y = 0.36 + Math.sin(this.time * 2.6 + mn.id) * 0.05 + fall * fall * 4 + shiver * 0.08;
+    v.box.rotation.y = this.time * 1.4 + mn.id;
+    v.box.rotation.x = fall * 1.5;
+    v.box.rotation.z = shiver * Math.sin(this.time * 70) * 0.13;
+    (v.halo.material as THREE.MeshBasicMaterial).opacity = 0.5 + Math.sin(this.time * 4 + mn.id) * 0.2;
+    (v.beam.material as THREE.MeshBasicMaterial).opacity = 0.16 * (1 - fall);
+  }
+
+  /** « Le Farceur » (iteration 108): 0 a surprise box lands behind it (a puff of paper confetti), 1 one springs, 2 one fizzles out (grey smoke). */
+  jesterBurst(x: number, y: number, what: number) {
+    if (what === 2) {
+      for (let k = 0; k < 10; k++) this.smoke.emit({ x: x + (Math.random() - 0.5) * 0.3, y: 0.4, z: y + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 0.6, vy: 0.6 + Math.random() * 0.5, vz: (Math.random() - 0.5) * 0.6, life: 1, s0: 0.1, s1: 0.3, c0: 0xc9ced6, c1: 0xeef1f4, drag: 2 });
+      return;
+    }
+    const n = what === 1 ? 26 : 12;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = (what === 1 ? 1.5 : 0.8) + Math.random() * 1.5;
+      this.glow.emit({ x, y: 0.4, z: y, vx: Math.cos(a) * sp, vy: 1.2 + Math.random() * 2, vz: Math.sin(a) * sp, life: 0.55 + Math.random() * 0.3, s0: 0.07, s1: 0.03, c0: [JESTER_RED, JESTER_GOLD, 0x5ad1ff, 0xff6fb0][i % 4], drag: 2.5, grav: 4 });
+    }
+    if (what === 1) this.shake = Math.max(this.shake, 0.06);
+  }
 
   /** A giant seed of the Semeur: a striped wooden seed with a sprout, and a ring on the floor that shows its reach. */
   private newSeed(mn: RMine): THREE.Group {
