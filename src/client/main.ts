@@ -38,6 +38,7 @@ import { PLOW_BEACON } from '../shared/chasse';
 import { RESCUE_COLOR } from '../shared/releve';
 import { FORT_COLOR, FORT_MEND, PLANK_BLINK, PLANKS_PER_TURRET, SIEGE_BEST_KEY, SIEGE_REPAIR, SIEGE_RESPAWN, fortMaxHp, isSiegeBossWave, isSiegeNight, settleWorks, siegeLevel, siegeWave, turretSites } from '../shared/siege';
 import { BALL_CRATES, BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballArena, goalOf, newBall } from '../shared/ballon';
+import { BROLLY_SHOUTS } from '../shared/parapluie';
 import { MAX_RIVALS, RIVAL_LEVELS, RIVAL_NAMES, isRivalId, makeRival, rivalLevel, rivalMode } from '../shared/rivals';
 import META from '../shared/meta.json';
 import { angDiff, beltStep, castRicochet, floorSpeed, segCircle } from '../shared/physics';
@@ -674,6 +675,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (bombardFight) setTimeout(() => toast('Le Bombardier : sa rangée de cercles rouges tombe d’un bout à l’autre. Cours vers lui ou recule… et file sous un tunnel ! De près, il n’a qu’un petit canon.', 5200), 2200);
   else if (thunderFight) setTimeout(() => toast('Le Grondeur : sa foudre ne le touche jamais, mais elle frappe ses alliés. Les tunnels sont tes seuls abris !', 4400), 2200);
   else if (belts.includes(QUICK)) setTimeout(() => toast('Sables mouvants ! Les tourbillons t’aspirent vers leur centre et t’engloutissent si tu t’y attardes : traverse-les vite, sans t’arrêter. Ils avalent aussi les mines… et les ennemis les contournent.', 5600), 2200);
+  else if (msg.mode === 'coop' && msg.mission === 117) setTimeout(() => toast('Jour de pluie : ici ne tombent que des caisses « Parapluie ». Ouvre-en un, tourne ton canon vers les tirs et renvoie-les à l’envoyeur ! Face aux Remparts, gare au ping-pong : leurs boucliers renvoient aussi !', 6400), 2200);
   else if (msg.mode === 'coop' && msg.mission === 113) setTimeout(() => toast('Le champ magnétique : ici ne tombent que des caisses « Aimant de poche ». Attrape-en une, et pendant 10 secondes les obus ennemis se détournent de toi, et les caisses viennent toutes seules ! Mais un obus tiré à bout portant passe quand même.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
   else if (enemies.some((e) => e.kind === 'jester')) setTimeout(() => toast('Le Farceur : il ne pose pas de mines… il laisse derrière lui des boîtes à surprise, déguisées en caisses bonus ! Roule dessus, et elles t’éclatent au nez. Une vraie caisse tourne et scintille ; une boîte à surprise ne scintille jamais et frissonne de temps en temps. Dans le doute, tire dessus !', 7000), 2200); // « Le Farceur » (iteration 108)
@@ -1748,6 +1750,12 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.pop(e[1], e[2]);
       if (audible) sfx.pop();
       break;
+    case 'brolly': // « Le Parapluie » (iteration 110): [x, y, tankId] a shell bounces off the canopy of an umbrella
+      renderer.brolly(e[3], e[1], e[2]);
+      if (audible) sfx.brolly();
+      floater(e[1], e[2], BROLLY_SHOUTS[Math.floor(Math.random() * BROLLY_SHOUTS.length)], BONUS_INFO.umbrella.color);
+      if (online && e[3] === myTankId) controls.rumble(0.35, 80);
+      break;
     case 'repel': // « L’Aimant de poche » (iteration 104): [x, y, tankId] a field bends a foe's shell away
       renderer.repelSpark(e[1], e[2]);
       if (audible) sfx.repel();
@@ -2374,9 +2382,10 @@ function handleEvent(e: GameEvent, audible: boolean) {
       floater(e[1], e[2], `${info.label} !`, info.color);
       if (audible && kind !== 'freeze') sfx.bonus(); // the frost has its own sound
       // the two crates of iteration 52 explain themselves the first time one is grabbed
-      if (online && e[4] === myTankId && (kind === 'ghost' || kind === 'remote' || kind === 'yoyo' || kind === 'magnet') && !crateTips.has(kind)) {
+      if (online && e[4] === myTankId && (kind === 'ghost' || kind === 'remote' || kind === 'yoyo' || kind === 'magnet' || kind === 'umbrella') && !crateTips.has(kind)) {
         crateTips.add(kind);
         toast(kind === 'ghost' ? 'Passe-muraille : pendant 10 secondes, tes obus traversent le premier mur qu’ils touchent !'
+          : kind === 'umbrella' ? 'Parapluie : pendant 9 secondes, un parapluie s’ouvre devant ton canon. Tourne-le vers les tirs : les obus rebondissent dessus et repartent vers leur tireur ! Par-derrière, il ne te protège pas.'
           : kind === 'magnet' ? 'Aimant de poche : pendant 10 secondes, ton champ détourne les obus ennemis qui arrivent sur toi, et les caisses des environs glissent jusqu’à toi ! Méfie-toi des tirs à bout portant.'
           : kind === 'yoyo' ? 'Yo-yo : pendant 10 secondes, ton canon lance un yo-yo ! Il traverse les ennemis à l’aller comme au retour, revient vers toi où que tu sois, et rapporte les caisses qu’il frôle.'
           : 'Détonateur : tes mines ne sautent plus au passage… Rappuie sur la touche des mines pour les faire sauter !', 5200);
@@ -3697,6 +3706,7 @@ function startAttract(opts: AttractOpts = attractOpts) {
   g.onRescue = () => { if (attractTally && !attractEnd) attractTally.up++; };
   g.onFlak = (by) => { if (attractTally && !attractEnd && by.kind === 'player') attractTally.flak++; }; // « Le ball-trap » (iteration 96)
   g.onRepel = (t) => { if (attractTally && !attractEnd && t.kind === 'player') attractTally.repel++; }; // « L’Aimant de poche » (iteration 104)
+  g.onBrolly = (t) => { if (attractTally && !attractEnd && t.kind === 'player') attractTally.brolly++; }; // « Le Parapluie » (iteration 110)
   g.frozen = false;
   attract = g;
   if (demoBilan && opts.siege) {
@@ -4916,6 +4926,7 @@ const CRATES: [BonusKind, string][] = [
   ['ghost', 'tes obus passent à travers le premier mur qu’ils touchent, puis ricochent comme d’habitude'],
   ['remote', 'tes mines ne sautent plus au passage : elles attendent que tu rappuies sur la touche des mines'],
   ['yoyo', 'ton canon lance un yo-yo : il traverse tous les ennemis à l’aller comme au retour, revient vers toi et rapporte les caisses qu’il frôle'],
+  ['umbrella', 'un parapluie rayé s’ouvre devant ton canon et tourne avec lui : les obus qui le frappent rebondissent et repartent vers leur tireur (ils deviennent les tiens) ; par le côté ou par-derrière, il ne protège pas'],
   ['magnet', 'un aimant flotte au-dessus de ton tank : son champ détourne les obus ennemis (pas ceux tirés à bout portant) et attire les caisses des environs'],
 ];
 // enemies met in the campaign, the challenges, the boss rush… (iteration 35): the others are greyed out in the bestiary
@@ -5165,7 +5176,7 @@ function manualPage(tab: ManualTab) {
     <p class="tip">Les obus rebondissent une fois sur les murs : attention à tes propres ricochets ! Ton canon se choisit dans le salon, avant chaque partie.</p>`;
   if (tab === 'modes') return `<ul class="modes">${MODES.map(([i, n, p, d]) => `<li><i>${icon(i)}</i><div><b>${escapeHtml(n)}</b><small>${escapeHtml(p)} joueurs</small><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <p class="tip">Crée une salle, choisis le mode dans le salon et partage le code : tes amis n’ont qu’à le taper.</p>`;
-  if (tab === 'caisses') return `<ul class="crates">${CRATES.map(([k, line]) => `<li class="${k === 'magnet' ? 'new' : ''}" style="--c:${hex(BONUS_INFO[k].color)}"><i></i><div><b>${escapeHtml(BONUS_INFO[k].label)}</b><span>${escapeHtml(line)}</span></div></li>`).join('')}</ul>
+  if (tab === 'caisses') return `<ul class="crates">${CRATES.map(([k, line]) => `<li class="${k === 'umbrella' ? 'new' : ''}" style="--c:${hex(BONUS_INFO[k].color)}"><i></i><div><b>${escapeHtml(BONUS_INFO[k].label)}</b><span>${escapeHtml(line)}</span></div></li>`).join('')}</ul>
     <p class="tip">Les caisses tombent du ciel pendant les missions : roule dessus pour les ouvrir. Le Pilleur, lui aussi, les convoite.</p>`;
   if (tab === 'terrain') return `<ul class="terrain">${TERRAIN.map(([chs, n, d, fresh]) => `<li class="${fresh ? 'new' : ''}">${[...chs].map((c) => `<img src="${cellImage(c)}" alt="">`).join('')}<div><b>${escapeHtml(n)}</b><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <h3 class="weather-h">Le temps qu’il fait</h3>
@@ -7063,6 +7074,36 @@ if (params.has('demo')) {
         if (!t.alive || !t.swing || !t.boss || t.boss.warn > 0 || t.chill !== undefined) continue;
         t.boss.volleyT = 0;
         n++;
+      }
+      return n;
+    },
+    /** « Le Parapluie » (iteration 110): every hero standing gets the « Parapluie » bonus (renewed). */
+    umbrella() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || t.kind !== 'player') continue;
+        if (!t.buffs.umbrella) g.events.push(['bonus', t.x, t.y, BONUS_KINDS.indexOf('umbrella'), t.id]);
+        t.buffs.umbrella = BONUS_INFO.umbrella.duration;
+        n++;
+      }
+      return n;
+    },
+    /** And the downpour: every foe with a clear line to an umbrella hero within `reach` tiles fires a plain shell straight at it. */
+    brollyVolley(reach = 12) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const f of g.tanks) {
+        if (!f.alive || f.kind === 'player' || f.kind === 'fort' || f.team === 0) continue;
+        let best: Tank | undefined, bd = reach;
+        for (const h of g.tanks) {
+          if (!h.alive || h.kind !== 'player' || !h.buffs.umbrella) continue;
+          const d = Math.hypot(h.x - f.x, h.y - f.y);
+          if (d < bd && d > 3.5 && g.lineClear(f.x, f.y, h.x, h.y)) { best = h; bd = d; }
+        }
+        if (best && g.plainShell(f, Math.atan2(best.y - f.y, best.x - f.x))) n++;
       }
       return n;
     },

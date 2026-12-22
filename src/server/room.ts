@@ -625,6 +625,7 @@ export class Room extends DurableObject<Env> {
       if (this.mode === 'coop' && by.pid) this.addXp(this.players.get(by.pid), 1);
     };
     game.onRepel = (t) => { if (t.kind === 'player' && this.tally && this.phase === 'playing') this.tally.repel++; }; // « L’Aimant de poche » (iteration 104)
+    game.onBrolly = (t) => { if (t.kind === 'player' && this.tally && this.phase === 'playing') this.tally.brolly++; }; // « Le Parapluie » (iteration 110)
     game.onKill = (victim, killer) => this.onKill(victim, killer);
     game.onRevive = (t) => { // « Le Mécano » (iteration 51): a repaired enemy is no longer destroyed for the next try
       const idx = this.enemyIndexByTank.get(t.id);

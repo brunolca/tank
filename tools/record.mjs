@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { curling: [0, [2, 2, 1, 2], 24], seconds: 22, hud: true, caption: 'Itération 109 : le curling', sub: 'Un nouveau mode versus sur un étang gelé : fais glisser tes pierres jusqu’à la maison' },
-  { curling: [1, [2, 2, 2, 2], 20], seconds: 17, caption: 'La maison compte !', sub: 'Toutes les trois secondes, chaque pierre rapporte 3, 2 ou 1 point selon l’anneau' },
-  { curling: [2, [2, 1, 2, 2], 18], seconds: 16, caption: 'Chasse les pierres des autres', sub: 'Les pierres s’entrechoquent, les mines les dispersent, les trous d’eau les avalent' },
-  { manual: [7, ['modes']], seconds: 7, caption: 'Au manuel', sub: 'Le curling a sa page, son bouton dans le salon et sa place dans le fond d’écran de l’accueil' },
+  { mission: 117, seconds: 22, umbrellas: [0.3, 8.5, 17], shields: [0.4, 9, 16], brollyVolleys: [2.2, 4, 5.8, 7.6, 9.6, 11.4, 13.2, 15, 17.6, 19.4], caption: 'Itération 110 : le parapluie', sub: 'Une nouvelle caisse : un parapluie s’ouvre devant ton canon pendant 9 secondes' },
+  { mission: 117, seconds: 16, hud: true, umbrellas: [0.3, 8.5], shields: [0.4, 8], brollyVolleys: [1.8, 3.4, 5, 6.6, 8.6, 10.2, 11.8, 13.4], caption: 'Retour à l’envoyeur !', sub: 'Les obus rebondissent sur la toile et repartent vers leur tireur… mais par-derrière, il ne protège pas' },
+  { mission: 117, seconds: 12, umbrellas: [0.3], shields: [0.4, 6], brollyVolleys: [1.6, 3.4, 5.2, 7, 8.8, 10.4], caption: 'Jour de pluie, 117ᵉ mission', sub: 'Il ne tombe que des parapluies, et face aux Remparts, ça tourne au ping-pong' },
+  { manual: [7, ['caisses']], seconds: 7, caption: 'Au manuel', sub: 'La caisse « Parapluie » rejoint les bonus' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -115,6 +115,8 @@ try {
       for (const s of shot.topRams ?? []) setTimeout(() => d.topRam?.(), s * 1000); // and a top spins straight at the nearest foe
       for (const s of shot.spinFans ?? []) setTimeout(() => d.spinFan?.(), s * 1000); // « Le Grand Lanceur » (iteration 92): its giant top spins up, a fan of tops flies
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
+      for (const s of shot.umbrellas ?? []) setTimeout(() => d.umbrella?.(), s * 1000); // « Le Parapluie » (iteration 110): every hero gets the bonus (renewed)
+      for (const s of shot.brollyVolleys ?? []) setTimeout(() => d.brollyVolley?.(), s * 1000); // and every foe in sight fires a plain shell straight at an umbrella hero
       for (const s of shot.magnets ?? []) setTimeout(() => d.magnet?.(), s * 1000); // « L’Aimant de poche » (iteration 104): every hero gets the bonus (renewed)
       for (const s of shot.magnetVolleys ?? []) setTimeout(() => d.magnetVolley?.(), s * 1000); // and every foe in sight fires a plain shell straight at a magnet hero
       for (const s of shot.magnetCrates ?? []) setTimeout(() => d.magnetCrates?.(), s * 1000); // and crates drop near a magnet hero, which draws them in

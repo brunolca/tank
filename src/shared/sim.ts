@@ -45,6 +45,7 @@ import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceH
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
 import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SCARAB_RINGS, SCARAB_RISE, SCARAB_SPEED, SCARAB_UNDER, type ScarabState } from './scarabee';
 import { CRATE_PULL_R, CRATE_PULL_SPEED, REPEL_R, REPEL_TURN, repellable } from './aimant';
+import { UMBRELLA_ARC, UMBRELLA_BOUNCE, UMBRELLA_MAX_SPEED, UMBRELLA_SPEED } from './parapluie';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
 import { BEAVER_GNAW, BEAVER_REACH, BEAVER_REST, type GnawState } from './castor';
@@ -277,6 +278,7 @@ export interface Buffs {
   remote?: number; // « Détonateur » (iteration 52)
   yoyo?: number; // « Le yo-yo de poche » (iteration 81)
   magnet?: number; // « L’Aimant de poche » (iteration 104)
+  umbrella?: number; // « Le Parapluie » (iteration 110)
   invuln: number; // grace period right after a shield breaks
 }
 
@@ -657,6 +659,7 @@ export class Game {
   onFlak?: (by: Tank) => void;
   /** « L’Aimant de poche » (iteration 104): tank t's field just bent a foe's shell away (the room counts it for the bilan). */
   onRepel?: (t: Tank) => void;
+  onBrolly?: (t: Tank) => void; // « Le Parapluie » (iteration 110): a foe's shell sent back by t's umbrella (the room counts it for the bilan)
   /** Cannonballs shot down so far (the tests read it). */
   flaks = 0;
 
@@ -814,6 +817,7 @@ export class Game {
       if (bf.remote) bf.remote = bf.remote > DT ? bf.remote - DT : undefined;
       if (bf.yoyo) bf.yoyo = bf.yoyo > DT ? bf.yoyo - DT : undefined;
       if (bf.magnet) bf.magnet = bf.magnet > DT ? bf.magnet - DT : undefined;
+      if (bf.umbrella) bf.umbrella = bf.umbrella > DT ? bf.umbrella - DT : undefined;
       if (bf.invuln > 0) bf.invuln -= DT;
       if (t.slip) t.slip = t.slip > DT ? t.slip - DT : undefined;
       if (t.reveal > 0) t.reveal -= DT;
@@ -2864,7 +2868,7 @@ export class Game {
       t.hp = t.maxHp;
       t.buffs.bounce = t.buffs.turbo = t.buffs.fan = 0;
       t.buffs.heavy = t.chill = undefined;
-      t.buffs.ghost = t.buffs.remote = t.buffs.yoyo = t.buffs.magnet = undefined;
+      t.buffs.ghost = t.buffs.remote = t.buffs.yoyo = t.buffs.magnet = t.buffs.umbrella = undefined;
       t.buffs.shield = false;
       t.buffs.invuln = CTF_SAFE;
       t.fireCd = 0.4;
@@ -4790,7 +4794,7 @@ export class Game {
     w.chill = w.dizzy = undefined;
     w.buffs.shield = false;
     w.buffs.bounce = w.buffs.turbo = w.buffs.fan = 0;
-    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = w.buffs.magnet = undefined;
+    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = w.buffs.magnet = w.buffs.umbrella = undefined;
     w.buffs.invuln = MECA_SAFE;
     w.fireCd = Math.max(w.fireCd, MECA_SAFE + 0.7);
     w.loot = undefined;
@@ -5112,7 +5116,7 @@ export class Game {
     w.sinkWarned = false;
     w.buffs.shield = false;
     w.buffs.bounce = w.buffs.turbo = w.buffs.fan = 0;
-    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = w.buffs.magnet = undefined;
+    w.buffs.heavy = w.buffs.ghost = w.buffs.remote = w.buffs.yoyo = w.buffs.magnet = w.buffs.umbrella = undefined;
     w.buffs.invuln = RESCUE_SAFE;
     w.fireCd = Math.max(w.fireCd, 0.6);
     w.mineCd = Math.max(w.mineCd, 1);
@@ -5861,6 +5865,8 @@ export class Game {
   marbleHits = 0;
   /** « L’Aimant de poche » (iteration 104): foes' shells bent away by a magnet field (the bilan and the tests read it). */
   repels = 0;
+  /** « Le Parapluie » (iteration 110): foes' shells sent back by an umbrella (the bilan and the tests read it). */
+  brollies = 0;
 
   /**
    * Tank t's Tromblon goes off: a fan of marbles out of its flared barrel, all of one volley (they never meet one another,
@@ -6668,6 +6674,7 @@ export class Game {
           if (t.kind === 'fort' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Le siège »: a friendly shell thuds into the palisade
           if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
           if (t.hog && t.hog.curl > 0) { this.spikeBack(t, b); break; } // « Le Hérisson » (iteration 99): it glances off the spines
+          if (t.buffs.umbrella && this.brolly(t, b)) break; // « Le Parapluie » (iteration 110): it bounces off the canopy
           if ((t.kind === 'rampart' || t.kind === 'train' || t.kind === 'plow') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
           if (t.mag?.on && b.owner !== t.id) { this.catchShell(t, b); break; } // the Aimant catches it (iteration 27)
           if (b.roll !== undefined && b.struck) { // « Le Tromblon » (iteration 103): one hit per volley on a tank that takes several
@@ -6793,8 +6800,8 @@ export class Game {
    * A shell meets the Rempart (iteration 22): if it struck the shield, it bounces off like off a round wall, now the
    * Rempart's own shell (its bounces left unchanged), and true is returned. From the side or behind, false: it goes down.
    */
-  deflect(t: Tank, b: Bullet): boolean {
-    if (!this.shieldFaces(t, b.x, b.y)) return false;
+  deflect(t: Tank, b: Bullet, canopy = false): boolean {
+    if (!canopy && !this.shieldFaces(t, b.x, b.y)) return false;
     let nx = b.x - t.x, ny = b.y - t.y;
     const d = Math.hypot(nx, ny) || 1;
     nx /= d; ny /= d;
@@ -6806,6 +6813,46 @@ export class Game {
     b.volley = undefined;
     this.events.push(['deflect', r2(b.x), r2(b.y), t.id]);
     return true;
+  }
+
+  /**
+   * « Le Parapluie » (iteration 110): a shell (or a marble, a sweet, a toy shell of any kind but the rolling ones handled
+   * before) strikes the open umbrella of t, within UMBRELLA_ARC of its turret: it bounces off the canopy like off the
+   * Rempart's shield, but faster, with one more bounce, and it is now t's own shell. From the side or behind, false.
+   */
+  brolly(t: Tank, b: Bullet): boolean {
+    if (Math.abs(angDiff(t.turret, Math.atan2(b.y - t.y, b.x - t.x))) > UMBRELLA_ARC) return false;
+    if ((b.x - t.x) * b.vx + (b.y - t.y) * b.vy >= 0) return true; // already on its way out (just fired, or just sent back)
+    const own = b.owner === t.id;
+    if (!this.deflect(t, b, true)) return false;
+    const sp = Math.hypot(b.vx, b.vy) || 1, k = Math.min(UMBRELLA_MAX_SPEED, sp * UMBRELLA_SPEED) / sp;
+    b.vx *= k; b.vy *= k;
+    if (!own) b.bounces = Math.min((b.bounces ?? 0) + UMBRELLA_BOUNCE, 4);
+    this.events.pop(); // the Rempart's « Clang ! » gives way to the canopy's « Ploc ! »
+    this.events.push(['brolly', r2(b.x), r2(b.y), t.id]);
+    if (!own) { this.brollies++; this.onBrolly?.(t); }
+    return true;
+  }
+
+  /**
+   * « Le Parapluie » (iteration 110): for an AI with an umbrella, where to turn the turret so that the canopy meets the
+   * nearest foe's shell heading at it (within a second or so), or undefined when none is coming.
+   */
+  brollyAim(t: Tank): number | undefined {
+    let best: number | undefined, bt = 1.1;
+    for (const b of this.bullets) {
+      if (b.dead || b.owner === t.id || b.yoyo || b.boom || b.bowl || b.net || b.mirage) continue;
+      const o = this.tankById(b.owner);
+      if (o && o.team === t.team) continue; // a friend's shell: no need (it does not hurt, or the canopy would send it back at the friend)
+      const rx = t.x - b.x, ry = t.y - b.y, v2 = b.vx * b.vx + b.vy * b.vy;
+      if (v2 < 1e-6) continue;
+      const tt = (rx * b.vx + ry * b.vy) / v2;
+      if (tt <= 0 || tt > bt) continue;
+      const cx = rx - b.vx * tt, cy = ry - b.vy * tt;
+      if (cx * cx + cy * cy > (t.r + 0.6) ** 2) continue;
+      bt = tt; best = Math.atan2(-ry, -rx);
+    }
+    return best;
   }
 
   // -------------------------------------------------------------- « Les sables mouvants » (iteration 59)
@@ -7322,7 +7369,7 @@ export class Game {
     const b = t.buffs;
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
-      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
+      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (b.umbrella ? BONUS_INFO.umbrella.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
@@ -7510,6 +7557,7 @@ export class Game {
     // « Le ball-trap » (iteration 96): a cannonball about to fall on a friend comes before anything else
     ai.flak = t.kind === 'player' && this.lobs.length ? this.flakShot(t) : undefined;
     if (ai.flak) { ai.aim = ai.flak.aim; ai.aimValid = true; }
+    else if (t.buffs.umbrella) { const a = this.brollyAim(t); if (a !== undefined) { ai.aim = a; ai.aimValid = false; } } // « Le Parapluie » (iteration 110): the canopy toward the shot
     // turret
     if (!ai.aimValid && spec.skill === 0) {
       ai.wanderT -= DT;
@@ -7697,6 +7745,7 @@ export class Game {
       if (t.spec.skill < 2 && (b.id + t.id) % 3 === 0) continue;
       if (t.kind === 'rampart' && this.shieldFaces(t, t.x - b.vx, t.y - b.vy)) continue; // head-on: it trusts its shield
       if (t.mag?.on) continue; // its field will catch it
+      if (t.buffs.umbrella && Math.abs(angDiff(t.turret, Math.atan2(-ry, -rx))) < UMBRELLA_ARC * 0.8) continue; // « Le Parapluie » (iteration 110): it trusts its umbrella
       if (this.petard && this.petard.holder === t.id && (b.id + this.tick) % 3 !== 0) continue; // « Le pétard »: the carrier is in too much of a hurry to dodge (most of the time)
       const cx = rx - b.vx * tt, cy = ry - b.vy * tt;
       const d = Math.hypot(cx, cy);

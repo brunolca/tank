@@ -433,6 +433,14 @@ export const sfx = {
     tone(t, 0.14, 150, 55, 0.45, 'triangle');
     for (let k = 0; k < 5; k++) tone(t + 0.03 + k * 0.022 + Math.random() * 0.01, 0.035, 2600 + Math.random() * 1400, 2100, 0.05, 'sine'); // the marbles clink as they leave
   },
+  /** « Le Parapluie » (iteration 110): a shell bounces off the canopy, a soft cloth « flop » and a springy « ploc » of the ribs. */
+  brolly() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.09, 900, 1.2, 0.09, 'lowpass', 1400);
+    tone(t + 0.01, 0.12, 620, 1240, 0.07, 'triangle');
+    tone(t + 0.06, 0.1, 1500, 900, 0.04, 'sine');
+  },
   /** « L’Aimant de poche » (iteration 104): a shell bends away from the field, a springy metallic « zwing » sliding down, a crackle. */
   repel() {
     if (!ctx) return;

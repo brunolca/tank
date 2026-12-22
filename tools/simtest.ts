@@ -790,7 +790,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 119; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 122; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -9584,6 +9584,109 @@ console.log('total', Date.now() - t0, 'ms');
   const per = spent / Math.max(1, steps);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Aimant de poche OK (${cleared} partie(s) gagnée(s) par l’IA, ${repels} obus dévié(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Le Parapluie » (iteration 110): a bonus crate; a shell striking the open canopy (in front of the turret) bounces back,
+// now the holder's shell, and can take its shooter down; from behind the umbrella does not help; the holder's own shots fly
+// out untouched; the buff shows in the snapshot and wears off; the 117th mission drops umbrellas and the AI beats it
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('PARAPLUIE:', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (BONUS_KINDS.indexOf('umbrella') !== 10) fail('la caisse « Parapluie » doit être la onzième (ajoutée à la fin)');
+  const flags = Object.values(BONUS_INFO).map((i) => i.flag).filter(Boolean);
+  if (new Set(flags).size !== flags.length) fail('deux bonus partagent le même drapeau');
+  // a shell (or a missile) fired straight at the tank: facing it with the umbrella, it comes back and takes its shooter;
+  // without the umbrella, or with the umbrella turned away, the tank goes down
+  for (const rocket of [false, true]) {
+    for (const mode of ['none', 'front', 'back'] as const) {
+      const g = new Game(box());
+      g.frozen = false;
+      const p = g.addTank('player', 0, 12.5, 8.5, 0x3d7bff, 'p1', 'P');
+      p.spec = { ...p.spec, speed: 0 };
+      p.body = p.turret = mode === 'back' ? 0 : Math.PI;
+      const f = g.addTank('ash', 99, 3.5, 8.5, 0);
+      f.ai = undefined;
+      if (mode !== 'none') g.giveBonus(p, 'umbrella');
+      const sp = rocket ? BULLET_SPEED * 1.6 : BULLET_SPEED;
+      g.bullets.push({ id: 90100, owner: f.id, x: 4.4, y: 8.5, vx: sp, vy: 0, bounces: 0, rocket, dead: false });
+      let ev = 0;
+      for (let i = 0; i < 150 && p.alive && f.alive; i++) { p.turret = mode === 'back' ? 0 : Math.PI; g.step(new Map()); ev += g.events.filter((e) => e[0] === 'brolly').length; g.events = []; }
+      const what = rocket ? 'un missile' : 'un obus';
+      if (mode === 'none' && p.alive) fail(`sans parapluie, ${what} ne touche pas (test mal posé)`);
+      if (mode === 'back' && p.alive) fail(`${what} pris par derrière est arrêté par le parapluie`);
+      if (mode === 'front') {
+        if (!p.alive) fail(`${what} tiré droit dans le parapluie ouvert le touche quand même`);
+        if (f.alive) fail(`${what} renvoyé par le parapluie ne revient pas sur son tireur`);
+        if (ev !== 1 || g.brollies !== 1) fail(`renvoi annoncé ${ev} fois, compté ${g.brollies} fois (1 attendu)`);
+      }
+    }
+  }
+  // the holder's own shots fly out straight, and the buff shows in the snapshot, then wears off
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 8.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    g.giveBonus(p, 'umbrella');
+    const snap = g.netTanks().find((n) => n[0] === p.id);
+    if (!snap || !((snap[5] as number) & BONUS_INFO.umbrella.flag)) fail('l’instantané ne signale pas le parapluie');
+    g.plainShell(p, 0);
+    const b = g.bullets[g.bullets.length - 1];
+    for (let i = 0; i < 8; i++) { g.step(new Map()); g.events = []; }
+    if (b.dead || b.vx <= 0 || g.brollies) fail('le parapluie gêne les tirs de son porteur');
+    for (let i = 0; i < Math.ceil(BONUS_INFO.umbrella.duration / DT) + 2; i++) { g.step(new Map()); g.events = []; }
+    if (p.buffs.umbrella) fail('le parapluie ne se referme pas');
+    const after = g.netTanks().find((n) => n[0] === p.id);
+    if (after && ((after[5] as number) & BONUS_INFO.umbrella.flag)) fail('l’instantané garde le parapluie ouvert');
+  }
+  // two umbrellas face to face: a rally, which ends (the shell never lives forever)
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 1, 14.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const q = g.addTank('player', 2, 6.5, 8.5, 0xff5a3c, 'p2', 'Q');
+    p.spec = { ...p.spec, speed: 0 }; q.spec = { ...q.spec, speed: 0 };
+    g.giveBonus(p, 'umbrella'); g.giveBonus(q, 'umbrella');
+    g.bullets.push({ id: 90101, owner: q.id, x: 8, y: 8.5, vx: BULLET_SPEED, vy: 0, bounces: 0, rocket: false, dead: false });
+    for (let i = 0; i < 30 * 20 && p.alive && q.alive; i++) { p.turret = Math.PI; q.turret = 0; g.step(new Map()); g.events = []; }
+    if (g.brollies < 4) fail(`face à face, l’obus ne fait que ${g.brollies} aller-retour(s)`);
+    if (p.alive && q.alive && g.bullets.some((o) => o.id === 90101 && !o.dead)) fail('l’échange de parapluies ne finit jamais');
+  }
+  // the 117th mission: umbrellas and shields only, and the AI beats it; the tick stays cheap
+  const m117 = getMission(117);
+  if (m117.name !== 'Jour de pluie') fail(`la 117ᵉ mission s’appelle « ${m117.name} »`);
+  if (!EXTRA_LEVELS[117]?.crates?.includes('umbrella')) fail('la 117ᵉ mission ne fait pas tomber de parapluies');
+  let cleared = 0, spent = 0, steps = 0, back = 0;
+  for (let r = 0; r < 12 && (cleared < 2 || !back); r++) {
+    const l = getMission(117);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    s2.bonusKinds = EXTRA_LEVELS[117].crates;
+    s2.bonusNext = 1;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 240 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      if (i % 90 === 0) for (const t of s2.tanks) if (t.alive && t.kind === 'player') s2.giveBonus(t, 'umbrella');
+      const t1 = performance.now();
+      s2.step(new Map());
+      spent += performance.now() - t1; steps++;
+      s2.events = [];
+    }
+    back += s2.brollies;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  if (!cleared) fail('l’IA ne vient jamais à bout de « Jour de pluie »');
+  if (!back) fail('aucun obus renvoyé pendant les parties de « Jour de pluie »');
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Parapluie OK (${cleared} partie(s) gagnée(s) par l’IA, ${back} obus renvoyé(s), ${per.toFixed(3)} ms/tick)`);
 }
 
 // « Le Bonhomme » (iteration 105): it starts disguised (« burrow » in the snapshot), holds still and never fires; its

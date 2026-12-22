@@ -19,6 +19,7 @@ export interface Tally {
   up?: number; // « La relève » (iteration 66): wrecks put back on their tracks by a teammate (older tabs ignore it)
   flak?: number; // « Le ball-trap » (iteration 96): cannonballs shot down in flight by the players (older tabs ignore it)
   repel?: number; // « L’Aimant de poche » (iteration 104): foes' shells bent away by the players' magnets (older tabs ignore it)
+  brolly?: number; // « Le Parapluie » (iteration 110): foes' shells sent back by the players' umbrellas (older tabs ignore it)
   stars: [boolean, boolean, boolean];
 }
 
@@ -43,6 +44,7 @@ export class TallyCount {
   up = 0;
   flak = 0;
   repel = 0;
+  brolly = 0;
   constructor(public mission: number, public par: number, public budget: number) {}
 
   kill(kind: string) { this.kills.set(kind, (this.kills.get(kind) ?? 0) + 1); }
@@ -59,6 +61,7 @@ export class TallyCount {
       up: this.up,
       flak: this.flak,
       repel: this.repel,
+      brolly: this.brolly,
       stars: [this.falls === 0, s <= this.par, this.shots <= this.budget],
     };
   }
@@ -71,7 +74,7 @@ export function cleanTally(t: unknown): Tally | undefined {
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
   return {
     k: o.k.filter((e) => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'number').slice(0, 30).map((e) => [e[0], Math.max(0, Math.min(99, e[1] | 0))]),
-    s: num(o.s), par: num(o.par), shots: num(o.shots), budget: num(o.budget), falls: num(o.falls), up: Math.max(0, Math.min(99, num(o.up) | 0)), flak: Math.max(0, Math.min(99, num(o.flak) | 0)), repel: Math.max(0, Math.min(99, num(o.repel) | 0)),
+    s: num(o.s), par: num(o.par), shots: num(o.shots), budget: num(o.budget), falls: num(o.falls), up: Math.max(0, Math.min(99, num(o.up) | 0)), flak: Math.max(0, Math.min(99, num(o.flak) | 0)), repel: Math.max(0, Math.min(99, num(o.repel) | 0)), brolly: Math.max(0, Math.min(99, num(o.brolly) | 0)),
     stars: [!!o.stars[0], !!o.stars[1], !!o.stars[2]],
   };
 }

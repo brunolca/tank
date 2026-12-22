@@ -271,6 +271,7 @@ interface TankView {
   shieldGlow?: number;
   magnet?: MagnetView; // the Aimant (iteration 27)
   pmag?: { shoe: THREE.Group; field: THREE.Mesh; ripple: THREE.Mesh; on: number }; // « L’Aimant de poche » (iteration 104): the bonus's horseshoe and field
+  umb?: { g: THREE.Group; canopy: THREE.Group; on: number; spin: number; wob: number }; // « Le Parapluie » (iteration 110): the umbrella held in front of the turret
   flake?: THREE.Group; // the Givré (iteration 31): the snowflake of ice crystals spinning on its turret
   tube?: THREE.Group; // the Mortier (iteration 34): its stubby barrel raised toward the sky
   under?: boolean;
@@ -426,6 +427,15 @@ function crateTexture(kind: BonusKind) {
     g.fillStyle = '#c9ced6'; g.fillRect(37, 80, 14, 10); g.fillRect(77, 80, 14, 10);
     g.lineWidth = 4; g.lineCap = 'round';
     g.beginPath(); g.arc(64, 60, 34, -2.5, -0.64); g.stroke();
+  } else if (kind === 'umbrella') {
+    // « Le Parapluie » (iteration 110): an open umbrella, its scalloped edge, its shaft and hooked handle
+    g.moveTo(34, 64); g.quadraticCurveTo(36, 36, 64, 34); g.quadraticCurveTo(92, 36, 94, 64);
+    for (let i = 0; i < 4; i++) g.quadraticCurveTo(94 - i * 15 - 7.5, 56, 94 - (i + 1) * 15, 64);
+    g.closePath(); g.fill();
+    g.lineWidth = 6;
+    g.beginPath(); g.moveTo(64, 64); g.lineTo(64, 86); g.arc(56, 86, 8, 0, Math.PI); g.stroke();
+    g.fillStyle = col;
+    g.beginPath(); g.moveTo(64, 36); g.quadraticCurveTo(58, 48, 56, 62); g.lineTo(72, 62); g.quadraticCurveTo(70, 48, 64, 36); g.fill();
   } else if (kind === 'yoyo') {
     // « Le yo-yo de poche » (iteration 81): a yo-yo seen from the side, its string curling up to a finger loop
     g.beginPath(); g.arc(64, 72, 20, 0, Math.PI * 2); g.fill();
@@ -711,6 +721,46 @@ const magnetGeo = {
 const magnetPoleMat = new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: 0.2, metalness: 0.9, emissive: 0x1a2028, emissiveIntensity: 0.4 });
 const magnetShellMat = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.3, metalness: 0.6, emissive: 0x7fc8ff, emissiveIntensity: 0.5 });
 // « L’Aimant de poche » (iteration 104): a little horseshoe magnet floating over the tank, its field a red ring on the floor
+// « Le Parapluie » (iteration 110): a big striped umbrella, eight panels round a wooden shaft, a hooked handle
+const UMB_R = 0.62, UMB_H = 0.26;
+const umbGeo = {
+  panels: Array.from({ length: 8 }, (_, i) => new THREE.ConeGeometry(UMB_R, UMB_H, 3, 1, true, (i * Math.PI) / 4, Math.PI / 4)),
+  shaft: new THREE.CylinderGeometry(0.022, 0.022, 0.62, 6),
+  tip: new THREE.SphereGeometry(0.04, 8, 6),
+  hook: new THREE.TorusGeometry(0.06, 0.022, 6, 10, Math.PI),
+  rib: new THREE.SphereGeometry(0.022, 5, 4),
+};
+const umbBlueMat = new THREE.MeshStandardMaterial({ color: 0x2f8cff, roughness: 0.55, side: THREE.DoubleSide, emissive: 0x1a4fb0, emissiveIntensity: 0.15 });
+const umbWhiteMat = new THREE.MeshStandardMaterial({ color: 0xfff6e6, roughness: 0.6, side: THREE.DoubleSide });
+const umbWoodMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.7 });
+function buildUmbrella() {
+  const g = new THREE.Group(); // in the turret's frame: +x is where the gun points
+  const tilt = new THREE.Group();
+  tilt.rotation.z = -1.05; // its point leans toward the gun: the canopy faces the shots
+  const canopy = new THREE.Group();
+  umbGeo.panels.forEach((geo, i) => {
+    const m = new THREE.Mesh(geo, i % 2 ? umbWhiteMat : umbBlueMat);
+    canopy.add(m);
+  });
+  for (let i = 0; i < 8; i++) { // the little beads at the end of the ribs
+    const a = (i * Math.PI) / 4, bead = new THREE.Mesh(umbGeo.rib, umbWoodMat);
+    bead.position.set(Math.sin(a) * UMB_R, -UMB_H / 2, Math.cos(a) * UMB_R);
+    canopy.add(bead);
+  }
+  const tip = new THREE.Mesh(umbGeo.tip, umbWoodMat);
+  tip.position.y = UMB_H / 2 + 0.03;
+  canopy.add(tip);
+  const shaft = new THREE.Mesh(umbGeo.shaft, umbWoodMat);
+  shaft.position.y = -0.18;
+  const hook = new THREE.Mesh(umbGeo.hook, umbWoodMat);
+  hook.position.set(0.06, -0.49, 0);
+  hook.rotation.z = Math.PI;
+  tilt.add(canopy, shaft, hook);
+  g.add(tilt);
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
+  return { g, canopy };
+}
+
 const pmagGeo = {
   shoe: new THREE.TorusGeometry(0.13, 0.045, 10, 18, Math.PI),
   leg: new THREE.BoxGeometry(0.09, 0.1, 0.09),
@@ -9169,6 +9219,7 @@ export class Renderer {
       v.bubble.scale.set(k, k * 0.8, k);
     }
     this.tankPocketMagnet(v, t, visible, dt);
+    this.tankUmbrella(v, t, visible, dt);
     if (!visible) return;
     if (fx & BONUS_INFO.turbo.flag && Math.random() < 40 * dt) {
       const bx = t.x - Math.cos(t.body) * 0.42, by = t.y - Math.sin(t.body) * 0.42;
@@ -9217,6 +9268,52 @@ export class Renderer {
       const a = Math.random() * Math.PI * 2, d = REPEL_R * (0.9 + Math.random() * 0.1);
       this.glow.emit({ x: t.x + Math.cos(a) * d, y: 0.12, z: t.y + Math.sin(a) * d, vx: Math.cos(a) * 1.4, vz: Math.sin(a) * 1.4, life: 0.4, s0: 0.05, s1: 0.012, c0: 0xffffff, c1: BONUS_INFO.magnet.color, drag: 0.8 });
     }
+  }
+
+  /**
+   * « Le Parapluie » (iteration 110): while the bonus lasts, a striped umbrella opens in front of the turret (it turns
+   * with it), a little drizzle falls on it, and it spins and wobbles when a shell bounces off.
+   */
+  private tankUmbrella(v: TankView, t: RTank, visible: boolean, dt: number) {
+    const on = t.alive && (t.fx ?? 0) & BONUS_INFO.umbrella.flag ? 1 : 0;
+    if (!on && !v.umb) return;
+    if (!v.umb) {
+      const { g, canopy } = buildUmbrella();
+      g.position.set(0.34, 0.32, 0);
+      v.turret.add(g);
+      v.umb = { g, canopy, on: 0, spin: 0, wob: 0 };
+    }
+    const u = v.umb;
+    u.on += (on - u.on) * Math.min(1, dt * (on ? 7 : 10));
+    u.g.visible = visible && u.on > 0.02;
+    if (!u.g.visible) return;
+    // it opens like a real one: the panels spread out from a closed bundle, then a little bounce
+    const open = Math.min(1, u.on * 1.15);
+    u.canopy.scale.set(0.15 + open * 0.85, 1 + (1 - open) * 1.4, 0.15 + open * 0.85);
+    u.g.scale.setScalar(Math.min(1, u.on * 1.6));
+    u.spin = Math.max(0, u.spin - dt * 1.6);
+    u.wob = Math.max(0, u.wob - dt * 3);
+    u.canopy.rotation.y += dt * (0.6 + u.spin * 14);
+    u.g.rotation.x = Math.sin(this.time * 22) * u.wob * 0.35;
+    u.g.rotation.y = Math.sin(this.time * 2.3 + t.id) * 0.06;
+    if (on && Math.random() < 14 * dt) { // a little drizzle that bounces off the canopy
+      const a = t.turret + (Math.random() - 0.5) * 1.6, d = 0.2 + Math.random() * 0.5;
+      this.glow.emit({ x: t.x + Math.cos(a) * d, y: 1.9, z: t.y + Math.sin(a) * d, vy: -3.2, life: 0.42, s0: 0.035, s1: 0.025, c0: 0xcfe6ff, c1: 0x6fb2ff });
+    }
+  }
+
+  /** « Le Parapluie » (iteration 110): a shell bounces off an umbrella's canopy, a splash of blue and white drops. */
+  brolly(id: number, x: number, y: number) {
+    const v = this.tanks.get(id);
+    if (v?.umb) { v.umb.spin = 1; v.umb.wob = 1; }
+    if (v) v.recoil = Math.max(v.recoil, 0.6);
+    const t = v ? v.root.position : undefined;
+    const out = t ? Math.atan2(y - t.z, x - t.x) : Math.random() * Math.PI * 2;
+    for (let i = 0; i < 18; i++) {
+      const a = out + (Math.random() - 0.5) * 2.4, sp = 1.5 + Math.random() * 3;
+      this.glow.emit({ x, y: 0.55, z: y, vx: Math.cos(a) * sp, vy: 0.8 + Math.random() * 2.6, vz: Math.sin(a) * sp, life: 0.3 + Math.random() * 0.25, s0: 0.07, s1: 0.015, c0: i % 2 ? 0xffffff : 0x9ccdff, c1: BONUS_INFO.umbrella.color, grav: 7, drag: 1 });
+    }
+    this.shake = Math.max(this.shake, 0.06);
   }
 
   /** « L’Aimant de poche » (iteration 104): a shell bends away from a field, a crackle of red and white sparks where it was. */

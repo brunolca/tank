@@ -480,6 +480,32 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 110: « Le Parapluie ». A rainy afternoon: only « Parapluie » crates fall here (and a shield now and then).
+  // Two marine tanks and a green one fire long shots from the far side, two Remparts hold the middle behind their
+  // shields, a teal one roams. Open an umbrella, turn it toward the shot and send it back (against a Rempart's shield, a rally)
+  117: {
+    name: 'Jour de pluie',
+    crates: ['umbrella', 'umbrella', 'shield'],
+    map: [
+      '......................',
+      '.1..........#.......m.',
+      '............#.........',
+      '...oo.......#....##...',
+      '......................',
+      '.........r............',
+      '...##.............a...',
+      '...#.......oo.........',
+      '.2.........oo.......g.',
+      '...#.......oo.........',
+      '...##.................',
+      '.........r............',
+      '......................',
+      '...oo.......#....##...',
+      '............#.........',
+      '............#.......m.',
+      '......................',
+    ],
+  },
   // iteration 108: « Le Farceur ». A toy shop after closing time: plenty of bonus crates fall (only the plain ones)… and
   // two Farceurs leave their surprise boxes among them, dressed up the same. Drive into one and it pops in your face.
   // A real crate spins and sparkles; a surprise box never sparkles and shivers now and then. When in doubt, shoot it
