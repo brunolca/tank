@@ -1298,6 +1298,39 @@ export const sfx = {
       tone(t, 0.08, 120, 70, v, 'sine');
     }
   },
+  /**
+   * « Le curling » (iteration 109): 0 a shell strikes a stone (a deep granite « tock »), 1 two stones knock (a heavy
+   * clack), 2 a stone sinks in a hole of the pond (a splash and bubbles), 3 off the edge (a thud), 5 a stone comes to
+   * rest in the house (a soft chime, brighter on the bullseye, with a little arpeggio when it is ours), 6 the house
+   * counts (a sleigh-bell shimmer, higher with more points).
+   */
+  curl(what: number, v = 3, mine = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      tone(t, 0.09, 420, 260, 0.13, 'triangle');
+      noise(t, 0.06, 900, 1.5, 0.08, 'bandpass');
+      noise(t + 0.03, 0.5, 1800, 0.8, 0.025, 'highpass'); // the glide starts: a hiss on the ice
+    } else if (what === 1) {
+      const g = Math.min(0.18, 0.05 + v * 0.02);
+      tone(t, 0.07, 760, 520, g, 'triangle');
+      noise(t, 0.05, 1600, 2, g * 0.8, 'bandpass');
+    } else if (what === 2) {
+      noise(t, 0.3, 1200, 0.8, 0.12, 'lowpass', 300);
+      [0.12, 0.2, 0.31].forEach((d, i) => tone(t + d, 0.06, 500 + i * 140, 900 + i * 160, 0.05, 'sine'));
+    } else if (what === 3) {
+      tone(t, 0.1, 150, 80, Math.min(0.14, 0.03 + v * 0.02), 'sine');
+    } else if (what === 5) {
+      const f = v >= 3 ? 1318 : v >= 2 ? 1047 : 880;
+      tone(t, 0.5, f, f, 0.05, 'sine');
+      tone(t, 0.4, f * 2, f * 2, 0.015, 'sine');
+      if (mine) [1, 1.25, 1.5].forEach((k, i) => tone(t + 0.12 + i * 0.08, 0.16, f * k, f * k, 0.04, 'triangle'));
+    } else {
+      const base = v >= 3 ? 1568 : v >= 2 ? 1319 : v ? 1175 : 988;
+      for (let i = 0; i < 5; i++) noise(t + i * 0.035, 0.05, base * 3 + i * 300, 6, 0.025, 'bandpass');
+      tone(t, 0.25, base, base, v ? 0.035 : 0.015, 'sine');
+    }
+  },
   /** « Le blizzard » (iteration 54): a squall rises, a long howl of wind that swells and whistles through the walls. */
   squall() {
     if (!ctx) return;

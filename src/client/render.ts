@@ -15,6 +15,7 @@ import { DERRICK_COLOR, FUNNEL_COLOR, TRAWL_LEN, TRAWL_MOUTH, WHEELHOUSE_COLOR, 
 import { RESCUE_COLOR, RESCUE_REACH } from '../shared/releve';
 import { REPEL_R } from '../shared/aimant';
 import { BILLES, BILLE_NUMBERS, BILLE_R } from '../shared/billard';
+import { CURL_RINGS, HOUSE_X, HOUSE_Y } from '../shared/curling';
 import { SEED_BLAST, SEED_FLIGHT, SEED_RIPEN, BELT_SPEED, ICE, SAND, SNOW, PACKED, QUICK, QUICK_SINK, QUICK_RISE, RAMPART_ARC, BOLT_R, BONUS_INFO, DRILL_BLAST, FLAG_BURROW, BONUS_KINDS, ENEMY_COLORS, enemyColor, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, FLAG_MAGNET, FLAG_FROZEN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, WATCH_HALF, WATCH_RANGE, HOP_HEIGHT, HOP_MAX, MAGNET_HELD_SHIFT, MAGNET_R, H, MINE_BLAST, MORTAR_BLAST, PORTAL_COLORS, TANK_R, Tile, W, isPit, isPortal, isTunnel, tankRadius, type BonusKind } from '../shared/constants';
 import { bridgeAxis, castRicochet, tunnelAxis } from '../shared/physics';
 import { GRAND_MILL_HUB, GRAND_MILL_R, MILL_HALF, MILL_R, MILL_SAILS } from '../shared/moulin';
@@ -11057,12 +11058,14 @@ export class Renderer {
   private billardView?: {
     group: THREE.Group; mats: THREE.Material[]; geos: THREE.BufferGeometry[]; tex: THREE.Texture[];
     skins: THREE.MeshStandardMaterial[]; ball: THREE.SphereGeometry;
-    balls: Map<number, { mesh: THREE.Mesh; x: number; y: number }>;
-    sinking: { mesh: THREE.Mesh; t: number; x: number; y: number }[];
+    balls: Map<number, { mesh: THREE.Object3D; x: number; y: number }>;
+    sinking: { mesh: THREE.Object3D; t: number; x: number; y: number }[];
+    /** « Le curling » (iteration 109): the stones' parts, a granite skin per owner colour, the ring that pulses when the house counts. */
+    curl?: { body: THREE.BufferGeometry; cap: THREE.BufferGeometry; handle: THREE.BufferGeometry; granite: THREE.MeshStandardMaterial; band: THREE.MeshStandardMaterial; tops: Map<number, THREE.MeshStandardMaterial>; pulse: THREE.Mesh; pulseT: number };
   };
 
   /** The green baize over the table (the pockets stay open, leather rims round them), and the skins of the ten balls. */
-  setBillard(on: boolean, tiles?: number[]) {
+  setBillard(on: boolean, tiles?: number[], curl = false) {
     const v = this.billardView;
     if (v) {
       this.scene.remove(v.group);
@@ -11072,6 +11075,7 @@ export class Renderer {
       this.billardView = undefined;
     }
     if (!on || !tiles) return;
+    if (curl) { this.setPond(tiles); return; }
     const geos: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [], tex: THREE.Texture[] = [];
     const group = new THREE.Group();
     // the baize: a felt texture, transparent over the pockets
@@ -11152,10 +11156,151 @@ export class Renderer {
     this.billardView = { group, mats, geos, tex, skins, ball, balls: new Map(), sinking: [] };
   }
 
+  /**
+   * « Le curling » (iteration 109): a frozen pond over the table, its holes full of dark water, the house painted in
+   * the middle (blue, white, red rings round a white button), and the parts of the granite stones.
+   */
+  private setPond(tiles: number[]) {
+    const geos: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [], tex: THREE.Texture[] = [];
+    const group = new THREE.Group();
+    const S = 24;
+    const cv = document.createElement('canvas');
+    cv.width = W * S; cv.height = H * S;
+    const c2 = cv.getContext('2d')!;
+    const sheet = c2.createLinearGradient(0, 0, cv.width, cv.height);
+    sheet.addColorStop(0, '#e9f3fb'); sheet.addColorStop(0.5, '#f6fbff'); sheet.addColorStop(1, '#dcebf6');
+    c2.fillStyle = sheet;
+    c2.fillRect(0, 0, cv.width, cv.height);
+    for (let i = 0; i < 420; i++) { // skate marks and frost
+      const x = Math.random() * cv.width, y = Math.random() * cv.height, a = Math.random() * Math.PI, l = 6 + Math.random() * 30;
+      c2.strokeStyle = `rgba(150,180,205,${0.06 + Math.random() * 0.1})`; c2.lineWidth = 1;
+      c2.beginPath(); c2.moveTo(x, y); c2.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c2.stroke();
+    }
+    for (let i = 0; i < 1600; i++) { c2.fillStyle = 'rgba(255,255,255,0.5)'; c2.fillRect(Math.random() * cv.width, Math.random() * cv.height, 1.5, 1.5); }
+    // the lines of the sheet: the centre line, the tee line, the hog lines on both sides
+    const hx = HOUSE_X * S, hy = HOUSE_Y * S;
+    c2.strokeStyle = 'rgba(40,70,130,0.35)'; c2.lineWidth = 2;
+    c2.beginPath(); c2.moveTo(0, hy); c2.lineTo(cv.width, hy); c2.stroke();
+    c2.beginPath(); c2.moveTo(hx, 0); c2.lineTo(hx, cv.height); c2.stroke();
+    c2.strokeStyle = 'rgba(200,50,50,0.4)'; c2.lineWidth = 4;
+    for (const fx of [HOUSE_X - 5.5, HOUSE_X + 5.5]) { c2.beginPath(); c2.moveTo(fx * S, 0.6 * S); c2.lineTo(fx * S, (H - 0.6) * S); c2.stroke(); }
+    // the house
+    const ring = (r: number, col: string) => { c2.fillStyle = col; c2.beginPath(); c2.arc(hx, hy, r * S, 0, Math.PI * 2); c2.fill(); };
+    ring(CURL_RINGS[2] + 0.1, '#2c64d6');
+    ring(CURL_RINGS[1] + 0.05, '#f8fbff');
+    ring(CURL_RINGS[0] + 0.05, '#d8343a');
+    ring(0.32, '#f8fbff');
+    c2.strokeStyle = 'rgba(20,30,60,0.35)'; c2.lineWidth = 1.5;
+    for (const r of [CURL_RINGS[2] + 0.1, CURL_RINGS[1] + 0.05, CURL_RINGS[0] + 0.05, 0.32]) { c2.beginPath(); c2.arc(hx, hy, r * S, 0, Math.PI * 2); c2.stroke(); }
+    c2.globalAlpha = 0.18; // the ice over the paint
+    c2.fillStyle = '#ffffff';
+    c2.beginPath(); c2.arc(hx, hy, (CURL_RINGS[2] + 0.1) * S, 0, Math.PI * 2); c2.fill();
+    c2.globalAlpha = 1;
+    // the holes: dark water, a rim of broken ice
+    for (let i = 0; i < tiles.length; i++) {
+      if (tiles[i] !== Tile.Hole) continue;
+      const x = (i % W) * S, y = Math.floor(i / W) * S;
+      c2.fillStyle = '#183b5e'; c2.fillRect(x, y, S, S);
+      c2.fillStyle = 'rgba(120,190,240,0.25)'; c2.fillRect(x + 3, y + 3, S - 10, 3);
+    }
+    for (let i = 0; i < tiles.length; i++) {
+      if (tiles[i] !== Tile.Hole) continue;
+      const cx = i % W, cy = Math.floor(i / W);
+      c2.strokeStyle = 'rgba(255,255,255,0.85)'; c2.lineWidth = 2.5;
+      for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H || tiles[ny * W + nx] === Tile.Hole) continue;
+        c2.beginPath();
+        if (dy) { const yy = (dy > 0 ? cy + 1 : cy) * S; c2.moveTo(cx * S, yy); for (let k = 1; k <= 4; k++) c2.lineTo(cx * S + (k * S) / 4, yy + (k % 2 ? 2 : -1) * dy); }
+        else { const xx = (dx > 0 ? cx + 1 : cx) * S; c2.moveTo(xx, cy * S); for (let k = 1; k <= 4; k++) c2.lineTo(xx + (k % 2 ? 2 : -1) * dx, cy * S + (k * S) / 4); }
+        c2.stroke();
+      }
+    }
+    const ice = new THREE.CanvasTexture(cv);
+    ice.colorSpace = THREE.SRGBColorSpace;
+    tex.push(ice);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: ice, roughness: 0.45, metalness: 0.05 }));
+    geos.push(plate.geometry); mats.push(plate.material as THREE.Material);
+    plate.rotation.x = -Math.PI / 2;
+    plate.position.set(W / 2, 0.012, H / 2);
+    plate.receiveShadow = true;
+    group.add(plate);
+    // the ring that lights up when the house counts
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xfff1a8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const pulseGeo = new THREE.RingGeometry(CURL_RINGS[2] - 0.05, CURL_RINGS[2] + 0.2, 48);
+    mats.push(pulseMat); geos.push(pulseGeo);
+    const pulse = new THREE.Mesh(pulseGeo, pulseMat);
+    pulse.rotation.x = -Math.PI / 2;
+    pulse.position.set(HOUSE_X, 0.03, HOUSE_Y);
+    group.add(pulse);
+    // the stones: a granite body with a darker band, a cap and a handle of the owner's colour
+    const body = new THREE.CylinderGeometry(BILLE_R * 0.86, BILLE_R, 0.2, 22);
+    const cap = new THREE.CylinderGeometry(BILLE_R * 0.62, BILLE_R * 0.8, 0.05, 20);
+    const handle = new THREE.BoxGeometry(BILLE_R * 1.15, 0.07, 0.09);
+    const granite = new THREE.MeshStandardMaterial({ color: 0x8e939c, roughness: 0.55, metalness: 0.05 });
+    const band = new THREE.MeshStandardMaterial({ color: 0x5c616b, roughness: 0.5 });
+    geos.push(body, cap, handle); mats.push(granite, band);
+    this.scene.add(group);
+    const ball = new THREE.SphereGeometry(BILLE_R, 8, 6); // unused on the ice (kept for the shape of the view)
+    geos.push(ball);
+    this.billardView = { group, mats, geos, tex, skins: [], ball, balls: new Map(), sinking: [], curl: { body, cap, handle, granite, band, tops: new Map(), pulse, pulseT: 0 } };
+  }
+
+  /** « Le curling » (iteration 109): how many stones are drawn on the ice (for the tests). */
+  stonesDrawn() {
+    return this.billardView?.curl ? this.billardView.balls.size : 0;
+  }
+
+  /** « Le curling » (iteration 109): the house counts, its outer ring lights up. */
+  housePulse() {
+    const c = this.billardView?.curl;
+    if (c) c.pulseT = 1;
+  }
+
+  /** « Le curling » (iteration 109): a stone sinks in a hole of the pond, a splash of water and bits of ice. */
+  stoneSink(x: number, y: number, color: number) {
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2, s = 0.5 + Math.random() * 1.8;
+      this.glow.emit({ x, y: 0.1, z: y, vx: Math.cos(a) * s, vy: 1.4 + Math.random() * 2, vz: Math.sin(a) * s, life: 0.4 + Math.random() * 0.3, s0: 0.08, s1: 0.02, c0: 0xffffff, c1: i % 3 ? 0x8fd0ff : color, drag: 2, grav: 6 });
+    }
+    const ring = new THREE.Mesh(geo.shock, new THREE.MeshBasicMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(Math.floor(x) + 0.5, 0.05, Math.floor(y) + 0.5);
+    this.scene.add(ring);
+    this.shocks.push({ mesh: ring, t: 0, max: 0.5, size: 1.1 });
+  }
+
+  /** « Le curling » (iteration 109): a new stone, granite and the owner's colour. */
+  private makeStone(owner: number): THREE.Object3D {
+    const c = this.billardView!.curl!;
+    const col = this.tankColor(owner);
+    let top = c.tops.get(col);
+    if (!top) { top = new THREE.MeshStandardMaterial({ color: col, roughness: 0.4, metalness: 0.05 }); c.tops.set(col, top); this.billardView!.mats.push(top); }
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(c.body, c.granite);
+    body.position.y = 0.1;
+    body.castShadow = true;
+    g.add(body);
+    const band = new THREE.Mesh(c.cap, c.band);
+    band.scale.set(1.28, 0.6, 1.28);
+    band.position.y = 0.1;
+    g.add(band);
+    const cap = new THREE.Mesh(c.cap, top);
+    cap.position.y = 0.225;
+    g.add(cap);
+    const handle = new THREE.Mesh(c.handle, top);
+    handle.position.set(BILLE_R * 0.15, 0.28, 0);
+    handle.castShadow = true;
+    g.add(handle);
+    g.rotation.y = Math.random() * Math.PI * 2;
+    return g;
+  }
+
   /** The balls where they are (rolling on themselves as they go); the ones in the pockets sink out of sight. */
   syncBilles(list: { id: number; x: number; y: number; kind: number }[], dt: number) {
     const v = this.billardView;
     if (!v) return;
+    if (v.curl) { this.syncStones(list, dt); return; }
     const seen = new Set<number>();
     for (const b of list) {
       seen.add(b.id);
@@ -11187,6 +11332,43 @@ export class Renderer {
       s.mesh.scale.setScalar(1 - k * 0.5);
       if (s.t > 0.5) { v.group.remove(s.mesh); v.sinking.splice(i, 1); }
     }
+  }
+
+  /** « Le curling » (iteration 109): the stones glide (turning slowly on themselves, the curl), the sunk ones go down. */
+  private syncStones(list: { id: number; x: number; y: number; kind: number }[], dt: number) {
+    const v = this.billardView!, c = v.curl!;
+    const seen = new Set<number>();
+    for (const b of list) {
+      seen.add(b.id);
+      let o = v.balls.get(b.id);
+      if (!o) {
+        const mesh = this.makeStone(b.kind);
+        v.group.add(mesh);
+        o = { mesh, x: b.x, y: b.y };
+        v.balls.set(b.id, o);
+      }
+      const d = Math.hypot(b.x - o.x, b.y - o.y);
+      if (d > 1e-4 && d < 2) o.mesh.rotation.y += d * 1.6;
+      o.x = b.x; o.y = b.y;
+      o.mesh.position.set(b.x, 0.012, b.y);
+    }
+    for (const [id, o] of v.balls) {
+      if (seen.has(id)) continue;
+      v.balls.delete(id);
+      v.sinking.push({ mesh: o.mesh, t: 0, x: o.x, y: o.y });
+    }
+    for (let i = v.sinking.length - 1; i >= 0; i--) {
+      const s = v.sinking[i];
+      s.t += dt;
+      const k = Math.min(1, s.t / 0.7);
+      s.mesh.position.set(s.x, 0.012 - k * 0.6, s.y);
+      s.mesh.rotation.z = k * 0.6;
+      if (s.t > 0.75) { v.group.remove(s.mesh); v.sinking.splice(i, 1); }
+    }
+    c.pulseT = Math.max(0, c.pulseT - dt * 1.8);
+    const pm = c.pulse.material as THREE.MeshBasicMaterial;
+    pm.opacity = c.pulseT * 0.9;
+    c.pulse.scale.setScalar(1 + (1 - c.pulseT) * 0.12);
   }
 
   /** A ball drops into a pocket: a puff of chalk dust and a ring of its colour. */

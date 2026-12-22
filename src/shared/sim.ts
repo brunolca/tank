@@ -26,6 +26,7 @@ import { FLAG_NETTED, NET_EVERY, NET_FIRST, NET_R, NET_SPEED, NET_TIME, SHELL_NE
 import { SWEEP_EVERY, SWEEP_MAX, SWEEP_PAST, TRAWL_EVERY, TRAWL_FAN, TRAWL_HALF, TRAWL_NETS, TRAWL_SLIP, TRAWL_TIME, TRAWL_WARN, trawlDist, trawlStern, trawlTail, type TrawlState } from './chalut';
 import { HEDGE_REGROW, HEDGE_SIGHT, cellOf, inHedge } from './haie';
 import { BALLOON_DEFLATE, BALLOON_GRAB, BALLOON_GRACE, BALLOON_KICK, BALLOON_LIFE, BALLOON_MAX, BALLOON_OWN, BALLOON_RISE, BALLOON_SUDDEN, balloonLow, driftBalloon, encodeBalloons, type BalloonState } from './baudruche';
+import { CURL_DRAG, CURL_FRICTION, CURL_KICK, CURL_REACH, CURL_RESPAWN, CURL_TALLY, HOUSE_X, HOUSE_Y, curlTally, stonePoints } from './curling';
 import { BILLARD_RESPAWN, BILLE_BLAST, BILLE_BOUNCE, BILLE_CLACK, BILLE_DRAG, BILLE_KICK, BILLE_MAX, BILLE_PUSH, BILLE_R, POCKET_PULL, billePoints, encodeBillard, type BillardState } from './billard';
 import { PUZZLE_WARN, pieceAt, pieceCells, pieceEmpty, puzzleGap, type PuzzleState } from './puzzle';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
@@ -355,6 +356,8 @@ interface AIState {
   snow?: boolean;
   /** « Le ballon » (iteration 55): the angle of a shot that sends the ball toward the right goal (undefined: none). */
   kick?: number;
+  /** « Le curling » (iteration 109): the exact spot behind its stone (it drives straight there when close, and holds it). */
+  spot?: [number, number];
   /** « Le ballon »: driving through the ball on purpose (its cells are not avoided). */
   dribble?: boolean;
   wanderAim: number;
@@ -1039,8 +1042,9 @@ export class Game {
   stepBillard(dt: number) {
     const s = this.billard!;
     s.time += dt;
-    this.ctfRespawn(dt, BILLARD_RESPAWN);
+    this.ctfRespawn(dt, s.curl ? CURL_RESPAWN : BILLARD_RESPAWN);
     if (!s.balls.length) return;
+    const curl = !!s.curl; // « Le curling » (iteration 109): stones on the ice, they slow down evenly and stop dead
     const felt = this.tiles.map((c) => (c === Tile.Hole ? Tile.Empty : c)); // the cushions: the pockets let the balls in
     // shells, checked along their last step (a fast one cannot slip through)
     let shot = false;
@@ -1055,7 +1059,7 @@ export class Game {
         let kx = (d > 1e-6 ? dx / d : sh.vx / sp) * 0.75 + (sh.vx / sp) * 0.25, ky = (d > 1e-6 ? dy / d : sh.vy / sp) * 0.75 + (sh.vy / sp) * 0.25;
         const k = Math.hypot(kx, ky) || 1;
         kx /= k; ky /= k;
-        const kick = BILLE_KICK * (sh.heavy ? 1.5 : sh.rocket ? 1.2 : sh.roll !== undefined ? 0.45 : 1);
+        const kick = (curl ? CURL_KICK : BILLE_KICK) * (sh.heavy ? 1.5 : sh.rocket ? 1.2 : sh.roll !== undefined ? 0.45 : 1);
         b.vx += kx * kick; b.vy += ky * kick;
         b.last = sh.owner;
         sh.dead = true;
@@ -1107,9 +1111,19 @@ export class Game {
       // the lip of a pocket draws a ball hanging over it in
       const pit = this.billeLip(b.x, b.y);
       if (pit) { b.vx += pit[0] * POCKET_PULL * dt; b.vy += pit[1] * POCKET_PULL * dt; }
-      const f = Math.max(0, 1 - BILLE_DRAG * dt);
-      b.vx *= f; b.vy *= f;
-      if (Math.hypot(b.vx, b.vy) < 0.05 && !pit) b.vx = b.vy = 0;
+      if (curl) {
+        // the ice: an even slowdown (a stone stops dead, so a shot is dosed), a hint of drag on top
+        const v = Math.hypot(b.vx, b.vy);
+        const f = v > 1e-6 ? Math.max(0, v - CURL_FRICTION * dt - v * CURL_DRAG * dt) / v : 0;
+        b.vx *= f; b.vy *= f;
+        if (v < 0.04 && !pit) b.vx = b.vy = 0;
+        // it comes to rest in the house: « Dans la maison ! » (5: a: its owner, b: the points it is worth)
+        if (v > 0 && f === 0 && !pit) { const p = stonePoints(b.x, b.y); if (p) this.events.push(['cue', r2(b.x), r2(b.y), 5, b.kind, p]); }
+      } else {
+        const f = Math.max(0, 1 - BILLE_DRAG * dt);
+        b.vx *= f; b.vy *= f;
+        if (Math.hypot(b.vx, b.vy) < 0.05 && !pit) b.vx = b.vy = 0;
+      }
       // mines: a ball sets them off like a tank would
       for (const m of this.mines) {
         if (m.dead || m.fuse >= 0 || m.t < 0.4 || m.seed !== undefined || m.remote) continue;
@@ -1152,7 +1166,7 @@ export class Game {
       for (const b of gone) {
         const kind = -1 - b.kind;
         const who = this.tankById(b.last);
-        const credit = who && who.kind === 'player' ? who : undefined;
+        const credit = who && who.kind === 'player' && !curl ? who : undefined; // « Le curling »: a stone in the water scores for nobody
         s.potted++;
         if (credit) {
           s.pts.set(credit.id, (s.pts.get(credit.id) ?? 0) + billePoints(kind));
@@ -1161,7 +1175,95 @@ export class Game {
         this.events.push(['cue', r2(b.x), r2(b.y), 2, credit?.id ?? 0, kind]);
       }
     }
-    this.billardBrains();
+    if (curl) { this.curlScore(); this.curlBrains(); } else this.billardBrains();
+  }
+
+  /**
+   * « Le curling » (iteration 109): every CURL_TALLY seconds the house counts, each stone in it scores for its owner
+   * (6: a: the owner, b: the points; one event with a = 0 when the house is empty, so the rings still pulse).
+   */
+  private curlScore() {
+    const s = this.billard!;
+    for (const t of this.tanks) if (t.kind === 'player' && !s.pts.has(t.id)) s.pts.set(t.id, 0);
+    const due = Math.floor(s.time / CURL_TALLY + 1e-6);
+    if (due <= (s.tallies ?? 0)) return;
+    s.tallies = due;
+    const scored = curlTally(s.balls, s.pts);
+    for (const { stone, pts } of scored) this.events.push(['cue', r2(stone.x), r2(stone.y), 6, stone.kind, pts]);
+    if (!scored.length) this.events.push(['cue', r2(HOUSE_X), r2(HOUSE_Y), 6, 0, 0]);
+  }
+
+  /**
+   * AI tanks on the ice: each one picks a stone and where to send it, its own stones into the house (the ones outside
+   * first), a rival's stone in the house out of it (the best one first). It drives behind the stone on that line and
+   * fires once lined up; on its own stones it waits for the stone to stop before a second shot (a shot is dosed).
+   */
+  private curlBrains() {
+    const s = this.billard!;
+    for (const t of this.tanks) {
+      if (!t.alive || !t.ai || t.kind !== 'player') continue;
+      const ai = t.ai;
+      ai.kick = undefined;
+      ai.spot = undefined;
+      let plan = this.cuePlans.get(t.id);
+      let stone = plan ? s.balls.find((b) => b.id === plan![0]) : undefined;
+      if (!stone || (this.tick + t.id * 7) % 24 === 0) {
+        let best: [number, number, number] | undefined, bs = Infinity;
+        for (const b of s.balls) {
+          const pts = stonePoints(b.x, b.y);
+          let gx: number, gy: number, sc: number;
+          if (b.kind === t.id) {
+            const dh = Math.hypot(b.x - HOUSE_X, b.y - HOUSE_Y);
+            if (pts >= 3 || dh < CURL_REACH * 0.72) continue; // on the bullseye, or too close: a shell would send it through the house
+            gx = HOUSE_X; gy = HOUSE_Y; sc = 0;
+          } else {
+            if (pts < 2) continue; // the rivals' stones in the heart of the house
+            const ox = b.x - HOUSE_X, oy = b.y - HOUSE_Y, od = Math.hypot(ox, oy);
+            const ux = od > 0.2 ? ox / od : (b.x - t.x) / (Math.hypot(b.x - t.x, b.y - t.y) || 1), uy = od > 0.2 ? oy / od : (b.y - t.y) / (Math.hypot(b.x - t.x, b.y - t.y) || 1);
+            gx = b.x + ux * 6; gy = b.y + uy * 6; sc = 4 - pts * 1.2; // its own stones first, a knock-out when they are placed
+          }
+          const dl = Math.hypot(gx - b.x, gy - b.y) || 1;
+          const ux = (gx - b.x) / dl, uy = (gy - b.y) / dl;
+          // room behind the stone (closer in when it lies against the edge or in a corner)
+          let ax = 0, ay = 0, room = false;
+          for (const back of [1.6, 0.9, 0.35]) {
+            ax = b.x - ux * (BILLE_R + t.r + back); ay = b.y - uy * (BILLE_R + t.r + back);
+            if (ax >= 0.6 && ay >= 0.6 && ax <= W - 0.6 && ay <= H - 0.6 && !isSolidTank(tileAt(this.tiles, Math.floor(ax), Math.floor(ay)))) { room = true; break; }
+          }
+          if (!room) continue;
+          sc += Math.hypot(ax - t.x, ay - t.y) + ((b.id * 5 + t.id) % 4) * 0.3 - (plan && plan[0] === b.id ? 2 : 0);
+          if (sc < bs) { bs = sc; best = [b.id, gx, gy]; }
+        }
+        plan = best;
+        if (plan) this.cuePlans.set(t.id, plan); else this.cuePlans.delete(t.id);
+        stone = plan ? s.balls.find((b) => b.id === plan![0]) : undefined;
+      }
+      if (!plan || !stone) continue;
+      const own = stone.kind === t.id;
+      const gx = own ? HOUSE_X : plan[1], gy = own ? HOUSE_Y : plan[2];
+      const dl = Math.hypot(gx - stone.x, gy - stone.y) || 1;
+      const ux = (gx - stone.x) / dl, uy = (gy - stone.y) / dl;
+      const dx = stone.x - t.x, dy = stone.y - t.y, d = Math.hypot(dx, dy) || 1;
+      const behind = (dx * ux + dy * uy) / d;
+      const resting = Math.hypot(stone.vx, stone.vy) < 0.3;
+      // one of its own: a shot only from rest, and only if it would not glide through the house (a shell carries it CURL_REACH)
+      const worth = !own || (resting && dl > CURL_REACH * 0.7);
+      if (worth && d < 8 && behind > Math.cos(Math.min(0.28, 1.2 / dl)) && this.lineClear(t.x, t.y, stone.x, stone.y)) {
+        const seg = { x0: t.x, y0: t.y, x1: stone.x, y1: stone.y };
+        const blocked = s.balls.some((o) => o !== stone && segCircle(seg, o.x, o.y, BILLE_R + BULLET_R) >= 0) || this.tanks.some((o) => o !== t && o.alive && segCircle(seg, o.x, o.y, o.r + BULLET_R) >= 0);
+        if (!blocked) ai.kick = Math.atan2(dy, dx);
+      }
+      let px = 0, py = 0;
+      for (const back of [1.6, 0.9, 0.35]) {
+        px = stone.x - ux * (BILLE_R + t.r + back); py = stone.y - uy * (BILLE_R + t.r + back);
+        if (px >= 0.6 && py >= 0.6 && px <= W - 0.6 && py <= H - 0.6 && !isSolidTank(tileAt(this.tiles, Math.floor(px), Math.floor(py)))) break;
+      }
+      px = Math.max(0.5, Math.min(W - 0.5, px)); py = Math.max(0.5, Math.min(H - 0.5, py));
+      ai.spot = [px, py];
+      let cell = Math.floor(py) * W + Math.floor(px);
+      if (isSolidTank(this.tiles[cell])) cell = Math.floor(t.y) * W + Math.floor(t.x);
+      if (cell !== ai.goal) { ai.goal = cell; ai.path = []; ai.pathT = 0; }
+    }
   }
 
   /** Is (x, y) inside a pocket (the ball drops in)? */
@@ -7387,7 +7489,7 @@ export class Game {
       // « Le flipper » (iteration 72): the golden bumper in a clear line, when there is no shot at a rival (and now and then anyway)
       ai.pin = this.flip && t.kind === 'player' && !ai.seed && (!ai.aimValid || (t.id + this.tick) % 3 === 0) ? this.flipAim(t) : undefined;
       if (ai.pin !== undefined) { ai.aim = ai.pin; ai.aimValid = true; }
-      if (spec.mines > 0 && ai.mineCd <= 0 && !this.race && !(t.kind === 'player' && this.tanks.some((o) => o.plow && o.alive)) && this.ownMines(t) < spec.mines && !this.mines.some((m) => m.remote && m.owner === t.id && !m.dead)) { // « Le rallye » (iteration 82): AI racers keep their eyes on the road, no mines; « Le Chasse-neige » (iteration 84): AI players lay none either, its charges would set them off at their feet
+      if (spec.mines > 0 && ai.mineCd <= 0 && !this.race && !(this.billard?.curl && t.kind === 'player') && !(t.kind === 'player' && this.tanks.some((o) => o.plow && o.alive)) && this.ownMines(t) < spec.mines && !this.mines.some((m) => m.remote && m.owner === t.id && !m.dead)) { // « Le rallye » (iteration 82): AI racers keep their eyes on the road, no mines; « Le Chasse-neige » (iteration 84): AI players lay none either, its charges would set them off at their feet
         const d = Math.hypot(foe.x - t.x, foe.y - t.y);
         const allyNear = this.tanks.some((o) => o.alive && o !== t && o.team === t.team && Math.hypot(o.x - t.x, o.y - t.y) < MINE_BLAST + 0.6);
         // never under a foe's nose (it would set it off before we get away), and only with a way out (iteration 13:
@@ -7452,7 +7554,7 @@ export class Game {
           if (!ai.locked) { ai.locked = true; ai.hesitate = spec.reaction * (0.6 + Math.random() * 0.8); }
           else { this.rooThrow(t, arc); ai.locked = false; ai.arc = undefined; ai.hesitate = ROO_REST + Math.random() * 0.5; }
         } else if (!arc) ai.locked = false;
-      } else if (res?.hit && res.hit.team !== t.team && this.canSee(t, res.hit) && (!yoyoGun(t) || Math.hypot(res.hit.x - t.x, res.hit.y - t.y) < YOYO_REACH + 0.8) && (t.weapon !== 'tromblon' || yoyoGun(t) || res.len < MARBLE_REACH - 0.3)) { // « Le Tromblon » (iteration 103): only within its marbles' reach // the Yo-yo (iteration 80): only within its string's reach
+      } else if (res?.hit && res.hit.team !== t.team && this.canSee(t, res.hit) && (!yoyoGun(t) || Math.hypot(res.hit.x - t.x, res.hit.y - t.y) < YOYO_REACH + 0.8) && (t.weapon !== 'tromblon' || yoyoGun(t) || res.len < MARBLE_REACH - 0.3) && !(this.billard?.curl && t.kind === 'player' && res.len > 3.5)) { // « Le curling » (iteration 109): AI players mind their stones, they only shoot a foe that comes close // « Le Tromblon » (iteration 103): only within its marbles' reach // the Yo-yo (iteration 80): only within its string's reach
         if (!ai.locked) {
           // spotted a shot: take a human-ish moment before pulling the trigger
           ai.locked = true;
@@ -7706,6 +7808,12 @@ export class Game {
       return;
     }
 
+    // « Le curling » (iteration 109): close to the spot behind its stone, straight there, then hold still and shoot
+    if (ai.spot && this.billard?.curl) {
+      const dx = ai.spot[0] - t.x, dy = ai.spot[1] - t.y, d = Math.hypot(dx, dy);
+      if (d < 0.2) { ai.path = []; return; }
+      if (d < 2.2 && this.lineClear(t.x, t.y, ai.spot[0], ai.spot[1])) { ai.path = []; this.driveTank(t, dx / d, dy / d, DT); return; }
+    }
     ai.pathT -= DT;
     if (ai.path.length === 0 || ai.pathT <= 0) {
       this.aiPlan(t, foe);

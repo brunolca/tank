@@ -1,7 +1,7 @@
 {
-  "iteration": 108,
-  "date": "2026-12-21",
-  "title": "Le Farceur",
+  "iteration": 109,
+  "date": "2026-12-22",
+  "title": "Le curling",
   "journal": [
     {
       "iteration": 1,
@@ -1314,6 +1314,18 @@
         "Pour les reconnaître, regarde bien : une vraie caisse scintille, une boîte à surprise jamais, et de temps en temps elle frissonne comme si quelque chose s’impatientait dedans. Dans le doute, tire dessus : un obus la fait sauter de loin.",
         "Une boîte oubliée finit par s’éteindre avec un petit « pfff ». Le Farceur en garde trois au plus sur la table et n’en dépose jamais sous ton nez.",
         "Une nouvelle mission faite main, la 116ᵉ, « La boîte à surprises » : les caisses pleuvent, et deux Farceurs glissent les leurs au milieu. Ensuite, il se faufile dans les missions générées. Il a sa fiche au bestiaire, son pinceau dans l’atelier, ses sons et ses bruits écrits."
+      ]
+    },
+    {
+      "iteration": 109,
+      "date": "2026-12-22",
+      "title": "Le curling",
+      "notes": [
+        "Un nouveau mode versus, « Le curling » : un étang gelé, une grande cible peinte au milieu de la glace (la maison), et trois pierres de granit à ta couleur alignées devant ton tank.",
+        "Tire dans une pierre et elle glisse d’environ cinq cases, puis s’arrête net : dose tes tirs ! Les pierres s’entrechoquent, tes chenilles les poussent, tes mines les dispersent, et les trous d’eau les avalent, « Plouf ! ».",
+        "Toutes les trois secondes, la maison compte : chaque pierre rapporte à son propriétaire 3 points au cœur, 2 au deuxième anneau, 1 au bord. Place tes pierres tôt, garde-les… et chasse celles des autres.",
+        "Au bout d’une minute, le plus gros score gagne la manche ; premier à trois manches. Un tank touché revient dans son coin, ses pierres restent sur la glace.",
+        "Trois étangs en alternance (« L’étang gelé », « Les trous d’eau », « Le chalet »), des rivaux qui savent jouer leurs pierres, des sons de granit et de grelots, une page dans le manuel et une place dans le fond d’écran de l’accueil."
       ]
     }
   ]

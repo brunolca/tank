@@ -43,6 +43,10 @@ export interface BillardState {
   pockets: [number, number][]; // the middle of each pocket (for the AI)
   time: number; // seconds of play in this round
   potted: number; // balls in the pockets so far
+  /** « Le curling » (iteration 109): the same table runs the stones on the ice (see curling.ts); a stone's kind is its owner. */
+  curl?: boolean;
+  /** « Le curling »: counts of the house so far (one every CURL_TALLY seconds). */
+  tallies?: number;
 }
 
 /** The pockets of a table: groups of pit cells that touch, each one's middle. */

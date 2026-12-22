@@ -390,6 +390,35 @@ try {
   if (bls.phase === 'playing' && (bls.billard?.balls ?? 10) >= 10) fail(`billard : aucune bille empochée en 40 secondes (${JSON.stringify(bls.billard)})`);
   await bl.context().close();
 
+  // « Le curling » (iteration 109): alone against two rivals on a frozen pond, three stones each in the snapshots and on
+  // the ice, the house counts (somebody scores), the scoreboard and the clock show
+  const cu = await page('curling', server.url + '/');
+  await sleep(1500);
+  await cu.click('#btn-create');
+  await cu.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await cu.click('#mode-select button[data-mode="curling"]');
+  await cu.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  if (!/maison/.test(await cu.locator('#mode-desc').innerText())) fail('curling : le salon ne décrit pas le mode');
+  await cu.click('#btn-rival');
+  await sleep(500);
+  await cu.click('#btn-rival');
+  await sleep(1000);
+  await cu.click('#btn-start');
+  await sleep(4500);
+  let cus = await state(cu);
+  for (let i = 0; i < 10 && cus.phase !== 'playing'; i++) { await sleep(500); cus = await state(cu); }
+  if (!cus.online || cus.myTankId < 0) fail(`curling : pas en partie (écran ${cus.screen}, phase ${cus.phase})`);
+  if (!cus.curling?.on) fail('curling : le mode n’est pas reconnu par le client');
+  if (cus.curling?.stones !== 9) fail(`curling : ${cus.curling?.stones} pierre(s) sur la glace au départ`);
+  if (!(cus.curling?.drawn >= 9)) fail(`curling : les pierres ne sont pas dessinées (${cus.curling?.drawn})`);
+  if (cus.curling?.board !== 3) fail('curling : le tableau ne montre pas les 3 tanks');
+  if (!/\d:\d\d/.test(cus.curling?.hud ?? '')) fail(`curling : pas de chrono (${cus.curling?.hud})`);
+  const curlSum = (s) => Object.values(s.curling?.pts ?? {}).reduce((a, b) => a + b, 0);
+  for (let i = 0; i < 90 && !curlSum(cus) && cus.phase === 'playing'; i++) { await sleep(500); cus = await state(cu); }
+  if (!curlSum(cus) && cus.phase === 'playing') fail(`curling : personne ne marque dans la maison en 45 secondes (${JSON.stringify(cus.curling)})`);
+  await cu.context().close();
+
   // « Le ballon » (iteration 55): alone with three rivals, Bleus against Rouges, the ball leaves the kick-off spot
   const foot = await page('ballon', server.url + '/');
   await sleep(1500);
@@ -444,7 +473,8 @@ try {
   await sleep(800);
   await fort.click('#btn-start');
   await sleep(6000); // the drums, then the first wave
-  const sg = await state(fort);
+  let sg = await state(fort);
+  for (let i = 0; i < 16 && (!sg.siege?.fort || sg.siege.sites !== 4); i++) { await sleep(500); sg = await state(fort); } // a slow machine: the level may land late (iteration 109)
   if (!sg.online || sg.myTankId < 0) fail(`siège : pas en partie (écran ${sg.screen}, phase ${sg.phase})`);
   if (!sg.siege?.fort || sg.siege.sites !== 4) fail(`siège : pas de fort ou pas quatre chantiers (${JSON.stringify(sg.siege)})`);
   if (sg.phase === 'playing' && (sg.siege?.pile ?? -1) < 0) fail('siège : la pile de planches n’arrive pas avec les instantanés');
@@ -485,5 +515,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, baudruches, billard, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, baudruches, billard, curling, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
 process.exit(0);

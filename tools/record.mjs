@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 116, rich: true, seconds: 22, hud: true, shields: [0.4, 8, 15.5], jesterBoxes: [1.2, 7, 13], boxTraps: [4.5, 11, 18], caption: 'Itération 108 : le Farceur', sub: 'Un nouvel ennemi laisse derrière lui des boîtes à surprise, déguisées en caisses bonus' },
-  { mission: 116, rich: true, seconds: 16, shields: [0.4, 8], jesterBoxes: [0.8, 5.5, 10], boxShots: [3.2, 8, 12.5], caption: 'Laquelle est la vraie ?', sub: 'Une vraie caisse scintille ; une boîte à surprise frissonne… Dans le doute, tire dessus !' },
-  { mission: 116, rich: true, seconds: 12, shields: [0.4, 6], jesterBoxes: [0.6, 5], boxTraps: [3, 8.5], caption: 'Surprise !', sub: 'Roule dessus, et un pantin à ressort en jaillit… juste avant que la boîte n’éclate' },
-  { manual: [7, ['bestiaire'], 'jester'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Farceur a sa fiche, son pinceau dans l’atelier et sa mission, la 116ᵉ' },
+  { curling: [0, [2, 2, 1, 2], 24], seconds: 22, hud: true, caption: 'Itération 109 : le curling', sub: 'Un nouveau mode versus sur un étang gelé : fais glisser tes pierres jusqu’à la maison' },
+  { curling: [1, [2, 2, 2, 2], 20], seconds: 17, caption: 'La maison compte !', sub: 'Toutes les trois secondes, chaque pierre rapporte 3, 2 ou 1 point selon l’anneau' },
+  { curling: [2, [2, 1, 2, 2], 18], seconds: 16, caption: 'Chasse les pierres des autres', sub: 'Les pierres s’entrechoquent, les mines les dispersent, les trous d’eau les avalent' },
+  { manual: [7, ['modes']], seconds: 7, caption: 'Au manuel', sub: 'Le curling a sa page, son bouton dans le salon et sa place dans le fond d’écran de l’accueil' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -64,6 +64,7 @@ try {
       else if (shot.playAtelier) { const a = d.atelierSample(); d.playAtelier({ ...a, ...shot.playAtelier }, shot.arms); }
       else if (shot.arsenal) { d.play(3, true, false, undefined, undefined, ['canon', 'fusee']); d.arsenal(shot.arsenal * 1000); }
       else if (shot.versus) d.versus(shot.versus[0], shot.versus[1], shot.arms);
+      else if (shot.curling) d.curling(shot.curling[0], shot.curling[1], shot.arms, shot.curling[2], true); // « Le curling » (iteration 109): [round, levels, seconds]
       else if (shot.billard) d.billard(shot.billard[0], shot.billard[1], shot.arms, shot.billard[2], true); // « Le billard » (iteration 106): [round, levels, seconds]
       else if (shot.baudruche) d.baudruche(shot.baudruche[0], shot.baudruche[1], shot.arms, shot.baudruche[2], true); // « Les baudruches » (iteration 98): [round, levels, balloons of each rival at the start]
       else if (shot.puzzle) d.puzzle(shot.puzzle[0], shot.puzzle[1], shot.arms, shot.puzzle[2], shot.puzzle[3], true); // « Le puzzle » (iteration 91): [round, levels, seconds of calm, pieces already fallen]

@@ -17,6 +17,7 @@ import { CROWN_HOLD, CROWN_ROUND, CROWN_TARGET, crownArena, crownLeader, newCrow
 import { PETARD_TARGET, newPetard, petardArena } from '../shared/petard';
 import { FLIP_ROUND, FLIP_TARGET, flipArena, flipFmt, flipLeader, newFlip } from '../shared/flipper';
 import { BILLARD_ROUND, BILLARD_TARGET, billardArena, billardLeader, newBillard } from '../shared/billard';
+import { CURL_ROUND, CURL_TARGET, curlArena, newCurling } from '../shared/curling';
 import { RALLY_LAPS, RALLY_ROUND, RALLY_TARGET, RALLY_TOTAL, newRally, rallyArena, rallyLeader } from '../shared/rallye';
 import { PUZZLE_TARGET, newPuzzle, puzzleArena, puzzleStyle } from '../shared/puzzle';
 import { BALLOON_MAX, BALLOON_START, BALLOON_SUDDEN, BALLOON_TARGET, newBalloons } from '../shared/baudruche';
@@ -66,9 +67,9 @@ const VERSUS_TARGET = 5;
 /** Modes played in rounds between players and rivals: free-for-all versus, and « Drapeaux » in two teams (iteration 24). */
 /** Seconds between the end of a mission (or round) and what comes next: room for « Le ralenti » (iteration 32, was 3.5). */
 const END_PAUSE = 4.5;
-const pvp = (m: Mode) => m === 'billard' || m === 'baudruche' || m === 'puzzle' || m === 'rallye' || m === 'versus' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard' || m === 'peinture' || m === 'flipper'; // « Le flipper » (iteration 72), « La peinture » (iteration 67), « Le pétard » (iteration 61) too; « La chasse aux caisses » (iteration 37), « La couronne » (iteration 50) and « Le ballon » (iteration 55) too
+const pvp = (m: Mode) => m === 'curling' || m === 'billard' || m === 'baudruche' || m === 'puzzle' || m === 'rallye' || m === 'versus' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard' || m === 'peinture' || m === 'flipper'; // « Le flipper » (iteration 72), « La peinture » (iteration 67), « Le pétard » (iteration 61) too; « La chasse aux caisses » (iteration 37), « La couronne » (iteration 50) and « Le ballon » (iteration 55) too
 /** Free-for-all modes played in rounds on the versus arenas: one team per tank. */
-const ffa = (m: Mode) => m === 'billard' || m === 'baudruche' || m === 'puzzle' || m === 'rallye' || m === 'versus' || m === 'caisses' || m === 'couronne' || m === 'petard' || m === 'peinture' || m === 'flipper';
+const ffa = (m: Mode) => m === 'curling' || m === 'billard' || m === 'baudruche' || m === 'puzzle' || m === 'rallye' || m === 'versus' || m === 'caisses' || m === 'couronne' || m === 'petard' || m === 'peinture' || m === 'flipper';
 /** Modes played in two teams, Bleus against Rouges: « Drapeaux » (iteration 24) and « Le ballon » (iteration 55). */
 const teamPlay = (m: Mode) => m === 'drapeau' || m === 'ballon';
 const EMPTY_INPUT: Input = { s: 0, mx: 0, my: 0, a: 0, f: 0, m: 0 };
@@ -257,7 +258,7 @@ export class Room extends DurableObject<Env> {
         }
         break;
       case 'mode':
-        if (p.pid === this.hostId() && this.phase === 'lobby' && (msg.mode === 'coop' || msg.mode === 'versus' || msg.mode === 'daily' || msg.mode === 'taupe' || msg.mode === 'atelier' || msg.mode === 'drapeau' || msg.mode === 'rush' || msg.mode === 'caisses' || msg.mode === 'couronne' || msg.mode === 'ballon' || msg.mode === 'petard' || msg.mode === 'peinture' || msg.mode === 'flipper' || msg.mode === 'siege' || msg.mode === 'rallye' || msg.mode === 'puzzle' || msg.mode === 'baudruche' || msg.mode === 'billard')) {
+        if (p.pid === this.hostId() && this.phase === 'lobby' && (msg.mode === 'coop' || msg.mode === 'versus' || msg.mode === 'daily' || msg.mode === 'taupe' || msg.mode === 'atelier' || msg.mode === 'drapeau' || msg.mode === 'rush' || msg.mode === 'caisses' || msg.mode === 'couronne' || msg.mode === 'ballon' || msg.mode === 'petard' || msg.mode === 'peinture' || msg.mode === 'flipper' || msg.mode === 'siege' || msg.mode === 'rallye' || msg.mode === 'puzzle' || msg.mode === 'baudruche' || msg.mode === 'billard' || msg.mode === 'curling')) {
           this.mode = msg.mode;
           if (!rivalMode(this.mode)) this.rivals = [];
           await this.ctx.storage.put('mode', this.mode);
@@ -421,7 +422,7 @@ export class Room extends DurableObject<Env> {
   private startGame() {
     const active = [...this.players.values()].filter((p) => p.ws);
     if (pvp(this.mode) && active.length + this.versusRivals().length < 2) {
-      for (const p of active) this.send(p.ws!, { t: 'error', msg: this.mode === 'drapeau' ? 'Il faut au moins 2 tanks pour jouer aux drapeaux : invite un ami ou ajoute un rival.' : this.mode === 'caisses' ? 'Il faut au moins 2 tanks pour la chasse aux caisses : invite un ami ou ajoute un rival.' : this.mode === 'couronne' ? 'Il faut au moins 2 tanks pour se disputer la couronne : invite un ami ou ajoute un rival.' : this.mode === 'ballon' ? 'Il faut au moins 2 tanks pour jouer au ballon : invite un ami ou ajoute un rival.' : this.mode === 'petard' ? 'Il faut au moins 2 tanks pour se refiler le pétard : invite un ami ou ajoute un rival.' : this.mode === 'peinture' ? 'Il faut au moins 2 tanks pour la peinture : invite un ami ou ajoute un rival.' : this.mode === 'flipper' ? 'Il faut au moins 2 tanks pour jouer au flipper : invite un ami ou ajoute un rival.' : this.mode === 'rallye' ? 'Il faut au moins 2 tanks pour faire la course : invite un ami ou ajoute un rival.' : this.mode === 'baudruche' ? 'Il faut au moins 2 tanks pour jouer aux baudruches : invite un ami ou ajoute un rival.' : this.mode === 'billard' ? 'Il faut au moins 2 tanks pour jouer au billard : invite un ami ou ajoute un rival.' : this.mode === 'puzzle' ? 'Il faut au moins 2 tanks pour jouer au puzzle : invite un ami ou ajoute un rival.' : 'Il faut au moins 2 tanks pour le mode versus : invite un ami ou ajoute un rival.' });
+      for (const p of active) this.send(p.ws!, { t: 'error', msg: this.mode === 'drapeau' ? 'Il faut au moins 2 tanks pour jouer aux drapeaux : invite un ami ou ajoute un rival.' : this.mode === 'caisses' ? 'Il faut au moins 2 tanks pour la chasse aux caisses : invite un ami ou ajoute un rival.' : this.mode === 'couronne' ? 'Il faut au moins 2 tanks pour se disputer la couronne : invite un ami ou ajoute un rival.' : this.mode === 'ballon' ? 'Il faut au moins 2 tanks pour jouer au ballon : invite un ami ou ajoute un rival.' : this.mode === 'petard' ? 'Il faut au moins 2 tanks pour se refiler le pétard : invite un ami ou ajoute un rival.' : this.mode === 'peinture' ? 'Il faut au moins 2 tanks pour la peinture : invite un ami ou ajoute un rival.' : this.mode === 'flipper' ? 'Il faut au moins 2 tanks pour jouer au flipper : invite un ami ou ajoute un rival.' : this.mode === 'rallye' ? 'Il faut au moins 2 tanks pour faire la course : invite un ami ou ajoute un rival.' : this.mode === 'baudruche' ? 'Il faut au moins 2 tanks pour jouer aux baudruches : invite un ami ou ajoute un rival.' : this.mode === 'billard' ? 'Il faut au moins 2 tanks pour jouer au billard : invite un ami ou ajoute un rival.' : this.mode === 'curling' ? 'Il faut au moins 2 tanks pour jouer au curling : invite un ami ou ajoute un rival.' : this.mode === 'puzzle' ? 'Il faut au moins 2 tanks pour jouer au puzzle : invite un ami ou ajoute un rival.' : 'Il faut au moins 2 tanks pour le mode versus : invite un ami ou ajoute un rival.' });
       return;
     }
     if (this.mode === 'atelier' && !this.atelier) {
@@ -496,6 +497,7 @@ export class Room extends DurableObject<Env> {
       : this.mode === 'peinture' ? paintArena(this.arenaBase + this.round)
       : this.mode === 'flipper' ? flipArena(this.arenaBase + this.round)
       : this.mode === 'billard' ? billardArena(this.arenaBase + this.round)
+      : this.mode === 'curling' ? curlArena(this.arenaBase + this.round)
       : this.mode === 'rallye' ? rallyArena(this.arenaBase + this.round)
       : this.mode === 'puzzle' ? puzzleArena(this.arenaBase + this.round)
       : this.mode === 'siege' ? siegeLevel(this.mission)
@@ -524,7 +526,7 @@ export class Room extends DurableObject<Env> {
       // « Drapeaux »: tanks wear their team's colours (blue and cyan, red and orange)
       const color = teamPlay(this.mode) ? TEAM_TANK_COLORS[team - 1][Math.floor(i / 2) % 2] : p.color;
       const t = game.addTank('player', team, pos[0], pos[1], color, p.pid, p.name);
-      game.arm(t, p.weapon ?? 'canon');
+      game.arm(t, this.mode === 'curling' && p.rival !== undefined ? 'canon' : p.weapon ?? 'canon'); // « Le curling » (iteration 109): the rivals play the stones with the plain canon
       if (this.mode === 'coop' && p.player?.prog) game.train(t, p.player.prog.r);
       if (pvp(this.mode)) {
         t.body = t.turret = Math.atan2(8.5 - pos[1], 11 - pos[0]);
@@ -590,6 +592,10 @@ export class Room extends DurableObject<Env> {
     }
     if (this.mode === 'billard') { // « Le billard » (iteration 106): the rack in the middle; no « Gel » nor magnet (a round would stall)
       game.billard = newBillard(game.tiles, 900000);
+      game.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
+    }
+    if (this.mode === 'curling') { // « Le curling » (iteration 109): three stones in front of every tank; no « Gel » nor magnet either
+      game.billard = newCurling(game.tiles, game.tanks.filter((t) => t.kind === 'player'), 900000);
       game.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
     }
     if (this.mode === 'rallye') { // « Le rallye » (iteration 82): the four arches; the turbo is the crate of a race (a « Gel » would stop it dead)
@@ -857,6 +863,7 @@ export class Room extends DurableObject<Env> {
         : this.mode === 'peinture' && this.game?.paint ? Math.max(0, +(PAINT_ROUND - this.game.paint.time).toFixed(1))
         : this.mode === 'flipper' && this.game?.flip ? Math.max(0, +(FLIP_ROUND - this.game.flip.time).toFixed(1))
         : this.mode === 'billard' && this.game?.billard ? Math.max(0, +(BILLARD_ROUND - this.game.billard.time).toFixed(1))
+        : this.mode === 'curling' && this.game?.billard ? Math.max(0, +(CURL_ROUND - this.game.billard.time).toFixed(1))
         : this.mode === 'rallye' && this.game?.race ? Math.max(0, +(RALLY_ROUND - this.game.race.time).toFixed(1))
         : this.mode === 'ballon' && this.game?.ball ? Math.max(0, +(BALL_ROUND - this.game.ball.time).toFixed(1))
         : this.mode === 'baudruche' && this.game?.balloons ? Math.max(0, +(BALLOON_SUDDEN - this.game.balloons.time).toFixed(1)) : undefined,
@@ -937,7 +944,7 @@ export class Room extends DurableObject<Env> {
       for (const pl of players) pl.flip = this.flipped.get(pl.id) ?? 0;
       players.sort((a, b) => b.score - a.score || (b.flip ?? 0) - (a.flip ?? 0));
     }
-    if (this.mode === 'billard') {
+    if (this.mode === 'billard' || this.mode === 'curling') { // « Le curling » (iteration 109): the points made over the game
       for (const pl of players) pl.pots = this.pots.get(pl.id) ?? 0;
       players.sort((a, b) => b.score - a.score || (b.pots ?? 0) - (a.pots ?? 0));
     }
@@ -956,7 +963,7 @@ export class Room extends DurableObject<Env> {
       : undefined;
     const atelier = this.mode === 'atelier' && this.atelier ? { name: this.atelier.name, won: this.atelierWon } : undefined;
     const siege = this.mode === 'siege' ? { held: this.siegeHeld, boss: this.siegeBoss } : undefined;
-    return { siege, mode: this.mode, mission: teamPlay(this.mode) || this.mode === 'caisses' || this.mode === 'couronne' || this.mode === 'peinture' || this.mode === 'flipper' || this.mode === 'rallye' || this.mode === 'puzzle' || this.mode === 'baudruche' || this.mode === 'billard' ? this.round + 1 : this.mission, players, winner: pvp(this.mode) ? players[0]?.id : undefined, daily, rush, taupe, atelier, drapeau };
+    return { siege, mode: this.mode, mission: teamPlay(this.mode) || this.mode === 'caisses' || this.mode === 'couronne' || this.mode === 'peinture' || this.mode === 'flipper' || this.mode === 'rallye' || this.mode === 'puzzle' || this.mode === 'baudruche' || this.mode === 'billard' || this.mode === 'curling' ? this.round + 1 : this.mission, players, winner: pvp(this.mode) ? players[0]?.id : undefined, daily, rush, taupe, atelier, drapeau };
   }
 
   private tick() {
@@ -1039,7 +1046,7 @@ export class Room extends DurableObject<Env> {
       case 'roundEnd':
         if (this.phaseTimer <= 0) {
           const best = Math.max(...[...this.players.values(), ...this.versusRivals()].map((p) => p.score));
-          if (teamPlay(this.mode) ? Math.max(...this.teams) >= (this.mode === 'ballon' ? BALL_TARGET : CTF_TARGET) : best >= (this.mode === 'caisses' ? HUNT_TARGET : this.mode === 'couronne' ? CROWN_TARGET : this.mode === 'petard' ? PETARD_TARGET : this.mode === 'peinture' ? PAINT_TARGET : this.mode === 'flipper' ? FLIP_TARGET : this.mode === 'rallye' ? RALLY_TARGET : this.mode === 'puzzle' ? PUZZLE_TARGET : this.mode === 'baudruche' ? BALLOON_TARGET : this.mode === 'billard' ? BILLARD_TARGET : VERSUS_TARGET)) { this.setPhase('gameover', 8); this.broadcastPhase(); }
+          if (teamPlay(this.mode) ? Math.max(...this.teams) >= (this.mode === 'ballon' ? BALL_TARGET : CTF_TARGET) : best >= (this.mode === 'caisses' ? HUNT_TARGET : this.mode === 'couronne' ? CROWN_TARGET : this.mode === 'petard' ? PETARD_TARGET : this.mode === 'peinture' ? PAINT_TARGET : this.mode === 'flipper' ? FLIP_TARGET : this.mode === 'rallye' ? RALLY_TARGET : this.mode === 'puzzle' ? PUZZLE_TARGET : this.mode === 'baudruche' ? BALLOON_TARGET : this.mode === 'billard' ? BILLARD_TARGET : this.mode === 'curling' ? CURL_TARGET : VERSUS_TARGET)) { this.setPhase('gameover', 8); this.broadcastPhase(); }
           else { this.round++; this.loadStage(); }
         }
         break;
@@ -1112,6 +1119,7 @@ export class Room extends DurableObject<Env> {
     if (this.mode === 'peinture') { this.checkPaint(game); return; }
     if (this.mode === 'flipper') { this.checkFlip(game); return; }
     if (this.mode === 'billard') { this.checkBillard(game); return; }
+    if (this.mode === 'curling') { this.checkCurl(game); return; }
     if (this.mode === 'rallye') { this.checkRally(game); return; }
     if (this.mode !== 'versus' && this.mode !== 'petard' && this.mode !== 'puzzle' && this.mode !== 'baudruche') {
       const playersAlive = game.aliveCount(0);
@@ -1278,6 +1286,26 @@ export class Room extends DurableObject<Env> {
     this.setPhase('roundEnd', END_PAUSE);
     this.broadcast({ ...(this.phaseMsg() as Extract<ServerMsg, { t: 'phase' }>), text: w ? `${why} : ${w.name} empoche ${n} point${n > 1 ? 's' : ''} et gagne la manche !`
       : [...s.pts.values()].some((v) => v > 0) ? `${why} : égalité au tableau, personne ne marque.` : `${why} : pas une bille empochée, égalité !` });
+  }
+
+  /** « Le curling » (iteration 109): when the clock runs out, the stones in the house count; the most points take the round. */
+  private checkCurl(game: Game) {
+    const s = game.billard;
+    if (!s || s.time < CURL_ROUND) return;
+    for (const t of game.tanks) {
+      if (!t.pid) continue;
+      const n = s.pts.get(t.id) ?? 0;
+      if (n) this.pots.set(t.pid, (this.pots.get(t.pid) ?? 0) + n);
+    }
+    const lead = game.tanks.find((t) => t.id === billardLeader(s.pts));
+    const w = this.entrant(lead?.pid);
+    if (w) w.score++;
+    if (lead) game.cheer(lead.team);
+    game.bullets = [];
+    const n = lead ? s.pts.get(lead.id) ?? 0 : 0;
+    this.setPhase('roundEnd', END_PAUSE);
+    this.broadcast({ ...(this.phaseMsg() as Extract<ServerMsg, { t: 'phase' }>), text: w ? `Fin de la manche : ${w.name} compte ${n} point${n > 1 ? 's' : ''} dans la maison et gagne la manche !`
+      : [...s.pts.values()].some((v) => v > 0) ? 'Fin de la manche : égalité dans la maison, personne ne marque.' : 'Fin de la manche : pas une pierre dans la maison, égalité !' });
   }
 
   /** « Le flipper » (iteration 72): when the clock runs out, the highest score takes the round. */

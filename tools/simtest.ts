@@ -49,6 +49,7 @@ import { KO_PLOW } from '../src/shared/constants';
 import { KO_YOYO } from '../src/shared/constants';
 import { BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, KO_BUMP, KO_BOWL, KO_DOMINO, isSolidBullet } from '../src/shared/constants';
 import { BALLOON_DEFLATE, BALLOON_GRACE, BALLOON_LIFE, BALLOON_MAX, BALLOON_OWN, BALLOON_START, BALLOON_SUDDEN, newBalloons } from '../src/shared/baudruche';
+import { CURL_KICK, CURL_REACH, CURL_RINGS, CURL_ROUND, CURL_STONES, CURL_PONDS, CURL_TALLY, HOUSE_X, HOUSE_Y, curlArena, curlTally, housePoints, newCurling, stonePoints } from '../src/shared/curling';
 import { BILLARD_BLACK, BILLARD_ROUND, BILLARD_TOTAL, BILLES, billardArena, billardLeader, decodeBillard, encodeBillard, newBillard, pocketsOf, rackBalls } from '../src/shared/billard';
 import { PUZZLE_CALM, PUZZLE_N, PUZZLE_WARN, newPuzzle, pieceAt, pieceCells, pieceEmpty, pieceRect, piecesLeft, puzzleArena, puzzleGap, puzzleOrder, puzzleStyle } from '../src/shared/puzzle';
 import { RALLY_GATES, RALLY_LAPS, RALLY_RESPAWN, RALLY_ROUND, RALLY_TOTAL, decodeRally, nearestGate, newRally, rallyArena, rallyLap, rallyLeader } from '../src/shared/rallye';
@@ -9808,6 +9809,95 @@ console.log('total', Date.now() - t0, 'ms');
   if (!credited) fail('aucun point marqué par les rivaux');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`billard OK (${potted} bille(s) empochée(s) en ${ROUNDS} manches, ${credited} point(s), ${ended} table(s) vidée(s), ${Math.round(secs / ROUNDS)} s par manche en moyenne, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le curling » (iteration 109): every tank gets CURL_STONES stones of its own on a free spot; a shell sends one
+// gliding about CURL_REACH and it stops dead (even slowdown); every CURL_TALLY seconds the stones in the house score
+// by ring for their owner; the water holes swallow them for nobody; AI rounds score and stay cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('CURLING:', m); process.exitCode = 1; bad = true; };
+  for (let r = 0; r < CURL_PONDS; r++) {
+    const l = curlArena(r);
+    if (l.spawns.length !== 4) fail(`l’étang ${r} n’a pas quatre départs`);
+    const g = new Game(l.tiles);
+    const ts = l.spawns.map(([x, y], i) => g.addTank('player', i + 1, x, y, 0, `p${i}`, `P${i}`));
+    const st = newCurling(g.tiles, ts, 100);
+    if (st.balls.length !== CURL_STONES * 4) fail(`l’étang ${r} n’a pas ${CURL_STONES} pierres par tank`);
+    for (const b of st.balls) {
+      for (let cy = Math.floor(b.y - 0.3); cy <= Math.floor(b.y + 0.3); cy++) for (let cx = Math.floor(b.x - 0.3); cx <= Math.floor(b.x + 0.3); cx++) if (l.tiles[cy * W + cx] !== Tile.Empty) fail(`une pierre de l’étang ${r} est posée sur un obstacle`);
+      if (stonePoints(b.x, b.y)) fail('une pierre part déjà dans la maison');
+      if (!ts.some((t) => t.id === b.kind)) fail('une pierre n’a pas de propriétaire');
+    }
+    for (let i = 0; i < l.tiles.length; i++) if (l.tiles[i] !== Tile.Empty && Math.hypot((i % W) + 0.5 - HOUSE_X, Math.floor(i / W) + 0.5 - HOUSE_Y) < CURL_RINGS[2] + 1) fail(`un obstacle de l’étang ${r} mord sur la maison`);
+  }
+  if (stonePoints(HOUSE_X, HOUSE_Y) !== 3 || stonePoints(HOUSE_X + 1.2, HOUSE_Y) !== 2 || stonePoints(HOUSE_X, HOUSE_Y + 2.2) !== 1 || stonePoints(HOUSE_X + 3, HOUSE_Y) !== 0) fail('les anneaux de la maison comptent mal');
+  {
+    const pts = new Map<number, number>([[1, 9], [2, 0]]);
+    const st = [{ id: 1, kind: 1, x: HOUSE_X, y: HOUSE_Y, vx: 0, vy: 0, last: 1 }, { id: 2, kind: 2, x: HOUSE_X + 2, y: HOUSE_Y, vx: 0, vy: 0, last: 2 }, { id: 3, kind: 2, x: 1, y: 1, vx: 0, vy: 0, last: 2 }];
+    const sc = curlTally(st, pts);
+    if (pts.get(1) !== 12 || pts.get(2) !== 1 || sc.length !== 2) fail(`le compte de la maison est faux (${[...pts]})`);
+    const hp = housePoints(st);
+    if (hp.get(1) !== 3 || hp.get(2) !== 1) fail('la valeur de la maison est fausse');
+  }
+  {
+    // a shell from rest: the stone glides about CURL_REACH and stops dead
+    const l = curlArena(0);
+    const g = new Game(l.tiles);
+    const a = g.addTank('player', 1, 3.5, 8.5, 0x3d7bff, 'a', 'A');
+    g.billard = newCurling(g.tiles, [a], 5000);
+    g.billard.balls = [{ id: 1, kind: a.id, x: 5, y: 8.5, vx: 0, vy: 0, last: a.id }];
+    g.frozen = false;
+    a.turret = 0; a.fireCd = 0;
+    if (!g.tryFire(a)) fail('le tank ne tire pas');
+    let x0 = 0, top = 0;
+    for (let i = 0; i < 30 * 6; i++) { g.step(new Map()); const b = g.billard.balls[0]; if (b && !x0 && b.vx) x0 = b.x; if (b) top = Math.max(top, b.vx); }
+    const b = g.billard.balls[0];
+    if (!b || b.vx || b.vy) fail('la pierre ne s’arrête pas');
+    if (top < CURL_KICK * 0.8) fail(`un obus lance mal la pierre (${top})`);
+    const went = b ? b.x - 5 : 0;
+    if (Math.abs(went - CURL_REACH) > 1.2) fail(`la pierre glisse ${went.toFixed(2)} cases au lieu d’environ ${CURL_REACH.toFixed(2)}`);
+    if (g.billard.tallies !== Math.floor(6 / CURL_TALLY)) fail(`la maison ne compte pas toutes les ${CURL_TALLY} secondes (${g.billard.tallies})`);
+    // a stone that comes to rest in the house is announced; one in a water hole scores for nobody
+    const l2 = curlArena(1);
+    const g2 = new Game(l2.tiles);
+    const c = g2.addTank('player', 1, 3.5, 3.5, 0, 'c', 'C');
+    g2.billard = newCurling(g2.tiles, [c], 5000);
+    g2.billard.balls = [{ id: 1, kind: c.id, x: HOUSE_X - 2, y: HOUSE_Y, vx: 2.8, vy: 0, last: c.id }, { id: 2, kind: c.id, x: 3, y: 8, vx: -3, vy: 0, last: c.id }];
+    g2.frozen = false;
+    let rest = false, counted = 0;
+    for (let i = 0; i < 30 * CURL_TALLY + 2; i++) { g2.step(new Map()); if (g2.events.some((e) => e[0] === 'cue' && e[3] === 5 && e[4] === c.id)) rest = true; counted += g2.events.filter((e) => e[0] === 'cue' && e[3] === 6 && e[4] === c.id).length; g2.events = []; }
+    if (!rest) fail('aucune annonce quand une pierre s’arrête dans la maison');
+    if (g2.billard.balls.length !== 1) fail('le trou d’eau n’avale pas la pierre');
+    if (counted !== 1 || (g2.billard.pts.get(c.id) ?? 0) < 2) fail(`la pierre dans la maison ne compte pas (${counted} compte(s), ${g2.billard.pts.get(c.id)} point(s))`);
+  }
+  // AI rounds: four rivals on the three ponds, stones end up in the house, the tick stays cheap
+  let spent = 0, steps = 0, worst = 0, scored = 0, rounds = 0;
+  const ROUNDS = 6;
+  for (let round = 0; round < ROUNDS; round++) {
+    const lvl = curlArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12];
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan', 'heavy'];
+    const ts = lvl.spawns.slice(0, 4).map(([x, y], i) => { const t = g.addTank('player', i + 1, x, y, 0, `ia:${i + 1}`, `R${i}`); makeRival(g, t, round % 3); return t; });
+    g.billard = newCurling(g.tiles, ts, 900000);
+    g.frozen = false;
+    for (let i = 0; i < 30 * CURL_ROUND; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netBillard(); g.netTanks(); g.netBullets();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      g.events = [];
+    }
+    const sum = [...g.billard.pts.values()].reduce((x, y) => x + y, 0);
+    scored += sum;
+    if (sum) rounds++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (rounds < ROUNDS - 1) fail(`les rivaux ne mettent presque jamais de pierre dans la maison (${rounds} manche(s) sur ${ROUNDS})`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`curling OK (${scored} point(s) dans la maison en ${ROUNDS} manches, ${rounds} manche(s) avec des points, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
 
 // « Le Farceur » (iteration 108): it never lays mines but leaves surprise boxes (8th field of the mine on the wire: the

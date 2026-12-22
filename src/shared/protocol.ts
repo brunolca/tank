@@ -19,8 +19,9 @@ import type { NetFlag } from './drapeau';
 // 'rallye' (« Le rallye »: a race through four checkpoints, three laps, shells and mines allowed) came with iteration 82, the same way.
 // 'baudruche' (« Les baudruches »: three balloons on every tank, a hit sets one free, catch the loose ones) came with iteration 98, the same way.
 // 'billard' (« Le billard »: ten balls racked on a baize table with six pockets, pot them with your shells) came with iteration 106, the same way.
+// 'curling' (« Le curling »: three stones per tank on a frozen pond, send them into the house in the middle) came with iteration 109, the same way.
 // 'puzzle' (« Le puzzle »: the pieces of the table fall one by one, the last tank standing wins) came with iteration 91, the same way.
-export type Mode = 'coop' | 'versus' | 'daily' | 'taupe' | 'atelier' | 'drapeau' | 'rush' | 'caisses' | 'couronne' | 'ballon' | 'petard' | 'peinture' | 'flipper' | 'siege' | 'rallye' | 'puzzle' | 'baudruche' | 'billard'; // « Le rallye » (iteration 82) // « Le siège » (iteration 76)
+export type Mode = 'coop' | 'versus' | 'daily' | 'taupe' | 'atelier' | 'drapeau' | 'rush' | 'caisses' | 'couronne' | 'ballon' | 'petard' | 'peinture' | 'flipper' | 'siege' | 'rallye' | 'puzzle' | 'baudruche' | 'billard' | 'curling'; // « Le rallye » (iteration 82) // « Le siège » (iteration 76)
 export type Phase = 'lobby' | 'intro' | 'playing' | 'cleared' | 'failed' | 'roundEnd' | 'council' | 'gameover';
 
 export interface PlayerInfo {
@@ -167,7 +168,7 @@ export type GameEvent =
   | ['ice', number, number, number] // cx cy stage: « La glace qui craque » (iteration 101), a slab of ice cracks (1), creaks under the tracks (2) or breaks into a hole of icy water (3) (older tabs ignore it)
   | ['piece', number, number] // piece what: « Le puzzle » (iteration 91), that piece of the table comes loose and wobbles (what 0), or falls, its cells become pits (1) (older tabs ignore it)
   | ['race', number, number, number, number, number] // x y tankId what passed: « Le rallye » (iteration 82), a checkpoint passed (what 0), a lap (1), the finish line (2); passed: checkpoints so far (older tabs ignore it)
-  | ['cue', number, number, number, number, number] // x y what a b: « Le billard » (iteration 106), 0 a shell strikes a ball (a: shooter, b: ball kind), 1 two balls knock (a: tenths of tiles/s), 2 a ball drops into a pocket (a: tank credited, 0 nobody; b: ball kind), 3 off a cushion (a: tenths of tiles/s), 4 a blast throws it (older tabs ignore it)
+  | ['cue', number, number, number, number, number] // x y what a b: « Le billard » (iteration 106), 0 a shell strikes a ball (a: shooter, b: ball kind), 1 two balls knock (a: tenths of tiles/s), 2 a ball drops into a pocket (a: tank credited, 0 nobody; b: ball kind), 3 off a cushion (a: tenths of tiles/s), 4 a blast throws it, 5 « Le curling » (iteration 109): a stone comes to rest in the house (a: its owner, b: points) (older tabs ignore it)
   | ['pinball', number, number, number, number, number] // x y tankId points what: « Le flipper » (iteration 72), 0 a bumper, 1 the jackpot, 2 a tank destroyed (older tabs ignore it)
   | ['splat', number, number, number, number] // x y tankId what: « La peinture » (iteration 67), a splash of that tank's colour, 0 a ricochet, 1 a mine, 2 a tank it destroyed (older tabs ignore it)
   | ['petard', number, number, number, number, number] // x y tankId what fromId: « Le pétard » (iteration 61), 0 lit on that tank, 1 handed over by bumping, 2 by a shell, 4 by a ricochet (or a mirror), 3 a few seconds of fuse left, 5 that tank is dazed (fromId: who hit it), 6 it went off on that tank (fromId: who handed it over last)
