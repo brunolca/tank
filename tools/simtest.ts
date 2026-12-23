@@ -15,6 +15,7 @@ import { SKATE_SPIN, SKATE_STAR } from '../src/shared/patineuse';
 import { HOG_CURL, HOG_REGROW } from '../src/shared/herisson';
 import { BH_AMBUSH, BH_BUILD, BH_OUT, BH_WAKE } from '../src/shared/bonhomme';
 import { BOX_ARM, BOX_LIFE, BOX_MAX, BOX_SPRING } from '../src/shared/farceur';
+import { BUGLE_RALLY, BUGLE_WARN, RALLY_SPEED } from '../src/shared/clairon';
 import { KO_BOX } from '../src/shared/constants';
 import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
 import { ICE_BROKEN, ICE_CRACKED, ICE_CREAKING } from '../src/shared/craque';
@@ -999,7 +1000,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, '$'))], // ('z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
+    ['caractère inconnu', edit((m) => set(m, 0, 0, '?'))], // ('$' since iteration 111: the Clairon, 'z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -10120,4 +10121,129 @@ console.log('total', Date.now() - t0, 'ms');
   if (!laid) fail('les Farceurs ne laissent aucune boîte pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Farceur OK (${cleared} partie(s) gagnée(s) par l’IA, ${laid} boîte(s) laissée(s), ${sprung} déclenchée(s), ${gen} mission(s) générée(s) avec un Farceur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Clairon » (iteration 111): it raises its bugle on a foe in sight (FLAG_CHARGING, holding still), then sounds the
+// charge: every other enemy of its team hurries (speedOf ×RALLY_SPEED, faster reloads) for BUGLE_RALLY seconds and heads
+// for the spotted foe; shot with its bugle up, the call never sounds; silenced during the charge, the charge stops at
+// once; the 118th mission has one, the generated ones some from the 119th (never the daily challenge), the workshop
+// knows it; the AI beats « Garde-à-vous ! » and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('CLAIRON:', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = () => {
+    const g = new Game(box());
+    g.frozen = false;
+    const c = g.addTank('bugler', 99, 12.5, 8.5, 0);
+    c.spec = { ...c.spec, maxBullets: 0 };
+    const a = g.addTank('ash', 99, 19.5, 3.5, 0);
+    a.spec = { ...a.spec, maxBullets: 0 };
+    const p = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0, speed: 0 };
+    return { g, c, a, p };
+  };
+  {
+    const { g, c, a, p } = setup();
+    const before = g.speedOf(a);
+    let raised = -1, called = -1, flagged = false, moved = false, x0 = 0, y0 = 0;
+    for (let i = 0; i < 30 * 6 && called < 0; i++) {
+      g.step(new Map());
+      for (const e of g.events) {
+        if (e[0] === 'bugle' && e[3] === 0 && e[4] === c.id) { raised = i; x0 = c.x; y0 = c.y; if (e[5] !== p.id) fail('le Clairon ne dit pas qui il a repéré'); }
+        if (e[0] === 'bugle' && e[3] === 1 && e[4] === c.id) { called = i; if (e[5] !== 1) fail(`la charge touche ${e[5]} tank(s) au lieu d’un`); }
+      }
+      if (raised >= 0 && called < 0) {
+        const nt = g.netTanks().find((t) => t[0] === c.id);
+        if (nt && nt[5] & FLAG_CHARGING) flagged = true;
+        if (Math.hypot(c.x - x0, c.y - y0) > 0.05) moved = true;
+      }
+      g.events = [];
+    }
+    if (raised < 0) fail('le Clairon ne lève jamais son clairon devant un joueur en vue');
+    if (called < 0) fail('le Clairon ne sonne jamais la charge');
+    if (raised >= 0 && called >= 0 && Math.abs((called - raised) / 30 - BUGLE_WARN) > 0.1) fail(`la charge sonne ${((called - raised) / 30).toFixed(2)} s après le clairon levé, au lieu de ${BUGLE_WARN}`);
+    if (!flagged) fail('le clairon levé ne se voit pas (FLAG_CHARGING)');
+    if (moved) fail('le Clairon roule pendant qu’il lève son clairon');
+    if (!a.rally) fail('le gris n’est pas sous la charge');
+    if (c.rally) fail('le Clairon se charge lui-même');
+    if (p.rally) fail('le joueur est sous la charge ennemie');
+    if (Math.abs(g.speedOf(a) - before * RALLY_SPEED) > 1e-6) fail('la charge ne fait pas accélérer le gris');
+    // the charge wears off on its own
+    for (let i = 0; i < 30 * (BUGLE_RALLY + 0.5); i++) { g.step(new Map()); g.events = []; }
+    if (a.rally && a.rally.t > BUGLE_RALLY - 0.6) { /* a second call already: fine */ } else if (a.rally && c.bugle!.t > 2) fail('la charge ne s’arrête jamais');
+  }
+  {
+    // silenced during the charge: it stops at once (« bugle » 2)
+    const { g, c, a } = setup();
+    for (let i = 0; i < 30 * 6 && !a.rally; i++) { g.step(new Map()); g.events = []; }
+    if (!a.rally) fail('pas de charge à interrompre');
+    g.killTank(c, undefined);
+    if (a.rally) fail('la charge continue après la chute du Clairon');
+    if (!g.events.some((e) => e[0] === 'bugle' && e[3] === 2)) fail('pas de « Couac ! » quand le Clairon tombe pendant la charge');
+  }
+  {
+    // shot with its bugle up: the call never sounds
+    const { g, c, a } = setup();
+    for (let i = 0; i < 30 * 6 && !(c.bugle!.warn > 0); i++) { g.step(new Map()); g.events = []; }
+    if (!(c.bugle!.warn > 0)) fail('le clairon ne se lève jamais');
+    g.killTank(c, undefined);
+    let called = false;
+    for (let i = 0; i < 60; i++) { g.step(new Map()); if (g.events.some((e) => e[0] === 'bugle' && e[3] === 1)) called = true; g.events = []; }
+    if (called || a.rally) fail('le Clairon abattu clairon levé sonne quand même la charge');
+    if (g.bugleCut !== 1) fail(`appels coupés : ${g.bugleCut} au lieu d’un`);
+  }
+  {
+    // nobody in sight (behind a wall): no call
+    const { g, c, p } = setup();
+    for (let y = 1; y < H - 1; y++) g.tiles[y * W + 9] = Tile.Wall;
+    void p;
+    let raised = false;
+    for (let i = 0; i < 30 * 5; i++) { g.step(new Map()); if (g.events.some((e) => e[0] === 'bugle' && e[3] === 0 && e[4] === c.id)) raised = true; g.events = []; }
+    if (raised) fail('le Clairon sonne sur un joueur caché derrière un mur');
+  }
+  // the missions: the 118th, the generated ones, the daily challenge, the workshop, the experience
+  const m118 = getMission(118);
+  if (m118.name !== 'Garde-à-vous !' || m118.enemies.filter((e) => e.kind === 'bugler').length !== 1) fail('la 118ᵉ mission n’a pas son Clairon');
+  let gen = 0;
+  for (let m = 119; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'bugler')) gen++;
+  if (gen < 5 || gen > 140) fail(`${gen} mission(s) générée(s) avec un Clairon entre la 119ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 119; m++) if (m !== 118 && getMission(m).enemies.some((e) => e.kind === 'bugler')) { fail(`un Clairon dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'bugler')) { fail(`jour ${day} : un Clairon dans le défi du jour`); break; }
+  const am = { name: 'Clairon', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + '$' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== '$') fail('le Clairon se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'bugler') fail('l’atelier ne pose pas le Clairon');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Clairon (${checkAtelier(am.map)})`);
+  if (killXp('bugler') !== 2) fail('le Clairon ne rapporte pas deux galons');
+  // the AI beats « Garde-à-vous ! »
+  let cleared = 0, spent = 0, steps = 0, calls = 0, cut = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(118);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    calls += s2.bugleCalls; cut += s2.bugleCut;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « Garde-à-vous ! »');
+  if (!calls && !cut) fail('le Clairon ne lève jamais son clairon pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Clairon OK (${cleared} partie(s) gagnée(s) par l’IA, ${calls} charge(s) sonnée(s), ${cut} coupée(s), ${gen} mission(s) générée(s) avec un Clairon, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

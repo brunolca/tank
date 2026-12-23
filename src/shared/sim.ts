@@ -39,6 +39,7 @@ import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATE
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
+import { BUGLE_EVERY, BUGLE_FIRST, BUGLE_RALLY, BUGLE_SIGHT, BUGLE_WARN, RALLY_FIRE, RALLY_REACT, RALLY_SPEED, type BugleState, type ChargeState } from './clairon';
 import { BOX_ARM, BOX_EVERY, BOX_FIRST, BOX_GAP, BOX_LIFE, BOX_LOOKS, BOX_MAX, BOX_R, BOX_SHY, BOX_SPRING, type JesterState } from './farceur';
 import { BH_AMBUSH, BH_BUILD, BH_CALM, BH_OUT, BH_SET, BH_WAKE, type SnowguyState } from './bonhomme';
 import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceHeading, type HogState } from './herisson';
@@ -123,6 +124,8 @@ export interface Tank {
   hog?: HogState; // « Le Hérisson » (iteration 99)
   snowy?: SnowguyState; // « Le Bonhomme » (iteration 105)
   jest?: JesterState; // « Le Farceur » (iteration 108): its next surprise box
+  bugle?: BugleState; // « Le Clairon » (iteration 111): its next call, or the bugle raised
+  rally?: ChargeState; // « Le Clairon » (iteration 111): this tank is under the charge (faster everything)
   gsnow?: GrandSnowState; // « Le Grand Bonhomme » (iteration 107): its balls of snow still stacked up
   swing?: SwingState; // « La Grande Piñata » (iteration 102): hung from a rope, it swings like a pendulum
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
@@ -718,6 +721,7 @@ export class Game {
     if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
     if (kind === 'bigsnowman') t.gsnow = { balls: 3 }; // « Le Grand Bonhomme » (iteration 107)
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
+    if (kind === 'bugler') t.bugle = { t: BUGLE_FIRST + Math.random(), warn: 0, foe: 0 }; // « Le Clairon » (iteration 111)
     if (kind === 'bonhomme') t.snowy = { phase: 0, t: 0 }; // « Le Bonhomme » (iteration 105): it starts disguised
     if (kind === 'skater') t.skate = { t: SKATE_FIRST + Math.random() * 1.5, spin: 0, foe: 0 };
     if (kind === 'scarab') t.scarab = { phase: 0, t: SCARAB_FIRST + Math.random() * 1.5, tx: x, ty: y, foe: 0 };
@@ -806,7 +810,8 @@ export class Game {
     for (const t of this.tanks) {
       if (!t.alive) continue;
       t.slid = false; // (iteration 97: reset here, so a tank that holds still to act on the ice glides to a stop instead of stopping dead)
-      t.fireCd -= DT;
+      t.fireCd -= t.rally ? DT * RALLY_FIRE : DT; // « Le Clairon » (iteration 111): under the charge, it reloads faster
+      if (t.rally && (t.rally.t -= DT) <= 0) t.rally = undefined;
       t.mineCd -= DT;
       const bf = t.buffs;
       if (bf.bounce > 0) bf.bounce -= DT;
@@ -853,6 +858,11 @@ export class Game {
       } else if (t.boss) this.updateBoss(t);
       if (t.build) this.updateMason(t);
       if (t.jest) this.updateJester(t);
+      if (t.bugle && this.updateBugler(t)) { // « Le Clairon » (iteration 111): the bugle raised, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
       if (t.mag) this.updateMagnet(t);
       if (t.mortar) this.updateMortar(t);
       if (t.flour) this.updateMiller(t);
@@ -3095,7 +3105,8 @@ export class Game {
   speedOf(t: Tank) {
     return t.spec.speed * (t.buffs.turbo > 0 ? TURBO_MULT : 1) * (this.petard && this.petard.holder === t.id ? PETARD_SPEED : 1) // « Le pétard »: its carrier is in a hurry
       * (t.kind === 'pinata' ? 1 + PIN_LIGHTER * (t.maxHp - t.hp) : 1) // « La Piñata » (iteration 100): lighter with each ring of fringes gone
-      * (t.gsnow ? 1 + GB_LIGHTER * (3 - t.gsnow.balls) : 1); // « Le Grand Bonhomme » (iteration 107): lighter with each ball gone
+      * (t.gsnow ? 1 + GB_LIGHTER * (3 - t.gsnow.balls) : 1) // « Le Grand Bonhomme » (iteration 107): lighter with each ball gone
+      * (t.rally ? RALLY_SPEED : 1); // « Le Clairon » (iteration 111): under the charge, it hurries
   }
 
   // -------------------------------------------------------------- boss
@@ -4119,6 +4130,65 @@ export class Game {
   }
 
   // -------------------------------------------------------------- « Le Bonhomme » (iteration 105)
+
+  // -------------------------------------------------------------- « Le Clairon » (iteration 111)
+
+  /** Charges sounded, and calls cut short (the Clairon silenced with its bugle raised, or during the charge): the tests read them. */
+  bugleCalls = 0;
+  bugleCut = 0;
+
+  /**
+   * The Clairon, once a tick. Its timer runs down; once it is out, the first foe it can see in a clear line within
+   * BUGLE_SIGHT makes it raise its bugle (BUGLE_WARN seconds, holding still: returns true). Then the call: every other
+   * enemy of its team is under the charge for BUGLE_RALLY seconds, and those with nobody in sight head for the foe it
+   * spotted. While the bugle is up, the AI waits.
+   */
+  updateBugler(t: Tank): boolean {
+    const b = t.bugle!;
+    if (b.warn > 0) {
+      const foe = this.tankById(b.foe);
+      if (foe?.alive) t.turret = rotateToward(t.turret, Math.atan2(foe.y - t.y, foe.x - t.x), t.spec.turretSpeed * DT);
+      b.warn -= DT;
+      if (b.warn > 0) return true;
+      b.warn = 0;
+      b.t = BUGLE_EVERY * (0.85 + Math.random() * 0.3);
+      let n = 0;
+      const fx = foe?.alive ? foe.x : t.x, fy = foe?.alive ? foe.y : t.y;
+      for (const o of this.tanks) {
+        if (!o.alive || o === t || o.team !== t.team || o.kind === 'player' || o.kind === 'fort' || o.kind === 'turret') continue;
+        o.rally = { t: BUGLE_RALLY, by: t.id };
+        if (o.ai) { o.ai.seenX = fx; o.ai.seenY = fy; o.ai.seenT = Math.max(o.ai.seenT, 4); }
+        n++;
+      }
+      this.bugleCalls++;
+      this.events.push(['bugle', r2(t.x), r2(t.y), 1, t.id, n]);
+      return false;
+    }
+    if (b.t > 0) { b.t -= DT; return false; }
+    if (this.inTunnel(t) || t.chill !== undefined) return false;
+    let best: Tank | undefined, bd = BUGLE_SIGHT;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o)) continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d < bd && this.lineClear(t.x, t.y, o.x, o.y)) { bd = d; best = o; }
+    }
+    if (!best) { b.t = 0.3; return false; } // nobody in sight: look again in a moment
+    b.warn = BUGLE_WARN;
+    b.foe = best.id;
+    t.vx = t.vy = 0;
+    this.events.push(['bugle', r2(t.x), r2(t.y), 0, t.id, best.id]);
+    return true;
+  }
+
+  /** The Clairon is out: its bugle drops (a call it was raising never sounds), and the charge it sounded stops at once. */
+  private silenceBugler(t: Tank) {
+    const b = t.bugle!;
+    let cut = b.warn > 0;
+    b.warn = 0;
+    b.t = BUGLE_FIRST;
+    for (const o of this.tanks) if (o.rally && o.rally.by === t.id) { o.rally = undefined; cut = true; }
+    if (cut) { this.bugleCut++; this.events.push(['bugle', r2(t.x), r2(t.y), 2, t.id, 0]); }
+  }
 
   /** « Le Farceur » (iteration 108): surprise boxes left on the table, and sprung by a foe (the tests read them). */
   boxesLaid = 0;
@@ -7189,6 +7259,7 @@ export class Game {
     if (t.garden && t.garden.snip > 0) { this.events.push(['shear', t.garden.cell % W, (t.garden.cell / W) | 0, t.id, 2]); t.garden.snip = 0; t.garden.cell = -1; } // « Le Jardinier »: the shears drop
     if (t.gnaw && t.gnaw.cell >= 0) { this.events.push(['gnaw', t.gnaw.cell % W, (t.gnaw.cell / W) | 0, t.id, 2]); t.gnaw.cell = -1; } // « Le Castor »: the block is left half-gnawed
     if (t.conj) { t.conj.warn = 0; for (const d of this.decoys) if (d.owner === t.id) this.poofDecoy(d); } // the trick ends with it
+    if (t.bugle) this.silenceBugler(t); // « Le Clairon » (iteration 111): the charge stops with it
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
       t.diedAt = this.tick;
@@ -7370,7 +7441,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (b.umbrella ? BONUS_INFO.umbrella.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.bugle && t.bugle.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
@@ -7491,7 +7562,7 @@ export class Game {
     for (const o of this.tanks) {
       if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o)) continue;
       if (this.petard && !this.petardFoe(t, o)) continue;
-      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      const d = Math.hypot(o.x - t.x, o.y - t.y) * (o.bugle && t.kind === 'player' ? 0.6 : 1); // « Le Clairon » (iteration 111): AI-driven players silence it first
       if (d < bd) { bd = d; best = o; }
     }
     return best;
@@ -7502,7 +7573,7 @@ export class Game {
     const spec = t.spec;
     ai.think -= DT;
     ai.mineCd -= DT;
-    ai.hesitate -= DT;
+    ai.hesitate -= t.rally ? DT * RALLY_REACT : DT; // « Le Clairon » (iteration 111): under the charge, quicker on the trigger
     const foe = this.nearestFoe(t);
     t.alert = !!foe;
     if (!foe) {

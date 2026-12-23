@@ -36,6 +36,7 @@ import { GP_CONES, GP_GOLD, GP_HANG, GP_PINK, GP_ROPE_TOP } from '../shared/gran
 import { GB_CARROT, GB_SCARF, ballsFor } from '../shared/grandbonhomme';
 import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
+import { BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
@@ -254,6 +255,9 @@ interface TankView {
   pinata?: { bands: THREE.Object3D[]; hat: THREE.Group; shake: number; hp: number };
   /** « La Grande Piñata » (iteration 102): the hanging star (leaning with its rope), its spinning heart, the rope, where the rope is tied (the middle of its swings, learnt as it goes), a shake after a hit, its cones (they fall off as it takes hits). */
   gp?: { hang: THREE.Group; spin: THREE.Group; rope: THREE.Mesh; ax: number; ay: number; seen: number; shake: number; cones: THREE.Object3D[]; shown: number }; // « La Piñata » (iteration 100): its rings of fringes (bottom up), its party hat, how hard it shakes
+  bugler?: { horn: THREE.Group; plume: THREE.Object3D; up: number }; // « Le Clairon » (iteration 111): its bugle (raised while FLAG_CHARGING), the plume of its shako, how far the bugle is up
+  /** « Le Clairon » (iteration 111): the note that bobs over a tank under the charge, and how much it shows. */
+  charge?: { note: THREE.Sprite; k: number };
   jester?: { horns: THREE.Object3D[] }; // « Le Farceur » (iteration 108): the two horns of its cap, which jingle as it drives
   snowguy?: { disguise: THREE.Group; head: THREE.Group; hidden: boolean; build: number; puff: number; twig: THREE.Object3D[] }; // « Le Bonhomme » (iteration 105): its snowman disguise, its head
   hog?: { spines: THREE.Group; ball: THREE.Group; curled: boolean; lx: number; ly: number; bare: boolean }; // « Le Hérisson » (iteration 99): its spines, its rolled-up ball
@@ -929,6 +933,42 @@ const jestBellMat = new THREE.MeshStandardMaterial({ color: 0xf2c14e, roughness:
 const jestSpringMat = new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.3, metalness: 0.8 });
 const jestFaceMat = new THREE.MeshStandardMaterial({ color: 0xfbeedb, roughness: 0.6 });
 const jestInkMat = new THREE.MeshStandardMaterial({ color: 0x1e1a26, roughness: 0.6 });
+// « Le Clairon » (iteration 111): a red shako with a black peak, a golden band and a white plume; a brass bugle slung by
+// its gun (a coiled tube and a flared bell); golden epaulettes of braid on its hull
+const bugleGeo = {
+  shako: new THREE.CylinderGeometry(0.115, 0.1, 0.17, 18),
+  band: new THREE.CylinderGeometry(0.104, 0.104, 0.03, 18),
+  peak: new THREE.CylinderGeometry(0.11, 0.11, 0.012, 18, 1, false, -Math.PI / 2, Math.PI),
+  plume: new THREE.SphereGeometry(0.055, 12, 10),
+  pompom: new THREE.SphereGeometry(0.03, 8, 6),
+  tube: new THREE.CylinderGeometry(0.016, 0.016, 0.3, 8).rotateZ(Math.PI / 2),
+  loop: new THREE.TorusGeometry(0.05, 0.013, 6, 18),
+  bell: new THREE.CylinderGeometry(0.07, 0.016, 0.12, 14, 1, true).rotateZ(-Math.PI / 2),
+  braid: new THREE.BoxGeometry(0.24, 0.02, 0.05),
+  fringe: new THREE.CylinderGeometry(0.008, 0.008, 0.07, 5),
+};
+const bugleRedMat = new THREE.MeshStandardMaterial({ color: BUGLER_RED, roughness: 0.5 });
+const bugleBrassMat = new THREE.MeshStandardMaterial({ color: BUGLER_BRASS, roughness: 0.22, metalness: 0.85, side: THREE.DoubleSide });
+const bugleInkMat = new THREE.MeshStandardMaterial({ color: 0x15161c, roughness: 0.35, metalness: 0.2, side: THREE.DoubleSide });
+const bugleWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf6f3ea, roughness: 0.85 });
+/** A golden note on a dark round badge, for the tanks under the Clairon's charge. */
+let chargeTex: THREE.CanvasTexture | undefined;
+function chargeNoteTexture() {
+  if (chargeTex) return chargeTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(40,24,10,0.78)';
+  g.beginPath(); g.arc(32, 32, 29, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#e8b830'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#ffd34d';
+  g.font = 'bold 40px serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('\u266B', 31, 35);
+  chargeTex = new THREE.CanvasTexture(c);
+  chargeTex.colorSpace = THREE.SRGBColorSpace;
+  return chargeTex;
+}
 const bhCarrotMat = new THREE.MeshStandardMaterial({ color: BH_CARROT, roughness: 0.55 });
 const skateGeo = {
   blade: new THREE.BoxGeometry(0.98, 0.05, 0.035),
@@ -3073,6 +3113,52 @@ function buildTank(info: TankInfo): TankView {
     }
     view.jester = { horns };
   }
+  if (info.kind === 'bugler') {
+    // « Le Clairon » (iteration 111): its shako (red, black peak toward the gun, golden band, white plume), its bugle
+    // slung beside the gun (it swings up to its « mouth » when it sounds the charge), golden braid on its shoulders
+    const shako = new THREE.Group();
+    const crown = new THREE.Mesh(bugleGeo.shako, bugleRedMat);
+    crown.position.y = 0.085;
+    const band = new THREE.Mesh(bugleGeo.band, bugleBrassMat);
+    band.position.y = 0.02;
+    const peak = new THREE.Mesh(bugleGeo.peak, bugleInkMat);
+    peak.position.set(0.04, 0.005, 0);
+    peak.rotation.z = -0.25;
+    const plume = new THREE.Group();
+    const puff = new THREE.Mesh(bugleGeo.plume, bugleWhiteMat);
+    puff.scale.set(0.8, 1.6, 0.8);
+    puff.position.y = 0.07;
+    const pom = new THREE.Mesh(bugleGeo.pompom, bugleRedMat);
+    plume.add(puff, pom);
+    plume.position.set(0.02, 0.17, 0);
+    shako.add(crown, band, peak, plume);
+    shako.position.y = 0.16;
+    shako.scale.setScalar(1.25); // read from above: a big red disc with a white plume
+    turret.add(shako);
+    const horn = new THREE.Group();
+    const tube = new THREE.Mesh(bugleGeo.tube, bugleBrassMat);
+    tube.position.x = 0.12;
+    const loop = new THREE.Mesh(bugleGeo.loop, bugleBrassMat);
+    loop.position.set(0.02, 0, 0);
+    const bell = new THREE.Mesh(bugleGeo.bell, bugleBrassMat);
+    bell.position.x = 0.31;
+    const cord = new THREE.Mesh(bugleGeo.fringe, bugleRedMat);
+    cord.position.set(0.12, -0.04, 0);
+    horn.add(tube, loop, bell, cord);
+    horn.position.set(0, 0.1, 0.17);
+    turret.add(horn);
+    for (const side of [-1, 1]) {
+      const braid = new THREE.Mesh(bugleGeo.braid, bugleBrassMat);
+      braid.position.set(-0.05, 0.38, side * 0.3);
+      hull.add(braid);
+      for (let i = 0; i < 4; i++) {
+        const f = new THREE.Mesh(bugleGeo.fringe, bugleBrassMat);
+        f.position.set(-0.14 + i * 0.06, 0.345, side * 0.33);
+        hull.add(f);
+      }
+    }
+    view.bugler = { horn, plume, up: 0 };
+  }
   if (info.kind === 'bonhomme') {
     // « Le Bonhomme » (iteration 105): a knitted green scarf round its turret, a carrot nose and a little top hat; its
     // snowman disguise (a twin of the real ones) waits at the root, the head turning with its gun
@@ -4464,8 +4550,9 @@ export class Renderer {
     for (const r of this.rescueProps.values()) this.scene.remove(r.g);
     this.rescueProps.clear();
     this.rescueK.clear();
-    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.net) this.scene.remove(t.net); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); if (t.trawl) this.scene.remove(t.trawl.group); if (t.site) this.scene.remove(t.site); }
+    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.net) this.scene.remove(t.net); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); if (t.trawl) this.scene.remove(t.trawl.group); if (t.site) this.scene.remove(t.site); if (t.charge) this.scene.remove(t.charge.note); }
     this.tanks.clear();
+    this.charges.clear(); // « Le Clairon » (iteration 111)
     this.decoyViews.clear();
     for (const b of this.bullets.values()) this.scene.remove(b);
     this.bullets.clear();
@@ -7597,6 +7684,8 @@ export class Renderer {
       if (v.pinata) this.tankPinata(v, t, dt);
       if (v.gp) this.tankGrandPinata(v, t, dt);
       if (v.gb) this.tankGrandSnow(v, t, dt, visible);
+      if (v.bugler) this.tankBugler(v, t, dt, visible);
+      if (this.charges.size || v.charge) this.tankCharge(v, t, dt, visible);
       if (v.jester) for (const h of v.jester.horns) h.rotation.x = h.userData.side * (1.05 + Math.sin(this.time * 7 + h.userData.side) * 0.12); // « Le Farceur » (iteration 108): its cap jingles
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
@@ -10387,6 +10476,73 @@ export class Renderer {
   }
 
   /** « Le Farceur » (iteration 108): 0 a surprise box lands behind it (a puff of paper confetti), 1 one springs, 2 one fizzles out (grey smoke). */
+  /** « Le Clairon » (iteration 111): the Clairons whose charge is on, and until when (renderer time). */
+  private charges = new Map<number, number>();
+  /** Is a charge on right now? (main.ts reads it for the music). */
+  get charging() { return this.charges.size > 0; }
+
+  /**
+   * « Le Clairon » (iteration 111): 0 it raises its bugle (a ring of golden sparks), 1 it sounds the charge (notes burst
+   * out of its bell, a golden shock ring; every enemy of the table shows the note for BUGLE_RALLY seconds), 2 it is
+   * silenced (a puff of dull smoke, the charge it sounded stops).
+   */
+  bugleBurst(x: number, y: number, what: number, id: number, seconds: number) {
+    if (what === 1) {
+      this.charges.set(id, this.time + seconds);
+      for (let i = 0; i < 28; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 1.4 + Math.random() * 2.2;
+        this.glow.emit({ x, y: 0.7, z: y, vx: Math.cos(a) * sp, vy: 0.8 + Math.random() * 1.6, vz: Math.sin(a) * sp, life: 0.6 + Math.random() * 0.4, s0: 0.08, s1: 0.02, c0: i % 3 ? BUGLER_BRASS : 0xfff2b0, c1: BUGLER_RED, drag: 2.2 });
+      }
+      this.shake = Math.max(this.shake, 0.05);
+    } else if (what === 0) {
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        this.glow.emit({ x: x + Math.cos(a) * 0.55, y: 0.5, z: y + Math.sin(a) * 0.55, vx: Math.cos(a) * 0.4, vy: 0.9, vz: Math.sin(a) * 0.4, life: 0.5, s0: 0.06, s1: 0.02, c0: 0xfff2b0, c1: BUGLER_BRASS, drag: 1.5 });
+      }
+    } else {
+      this.charges.delete(id);
+      for (let k = 0; k < 10; k++) this.smoke.emit({ x: x + (Math.random() - 0.5) * 0.3, y: 0.6, z: y + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 0.5, vy: 0.5 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.5, life: 0.9, s0: 0.08, s1: 0.28, c0: 0x8a7a5a, c1: 0xb8b0a0, drag: 2 });
+    }
+  }
+
+  /** « Le Clairon » (iteration 111): its bugle swings up to its mouth while it calls (FLAG_CHARGING), its plume nods. */
+  private tankBugler(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const b = v.bugler!;
+    const raised = t.alive && !!((t.fx ?? 0) & FLAG_CHARGING);
+    b.up += ((raised ? 1 : 0) - b.up) * Math.min(1, dt * 10);
+    b.horn.rotation.z = b.up * 0.9;
+    b.horn.position.set(-b.up * 0.08, 0.1 + b.up * 0.14, 0.17 - b.up * 0.1);
+    b.plume.rotation.x = Math.sin(this.time * 5 + t.id) * 0.12 + (raised ? Math.sin(this.time * 24) * 0.1 : 0);
+    if (raised && visible && Math.random() < 10 * dt) {
+      const a = t.turret, bx = t.x + Math.cos(a) * 0.35, bz = t.y + Math.sin(a) * 0.35;
+      this.glow.emit({ x: bx, y: 0.85, z: bz, vx: Math.cos(a) * 0.8, vy: 0.6, vz: Math.sin(a) * 0.8, life: 0.45, s0: 0.05, s1: 0.015, c0: 0xfff2b0, c1: BUGLER_BRASS });
+    }
+  }
+
+  /**
+   * « Le Clairon » (iteration 111): an enemy under the charge carries a golden note that bobs over it, and kicks up a
+   * little golden dust as it hurries. The charge is over when its time is up or its Clairon fell (bugleBurst 2).
+   */
+  private tankCharge(v: TankView, t: RTank, dt: number, visible: boolean) {
+    for (const [id, until] of this.charges) if (until <= this.time) this.charges.delete(id);
+    const on = this.charges.size > 0 && t.alive && visible && v.info.kind !== 'player' && v.info.kind !== 'fort' && v.info.kind !== 'turret' && v.info.kind !== 'bugler';
+    if (on && !v.charge) {
+      const note = new THREE.Sprite(new THREE.SpriteMaterial({ map: chargeNoteTexture(), transparent: true, depthWrite: false }));
+      note.renderOrder = 5;
+      this.scene.add(note);
+      v.charge = { note, k: 0 };
+    }
+    const c = v.charge;
+    if (!c) return;
+    c.k += ((on ? 1 : 0) - c.k) * Math.min(1, dt * 8);
+    const s = 0.52 * c.k * (1 + Math.sin(this.time * 9 + t.id) * 0.06);
+    c.note.scale.set(s, s, s);
+    c.note.position.set(t.x, 1.25 * v.scale + 0.15 + Math.sin(this.time * 6 + t.id) * 0.06, t.y);
+    c.note.visible = c.k > 0.02;
+    if (on && Math.random() < 8 * dt) this.glow.emit({ x: t.x - Math.cos(t.body) * 0.4, y: 0.08, z: t.y - Math.sin(t.body) * 0.4, vx: -Math.cos(t.body) * 0.5, vy: 0.4, vz: -Math.sin(t.body) * 0.5, life: 0.35, s0: 0.05, s1: 0.01, c0: 0xfff2b0, c1: BUGLER_BRASS });
+    if (!on && c.k < 0.02) { this.scene.remove(c.note); c.note.material.dispose(); v.charge = undefined; }
+  }
+
   jesterBurst(x: number, y: number, what: number) {
     if (what === 2) {
       for (let k = 0; k < 10; k++) this.smoke.emit({ x: x + (Math.random() - 0.5) * 0.3, y: 0.4, z: y + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 0.6, vy: 0.6 + Math.random() * 0.5, vz: (Math.random() - 0.5) * 0.6, life: 1, s0: 0.1, s1: 0.3, c0: 0xc9ced6, c1: 0xeef1f4, drag: 2 });

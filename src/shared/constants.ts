@@ -135,6 +135,7 @@ export type TankKind =
   | 'hedgehog'
   | 'bonhomme'
   | 'jester'
+  | 'bugler'
   | 'pinata'
   | 'magus'
   | 'windmill'
@@ -258,6 +259,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   bonhomme: { speed: 2.2, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.3, turretSpeed: 3.2, mines: 0, skill: 1, reaction: 0.4, aimError: 0.06, label: 'Bonhomme' },
   // iteration 108: « Le Farceur », a plum harlequin tank with a jester's cap: no mines, it leaves « boîtes à surprise »
   // behind it, boxes that look just like bonus crates and go off like mines when a foe drives into them (farceur.ts)
+  // iteration 111: « Le Clairon », a navy toy soldier with a red shako and a brass bugle: a poor shot, but when it spots a
+  // foe it raises its bugle and sounds the charge, and every enemy of the table hurries for a few seconds (clairon.ts)
+  bugler: { speed: 1.5, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.6, turretSpeed: 2.4, mines: 0, skill: 1, reaction: 0.7, aimError: 0.1, label: 'Clairon' },
   jester: { speed: 1.9, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.5, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.5, aimError: 0.08, label: 'Farceur' },
   hedgehog: { speed: 1.6, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 2.3, mines: 0, skill: 1, reaction: 0.5, aimError: 0.07, hp: 2, label: 'Hérisson' },
   // iteration 100: « La Piñata », a papier-mâché tank wrapped in paper fringes: three hits; each one bursts a spray of
@@ -352,6 +356,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   hedgehog: 0xcfae7f,
   bonhomme: 0xdbe8f4,
   jester: 0x7a2a5e,
+  bugler: 0x2b3f8f,
   pinata: 0xf25c9a,
   magus: 0x6b46c1,
   windmill: 0xc0603a,

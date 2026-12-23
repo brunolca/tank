@@ -29,6 +29,7 @@ import { SKATE_PINK } from '../shared/patineuse';
 import { HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
+import { BUGLE_RALLY, BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
 import { PIN_PINK, SHELL_CANDY } from '../shared/pinata';
 import { GP_PINK } from '../shared/grandepinata';
 import { GB_CARROT, GB_SCARF, SHELL_SNOW } from '../shared/grandbonhomme';
@@ -50,7 +51,7 @@ import { CREAK_AT, ICE_CREAKING } from '../shared/craque';
 import { BRANCHES, TRAINING_SECONDS, XP_PER_GALON, canBuy, cleanRanks, canBuyAny, freeGalons, trainSpec, type Progress, type Ranks } from '../shared/skills';
 import { renderTree } from './skills';
 import { COUNCIL_SECONDS, TAUPE_MIN_PLAYERS, TAUPE_STAGES, VERDICT_SECONDS, taupeLevel, type CouncilState } from '../shared/taupe';
-import { initAudio, isMusicOn, setMusicIntensity, setRain, setVolume, setWind, sfx, startMusic, toggleMusic, volumes, windGust } from './audio';
+import { initAudio, isMusicOn, setMusicCharge, setMusicIntensity, setRain, setVolume, setWind, sfx, startMusic, toggleMusic, volumes, windGust } from './audio';
 import { gustAt, windAngle, windWords } from '../shared/wind';
 import { SQUALL_WARN, squallIn, whiteoutAt } from '../shared/blizzard';
 import { SAND_WARN, sandIn } from '../shared/fog';
@@ -678,6 +679,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (msg.mode === 'coop' && msg.mission === 117) setTimeout(() => toast('Jour de pluie : ici ne tombent que des caisses « Parapluie ». Ouvre-en un, tourne ton canon vers les tirs et renvoie-les à l’envoyeur ! Face aux Remparts, gare au ping-pong : leurs boucliers renvoient aussi !', 6400), 2200);
   else if (msg.mode === 'coop' && msg.mission === 113) setTimeout(() => toast('Le champ magnétique : ici ne tombent que des caisses « Aimant de poche ». Attrape-en une, et pendant 10 secondes les obus ennemis se détournent de toi, et les caisses viennent toutes seules ! Mais un obus tiré à bout portant passe quand même.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
+  else if (enemies.some((e) => e.kind === 'bugler')) setTimeout(() => toast('Le Clairon : dès qu’il te voit, il lève son clairon et sonne la charge ! Pendant quelques secondes, tous les ennemis de la table foncent sur toi, rechargent plus vite et tirent sans hésiter. Fais-le taire en premier : abattu pendant la charge, la fanfare s’arrête net… et clairon levé, il ne bouge plus !', 7000), 2200); // « Le Clairon » (iteration 111)
   else if (enemies.some((e) => e.kind === 'jester')) setTimeout(() => toast('Le Farceur : il ne pose pas de mines… il laisse derrière lui des boîtes à surprise, déguisées en caisses bonus ! Roule dessus, et elles t’éclatent au nez. Une vraie caisse tourne et scintille ; une boîte à surprise ne scintille jamais et frissonne de temps en temps. Dans le doute, tire dessus !', 7000), 2200); // « Le Farceur » (iteration 108)
   else if (enemies.some((e) => e.kind === 'bonhomme')) setTimeout(() => toast('Le Bonhomme : il se cache dans un bonhomme de neige, parmi les vrais ! Approche-toi trop, et il jaillit en tirant aussitôt. Sa neige avale le premier obus. Regarde bien : un vrai bonhomme ne respire pas… lui, il souffle un petit nuage de vapeur.', 6000), 2200);
   else if (enemies.some((e) => e.kind === 'hedgehog')) setTimeout(() => toast('Le Hérisson : au premier obus, il se roule en boule ! Ses piquants renvoient tes obus, rien ne le blesse, et il fonce sur toi en rebondissant sur les murs : écarte-toi, il t’étourdit. Quand il se déroule, il est tout nu : un obus suffit… avant que ses piquants repoussent !', 6800), 2200); // « Le Hérisson » (iteration 99)
@@ -1599,6 +1601,9 @@ const crateTips = new Set<BonusKind>();
 /** « La Patineuse » (iteration 97): what you hear as she starts a pirouette. */
 /** « Le Hérisson » (iteration 99): what you hear as it rolls up, as it unrolls, and as it dazes someone. */
 /** « Le Farceur » (iteration 108): what you hear as a surprise box springs, and as the Farceur leaves one. */
+/** « Le Clairon » (iteration 111): what you hear as it sounds the charge, and as it is silenced. */
+const BUGLE_WORDS = ['Taratata !', 'À la charge !', 'Tsoin-tsoin !', 'En avant !'];
+const BUGLE_CUT_WORDS = ['Couac !', 'Fin de la fanfare !', 'Couic !'];
 const BOX_SPRING_WORDS = ['Surprise !', 'Coucou !', 'Poisson d’avril !', 'Attrapé !'];
 const BOX_LAID_WORDS = ['Hé hé !', 'Un cadeau…', 'Pour toi !'];
 /** « Le Bonhomme » (iteration 105): what you hear as it bursts out of its snowman. */
@@ -2515,6 +2520,13 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (e[3] === 0) floater(e[1], e[2], SNOWGUY_OUT[Math.floor(Math.random() * SNOWGUY_OUT.length)], BH_SCARF); // the sounds, written: readable without them
       else if (e[3] === 1) floater(e[1], e[2], 'Il se cache…', 0xdfe9f3);
       if (audible && e[3] !== 2) sfx.snowguy(e[3]);
+      break;
+    case 'bugle': // « Le Clairon » (iteration 111): 0 it raises its bugle, 1 it sounds the charge, 2 it is silenced
+      renderer.bugleBurst(e[1], e[2], e[3], e[4], BUGLE_RALLY);
+      if (e[3] === 0) floater(e[1], e[2], '!', BUGLER_BRASS); // the sounds, written: readable without them
+      else if (e[3] === 1) floater(e[1], e[2], BUGLE_WORDS[Math.floor(Math.random() * BUGLE_WORDS.length)], BUGLER_BRASS);
+      else floater(e[1], e[2], BUGLE_CUT_WORDS[Math.floor(Math.random() * BUGLE_CUT_WORDS.length)], BUGLER_RED);
+      if (audible) sfx.bugle(e[3]);
       break;
     case 'jester': // « Le Farceur » (iteration 108): 0 it leaves a surprise box, 1 a foe springs one, 2 one fizzles out
       renderer.jesterBurst(e[1], e[2], e[3]);
@@ -4587,6 +4599,7 @@ function enemyName(kind: string) {
   if (kind === 'hedgehog') return 'le Hérisson';
   if (kind === 'bonhomme') return 'le Bonhomme';
   if (kind === 'jester') return 'le Farceur';
+  if (kind === 'bugler') return 'le Clairon';
   if (kind === 'pinata') return 'la Piñata';
   if (kind === 'bigpinata') return 'la Grande Piñata';
   if (kind === 'magnet') return 'l’Aimant';
@@ -4723,6 +4736,7 @@ function frame(now: number) {
   placeBubbles();
   controls.padMenu = screen === 'game' && !$('#menu').hidden;
   if (!demoMode) navStep(now);
+  setMusicCharge(renderer.charging); // « Le Clairon » (iteration 111): the march hurries during a charge
   renderer.render(rdt);
   requestAnimationFrame(frame);
 }
@@ -4889,6 +4903,7 @@ const BESTIARY: [TankKind, string][] = [
   ['bowler', 'de temps en temps, son canon fait rouler une grosse boule de bois qui rebondit trois fois et renverse tous ceux qu’elle croise ; tes obus s’y écrasent, une mine la fend'],
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
   ['pinata', 'elle tient trois coups. À chaque coup, une gerbe de bonbons jaillit tout autour d’elle : tire de loin ! Plus légère, elle roule plus vite. Au troisième, elle éclate en confettis et lâche la caisse bonus cachée dedans'],
+  ['bugler', 'piètre tireur, mais il a l’œil : dès qu’il te voit, il s’arrête, lève son clairon et sonne la charge. Pendant six secondes, tous les ennemis de la table foncent sur toi, rechargent plus vite et tirent sans hésiter. Abats-le pendant la charge et la fanfare s’arrête net ; clairon levé, il ne bouge plus : c’est le moment !'],
   ['jester', 'il ne pose pas de mines : il laisse derrière lui des boîtes à surprise, déguisées en caisses bonus. Roule dessus, et la boîte t’éclate au nez comme une mine. Une vraie caisse scintille ; une boîte à surprise jamais, et elle frissonne de temps en temps : dans le doute, tire dessus !'],
   ['bonhomme', 'il se déguise en bonhomme de neige, parmi les vrais : approche-toi trop, et il jaillit en tirant aussitôt ; sa neige avale le premier obus. Un vrai bonhomme ne respire pas… lui souffle un petit nuage de vapeur. Une fois seul, il se refait un déguisement ailleurs.'],
   ['hedgehog', 'il tient deux coups. Au premier, il se roule en boule : tes obus ricochent sur ses piquants et te reviennent, rien ne le blesse, et il fonce en rebondissant sur les murs ; s’il te percute, tu es étourdi. Déroulé, il est tout nu : vise-le avant que ses piquants repoussent !'],
@@ -5004,6 +5019,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'pinata' ? '<g stroke-width="2.2" stroke-linecap="round"><path d="M6 10 V14 M10 10 V14 M14 10 V14 M18 10 V14 M22 10 V14 M26 10 V14 M30 10 V14 M34 10 V14 M38 10 V14 M6 34 V38 M10 34 V38 M14 34 V38 M18 34 V38 M22 34 V38 M26 34 V38 M30 34 V38 M34 34 V38 M38 34 V38" stroke="#2ec4b6"/><path d="M8 7 V11 M12 7 V11 M16 7 V11 M20 7 V11 M24 7 V11 M28 7 V11 M32 7 V11 M36 7 V11 M8 37 V41 M12 37 V41 M16 37 V41 M20 37 V41 M24 37 V41 M28 37 V41 M32 37 V41 M36 37 V41" stroke="#ffd23f"/></g><path d="M17 17 L31 24 L17 31 Z" fill="#8e6cef" stroke="#2a1d12" stroke-width="1"/><path d="M21 19 V29 M26 21.5 V26.5" stroke="#ffd23f" stroke-width="1.6"/><circle cx="32" cy="24" r="2.4" fill="#ffd23f"/><circle cx="43" cy="14" r="2" fill="#2ec4b6"/><circle cx="45" cy="33" r="2" fill="#ffd23f"/><circle cx="41" cy="40" r="1.6" fill="#8e6cef"/>'
+    : kind === 'bugler' ? '<rect x="13" y="15" width="14" height="18" rx="2" fill="#d8323c" stroke="#2a1d12" stroke-width="1"/><rect x="13" y="27" width="14" height="3" fill="#e8b830"/><ellipse cx="20" cy="12" rx="4" ry="5" fill="#f6f3ea" stroke="#2a1d12" stroke-width=".7"/><path d="M27 36 H40" stroke="#e8b830" stroke-width="2.2"/><path d="M38 31 L46 28 V44 L38 41 Z" fill="#e8b830" stroke="#8a6a10" stroke-width=".8"/><circle cx="31" cy="39" r="3" fill="none" stroke="#e8b830" stroke-width="1.6"/><text x="40" y="14" font-size="11" fill="#e8b830" font-family="serif">\u266B</text>'
     : kind === 'jester' ? '<path d="M14 16 L24 24 L14 32 M18 13 L24 24 L18 35" fill="none" stroke="#ffd23f" stroke-width="1.6"/><path d="M22 24 L8 8 L18 21 Z" fill="#e8413c" stroke="#2a1d12" stroke-width=".8"/><path d="M22 24 L8 40 L18 27 Z" fill="#ffd23f" stroke="#2a1d12" stroke-width=".8"/><circle cx="8" cy="8" r="2.6" fill="#ffd23f" stroke="#2a1d12" stroke-width=".6"/><circle cx="8" cy="40" r="2.6" fill="#e8413c" stroke="#2a1d12" stroke-width=".6"/><rect x="36" y="38" width="9" height="9" fill="#c8975a" stroke="#6e4628" stroke-width="1"/><path d="M40.5 38 V34 M38.5 34 Q40.5 30 42.5 34" stroke="#e8413c" stroke-width="1.4" fill="none"/>'
     : kind === 'bonhomme' ? '<circle cx="24" cy="24" r="9.5" fill="none" stroke="#2e9e6a" stroke-width="3.2"/><path d="M15 29 L6 36" stroke="#2e9e6a" stroke-width="3" stroke-linecap="round"/><path d="M31 22 L42 24 L31 26 Z" fill="#ff8a2a"/><circle cx="22" cy="24" r="4.2" fill="#23242c"/>'
     : kind === 'hedgehog' ? '<g stroke="#5a3f2c" stroke-width="2.4" stroke-linecap="round"><path d="M12 9 L6 3 M18 7 L16 0 M24 7 L26 0 M10 15 L2 11 M9 22 L1 21 M9 28 L1 29 M10 34 L2 38 M12 40 L6 46 M18 41 L16 48 M24 41 L26 48"/></g><g fill="#f4e6c8"><circle cx="6" cy="3" r="1.2"/><circle cx="16" cy="0.8" r="1.2"/><circle cx="26" cy="0.8" r="1.2"/><circle cx="2" cy="11" r="1.2"/><circle cx="1.2" cy="21" r="1.2"/><circle cx="1.2" cy="29" r="1.2"/><circle cx="2" cy="38" r="1.2"/><circle cx="6" cy="46" r="1.2"/><circle cx="16" cy="47.2" r="1.2"/><circle cx="26" cy="47.2" r="1.2"/></g><circle cx="41" cy="24" r="2.6" fill="#1e1612"/><circle cx="27" cy="20.5" r="1.4" fill="#1e1612"/><circle cx="27" cy="27.5" r="1.4" fill="#1e1612"/>'
@@ -5054,6 +5070,7 @@ function enemySheet(kind: string) {
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
   if (kind === 'pinata') tags.push('Trois coups', 'Gerbes de bonbons', 'Lâche une caisse');
+  if (kind === 'bugler') tags.push('Sonne la charge', 'Toute la table accélère', 'À faire taire en premier');
   if (kind === 'jester') tags.push('Fausses caisses', 'Elles éclatent au contact', 'Ne scintillent pas');
   if (kind === 'bonhomme') tags.push('Déguisé en bonhomme de neige', 'Embuscade', 'Il respire');
   if (kind === 'hedgehog') tags.push('Roulé en boule', 'Renvoie les obus', 'T’étourdit');
@@ -7162,6 +7179,38 @@ if (params.has('demo')) {
     heroShields() {
       let n = 0;
       for (const t of attract?.tanks ?? []) if (t.alive && t.kind === 'player' && !t.buffs.shield) { t.buffs.shield = true; attract!.events.push(['bonus', t.x, t.y, BONUS_KINDS.indexOf('shield'), t.id]); n++; }
+      return n;
+    },
+    /**
+     * « Le Clairon » (iteration 111): every Clairon with a hero in sight raises its bugle now (the charge sounds
+     * BUGLE_WARN later, as in the room), whatever its timer says. Returns how many.
+     */
+    bugleCall() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.bugle || t.bugle.warn > 0) continue;
+        t.bugle.t = 0;
+        if (g.updateBugler(t)) n++;
+      }
+      return n;
+    },
+    /** « Le Clairon » (iteration 111): every hero with a Clairon in a clear line shoots it (« Couac ! »). Returns how many fired. */
+    bugleShot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        const c = g.tanks.find((t) => t.alive && t.bugle && g.lineClear(h.x, h.y, t.x, t.y));
+        if (!c) continue;
+        const ang = Math.atan2(c.y - h.y, c.x - h.x);
+        h.turret = ang;
+        if (h.ai) h.ai.aim = ang;
+        h.fireCd = 0;
+        if (g.tryFire(h)) n++;
+      }
       return n;
     },
     /**

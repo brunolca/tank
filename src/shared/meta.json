@@ -1,7 +1,7 @@
 {
-  "iteration": 110,
-  "date": "2026-12-22",
-  "title": "Le parapluie",
+  "iteration": 111,
+  "date": "2026-12-23",
+  "title": "Le Clairon",
   "journal": [
     {
       "iteration": 1,
@@ -1338,6 +1338,18 @@
         "Deux parapluies face à face se renvoient l’obus comme au ping-pong, jusqu’à ce que l’un d’eux se referme.",
         "Une nouvelle mission faite main, la 117ᵉ « Jour de pluie » : il n’y tombe que des parapluies, et face aux boucliers des deux Remparts, l’échange tourne vite au ping-pong.",
         "Tes coéquipiers et les rivaux pilotés par l’ordinateur savent s’en servir, le bilan compte les obus renvoyés, et le manuel présente la nouvelle caisse."
+      ]
+    },
+    {
+      "iteration": 111,
+      "date": "2026-12-23",
+      "title": "Le Clairon",
+      "notes": [
+        "Un nouvel ennemi bleu marine, shako rouge et plumet blanc : le Clairon. Il tire mal, mais il a l’œil : dès qu’il te voit, il s’arrête et lève son clairon.",
+        "« Taratata ! » : quand il sonne la charge, tous les ennemis de la table foncent sur toi pendant six secondes, rechargent plus vite et tirent sans hésiter. Une note dorée flotte au-dessus de chacun d’eux.",
+        "Fais-le taire en premier : abattu pendant la charge, la fanfare s’arrête net sur un « Couac ! », et clairon levé, il ne bouge plus. C’est le moment de tirer !",
+        "Pendant la charge, la petite marche s’emballe et un clairon la double. Tes coéquipiers pilotés par l’ordinateur visent le Clairon en priorité.",
+        "Nouvelle mission faite main, la 118ᵉ « Garde-à-vous ! » : un kiosque à musique au milieu de la place d’armes. Le Clairon apparaît ensuite dans les missions générées, a sa fiche au bestiaire et son pinceau dans l’atelier."
       ]
     }
   ]

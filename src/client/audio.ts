@@ -475,6 +475,30 @@ export const sfx = {
     }
   },
   /** « Le Hérisson » (iteration 99): 0 it rolls up (a bristly rustle and a « boing » that drops), 1 it unrolls (a little puff and a squeak), 2 it pricks a foe (a sharp « ouch » blip), 3 a thud on a wall, 4 its spines grow back (a quick rising rustle). */
+  /** « Le Clairon » (iteration 111): 0 it raises its bugle (a short breath and a rising « tu »), 1 the charge (« ta-ta-ta-taaa », a brassy G–C–E–G call), 2 silenced (a sour, sagging « couac »). */
+  bugle(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const brass = (at: number, dur: number, f: number, g: number) => {
+      tone(at, dur, f * 0.995, f, g, 'sawtooth');
+      tone(at, dur, f * 2, f * 2, g * 0.35, 'triangle');
+    };
+    if (what === 0) {
+      noise(t, 0.18, 1400, 0.6, 0.02, 'bandpass', 900);
+      brass(t + 0.12, 0.14, 392, 0.025);
+    } else if (what === 1) {
+      const notes = [392, 523, 659, 784];
+      brass(t, 0.11, notes[0], 0.04);
+      brass(t + 0.13, 0.11, notes[1], 0.04);
+      brass(t + 0.26, 0.11, notes[2], 0.04);
+      brass(t + 0.39, 0.5, notes[3], 0.045);
+      brass(t + 0.39, 0.5, notes[1], 0.015);
+    } else {
+      tone(t, 0.35, 470, 300, 0.035, 'square');
+      tone(t, 0.35, 488, 290, 0.025, 'sawtooth');
+      noise(t, 0.2, 800, 0.8, 0.02, 'lowpass', 300);
+    }
+  },
   /** « Le Farceur » (iteration 108): 0 it leaves a surprise box (a little jingle of bells), 1 a box springs (a « boing » of a spring and a cheeky toot), 2 one fizzles out (a sad « pfff »). */
   jester(what: number) {
     if (!ctx) return;
@@ -1693,6 +1717,11 @@ const BOSS_LEAD = [330, 0, 311, 330, 0, 392, 370, 0, 330, 0, 311, 330, 466, 0, 4
 export function setMusicIntensity(v: number) {
   intensity = v;
 }
+/** « Le Clairon » (iteration 111): while a charge is on, the march hurries (160 bpm) and a brassy bugle doubles its tune. */
+let charge = false;
+export function setMusicCharge(on: boolean) {
+  charge = on;
+}
 
 export function startMusic() {
   if (!ctx || musicTimer) return;
@@ -1725,7 +1754,7 @@ export function setVolume(which: 'music' | 'sfx', v: number) {
 function scheduleMusic() {
   if (!ctx) return;
   const boss = intensity >= 2;
-  const spb = 60 / (boss ? 150 : 132) / 2; // eighth notes at 132 bpm (150 for the boss)
+  const spb = 60 / (boss ? 150 : charge ? 160 : 132) / 2; // eighth notes at 132 bpm (150 for the boss, 160 under the Clairon's charge)
   const bass = boss ? BOSS_BASS : BASS, lead = boss ? BOSS_LEAD : LEAD;
   while (nextNote < ctx.currentTime + 0.2) {
     const t = nextNote;
@@ -1741,6 +1770,11 @@ function scheduleMusic() {
     if (intensity > 0) {
       const f = lead[s];
       if (f) musicTone(t, spb * 0.8, f, f, 0.06, 'square');
+    }
+    if (charge && !boss) { // the bugle of the charge doubles the tune, on the beats
+      const f = LEAD[s];
+      if (f && s % 2 === 0) musicTone(t, spb * 0.7, f, f, 0.035, 'sawtooth');
+      if (s % 8 === 6) musicNoise(t, 0.05, 4000, 0.25);
     }
     nextNote += spb;
     step++;

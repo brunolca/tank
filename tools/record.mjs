@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 117, seconds: 22, umbrellas: [0.3, 8.5, 17], shields: [0.4, 9, 16], brollyVolleys: [2.2, 4, 5.8, 7.6, 9.6, 11.4, 13.2, 15, 17.6, 19.4], caption: 'Itération 110 : le parapluie', sub: 'Une nouvelle caisse : un parapluie s’ouvre devant ton canon pendant 9 secondes' },
-  { mission: 117, seconds: 16, hud: true, umbrellas: [0.3, 8.5], shields: [0.4, 8], brollyVolleys: [1.8, 3.4, 5, 6.6, 8.6, 10.2, 11.8, 13.4], caption: 'Retour à l’envoyeur !', sub: 'Les obus rebondissent sur la toile et repartent vers leur tireur… mais par-derrière, il ne protège pas' },
-  { mission: 117, seconds: 12, umbrellas: [0.3], shields: [0.4, 6], brollyVolleys: [1.6, 3.4, 5.2, 7, 8.8, 10.4], caption: 'Jour de pluie, 117ᵉ mission', sub: 'Il ne tombe que des parapluies, et face aux Remparts, ça tourne au ping-pong' },
-  { manual: [7, ['caisses']], seconds: 7, caption: 'Au manuel', sub: 'La caisse « Parapluie » rejoint les bonus' },
+  { mission: 118, toughen: 30, toughenKind: 'bugler', seconds: 22, hud: true, shields: [0.4, 8, 15.5], bugleCalls: [1.6, 9.5, 16.5], caption: 'Itération 111 : le Clairon', sub: 'Un nouvel ennemi : dès qu’il te voit, il lève son clairon et sonne la charge' },
+  { mission: 118, toughen: 30, toughenKind: 'bugler', seconds: 14, shields: [0.4, 7.5], bugleCalls: [1.2, 8], caption: 'À la charge !', sub: 'Pendant six secondes, toute la table fonce, recharge plus vite et tire sans hésiter' },
+  { mission: 118, seconds: 13, shields: [0.4, 7], bugleCalls: [1.5], bugleShots: [3.2, 4.4, 5.6], caption: 'Fais-le taire !', sub: 'Abattu pendant la charge, la fanfare s’arrête net : « Couac ! »' },
+  { manual: [7, ['bestiaire'], 'bugler'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Clairon a sa fiche, son pinceau dans l’atelier et sa mission, la 118ᵉ « Garde-à-vous ! »' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -130,6 +130,8 @@ try {
       for (const s of shot.jesterBoxes ?? []) setTimeout(() => d.jesterBox?.(), s * 1000); // « Le Farceur » (iteration 108): every Farceur leaves a surprise box behind it
       for (const s of shot.boxTraps ?? []) setTimeout(() => d.boxTrap?.(), s * 1000); // and the hero nearest to a box drives into it: « Surprise ! »
       for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar
+      for (const s of shot.bugleCalls ?? []) setTimeout(() => d.bugleCall?.(), s * 1000); // « Le Clairon » (iteration 111): every Clairon with a hero in sight raises its bugle, the charge follows
+      for (const s of shot.bugleShots ?? []) setTimeout(() => d.bugleShot?.(), s * 1000); // and every hero with a Clairon in a clear line shoots it: « Couac ! »
       for (const s of shot.gbFans ?? []) setTimeout(() => d.gbFan?.(), s * 1000); // « Le Grand Bonhomme » (iteration 107): it raises its arms, then a fan of snowballs flies
       for (const s of shot.gbHits ?? []) setTimeout(() => d.gbHit?.(), s * 1000); // a hero's hit knocks its top ball off: it rolls across the table
       for (const s of shot.gbPops ?? []) setTimeout(() => d.gbHit?.(true), s * 1000); // and the last ball falls: it melts
