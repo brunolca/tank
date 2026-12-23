@@ -732,6 +732,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 95) tanks = tanks.map((t) => (t.w === 'obusier' ? { ...t, w: undefined } : t));
     // tabs older than iteration 103 do not know the Tromblon: a plain cannon for them (its marbles fly as plain shells)
     if (!att?.v || att.v < 103) tanks = tanks.map((t) => (t.w === 'tromblon' ? { ...t, w: undefined } : t));
+    // tabs older than iteration 112 do not know the Lance-bulles: a plain cannon for them (its bubbles fly as plain shells, a swallowed tank shows in an ice cube)
+    if (!att?.v || att.v < 112) tanks = tanks.map((t) => (t.w === 'bulles' ? { ...t, w: undefined } : t));
     this.send(ws, {
       t: 'level',
       mode: this.mode,
@@ -1409,14 +1411,15 @@ export class Room extends DurableObject<Env> {
     // « Le Boomerang » (iteration 89): tabs older than it would choke on a cannon they do not know; a plain cannon for them
     // « L’Obusier » (iteration 95): the same for tabs older than it
     // « Le Tromblon » (iteration 103): and for tabs older than it
-    const newer = (w: Weapon | undefined, v: number) => (w === 'boomerang' && v < 89) || (w === 'obusier' && v < 95) || (w === 'tromblon' && v < 103);
+    // « Le Lance-bulles » (iteration 112): and for tabs older than it
+    const newer = (w: Weapon | undefined, v: number) => (w === 'boomerang' && v < 89) || (w === 'obusier' && v < 95) || (w === 'tromblon' && v < 103) || (w === 'bulles' && v < 112);
     const forTab = (v: number) => (msg.players.some((p) => newer(p.weapon, v)) ? JSON.stringify({ ...msg, players: msg.players.map((p) => (newer(p.weapon, v) ? { ...p, weapon: 'canon' as Weapon } : p)) }) : undefined);
-    const old89 = forTab(0), old95 = forTab(89), old103 = forTab(95);
+    const old89 = forTab(0), old95 = forTab(89), old103 = forTab(95), old112 = forTab(103);
     const s = JSON.stringify(msg);
     for (const p of this.players.values()) {
       if (!p.ws) continue;
       const v = p.v ?? 0;
-      try { p.ws.send((v < 89 ? old89 : v < 95 ? old95 : v < 103 ? old103 : undefined) ?? s); } catch {}
+      try { p.ws.send((v < 89 ? old89 : v < 95 ? old95 : v < 103 ? old103 : v < 112 ? old112 : undefined) ?? s); } catch {}
     }
   }
 

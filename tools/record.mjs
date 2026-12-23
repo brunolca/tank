@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 118, toughen: 30, toughenKind: 'bugler', seconds: 22, hud: true, shields: [0.4, 8, 15.5], bugleCalls: [1.6, 9.5, 16.5], caption: 'Itération 111 : le Clairon', sub: 'Un nouvel ennemi : dès qu’il te voit, il lève son clairon et sonne la charge' },
-  { mission: 118, toughen: 30, toughenKind: 'bugler', seconds: 14, shields: [0.4, 7.5], bugleCalls: [1.2, 8], caption: 'À la charge !', sub: 'Pendant six secondes, toute la table fonce, recharge plus vite et tire sans hésiter' },
-  { mission: 118, seconds: 13, shields: [0.4, 7], bugleCalls: [1.5], bugleShots: [3.2, 4.4, 5.6], caption: 'Fais-le taire !', sub: 'Abattu pendant la charge, la fanfare s’arrête net : « Couac ! »' },
-  { manual: [7, ['bestiaire'], 'bugler'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Clairon a sa fiche, son pinceau dans l’atelier et sa mission, la 118ᵉ « Garde-à-vous ! »' },
+  { playAtelier: { name: 'La fête des bulles', map: ['......................', '......................', '.....b.......b........', '......................', '...........b..........', '..o.............b.....', '..o...................', '.......1....b.........', '..o.........o.....b...', '.......2....b.........', '..o...................', '..o.............b.....', '...........b..........', '......................', '.....b.......b........', '......................', '......................'] }, arms: ['bulles', 'bulles'], seconds: 22, hud: true, shields: [0.5, 7.5, 14.5], bubbles: [1.6, 2.6, 4.4, 5.4, 7.2, 8.2, 10, 11, 12.8, 13.8, 15.6, 16.6, 18.4, 19.4], caption: 'Itération 112 : le Lance-bulles', sub: 'Un huitième canon pour l’arsenal : il souffle de grosses bulles de savon' },
+  { versus: [2, [1, 2, 2, 1]], arms: ['bulles', 'canon', 'bulles', 'fusee'], seconds: 15, bubbles: [2, 3, 5.5, 6.5, 9, 10, 12.5, 13.5], caption: 'Emballé !', sub: 'Une bulle emprisonne : le tank pris flotte sans bouger ni tirer… et la deuxième le fait éclater' },
+  { mission: 109, seconds: 11, arms: ['bulles', 'canon'], shields: [0.5, 6], bubbles: [2, 3.5, 5, 6.5, 8, 9.5], caption: 'Même contre un boss', sub: 'Trop lourd pour s’envoler, il prend la bulle comme un obus' },
+  { arsenal: 7, seconds: 7, caption: 'Dans le salon', sub: 'Choisis le Lance-bulles parmi les huit canons : trois bulles à la fois, deux rebonds' },
+  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les huit canons' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -120,6 +121,7 @@ try {
       for (const s of shot.magnets ?? []) setTimeout(() => d.magnet?.(), s * 1000); // « L’Aimant de poche » (iteration 104): every hero gets the bonus (renewed)
       for (const s of shot.magnetVolleys ?? []) setTimeout(() => d.magnetVolley?.(), s * 1000); // and every foe in sight fires a plain shell straight at a magnet hero
       for (const s of shot.magnetCrates ?? []) setTimeout(() => d.magnetCrates?.(), s * 1000); // and crates drop near a magnet hero, which draws them in
+      for (const s of shot.bubbles ?? []) setTimeout(() => d.bubble?.(), s * 1000); // « Le Lance-bulles » (iteration 112): every hero with a foe in sight blows a soap bubble at it (one already floating first)
       for (const s of shot.sprays ?? []) setTimeout(() => d.spray?.(), s * 1000); // « Le Tromblon » (iteration 103): every hero with a foe close enough in sight sprays a fan of marbles at it
       for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)
       for (const s of shot.booms ?? []) setTimeout(() => d.boomerang?.(), s * 1000); // « Le Boomerang » (iteration 89): every hero throws a boomerang in a curve over its nearest foe (a hidden one first)

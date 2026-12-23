@@ -1,7 +1,7 @@
 {
-  "iteration": 111,
+  "iteration": 112,
   "date": "2026-12-23",
-  "title": "Le Clairon",
+  "title": "Le Lance-bulles",
   "journal": [
     {
       "iteration": 1,
@@ -1350,6 +1350,18 @@
         "Fais-le taire en premier : abattu pendant la charge, la fanfare s’arrête net sur un « Couac ! », et clairon levé, il ne bouge plus. C’est le moment de tirer !",
         "Pendant la charge, la petite marche s’emballe et un clairon la double. Tes coéquipiers pilotés par l’ordinateur visent le Clairon en priorité.",
         "Nouvelle mission faite main, la 118ᵉ « Garde-à-vous ! » : un kiosque à musique au milieu de la place d’armes. Le Clairon apparaît ensuite dans les missions générées, a sa fiche au bestiaire et son pinceau dans l’atelier."
+      ]
+    },
+    {
+      "iteration": 112,
+      "date": "2026-12-23",
+      "title": "Le Lance-bulles",
+      "notes": [
+        "Un huitième canon rejoint l’arsenal du salon : le Lance-bulles, une large buse cerclée à ta couleur et un petit bac d’eau savonneuse sur le dos du tank.",
+        "Chaque tir souffle une grosse bulle de savon irisée qui flotte lentement, ondule, suit le vent et rebondit deux fois en douceur avant d’éclater toute seule. Trois bulles à la fois, deux mines.",
+        "Une bulle ne détruit pas : elle emprisonne ! Le tank pris s’élève et flotte pendant plus de deux secondes, sans rouler ni tirer… et une deuxième bulle, ou n’importe quel obus, le fait éclater pour de bon : « Pop ! »",
+        "Les bulles survolent les mines et traversent tes coéquipiers ; un obus qui en croise une la crève et file sa route. Sur un boss, trop lourd pour s’envoler, la bulle éclate et le touche comme un obus.",
+        "Les rivaux de l’accueil s’essaient parfois au Lance-bulles, le manuel le présente à la page « Commandes », et dans le salon les huit canons se rangent trois par trois."
       ]
     }
   ]

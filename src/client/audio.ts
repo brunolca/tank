@@ -433,6 +433,29 @@ export const sfx = {
     tone(t, 0.14, 150, 55, 0.45, 'triangle');
     for (let k = 0; k < 5; k++) tone(t + 0.03 + k * 0.022 + Math.random() * 0.01, 0.035, 2600 + Math.random() * 1400, 2100, 0.05, 'sine'); // the marbles clink as they leave
   },
+  /**
+   * « Le Lance-bulles » (iteration 112): 0 a bubble is blown (a soft rising « bloup »), 1 a bubble bursts in the air (a
+   * tiny wet « pop »), 2 a tank is swallowed (a wobbly, rubbery « blobobob »), 3 a tank pops with its bubble (a big « PLOP »).
+   */
+  bubble(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      tone(t, 0.12, 260, 720, 0.12, 'sine');
+      tone(t + 0.05, 0.09, 520, 1100, 0.05, 'sine');
+      noise(t, 0.08, 700, 1, 0.05, 'lowpass', 900);
+    } else if (what === 1) {
+      tone(t, 0.035, 1500 + Math.random() * 500, 2600, 0.07, 'sine');
+      noise(t, 0.03, 4000, 2, 0.06, 'bandpass', 3500);
+    } else if (what === 2) {
+      for (let k = 0; k < 4; k++) tone(t + k * 0.06, 0.08, 330 - k * 30, 520 - k * 40, 0.1 - k * 0.015, 'sine');
+      noise(t, 0.12, 600, 1, 0.06, 'lowpass', 700);
+    } else {
+      tone(t, 0.06, 900, 2200, 0.14, 'sine');
+      noise(t, 0.07, 2800, 1.5, 0.16, 'bandpass', 2200);
+      tone(t + 0.04, 0.18, 180, 70, 0.18, 'triangle');
+    }
+  },
   /** « Le Parapluie » (iteration 110): a shell bounces off the canopy, a soft cloth « flop » and a springy « ploc » of the ribs. */
   brolly() {
     if (!ctx) return;

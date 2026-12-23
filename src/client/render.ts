@@ -6,6 +6,7 @@ import { PETARD_WARN } from '../shared/petard';
 import { CRACKER_COLOR, CRACKER_FUSE, CRACKER_STICK, CRACKER_WARN } from '../shared/artificier';
 import { FLAG_CRACKER } from '../shared/constants';
 import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
+import { BUBBLE_R, BUBBLE_TINT, FLAG_BUBBLE } from '../shared/bulles';
 import { BOWL_COLOR, BOWL_R, PIN_RED } from '../shared/quille';
 import { YOYO_R, YOYO_RED, YOYO_STRING } from '../shared/yoyo';
 import { BEAVER_GNAW, BEAVER_TAIL, BEAVER_TOOTH, SHAVING } from '../shared/castor';
@@ -50,7 +51,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; owner?: number; color?: number } // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; owner?: number; color?: number } // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number } // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -301,6 +302,9 @@ interface TankView {
   trainY?: number;
   net?: THREE.Group; // « Le Pêcheur » (iteration 74): the net it is caught in (in the scene, like the ice cube)
   netT?: number;
+  soap?: THREE.Group; // « Le Lance-bulles » (iteration 112): the soap bubble it floats in (in the scene, like the ice cube)
+  soapT?: number;
+  soapRock?: boolean;
   bob?: THREE.Group; // the Pêcheur's float, bobbing at the end of its line
   ice?: THREE.Group; // « Gel » (iteration 29): the ice cube it is frozen in (in the scene, not the tank: it gives away invisible tanks)
   iceT?: number; // seconds since it froze
@@ -820,6 +824,47 @@ function swirlMat(color: number) {
   let m = marbleSwirls.get(color);
   if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: 0.25 }); marbleSwirls.set(color, m); }
   return m;
+}
+// « Le Lance-bulles » (iteration 112): the wide nozzle, the tub of soapy water on the back deck, and the soap bubbles
+const soapGeo = {
+  nozzle: new THREE.CylinderGeometry(0.075, 0.055, 0.24, 14),
+  ring: new THREE.TorusGeometry(0.1, 0.022, 8, 22),
+  tub: new THREE.CylinderGeometry(0.12, 0.1, 0.12, 16),
+  suds: new THREE.SphereGeometry(0.055, 10, 8),
+  ball: new THREE.SphereGeometry(1, 24, 16),
+  band: new THREE.TorusGeometry(0.97, 0.035, 6, 40),
+  glint: new THREE.SphereGeometry(0.16, 10, 8),
+  rim: new THREE.TorusGeometry(1, 0.06, 6, 40),
+};
+const soapFilm = new THREE.MeshStandardMaterial({ color: BUBBLE_TINT, roughness: 0.02, metalness: 0.35, emissive: 0x9fd8ff, emissiveIntensity: 0.22, transparent: true, opacity: 0.42, depthWrite: false });
+const soapRim = new THREE.MeshBasicMaterial({ color: 0x3f9fe0, transparent: true, opacity: 0.75, depthWrite: false });
+const soapGlint = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });
+const soapBands = [0xff9ad8, 0x9affc8, 0xffe08a].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false }));
+const soapTags = new Map<number, THREE.MeshBasicMaterial>(); // the blowers' colours, one material each
+const soapTub = new THREE.MeshStandardMaterial({ color: 0x5fb6e6, roughness: 0.4 });
+const soapSuds = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0.15 });
+/** A soap bubble of radius 1 (scale it): a thin film, two swirling bands of colour and a glint of light. */
+function buildSoap(): THREE.Group {
+  const g = new THREE.Group();
+  const film = new THREE.Mesh(soapGeo.ball, soapFilm);
+  film.renderOrder = 4;
+  const swirl = new THREE.Group();
+  soapBands.slice(0, 2).forEach((m, i) => {
+    const b = new THREE.Mesh(soapGeo.band, m);
+    b.rotation.set(Math.PI / 2 + (i ? 0.7 : -0.5), i ? 0.9 : 0, 0);
+    b.renderOrder = 4;
+    swirl.add(b);
+  });
+  const glint = new THREE.Mesh(soapGeo.glint, soapGlint);
+  glint.position.set(-0.42, 0.5, -0.38);
+  glint.scale.set(1, 0.7, 1);
+  glint.renderOrder = 5;
+  const rim = new THREE.Mesh(soapGeo.rim, soapRim); // an outline, turned toward the camera each frame (it reads on the cream paper)
+  rim.renderOrder = 5;
+  g.add(film, swirl, glint, rim);
+  g.userData.swirl = swirl;
+  g.userData.rim = rim;
+  return g;
 }
 const mortarGeo = {
   tube: new THREE.CylinderGeometry(0.105, 0.125, 0.4, 16),
@@ -2080,6 +2125,28 @@ function buildTank(info: TankInfo): TankView {
       m.position.set(-0.26 + i * 0.05, 0.5, 0.06 + i * 0.05);
       hull.add(m);
     });
+  } else if (w === 'bulles') {
+    // « Le Lance-bulles » (iteration 112): a wide nozzle ringed in the player's colour, and a tub of soapy water on the back deck
+    barrel.geometry = soapGeo.nozzle;
+    barrel.position.x = 0.27;
+    muzzle.visible = false;
+    const ring = new THREE.Mesh(soapGeo.ring, new THREE.MeshStandardMaterial({ color: info.color, roughness: 0.45 }));
+    ring.rotation.y = Math.PI / 2;
+    ring.position.set(0.41, 0.09, 0);
+    turret.add(ring);
+    const tub = new THREE.Mesh(soapGeo.tub, soapTub);
+    tub.position.set(-0.28, 0.42, 0);
+    hull.add(tub);
+    for (let i = 0; i < 4; i++) {
+      const f = new THREE.Mesh(soapGeo.suds, soapSuds);
+      f.position.set(-0.28 + Math.cos(i * 1.6) * 0.06, 0.5 + (i % 2) * 0.02, Math.sin(i * 1.6) * 0.06);
+      f.scale.setScalar(0.8 + (i % 3) * 0.2);
+      hull.add(f);
+    }
+    const tiny = buildSoap();
+    tiny.scale.setScalar(0.07);
+    tiny.position.set(-0.25, 0.62, 0.05);
+    hull.add(tiny);
   } else if (w === 'obusier') {
     // « L’Obusier » (iteration 95): no straight barrel, a fat tube raised toward the sky (brass hoops, the player's colour on its lip) and two cannonballs on the back deck
     barrel.visible = false;
@@ -4550,7 +4617,7 @@ export class Renderer {
     for (const r of this.rescueProps.values()) this.scene.remove(r.g);
     this.rescueProps.clear();
     this.rescueK.clear();
-    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.net) this.scene.remove(t.net); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); if (t.trawl) this.scene.remove(t.trawl.group); if (t.site) this.scene.remove(t.site); if (t.charge) this.scene.remove(t.charge.note); }
+    for (const t of this.tanks.values()) { this.scene.remove(t.root); if (t.ice) this.scene.remove(t.ice); if (t.net) this.scene.remove(t.net); if (t.soap) this.scene.remove(t.soap); if (t.leapRing) this.scene.remove(t.leapRing); if (t.lantern) this.scene.remove(t.lantern.beam); if (t.bigSails) this.scene.remove(t.bigSails); if (t.trawl) this.scene.remove(t.trawl.group); if (t.site) this.scene.remove(t.site); if (t.charge) this.scene.remove(t.charge.note); }
     this.tanks.clear();
     this.charges.clear(); // « Le Clairon » (iteration 111)
     this.decoyViews.clear();
@@ -7678,6 +7745,8 @@ export class Renderer {
       if (v.blade) this.tankPlow(v, t, dt, visible);
       if (v.fort) this.tankFort(v, t, dt);
       v.root.position.set(t.x, 0, t.y);
+      if (v.soap?.visible) { v.root.position.y = this.soapLift(v); v.hull.rotation.z = Math.sin(this.time * 2.3 + t.id) * 0.12; v.hull.rotation.x = Math.cos(this.time * 1.9 + t.id) * 0.1; v.soapRock = true; } // « Le Lance-bulles » (iteration 112): it floats up and rocks gently
+      else if (v.soapRock) { v.hull.rotation.z = v.hull.rotation.x = 0; v.soapRock = false; } // and lands back flat
       if (this.quickCells.size) this.tankSink(v, t, dt, visible);
       if (v.roo) this.tankKangaroo(v, t, dt, visible);
       if (v.skater) this.tankSkater(v, t, dt, visible);
@@ -9430,6 +9499,21 @@ export class Renderer {
       if (v.ice) v.ice.visible = false;
       return;
     }
+    // « Le Lance-bulles » (iteration 112): floating in a soap bubble, not an ice cube
+    const soaped = frozen && !!((t.fx ?? 0) & FLAG_BUBBLE);
+    if (soaped && !v.soap) { v.soap = buildSoap(); this.scene.add(v.soap); }
+    if (v.soap) {
+      if (soaped) {
+        if (!v.soap.visible || v.soapT === undefined) { v.soapT = 0; v.soap.visible = true; }
+        v.soapT += dt;
+        const grow = Math.min(1, v.soapT / 0.16), k = v.scale * 0.62 * (0.6 + 0.4 * grow) * (1 + Math.sin(this.time * 7 + t.id) * 0.03);
+        v.soap.scale.set(k, k * (1 - Math.sin(this.time * 7 + t.id) * 0.04), k);
+        v.soap.position.set(t.x, 0.3 * v.scale + this.soapLift(v), t.y);
+        (v.soap.userData.swirl as THREE.Group).rotation.y += dt * 1.4;
+        (v.soap.userData.rim as THREE.Mesh).quaternion.copy(this.camera.quaternion);
+      } else if (v.soap.visible) { v.soap.visible = false; v.soapT = undefined; }
+    }
+    if (soaped) { if (v.ice) v.ice.visible = false; if (v.net) v.net.visible = false; return; }
     // « Le Pêcheur » (iteration 74): caught in a net, not an ice cube
     const netted = frozen && !!((t.fx ?? 0) & FLAG_NETTED);
     if (netted && !v.net) { v.net = buildNetDome(0.55); this.scene.add(v.net); }
@@ -9843,6 +9927,62 @@ export class Renderer {
     }
   }
 
+  // « Le Lance-bulles » (iteration 112): soap bubbles floating over the table
+  private soaps = new Map<number, THREE.Group>();
+  /** How many soap bubbles are drawn right now, in the air or round a tank (the tools read it). */
+  soapDrawn() { let n = this.soaps.size; for (const v of this.tanks.values()) if (v.soap?.visible) n++; return n; }
+  /** How high a tank floats in its bubble (it rises as the bubble closes, then bobs). */
+  private soapLift(v: TankView) {
+    const t = v.soapT ?? 0;
+    return v.scale * (Math.min(1, t / 0.35) * 0.22 + Math.sin(this.time * 2.6 + v.info.id) * 0.04);
+  }
+  private syncSoaps(list: RBullet[], dt: number) {
+    const seen = new Set<number>();
+    for (const b of list) {
+      if (!b.bubble) continue;
+      seen.add(b.id);
+      let g = this.soaps.get(b.id);
+      if (!g) {
+        g = buildSoap();
+        g.userData.age = 0;
+        if (b.color !== undefined) { // a little ring of the blower's colour round its waist
+          let tm = soapTags.get(b.color);
+          if (!tm) { tm = new THREE.MeshBasicMaterial({ color: b.color, transparent: true, opacity: 0.45, depthWrite: false }); soapTags.set(b.color, tm); }
+          const tag = new THREE.Mesh(soapGeo.band, tm);
+          tag.rotation.x = Math.PI / 2;
+          tag.scale.setScalar(1.01);
+          g.add(tag);
+        }
+        this.scene.add(g);
+        this.soaps.set(b.id, g);
+      }
+      const age = (g.userData.age as number) += dt;
+      const r = BUBBLE_R * 1.2 * Math.min(1, 0.4 + age * 5) * (b.heavy ? 1.35 : 1);
+      const wob = Math.sin(this.time * 9 + b.id) * 0.06;
+      g.scale.set(r * (1 + wob), r * (1 - wob), r * (1 + wob * 0.5));
+      g.position.set(b.x, 0.42 + Math.sin(this.time * 3 + b.id) * 0.05, b.y);
+      (g.userData.swirl as THREE.Group).rotation.y += dt * 2;
+      (g.userData.rim as THREE.Mesh).quaternion.copy(this.camera.quaternion);
+      g.visible = !b.ghost || Math.floor(this.time * 20) % 2 === 0;
+    }
+    for (const [id, g] of this.soaps) if (!seen.has(id)) { this.scene.remove(g); this.soaps.delete(id); }
+  }
+  /** The Lance-bulles blows: a puff of suds out of its nozzle. */
+  bubbleBlow(x: number, y: number, ang: number, color: number) {
+    for (let i = 0; i < 7; i++) {
+      const a = ang + (Math.random() - 0.5) * 1.2, sp = 0.6 + Math.random() * 1.2;
+      this.glow.emit({ x, y: 0.42, z: y, vx: Math.cos(a) * sp, vy: 0.3 + Math.random() * 0.6, vz: Math.sin(a) * sp, life: 0.45, s0: 0.07, s1: 0.02, c0: 0xffffff, c1: i % 3 ? BUBBLE_TINT : color, drag: 3 });
+    }
+  }
+  /** A bubble bursts (big: round a tank): a ring of droplets and a fine spray of suds. */
+  bubbleBurst(x: number, y: number, color: number, big: boolean) {
+    const n = big ? 22 : 12, h = big ? 0.45 : 0.42, rad = big ? 0.42 : BUBBLE_R;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.3, sp = (big ? 1.6 : 1) + Math.random();
+      this.glow.emit({ x: x + Math.cos(a) * rad, y: h + (Math.random() - 0.5) * rad, z: y + Math.sin(a) * rad, vx: Math.cos(a) * sp, vy: 0.4 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.35 + Math.random() * 0.2, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: i % 3 === 0 ? color : i % 3 === 1 ? 0xff9ad8 : BUBBLE_TINT, grav: 3, drag: 2 });
+    }
+  }
+
   // « Le Tromblon » (iteration 103): glass marbles rolling on the table, a swirl of colour turning inside each
   private marbles = new Map<number, THREE.Group>();
   /** How many marbles are drawn right now (the tools read it). */
@@ -9906,9 +10046,10 @@ export class Renderer {
     this.syncYoyos(list, dt);
     this.syncBooms(list, dt);
     this.syncMarbles(list, dt);
+    this.syncSoaps(list, dt);
     const seen = new Set<number>();
     for (const b of list) {
-      if (b.net || b.bowl || b.yoyo || b.boom || b.marble) continue;
+      if (b.net || b.bowl || b.yoyo || b.boom || b.marble || b.bubble) continue;
       seen.add(b.id);
       let m = this.bullets.get(b.id);
       if (!m && b.candy) {

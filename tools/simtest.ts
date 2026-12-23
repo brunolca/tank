@@ -62,6 +62,7 @@ import { LOB_LOW, lobFloor } from '../src/shared/balltrap';
 import { BOT_WEAPONS } from '../src/shared/constants';
 import { MARBLES, MARBLES_FAN, MARBLE_LIFE, MARBLE_REACH, SHELL_MARBLE, marbleAngles } from '../src/shared/tromblon';
 import { randomWeapon } from '../src/shared/rivals';
+import { BUBBLE_LIFE as BUBBLE_LIFE_, BUBBLE_SPEED as BUBBLE_SPEED_, BUBBLE_TRAP as BUBBLE_TRAP_, FLAG_BUBBLE as FLAG_BUBBLE_, SHELL_BUBBLE as BUBBLE_SHELL } from '../src/shared/bulles';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
 
 for (const def of Object.values(EXTRA_LEVELS)) {
@@ -10246,4 +10247,148 @@ console.log('total', Date.now() - t0, 'ms');
   if (!calls && !cut) fail('le Clairon ne lève jamais son clairon pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Clairon OK (${cleared} partie(s) gagnée(s) par l’IA, ${calls} charge(s) sonnée(s), ${cut} coupée(s), ${gen} mission(s) générée(s) avec un Clairon, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Lance-bulles » (iteration 112): an eighth cannon; slow soap bubbles that bounce softly and burst by themselves; a foe
+// is swallowed (frozen, flagged for the client), a second bubble pops it; its own side is spared, a boss only hit; a shell
+// bursts a bubble and flies on; bubbles float over the mines; old tabs see a plain cannon; the AI wins with it, cheaply
+{
+  const fail = (m: string) => { console.error('LANCE-BULLES:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const evs = (g: Game, what: number) => g.events.filter((e) => e[0] === 'bubble' && e[4] === what).length;
+  if (WEAPONS.indexOf('bulles') !== 7) fail('le lance-bulles n’est pas le huitième canon');
+  if (BOT_WEAPONS.includes('bulles' as never)) fail('les rivaux ne doivent pas tirer le lance-bulles au sort (pas encore)');
+  // a bubble: flagged, slow, it bounces and bursts by itself
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'bulles');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: Math.PI * 0.8, f: 1, m: 0 });
+    if (g.bullets.length !== 1 || g.bullets[0].bubble === undefined) fail('le tir ne souffle pas une bulle');
+    const shot = g.events.find((e) => e[0] === 'shot');
+    if (!shot || !((shot[4] as number) & BUBBLE_SHELL)) fail('l’événement du tir ne dit pas « bulle »');
+    if (!g.netBullets().every((b) => b[5] & BUBBLE_SHELL)) fail('l’instantané ne signale pas la bulle');
+    const sp = Math.hypot(g.bullets[0].vx, g.bullets[0].vy);
+    if (Math.abs(sp - BUBBLE_SPEED_) > 1e-6 || sp > 4) fail(`une bulle vole à ${sp.toFixed(2)} cases/s`);
+    let ticks = 0, bursts = 0, bounces = 0;
+    g.events = [];
+    while (g.bullets.length && ticks < 200) { g.step(new Map()); ticks++; bursts += evs(g, 1); bounces += g.events.filter((e) => e[0] === 'bounce').length; g.events = []; }
+    if (g.bullets.length) fail('la bulle n’éclate jamais');
+    if (ticks > Math.ceil(BUBBLE_LIFE_ / DT) + 2) fail(`la bulle flotte ${ticks} ticks`);
+    if (bursts !== 1) fail(`${bursts} éclatement(s) annoncé(s) au lieu d’un`);
+    if (!bounces) fail('la bulle ne rebondit jamais (la boîte fait 22 cases : test mal posé ?)');
+    if (g.blown !== 1) fail('blown ne compte pas les bulles');
+  }
+  // a foe is swallowed, frozen and flagged; it cannot shoot; a second bubble pops it
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g.addTank('brown', 99, 8.5, 8.5, 0);
+    f.ai = undefined;
+    g.arm(p, 'bulles');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    let trapped = false;
+    for (let i = 0; i < 60 && !trapped; i++) { g.step(new Map()); if (evs(g, 0)) trapped = true; g.events = []; }
+    if (!trapped || !f.alive || !f.bubbled || f.chill === undefined) fail('la bulle n’emprisonne pas l’ennemi');
+    const nt = g.netTanks().find((n) => n[0] === f.id)!;
+    if (!(nt[5] & FLAG_FROZEN) || !(nt[5] & FLAG_BUBBLE_)) fail('l’instantané ne dit pas que le tank flotte dans une bulle');
+    f.fireCd = 0;
+    const fx = f.x;
+    for (let i = 0; i < 10; i++) { g.step(new Map()); g.events = []; }
+    if (Math.abs(f.x - fx) > 1e-6) fail('un tank dans une bulle bouge');
+    if (g.bubbleTraps !== 1) fail('bubbleTraps ne compte pas la prise');
+    p.fireCd = 0;
+    g.applyInput(p, { s: 2, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    let popped = false;
+    for (let i = 0; i < 60 && f.alive; i++) { g.step(new Map()); if (evs(g, 3)) popped = true; g.events = []; }
+    if (f.alive || !popped || g.bubblePops !== 1) fail('une deuxième bulle ne fait pas éclater le tank emprisonné');
+  }
+  // left alone, the bubble bursts and the tank drives off again
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g.addTank('brown', 99, 7.5, 8.5, 0);
+    f.ai = undefined;
+    g.arm(p, 'bulles');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    let freed = 0, ticks = 0;
+    for (let i = 0; i < 200 && !freed; i++) { g.step(new Map()); ticks++; freed += evs(g, 2); g.events = []; }
+    if (!freed || f.bubbled || f.chill !== undefined || !f.alive) fail('la bulle ne libère jamais le tank');
+    if (ticks > Math.ceil((BUBBLE_TRAP_ + 1.5) / DT)) fail(`le tank reste ${ticks} ticks dans sa bulle`);
+  }
+  // its own side, the bosses and a shield are spared; a shell bursts a bubble and flies on; bubbles float over mines
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const q = g.addTank('player', 0, 7.5, 8.5, 0xff3d3d, 'p2', 'Q');
+    g.arm(p, 'bulles');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    for (let i = 0; i < 40; i++) { g.step(new Map()); g.events = []; }
+    if (q.bubbled || !q.alive) fail('une bulle emprisonne un coéquipier');
+    const g2 = new Game(box());
+    g2.frozen = false;
+    const p2 = g2.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const boss = g2.addTank('boss', 99, 9.5, 8.5, 0);
+    boss.ai = undefined;
+    g2.setHp(boss, 5);
+    const hp = boss.hp;
+    g2.arm(p2, 'bulles');
+    g2.applyInput(p2, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    for (let i = 0; i < 60; i++) { g2.step(new Map()); g2.events = []; }
+    if (boss.bubbled || boss.hp !== hp - 1) fail(`une bulle emprisonne un boss, ou ne le touche pas (${hp} → ${boss.hp} points de vie)`);
+    const g3 = new Game(box());
+    g3.frozen = false;
+    const a = g3.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const z = g3.addTank('player', 1, 14.5, 8.5, 0xff3d3d, 'p2', 'Z');
+    g3.arm(a, 'bulles');
+    g3.applyInput(a, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    z.turret = Math.PI; z.fireCd = 0;
+    g3.applyInput(z, { s: 1, mx: 0, my: 0, a: Math.PI, f: 1, m: 0 });
+    let burst = 0;
+    for (let i = 0; i < 90 && a.alive; i++) { g3.step(new Map()); burst += evs(g3, 1); g3.events = []; }
+    if (!burst || a.alive) fail('un obus ne crève pas la bulle pour continuer sa route');
+    const g4 = new Game(box());
+    g4.frozen = false;
+    const m = g4.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g4.arm(m, 'bulles');
+    g4.mines.push({ id: 999, owner: 98, team: 99, x: 7.5, y: 8.5, t: 5, fuse: -1, dead: false });
+    g4.applyInput(m, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    for (let i = 0; i < 40; i++) { g4.step(new Map()); g4.events = []; }
+    if (g4.mines[0]?.dead || g4.mines[0]?.fuse !== -1) fail('une bulle fait sauter une mine');
+  }
+  // the AI wins versus rounds with it (traps and pops), and the tick stays cheap
+  let settled = 0, spent = 0, steps = 0, traps = 0, pops = 0;
+  for (let round = 0; round < 8; round++) {
+    const lvl = versusArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    lvl.spawns.forEach(([x, y], i) => {
+      const t = g.addTank('player', i + 1, x, y, 0x3d7bff, `ia:${i + 1}`, `R${i}`);
+      g.arm(t, i % 2 ? 'bulles' : WEAPONS[(round + i) % 4]);
+      makeRival(g, t, 2);
+    });
+    g.frozen = false;
+    for (let i = 0; i < 30 * 120 && g.tanks.filter((t) => t.alive).length > 1; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netBullets(); g.netTanks();
+      spent += performance.now() - t1; steps++;
+      g.events = [];
+    }
+    traps += g.bubbleTraps; pops += g.bubblePops;
+    if (g.tanks.filter((t) => t.alive).length <= 1) settled++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!traps) fail('les rivaux armés d’un lance-bulles n’emprisonnent jamais personne');
+  if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Lance-bulles OK (${settled}/8 manches terminées, ${traps} prise(s), ${pops} éclatement(s), ${per.toFixed(3)} ms/tick)`);
 }

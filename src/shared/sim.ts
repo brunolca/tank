@@ -36,6 +36,7 @@ import { LOB_GUN, OBUS_FAN, OBUS_FLIGHT, OBUS_MAX, OBUS_MIN, obusSpot } from './
 import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
 import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATES, GP_MAX_SWEETS, GP_PERIOD, GP_RING, GP_SWING, GP_TURN, GP_WARN, freeReach, swingAt } from './grandepinata';
+import { BUBBLE_BOUNCES, BUBBLE_LIFE, BUBBLE_R, BUBBLE_SPEED, BUBBLE_TRAP, FLAG_BUBBLE, SHELL_BUBBLE, bubbleSway } from './bulles';
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
@@ -130,6 +131,7 @@ export interface Tank {
   swing?: SwingState; // « La Grande Piñata » (iteration 102): hung from a rope, it swings like a pendulum
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
+  bubbled?: boolean; // « Le Lance-bulles » (iteration 112): floating in a soap bubble (with chill: the seconds left in it)
   dizzy?: boolean; // « Les toupies » (iteration 87): knocked by a spinning top (with chill: the seconds it sees stars)
   trawl?: TrawlState; // « Le Chalutier » (iteration 75): the far end of its trawl, its sweeps
   slip?: number; // seconds before the Chalutier's trawl can catch this tank again
@@ -325,6 +327,7 @@ export interface Bullet {
   snow?: boolean; // « Le Grand Bonhomme » (iteration 107): a snowball (a plain shell, drawn white), or with bowl a fallen ball of snow
   candy?: boolean; // « La Piñata » (iteration 100): a wrapped sweet out of a Piñata (a plain slow shell, drawn as a sweet)
   repelled?: boolean; // « L’Aimant de poche » (iteration 104): a field bent it (announced once, counted once)
+  bubble?: number; // « Le Lance-bulles » (iteration 112): a soap bubble, seconds since it was blown (it bursts at BUBBLE_LIFE)
   roll?: number; // « Le Tromblon » (iteration 103): a marble, seconds since it left the barrel (it slows down, then stops and pops); its volley shares `struck`
 }
 
@@ -842,7 +845,8 @@ export class Game {
         t.chill -= DT;
         if (t.chill <= 0) {
           t.chill = undefined;
-          if (t.netted) { t.netted = undefined; this.events.push(['unnet', r2(t.x), r2(t.y), t.id]); } // « Le Pêcheur » (iteration 74): out of the net
+          if (t.bubbled) { t.bubbled = undefined; this.events.push(['bubble', r2(t.x), r2(t.y), t.id, 2]); } // « Le Lance-bulles » (iteration 112): the bubble bursts by itself, free!
+          else if (t.netted) { t.netted = undefined; this.events.push(['unnet', r2(t.x), r2(t.y), t.id]); } // « Le Pêcheur » (iteration 74): out of the net
           else if (t.dizzy) { t.dizzy = undefined; this.events.push(['top', r2(t.x), r2(t.y), 3, t.id]); } // « Les toupies » (iteration 87): the stars fade
           else this.events.push(['thaw', r2(t.x), r2(t.y), t.id]);
         }
@@ -1512,7 +1516,7 @@ export class Game {
       site.hp = site.maxHp;
       site.buffs.invuln = 0.6;
       site.fireCd = 0.8;
-      site.chill = site.netted = site.dizzy = site.cracker = undefined;
+      site.chill = site.netted = site.dizzy = site.cracker = site.bubbled = undefined;
       this.events.push(['plank', r2(site.x), r2(site.y), site.id, this.plankStock, 1]);
       return;
     }
@@ -2297,7 +2301,7 @@ export class Game {
     p.holder = 0; p.wait = PETARD_RELIGHT; p.bangs++;
     this.events.push(['petard', r2(x), r2(y), t.id, 6, p.last]);
     t.alive = false;
-    t.chill = t.netted = t.dizzy = undefined;
+    t.chill = t.netted = t.dizzy = t.bubbled = undefined;
     this.events.push(['boom', r2(x), r2(y), t.id]);
     this.events.push(['ko', t.id, p.last, KO_PETARD, 0]);
     const by = p.last ? this.tankById(p.last) : undefined;
@@ -3322,7 +3326,7 @@ export class Game {
       this.events.push(['snag', r2(o.x), r2(o.y), r2(t.body)]);
       return;
     }
-    o.chill = TRAWL_TIME; o.dizzy = undefined;
+    o.chill = TRAWL_TIME; o.dizzy = o.bubbled = undefined;
     o.netted = true;
     o.vx = o.vy = 0;
     if (o.ai) { o.ai.dodgeT = 0; o.ai.path = []; }
@@ -5405,7 +5409,7 @@ export class Game {
    * first), with nothing in the way (undefined: none to shoot, or a weapon that cannot: cannonballs, yo-yo, boomerang).
    */
   flakShot(t: Tank): { aim: number; ready: boolean } | undefined {
-    if (t.weapon === 'obusier' || t.weapon === 'boomerang' || t.weapon === 'tromblon' || t.roo || yoyoGun(t) || t.spec.skill === 0) return undefined;
+    if (t.weapon === 'obusier' || t.weapon === 'boomerang' || t.weapon === 'tromblon' || t.weapon === 'bulles' || t.roo || yoyoGun(t) || t.spec.skill === 0) return undefined;
     const tip = t.r + 0.22, sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
     let best: { aim: number; ready: boolean } | undefined, bt = Infinity;
     for (const lb of this.lobs) {
@@ -5893,6 +5897,7 @@ export class Game {
     }
     if (t.weapon === 'obusier') return this.lobGun(t); // « L’Obusier » (iteration 95): a cannonball over the walls
     if (t.weapon === 'tromblon') return this.spray(t); // « Le Tromblon » (iteration 103): a fan of marbles
+    if (t.weapon === 'bulles') return this.blow(t); // « Le Lance-bulles » (iteration 112): a soap bubble
     t.fireCd = t.spec.fireCd;
     t.reveal = NIGHT_REVEAL;
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
@@ -5925,6 +5930,88 @@ export class Game {
       }
     }
     if (t.conj) this.decoysFire(t, bounces);
+    return true;
+  }
+
+  // -------------------------------------------------------------- « Le Lance-bulles » (iteration 112)
+
+  /** Bubbles blown by players' Lance-bulles so far, the foes they swallowed and the ones popped inside one (the tests read them). */
+  blown = 0;
+  bubbleTraps = 0;
+  bubblePops = 0;
+
+  /**
+   * Tank t's Lance-bulles blows a soap bubble: slow, two soft bounces off the walls, it bursts by itself after BUBBLE_LIFE
+   * seconds. The crates still count: a « Super-ricochet » adds a bounce, a « Tir en éventail » blows two more on the sides.
+   */
+  blow(t: Tank): boolean {
+    t.fireCd = t.spec.fireCd;
+    t.reveal = NIGHT_REVEAL;
+    const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
+    const tip = t.r + 0.22;
+    const x = t.x + dx * tip, y = t.y + dy * tip;
+    this.blown++;
+    this.events.push(['shot', r2(x), r2(y), r2(t.turret), SHELL_BUBBLE, t.id]);
+    if (bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R) || bulletBlocked(this.tiles, x, y, BULLET_R)) {
+      this.events.push(['bubble', r2(x), r2(y), t.id, 1]);
+      return true;
+    }
+    const bounces = BUBBLE_BOUNCES + (t.buffs.bounce > 0 ? 1 : 0) + (t.kind === 'player' ? this.playerBounces : 0);
+    const angles = t.buffs.fan > 0 ? [t.turret - FAN_SPREAD * 1.5, t.turret, t.turret + FAN_SPREAD * 1.5] : [t.turret];
+    for (const a of angles) {
+      const ex = Math.cos(a), ey = Math.sin(a);
+      const fx = t.x + ex * tip, fy = t.y + ey * tip;
+      if (bulletBlocked(this.tiles, fx, fy, BULLET_R)) continue;
+      this.bullets.push({ id: this.nextId++, owner: t.id, x: fx, y: fy, vx: ex * BUBBLE_SPEED, vy: ey * BUBBLE_SPEED, bounces, rocket: false, dead: false, bubble: 0 });
+    }
+    return true;
+  }
+
+  /** A bubble bursts in the air (a wall too many, its time up, a shell through it). */
+  burstBubble(b: Bullet) {
+    b.dead = true;
+    this.events.push(['bubble', r2(b.x), r2(b.y), b.owner, 1]);
+  }
+
+  /**
+   * A bubble meets the tank o. Its blower's own side: it floats on (false). A foe already in a bubble: pop! the hit
+   * counts as a shell's. A foe too big to float off (a boss…) or already stuck: it bursts on it, and hurts like a shell.
+   * Otherwise the foe is swallowed for BUBBLE_TRAP seconds, unless it is shielded (the shield goes) or still in its grace
+   * time: the bubble just bursts. True: the bubble is spent.
+   */
+  bubbleTank(o: Tank, b: Bullet): boolean {
+    const owner = this.tankById(b.owner);
+    if (o.id === b.owner || (owner && owner.team === o.team)) return false;
+    b.dead = true;
+    if (o.bubbled && o.chill !== undefined) { // a second bubble: it pops, and the tank with it
+      this.bubblePops++;
+      this.events.push(['bubble', r2(o.x), r2(o.y), o.id, 3]);
+      o.bubbled = undefined;
+      this.killTank(o, owner, KO_SHELL, b.hits ?? 0);
+      if (o.alive) o.chill = undefined; // a tough one (a steel tank…) lost a point, and the burst bubble sets it down
+      return true;
+    }
+    if (o.buffs.invuln > 0) { this.events.push(['bubble', r2(b.x), r2(b.y), b.owner, 1]); return true; }
+    if (o.boss || o.rail || o.car || o.swing || o.r > TANK_R + 0.12 || o.kind === 'turret' || o.kind === 'fort' || o.chill !== undefined) {
+      // too heavy to float off (a boss, a train, a Piñata, the big ones), or already stuck (an ice cube, a net): it bursts
+      // on it and hurts like a shell, so a Lance-bulles still has a say against a boss
+      this.events.push(['bubble', r2(b.x), r2(b.y), b.owner, 1]);
+      this.killTank(o, owner, KO_SHELL, b.hits ?? 0);
+      return true;
+    }
+    if (o.buffs.shield) {
+      o.buffs.shield = false;
+      o.buffs.invuln = 0.5;
+      if (o.ranks && o.ranks[2] >= 3) o.reshield = RESHIELD_SECONDS; // « Bouclier qui revient »
+      this.events.push(['shield', r2(o.x), r2(o.y), o.id]);
+      this.events.push(['bubble', r2(b.x), r2(b.y), b.owner, 1]);
+      return true;
+    }
+    o.chill = BUBBLE_TRAP; o.bubbled = true; o.netted = o.dizzy = undefined;
+    o.vx = o.vy = 0;
+    if (o.ai) { o.ai.dodgeT = 0; o.ai.path = []; }
+    this.bubbleTraps++;
+    this.events.push(['bubble', r2(o.x), r2(o.y), o.id, 0, b.owner]);
     return true;
   }
 
@@ -6230,7 +6317,7 @@ export class Game {
       this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]);
       return true;
     }
-    o.chill = Math.max(o.chill ?? 0, NET_TIME); o.dizzy = undefined;
+    o.chill = Math.max(o.chill ?? 0, NET_TIME); o.dizzy = o.bubbled = undefined;
     o.netted = true;
     o.vx = o.vy = 0;
     if (o.ai) { o.ai.dodgeT = 0; o.ai.path = []; }
@@ -6651,6 +6738,14 @@ export class Game {
         const k = Math.exp(-MARBLE_DRAG * dt);
         b.vx *= k; b.vy *= k;
       }
+      if (b.bubble !== undefined) { // « Le Lance-bulles » (iteration 112): it wobbles along its line, then bursts by itself
+        const age0 = b.bubble;
+        b.bubble += dt;
+        if (b.bubble >= BUBBLE_LIFE) { this.burstBubble(b); continue; }
+        const sp = Math.hypot(b.vx, b.vy) || 1, sway = bubbleSway(b.bubble, b.id) - bubbleSway(age0, b.id);
+        const sx = (-b.vy / sp) * sway, sy = (b.vx / sp) * sway;
+        if (!bulletBlocked(this.tiles, b.x + sx, b.y + sy, BULLET_R)) { b.x += sx; b.y += sy; }
+      }
       if (b.boom && this.boomSteer(b, dt)) continue; // « Le Boomerang » (iteration 89): it swings round and comes home
       if (windy && !b.bowl) [b.vx, b.vy] = bend(b.vx, b.vy, gx, gy, dt); // the wind bends it, never speeds it up (not the heavy bowling ball)
       let bounced = false;
@@ -6709,6 +6804,7 @@ export class Game {
         b.bounces--;
         b.hits = (b.hits ?? 0) + 1;
         if (this.paint) this.paintShell(b); // « La peinture » (iteration 67): a blot of its colour on the wall's foot
+        if (b.bounces < 0 && b.bubble !== undefined) { this.burstBubble(b); continue; } // « Le Lance-bulles » (iteration 112)
         if (b.bounces < 0) { if (b.bowl) this.splitBall(b); else { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); } continue; }
         this.events.push(['bounce', r2(b.x), r2(b.y)]);
       }
@@ -6728,7 +6824,7 @@ export class Game {
       if (b.dead) continue;
       for (const t of this.tanks) {
         if (!t.alive || under(t)) continue;
-        const rr = t.r + (b.net ? NET_R : b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R);
+        const rr = t.r + (b.net ? NET_R : b.bowl ? BOWL_R : b.yoyo ? YOYO_R : b.bubble !== undefined ? BUBBLE_R : BULLET_R);
         if ((t.x - b.x) ** 2 + (t.y - b.y) ** 2 < rr * rr) {
           if (b.boom && t.id === b.owner) { // « Le Boomerang » (iteration 89): never its own tank's end; home, it is caught
             if (b.boom.back || b.boom.age > BOOM_SAFE) { this.catchBoom(t, b); break; }
@@ -6743,6 +6839,7 @@ export class Game {
           if (this.siege && b.owner !== t.id && this.tankById(b.owner)?.kind === 'turret' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // and a turret's shell never hurts a defender
           if (t.kind === 'fort' && this.tankById(b.owner)?.team === t.team) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); break; } // « Le siège »: a friendly shell thuds into the palisade
           if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
+          if (b.bubble !== undefined) { if (this.bubbleTank(t, b)) break; continue; } // « Le Lance-bulles » (iteration 112): swallowed (or popped)
           if (t.hog && t.hog.curl > 0) { this.spikeBack(t, b); break; } // « Le Hérisson » (iteration 99): it glances off the spines
           if (t.buffs.umbrella && this.brolly(t, b)) break; // « Le Parapluie » (iteration 110): it bounces off the canopy
           if ((t.kind === 'rampart' || t.kind === 'train' || t.kind === 'plow') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
@@ -6766,8 +6863,15 @@ export class Game {
       for (let j = i + 1; j < this.bullets.length; j++) {
         const b = this.bullets[j];
         if (b.dead || (a.volley && a.volley === b.volley)) continue;
-        const rr = (a.bowl ? BOWL_R : a.yoyo ? YOYO_R : BULLET_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R) + 0.06;
+        const rr = (a.bowl ? BOWL_R : a.yoyo ? YOYO_R : a.bubble !== undefined ? BUBBLE_R : BULLET_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : b.bubble !== undefined ? BUBBLE_R : BULLET_R) + 0.06;
         if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < rr * rr) {
+          if (a.bubble !== undefined || b.bubble !== undefined) { // « Le Lance-bulles » (iteration 112): a shell bursts the bubble and flies on; two bubbles of one blower drift past each other
+            if (a.bubble !== undefined && b.bubble !== undefined && a.owner === b.owner) continue;
+            if (a.bubble !== undefined) this.burstBubble(a);
+            if (b.bubble !== undefined) this.burstBubble(b);
+            if (a.dead) break;
+            continue;
+          }
           if (a.bowl || b.bowl) { // « Le Quilleur » (iteration 77): a shell is spent on the ball, which rolls on; a heavy one splits it
             if (a.bowl && b.bowl) { this.splitBall(a); this.splitBall(b); break; }
             const ball = a.bowl ? a : b, sh = a.bowl ? b : a;
@@ -6796,6 +6900,7 @@ export class Game {
       if (b.dead) continue;
       for (const m of this.mines) {
         if (b.net) break; // « Le Pêcheur » (iteration 74): a net flies over the mines
+        if (b.bubble !== undefined) break; // « Le Lance-bulles » (iteration 112): and a bubble floats over them
         if (m.dead || (m.seed !== undefined && m.t < SEED_FLIGHT)) continue; // a seed still in the air: the shell flies under it
         if (Math.hypot(m.x - b.x, m.y - b.y) < (m.seed !== undefined ? SEED_R : m.box !== undefined ? BOX_R : MINE_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R)) {
           if (b.mirage) { this.poofShell(b); break; } // it sets nothing off
@@ -7254,7 +7359,7 @@ export class Game {
     if (this.petard && t.kind === 'player' && cause !== KO_FALL && cause !== KO_QUICK) { this.petardHit(t, killer, cause, n); return; } // « Le pétard » (iteration 61): only dazed
     if (t.rail) this.derail(t, killer); // first, so the locomotive's own blast is the last one (the replay shows it)
     t.alive = false;
-    t.chill = t.netted = t.dizzy = undefined;
+    t.chill = t.netted = t.dizzy = t.bubbled = undefined;
     if (t.hog) { t.hog.curl = 0; t.hog.grow = 0; }
     if (t.garden && t.garden.snip > 0) { this.events.push(['shear', t.garden.cell % W, (t.garden.cell / W) | 0, t.id, 2]); t.garden.snip = 0; t.garden.cell = -1; } // « Le Jardinier »: the shears drop
     if (t.gnaw && t.gnaw.cell >= 0) { this.events.push(['gnaw', t.gnaw.cell % W, (t.gnaw.cell / W) | 0, t.id, 2]); t.gnaw.cell = -1; } // « Le Castor »: the block is left half-gnawed
@@ -7440,7 +7545,7 @@ export class Game {
     const b = t.buffs;
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
-      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (b.umbrella ? BONUS_INFO.umbrella.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) : 0)
+      | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (b.umbrella ? BONUS_INFO.umbrella.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) | (t.bubbled && !t.netted && !t.dizzy ? FLAG_BUBBLE : 0) : 0)
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.bugle && t.bugle.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
@@ -7454,7 +7559,7 @@ export class Game {
     for (const o of this.tanks) {
       if (!o.alive || o.team === t.team || under(o)) continue;
       o.chill = Math.max(o.chill ?? 0, o.boss ? FREEZE_BOSS : FREEZE_TIME);
-      o.netted = o.dizzy = undefined; // the ice takes over from a net (or from the stars of a top)
+      o.netted = o.dizzy = o.bubbled = undefined; // the ice takes over from a net (or from the stars of a top)
       if (o.ai) o.ai.dodgeT = 0;
       n++;
     }
@@ -7471,7 +7576,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {
