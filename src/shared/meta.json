@@ -1,7 +1,7 @@
 {
-  "iteration": 113,
+  "iteration": 114,
   "date": "2026-12-24",
-  "title": "La veillée",
+  "title": "Le Souffleur",
   "journal": [
     {
       "iteration": 1,
@@ -1375,6 +1375,18 @@
         "Pendant les fêtes, des grelots accompagnent la petite marche, et une boîte à musique joue quelques notes.",
         "Nouvelle mission faite main, la 119ᵉ « Le réveillon » : une place de village enneigée, de nuit, sous les réverbères. Il n’y tombe que des cadeaux… et un Bonhomme se cache parmi les bonshommes de neige.",
         "Le manuel présente le Cadeau à la page « Caisses »."
+      ]
+    },
+    {
+      "iteration": 114,
+      "date": "2026-12-24",
+      "title": "Le Souffleur",
+      "notes": [
+        "Un nouvel ennemi bleu ciel arrive sur la table : le Souffleur, un gros soufflet de cuir rouge sur le dos et un large cor de cuivre en guise de canon.",
+        "Approche-toi trop et il s’arrête pour remplir son soufflet… puis « Pfffff ! » : pendant deux bonnes secondes, sa rafale te repousse, fait glisser les mines et les caisses sur le plancher, et emporte même les bulles du Lance-bulles.",
+        "Gare à tes tirs : un obus envoyé droit dans son cor ralentit, s’arrête et fait demi-tour vers toi ! Les murs coupent le vent, les tunnels t’en abritent, et une roquette va trop vite pour lui.",
+        "Le bon moment pour l’abattre : pendant qu’il gonfle son soufflet, ou de côté, hors de son cône de vent, dessiné sur le sol pendant qu’il souffle. Tes coéquipiers pilotés par l’ordinateur le savent aussi.",
+        "Nouvelle mission faite main, la 121ᵉ « Courant d’air » : trois Souffleurs gardent une grande salle pleine de courants d’air. Le Souffleur apparaît ensuite dans les missions générées, a sa fiche au bestiaire et son pinceau dans l’atelier."
       ]
     }
   ]

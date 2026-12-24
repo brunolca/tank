@@ -38,6 +38,7 @@ import { GB_CARROT, GB_SCARF, ballsFor } from '../shared/grandbonhomme';
 import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
 import { BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
+import { BLOWER_BRASS, BLOWER_LEATHER, BLOW_HALF, BLOW_REACH, FLAG_BLOW } from '../shared/souffleur';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
 import { BLIZZARD_HIDE, BLIZZARD_SIGHT, whiteoutAt } from '../shared/blizzard';
@@ -256,6 +257,8 @@ interface TankView {
   pinata?: { bands: THREE.Object3D[]; hat: THREE.Group; shake: number; hp: number };
   /** « La Grande Piñata » (iteration 102): the hanging star (leaning with its rope), its spinning heart, the rope, where the rope is tied (the middle of its swings, learnt as it goes), a shake after a hit, its cones (they fall off as it takes hits). */
   gp?: { hang: THREE.Group; spin: THREE.Group; rope: THREE.Mesh; ax: number; ay: number; seen: number; shake: number; cones: THREE.Object3D[]; shown: number }; // « La Piñata » (iteration 100): its rings of fringes (bottom up), its party hat, how hard it shakes
+  /** « Le Souffleur » (iteration 114): its bellows (squeezed and filled), its horn, the cone of its gust on the floor and its travelling wind waves, how full the bellows are, how much the cone shows. */
+  blower?: { bellows: THREE.Group; horn: THREE.Mesh; cone: THREE.Group; fan: THREE.Mesh; waves: THREE.Mesh[]; fill: number; k: number; puff: number };
   bugler?: { horn: THREE.Group; plume: THREE.Object3D; up: number }; // « Le Clairon » (iteration 111): its bugle (raised while FLAG_CHARGING), the plume of its shako, how far the bugle is up
   /** « Le Clairon » (iteration 111): the note that bobs over a tank under the charge, and how much it shows. */
   charge?: { note: THREE.Sprite; k: number };
@@ -853,6 +856,22 @@ const frostCrystalMat = new THREE.MeshStandardMaterial({ color: 0xeaf8ff, roughn
 // the Mortier (iteration 34): a stubby wide barrel raised toward the sky, a little pyramid of cannonballs on its back deck
 const MORTAR_TILT = 0.9; // elevation of the barrel (radians)
 // « Le Tromblon » (iteration 103): the flared barrel, and the glass marbles it sprays (a coloured swirl inside each)
+// « Le Souffleur » (iteration 114): a wide brass horn for a gun, red leather bellows between two wooden boards on its back
+// deck, and on the floor the cone of its gust (a pale fan, and wind waves running out along it)
+const blowGeo = {
+  pipe: new THREE.CylinderGeometry(0.045, 0.05, 0.22, 12),
+  horn: new THREE.CylinderGeometry(0.05, 0.2, 0.3, 20, 1, true),
+  rim: new THREE.TorusGeometry(0.2, 0.02, 8, 24),
+  board: new THREE.BoxGeometry(0.035, 0.3, 0.44),
+  fold: new THREE.BoxGeometry(0.06, 0.26, 0.4),
+  handle: new THREE.CylinderGeometry(0.018, 0.018, 0.16, 6),
+  fan: new THREE.CircleGeometry(BLOW_REACH, 28, -BLOW_HALF, BLOW_HALF * 2).rotateX(-Math.PI / 2),
+  wave: new THREE.RingGeometry(0.93, 1, 20, 1, -BLOW_HALF * 0.92, BLOW_HALF * 1.84).rotateX(-Math.PI / 2),
+};
+const blowBrassMat = new THREE.MeshStandardMaterial({ color: BLOWER_BRASS, roughness: 0.25, metalness: 0.8, side: THREE.DoubleSide });
+const blowLeatherMat = new THREE.MeshStandardMaterial({ color: BLOWER_LEATHER, roughness: 0.75 });
+const blowLeatherDark = new THREE.MeshStandardMaterial({ color: 0x7e2a1e, roughness: 0.8 });
+const blowWoodMat = new THREE.MeshStandardMaterial({ color: 0xc89a62, roughness: 0.7 });
 const trombGeo = {
   pipe: new THREE.CylinderGeometry(0.06, 0.055, 0.26, 14),
   bell: new THREE.CylinderGeometry(0.13, 0.065, 0.16, 18, 1, true),
@@ -3228,6 +3247,54 @@ function buildTank(info: TankInfo): TankView {
       hull.add(d);
     }
     view.jester = { horns };
+  }
+  if (info.kind === 'blower') {
+    // « Le Souffleur » (iteration 114): its gun is a short pipe flaring into a wide brass horn; the bellows sit on the back
+    // deck, folds of red leather between two boards (they swell as it fills them and squeeze flat as it blows)
+    barrel.geometry = blowGeo.pipe;
+    barrel.position.x = 0.24;
+    const horn = new THREE.Mesh(blowGeo.horn, blowBrassMat);
+    horn.rotation.z = Math.PI / 2;
+    horn.position.set(0.48, 0.09, 0);
+    muzzle.visible = false;
+    const rim = new THREE.Mesh(blowGeo.rim, blowBrassMat);
+    rim.rotation.y = Math.PI / 2;
+    rim.position.set(0.63, 0.09, 0);
+    turret.add(horn, rim);
+    const bellows = new THREE.Group();
+    const front = new THREE.Mesh(blowGeo.board, blowWoodMat);
+    bellows.add(front);
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.Mesh(blowGeo.fold, i % 2 ? blowLeatherDark : blowLeatherMat);
+      f.position.x = -0.05 - i * 0.06;
+      f.scale.y = i % 2 ? 0.86 : 1;
+      bellows.add(f);
+    }
+    const back = new THREE.Mesh(blowGeo.board, blowWoodMat);
+    back.position.x = -0.22;
+    const handle = new THREE.Mesh(blowGeo.handle, blowWoodMat);
+    handle.rotation.z = Math.PI / 2;
+    handle.position.set(-0.3, 0.1, 0);
+    bellows.add(back, handle);
+    bellows.position.set(-0.12, 0.52, 0);
+    bellows.traverse((o) => { o.castShadow = true; });
+    hull.add(bellows);
+    const cone = new THREE.Group();
+    const fan = new THREE.Mesh(blowGeo.fan, new THREE.MeshBasicMaterial({ color: 0x5aa9e6, transparent: true, opacity: 0, depthWrite: false }));
+    fan.position.y = 0.03;
+    fan.renderOrder = 2;
+    cone.add(fan);
+    const waves: THREE.Mesh[] = [];
+    for (let i = 0; i < 4; i++) {
+      const w2 = new THREE.Mesh(blowGeo.wave, new THREE.MeshBasicMaterial({ color: 0x2f86d0, transparent: true, opacity: 0, depthWrite: false }));
+      w2.position.y = 0.04;
+      w2.renderOrder = 3;
+      cone.add(w2);
+      waves.push(w2);
+    }
+    cone.visible = false;
+    root.add(cone);
+    view.blower = { bellows, horn, cone, fan, waves, fill: 0, k: 0, puff: 0 };
   }
   if (info.kind === 'bugler') {
     // « Le Clairon » (iteration 111): its shako (red, black peak toward the gun, golden band, white plume), its bugle
@@ -7942,6 +8009,7 @@ export class Renderer {
       if (v.pinata) this.tankPinata(v, t, dt);
       if (v.gp) this.tankGrandPinata(v, t, dt);
       if (v.gb) this.tankGrandSnow(v, t, dt, visible);
+      if (v.blower) this.tankBlower(v, t, dt, visible);
       if (v.bugler) this.tankBugler(v, t, dt, visible);
       if (this.charges.size || v.charge) this.tankCharge(v, t, dt, visible);
       if (v.jester) for (const h of v.jester.horns) h.rotation.x = h.userData.side * (1.05 + Math.sin(this.time * 7 + h.userData.side) * 0.12); // « Le Farceur » (iteration 108): its cap jingles
@@ -10817,6 +10885,62 @@ export class Renderer {
    * out of its bell, a golden shock ring; every enemy of the table shows the note for BUGLE_RALLY seconds), 2 it is
    * silenced (a puff of dull smoke, the charge it sounded stops).
    */
+  /**
+   * « Le Souffleur » (iteration 114): 0 it fills its bellows (a little swirl of air drawn in at the back), 1 it blows (a
+   * burst of white puffs out of the horn), 2 the gust dies down, 3 a shell turns round in it (a puff where it turns),
+   * 4 it is shot (the bellows deflate in a grey puff).
+   */
+  gustBurst(x: number, y: number, what: number, _id: number, ang: number, _seconds: number) {
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    if (what === 0) {
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2, r = 0.9;
+        this.smoke.emit({ x: x + Math.cos(a) * r, y: 0.55, z: y + Math.sin(a) * r, vx: -Math.cos(a) * 1.4, vy: 0, vz: -Math.sin(a) * 1.4, life: 0.5, s0: 0.12, s1: 0.03, c0: 0xd6ebfa, c1: 0x9fcbee, drag: 1 });
+      }
+    } else if (what === 1) {
+      for (let i = 0; i < 18; i++) {
+        const a = ang + (Math.random() - 0.5) * BLOW_HALF * 1.6, sp = 3 + Math.random() * 3;
+        this.smoke.emit({ x: x + ca * 0.6, y: 0.45, z: y + sa * 0.6, vx: Math.cos(a) * sp, vy: 0.1 + Math.random() * 0.3, vz: Math.sin(a) * sp, life: 0.7 + Math.random() * 0.4, s0: 0.14, s1: 0.4, c0: 0xd6ebfa, c1: 0xa9d1f0, drag: 1.6 });
+      }
+      this.shake = Math.max(this.shake, 0.04);
+    } else if (what === 3) {
+      for (let i = 0; i < 6; i++) this.smoke.emit({ x, y: 0.3, z: y, vx: (Math.random() - 0.5) * 1.2 + ca * 0.8, vy: 0.3, vz: (Math.random() - 0.5) * 1.2 + sa * 0.8, life: 0.4, s0: 0.08, s1: 0.22, c0: 0xd6ebfa, c1: 0x9fcbee, drag: 2 });
+    } else if (what === 4) {
+      for (let k = 0; k < 10; k++) this.smoke.emit({ x: x + (Math.random() - 0.5) * 0.3, y: 0.6, z: y + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 0.6, vy: 0.6 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.6, life: 0.9, s0: 0.08, s1: 0.3, c0: 0x9a8f86, c1: 0xc9c2ba, drag: 2 });
+    }
+  }
+
+  /**
+   * « Le Souffleur » (iteration 114): its bellows swell while it fills them (FLAG_CHARGING) and squeeze flat as it blows
+   * (FLAG_BLOW); while it blows, the cone of its gust shows on the floor, wind waves run out along it and white puffs
+   * stream from the horn. The cone follows the horn (the snapshot's turret angle, as the gust itself).
+   */
+  private tankBlower(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const b = v.blower!;
+    const fx = t.alive ? t.fx ?? 0 : 0;
+    const filling = !!(fx & FLAG_CHARGING), blowing = !!(fx & FLAG_BLOW);
+    const target = filling ? 1.45 : blowing ? 0.55 : 1 + Math.sin(this.time * 2.2 + t.id) * 0.05;
+    b.fill += (target - b.fill) * Math.min(1, dt * (filling ? 4 : blowing ? 1.6 : 6));
+    b.bellows.scale.set(b.fill, 0.85 + b.fill * 0.15, 1);
+    b.horn.scale.setScalar(blowing ? 1 + Math.sin(this.time * 30) * 0.04 : 1);
+    b.k += ((blowing && visible ? 1 : filling && visible ? 0.35 : 0) - b.k) * Math.min(1, dt * 7);
+    b.cone.visible = b.k > 0.02;
+    if (!b.cone.visible) return;
+    b.cone.rotation.y = -t.turret;
+    (b.fan.material as THREE.MeshBasicMaterial).opacity = 0.2 * b.k;
+    b.waves.forEach((w, i) => {
+      const r = 0.6 + ((this.time * 5 + (i * BLOW_REACH) / 4) % (BLOW_REACH - 0.6));
+      w.scale.set(r, 1, r);
+      (w.material as THREE.MeshBasicMaterial).opacity = 0.75 * b.k * (1 - 0.7 * r / BLOW_REACH) * (blowing ? 1 : 0.4);
+    });
+    if (blowing && visible && (b.puff -= dt) <= 0) {
+      b.puff = 0.035;
+      const a = t.turret + (Math.random() - 0.5) * BLOW_HALF * 1.7, sp = 4 + Math.random() * 2.5;
+      const hx = t.x + Math.cos(t.turret) * 0.6, hz = t.y + Math.sin(t.turret) * 0.6;
+      this.smoke.emit({ x: hx, y: 0.45, z: hz, vx: Math.cos(a) * sp, vy: 0.05, vz: Math.sin(a) * sp, life: 0.9, s0: 0.1, s1: 0.32, c0: 0xd6ebfa, c1: 0xa9d1f0, drag: 1.4 });
+    }
+  }
+
   bugleBurst(x: number, y: number, what: number, id: number, seconds: number) {
     if (what === 1) {
       this.charges.set(id, this.time + seconds);

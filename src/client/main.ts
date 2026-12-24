@@ -32,6 +32,7 @@ import { HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
 import { BUGLE_RALLY, BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
+import { BLOWER_LEATHER, BLOWER_SKY, BLOW_PUSH, BLOW_TIME, FLAG_BLOW, blowVel } from '../shared/souffleur';
 import { PIN_PINK, SHELL_CANDY } from '../shared/pinata';
 import { GP_PINK } from '../shared/grandepinata';
 import { GB_CARROT, GB_SCARF, SHELL_SNOW } from '../shared/grandbonhomme';
@@ -44,7 +45,7 @@ import { BALL_CRATES, BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballAre
 import { BROLLY_SHOUTS } from '../shared/parapluie';
 import { MAX_RIVALS, RIVAL_LEVELS, RIVAL_NAMES, isRivalId, makeRival, rivalLevel, rivalMode } from '../shared/rivals';
 import META from '../shared/meta.json';
-import { angDiff, beltStep, castRicochet, floorSpeed, segCircle } from '../shared/physics';
+import { angDiff, beltStep, castRicochet, floorSpeed, moveCircle, segCircle } from '../shared/physics';
 import { BOSS_NAMES, RUSH_DUO_HP, RUSH_LIVES, RUSH_STAGES, rushLevel, rushOrder, rushDuo, weekLabel, weekNumber } from '../shared/rush';
 import type { BossKind } from '../shared/levels';
 import type { AtelierMap, BoardDay, ClientMsg, DailyState, RushState, GameEvent, Input, Mode, NetBonus, NetBullet, NetMine, NetTank, Phase, PlayerInfo, Results, ServerMsg, TankInfo } from '../shared/protocol';
@@ -689,6 +690,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (msg.mode === 'coop' && msg.mission === 117) setTimeout(() => toast('Jour de pluie : ici ne tombent que des caisses « Parapluie ». Ouvre-en un, tourne ton canon vers les tirs et renvoie-les à l’envoyeur ! Face aux Remparts, gare au ping-pong : leurs boucliers renvoient aussi !', 6400), 2200);
   else if (msg.mode === 'coop' && msg.mission === 113) setTimeout(() => toast('Le champ magnétique : ici ne tombent que des caisses « Aimant de poche ». Attrape-en une, et pendant 10 secondes les obus ennemis se détournent de toi, et les caisses viennent toutes seules ! Mais un obus tiré à bout portant passe quand même.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
+  else if (enemies.some((e) => e.kind === 'blower')) setTimeout(() => toast('Le Souffleur : quand tu passes à sa portée, il remplit son soufflet… et souffle ! Sa rafale te repousse, fait glisser les mines et les caisses, et un obus tiré droit dans son cor fait demi-tour vers toi. Prends-le de côté, ou tire pendant qu’il gonfle son soufflet.', 6400), 2200); // « Le Souffleur » (iteration 114)
   else if (enemies.some((e) => e.kind === 'bugler')) setTimeout(() => toast('Le Clairon : dès qu’il te voit, il lève son clairon et sonne la charge ! Pendant quelques secondes, tous les ennemis de la table foncent sur toi, rechargent plus vite et tirent sans hésiter. Fais-le taire en premier : abattu pendant la charge, la fanfare s’arrête net… et clairon levé, il ne bouge plus !', 7000), 2200); // « Le Clairon » (iteration 111)
   else if (enemies.some((e) => e.kind === 'jester')) setTimeout(() => toast('Le Farceur : il ne pose pas de mines… il laisse derrière lui des boîtes à surprise, déguisées en caisses bonus ! Roule dessus, et elles t’éclatent au nez. Une vraie caisse tourne et scintille ; une boîte à surprise ne scintille jamais et frissonne de temps en temps. Dans le doute, tire dessus !', 7000), 2200); // « Le Farceur » (iteration 108)
   else if (enemies.some((e) => e.kind === 'bonhomme')) setTimeout(() => toast('Le Bonhomme : il se cache dans un bonhomme de neige, parmi les vrais ! Approche-toi trop, et il jaillit en tirant aussitôt. Sa neige avale le premier obus. Regarde bien : un vrai bonhomme ne respire pas… lui, il souffle un petit nuage de vapeur.', 6000), 2200);
@@ -1214,6 +1216,7 @@ function predictStep(x: number, y: number, body: number, vx: number, vy: number,
   const speed = mySpec.speed * (turbo ? TURBO_MULT : 1) * (petardHolder && petardHolder === myTankId && currentMode === 'petard' ? PETARD_SPEED : 1) * (belts.length ? floorSpeed(belts, x, y) : 1); // sand slows us down, as on the server (iteration 36)
   if (fl & FLAG_FROZEN) { // « Gel » (iteration 29): stuck in the ice cube, only a belt moves it, as on the server
     if (belts.length) [x, y] = beltStep(tiles, belts, x, y, TANK_R, DT);
+    if (snap) [x, y] = gustStep(snap, x, y); // (and a Souffleur's gust: the cube slides)
     return [x, y, body, 0, 0];
   }
   if (iceMap) [x, y, body, vx, vy] = slideDrive(tiles, belts, x, y, body, vx, vy, mx, my, speed, DT); // the ice keeps our momentum, as on the server
@@ -1228,8 +1231,19 @@ function predictStep(x: number, y: number, body: number, vx: number, vy: number,
       const rr = TANK_R + tankRadius(infos.get(t[0])?.kind ?? 'player');
       if (d < rr && d > 1e-4) { x = t[1] + (dx / d) * rr; y = t[2] + (dy / d) * rr; }
     }
+    [x, y] = gustStep(snap, x, y);
   }
   return [x, y, body, vx, vy];
+}
+
+/** « Le Souffleur » (iteration 114): the gusts of the snapshot push our tank, as on the server (after the other tanks). */
+function gustStep(snap: Snap, x: number, y: number): [number, number] {
+  for (const t of snap.T.values()) {
+    if (t[0] === myTankId || !(t[5] & 1) || !(t[5] & FLAG_BLOW) || infos.get(t[0])?.kind !== 'blower') continue;
+    const [vx, vy] = blowVel(tiles, t[1], t[2], t[4], x, y, BLOW_PUSH);
+    if (vx || vy) [x, y] = moveCircle(tiles, x, y, vx * DT, vy * DT, TANK_R);
+  }
+  return [x, y];
 }
 
 /** AI teammates in the coop campaign (iteration 20): in the lobby list, they are the players with a level. */
@@ -1614,6 +1628,10 @@ const crateTips = new Set<BonusKind>();
 /** « Le Hérisson » (iteration 99): what you hear as it rolls up, as it unrolls, and as it dazes someone. */
 /** « Le Farceur » (iteration 108): what you hear as a surprise box springs, and as the Farceur leaves one. */
 /** « Le Clairon » (iteration 111): what you hear as it sounds the charge, and as it is silenced. */
+/** « Le Souffleur » (iteration 114): what you hear as it blows, as a shell turns round in its gust, and as it is shot. */
+const GUST_WORDS = ['Pfffff !', 'Fouuuh !', 'Coup de vent !', 'Ouste !'];
+const GUST_TURN_WORDS = ['Demi-tour !', 'Soufflé !', 'Retour !'];
+const GUST_CUT_WORDS = ['Pschiit…', 'À bout de souffle !', 'Fff… pfut.'];
 const BUGLE_WORDS = ['Taratata !', 'À la charge !', 'Tsoin-tsoin !', 'En avant !'];
 const BUGLE_CUT_WORDS = ['Couac !', 'Fin de la fanfare !', 'Couic !'];
 const BOX_SPRING_WORDS = ['Surprise !', 'Coucou !', 'Poisson d’avril !', 'Attrapé !'];
@@ -2581,6 +2599,14 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (e[3] === 0) floater(e[1], e[2], SNOWGUY_OUT[Math.floor(Math.random() * SNOWGUY_OUT.length)], BH_SCARF); // the sounds, written: readable without them
       else if (e[3] === 1) floater(e[1], e[2], 'Il se cache…', 0xdfe9f3);
       if (audible && e[3] !== 2) sfx.snowguy(e[3]);
+      break;
+    case 'gust': // « Le Souffleur » (iteration 114): 0 it fills its bellows, 1 it blows, 2 the gust dies down, 3 a shell turns round, 4 it is shot
+      renderer.gustBurst(e[1], e[2], e[3], e[4], e[5], BLOW_TIME);
+      if (e[3] === 0) floater(e[1], e[2], 'Fff…', BLOWER_SKY); // the sounds, written: readable without them
+      else if (e[3] === 1) floater(e[1], e[2], GUST_WORDS[Math.floor(Math.random() * GUST_WORDS.length)], 0x3d8fd6);
+      else if (e[3] === 3) { if (Math.random() < 0.7) floater(e[1], e[2], GUST_TURN_WORDS[Math.floor(Math.random() * GUST_TURN_WORDS.length)], 0x3d8fd6); }
+      else if (e[3] === 4) floater(e[1], e[2], GUST_CUT_WORDS[Math.floor(Math.random() * GUST_CUT_WORDS.length)], BLOWER_LEATHER);
+      if (audible) sfx.gust(e[3]);
       break;
     case 'bugle': // « Le Clairon » (iteration 111): 0 it raises its bugle, 1 it sounds the charge, 2 it is silenced
       renderer.bugleBurst(e[1], e[2], e[3], e[4], BUGLE_RALLY);
@@ -4662,6 +4688,7 @@ function enemyName(kind: string) {
   if (kind === 'bonhomme') return 'le Bonhomme';
   if (kind === 'jester') return 'le Farceur';
   if (kind === 'bugler') return 'le Clairon';
+  if (kind === 'blower') return 'le Souffleur';
   if (kind === 'pinata') return 'la Piñata';
   if (kind === 'bigpinata') return 'la Grande Piñata';
   if (kind === 'magnet') return 'l’Aimant';
@@ -4965,6 +4992,7 @@ const BESTIARY: [TankKind, string][] = [
   ['bowler', 'de temps en temps, son canon fait rouler une grosse boule de bois qui rebondit trois fois et renverse tous ceux qu’elle croise ; tes obus s’y écrasent, une mine la fend'],
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
   ['pinata', 'elle tient trois coups. À chaque coup, une gerbe de bonbons jaillit tout autour d’elle : tire de loin ! Plus légère, elle roule plus vite. Au troisième, elle éclate en confettis et lâche la caisse bonus cachée dedans'],
+  ['blower', 'quand tu passes à sa portée, il s’arrête et remplit son soufflet, puis souffle deux bonnes secondes : sa rafale te repousse, fait glisser les mines et les caisses, et ralentit tes obus jusqu’à les renvoyer d’où ils viennent. Les murs coupent le vent, les tunnels t’en abritent, une roquette passe. Prends-le de côté !'],
   ['bugler', 'piètre tireur, mais il a l’œil : dès qu’il te voit, il s’arrête, lève son clairon et sonne la charge. Pendant six secondes, tous les ennemis de la table foncent sur toi, rechargent plus vite et tirent sans hésiter. Abats-le pendant la charge et la fanfare s’arrête net ; clairon levé, il ne bouge plus : c’est le moment !'],
   ['jester', 'il ne pose pas de mines : il laisse derrière lui des boîtes à surprise, déguisées en caisses bonus. Roule dessus, et la boîte t’éclate au nez comme une mine. Une vraie caisse scintille ; une boîte à surprise jamais, et elle frissonne de temps en temps : dans le doute, tire dessus !'],
   ['bonhomme', 'il se déguise en bonhomme de neige, parmi les vrais : approche-toi trop, et il jaillit en tirant aussitôt ; sa neige avale le premier obus. Un vrai bonhomme ne respire pas… lui souffle un petit nuage de vapeur. Une fois seul, il se refait un déguisement ailleurs.'],
@@ -5082,6 +5110,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'pinata' ? '<g stroke-width="2.2" stroke-linecap="round"><path d="M6 10 V14 M10 10 V14 M14 10 V14 M18 10 V14 M22 10 V14 M26 10 V14 M30 10 V14 M34 10 V14 M38 10 V14 M6 34 V38 M10 34 V38 M14 34 V38 M18 34 V38 M22 34 V38 M26 34 V38 M30 34 V38 M34 34 V38 M38 34 V38" stroke="#2ec4b6"/><path d="M8 7 V11 M12 7 V11 M16 7 V11 M20 7 V11 M24 7 V11 M28 7 V11 M32 7 V11 M36 7 V11 M8 37 V41 M12 37 V41 M16 37 V41 M20 37 V41 M24 37 V41 M28 37 V41 M32 37 V41 M36 37 V41" stroke="#ffd23f"/></g><path d="M17 17 L31 24 L17 31 Z" fill="#8e6cef" stroke="#2a1d12" stroke-width="1"/><path d="M21 19 V29 M26 21.5 V26.5" stroke="#ffd23f" stroke-width="1.6"/><circle cx="32" cy="24" r="2.4" fill="#ffd23f"/><circle cx="43" cy="14" r="2" fill="#2ec4b6"/><circle cx="45" cy="33" r="2" fill="#ffd23f"/><circle cx="41" cy="40" r="1.6" fill="#8e6cef"/>'
+    : kind === 'blower' ? '<g fill="#b8402e" stroke="#2a1d12" stroke-width=".8"><rect x="6" y="15" width="4" height="18" rx="1"/><rect x="11" y="14" width="4" height="20" rx="1"/><rect x="16" y="15" width="4" height="18" rx="1"/></g><path d="M24 21 L36 15 V33 L24 27 Z" fill="#d9a93a" stroke="#2a1d12" stroke-width=".8"/><path d="M39 17 Q43 24 39 31 M42 14 Q47 24 42 34" fill="none" stroke="#eaf6ff" stroke-width="1.6" stroke-linecap="round"/>'
     : kind === 'bugler' ? '<rect x="13" y="15" width="14" height="18" rx="2" fill="#d8323c" stroke="#2a1d12" stroke-width="1"/><rect x="13" y="27" width="14" height="3" fill="#e8b830"/><ellipse cx="20" cy="12" rx="4" ry="5" fill="#f6f3ea" stroke="#2a1d12" stroke-width=".7"/><path d="M27 36 H40" stroke="#e8b830" stroke-width="2.2"/><path d="M38 31 L46 28 V44 L38 41 Z" fill="#e8b830" stroke="#8a6a10" stroke-width=".8"/><circle cx="31" cy="39" r="3" fill="none" stroke="#e8b830" stroke-width="1.6"/><text x="40" y="14" font-size="11" fill="#e8b830" font-family="serif">\u266B</text>'
     : kind === 'jester' ? '<path d="M14 16 L24 24 L14 32 M18 13 L24 24 L18 35" fill="none" stroke="#ffd23f" stroke-width="1.6"/><path d="M22 24 L8 8 L18 21 Z" fill="#e8413c" stroke="#2a1d12" stroke-width=".8"/><path d="M22 24 L8 40 L18 27 Z" fill="#ffd23f" stroke="#2a1d12" stroke-width=".8"/><circle cx="8" cy="8" r="2.6" fill="#ffd23f" stroke="#2a1d12" stroke-width=".6"/><circle cx="8" cy="40" r="2.6" fill="#e8413c" stroke="#2a1d12" stroke-width=".6"/><rect x="36" y="38" width="9" height="9" fill="#c8975a" stroke="#6e4628" stroke-width="1"/><path d="M40.5 38 V34 M38.5 34 Q40.5 30 42.5 34" stroke="#e8413c" stroke-width="1.4" fill="none"/>'
     : kind === 'bonhomme' ? '<circle cx="24" cy="24" r="9.5" fill="none" stroke="#2e9e6a" stroke-width="3.2"/><path d="M15 29 L6 36" stroke="#2e9e6a" stroke-width="3" stroke-linecap="round"/><path d="M31 22 L42 24 L31 26 Z" fill="#ff8a2a"/><circle cx="22" cy="24" r="4.2" fill="#23242c"/>'
@@ -5133,6 +5162,7 @@ function enemySheet(kind: string) {
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
   if (kind === 'pinata') tags.push('Trois coups', 'Gerbes de bonbons', 'Lâche une caisse');
+  if (kind === 'blower') tags.push('Rafale qui repousse', 'Renvoie les obus de face', 'Fait glisser les mines');
   if (kind === 'bugler') tags.push('Sonne la charge', 'Toute la table accélère', 'À faire taire en premier');
   if (kind === 'jester') tags.push('Fausses caisses', 'Elles éclatent au contact', 'Ne scintillent pas');
   if (kind === 'bonhomme') tags.push('Déguisé en bonhomme de neige', 'Embuscade', 'Il respire');
@@ -7327,6 +7357,48 @@ if (params.has('demo')) {
         if (!t.alive || !t.bugle || t.bugle.warn > 0) continue;
         t.bugle.t = 0;
         if (g.updateBugler(t)) n++;
+      }
+      return n;
+    },
+    /**
+     * « Le Souffleur » (iteration 114): every Souffleur with a hero in a clear line fills its bellows now (the gust comes
+     * BLOW_WARN later, as in the room), whatever its timer says; the nearest hero in sight is its foe. Returns how many.
+     */
+    blowerFill() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.blow || t.blow.warn > 0 || t.blow.blow > 0) continue;
+        let best: typeof t | undefined, bd = 11;
+        for (const h of g.tanks) {
+          if (!h.alive || h.kind !== 'player' || !g.lineClear(t.x, t.y, h.x, h.y)) continue;
+          const d = Math.hypot(h.x - t.x, h.y - t.y);
+          if (d < bd) { bd = d; best = h; }
+        }
+        if (!best) continue;
+        t.blow.warn = 0.75;
+        t.blow.foe = best.id;
+        t.blow.dir = t.turret;
+        g.events.push(['gust', Math.round(t.x * 100) / 100, Math.round(t.y * 100) / 100, 0, t.id, Math.atan2(best.y - t.y, best.x - t.x)]);
+        n++;
+      }
+      return n;
+    },
+    /** « Le Souffleur » (iteration 114): every hero with a blowing Souffleur in a clear line fires straight down its horn (the shell turns round). Returns how many fired. */
+    blowerShot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        const c = g.tanks.find((t) => t.alive && t.blow && (t.blow.blow > 0 || t.blow.warn > 0) && g.lineClear(h.x, h.y, t.x, t.y));
+        if (!c) continue;
+        const ang = Math.atan2(c.y - h.y, c.x - h.x);
+        h.turret = ang;
+        if (h.ai) h.ai.aim = ang;
+        h.fireCd = 0;
+        if (g.tryFire(h)) n++;
       }
       return n;
     },

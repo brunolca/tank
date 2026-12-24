@@ -507,6 +507,47 @@ export const sfx = {
     }
   },
   /** « Le Hérisson » (iteration 99): 0 it rolls up (a bristly rustle and a « boing » that drops), 1 it unrolls (a little puff and a squeak), 2 it pricks a foe (a sharp « ouch » blip), 3 a thud on a wall, 4 its spines grow back (a quick rising rustle). */
+  /** « Le Souffleur » (iteration 114): 0 it fills its bellows (a rising intake of air and a leathery creak), 1 it blows (a long whoosh that swells, wavers and dies away), 2 the gust dies down (a soft sigh), 3 a shell turns round in it (a little rising « fwip »), 4 it is shot (a sad, sagging « pfffut »). */
+  gust(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.7, 500, 1.2, 0.035, 'bandpass', 1800);
+      tone(t + 0.05, 0.12, 140, 110, 0.02, 'triangle');
+      tone(t + 0.4, 0.1, 160, 120, 0.018, 'triangle');
+    } else if (what === 1) {
+      // a looping noise through a wavering band-pass: the gust itself
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.Q.value = 0.8;
+      f.frequency.setValueAtTime(700, t);
+      f.frequency.linearRampToValueAtTime(1300, t + 0.3);
+      f.frequency.linearRampToValueAtTime(900, t + 1.1);
+      f.frequency.linearRampToValueAtTime(1200, t + 1.7);
+      f.frequency.linearRampToValueAtTime(500, t + 2.4);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.09, t + 0.15);
+      g.gain.linearRampToValueAtTime(0.065, t + 1.2);
+      g.gain.linearRampToValueAtTime(0.075, t + 1.8);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.45);
+      src.connect(f).connect(g).connect(sfxBus);
+      src.start(t, Math.random() * 0.5);
+      src.stop(t + 2.5);
+      noise(t, 0.25, 3000, 0.7, 0.03, 'highpass');
+    } else if (what === 2) {
+      noise(t, 0.4, 600, 0.8, 0.02, 'lowpass', 200);
+    } else if (what === 3) {
+      tone(t, 0.12, 500, 1100, 0.025, 'sine');
+      noise(t, 0.12, 2500, 1, 0.015, 'bandpass');
+    } else {
+      noise(t, 0.5, 900, 1, 0.04, 'bandpass', 180);
+      tone(t, 0.4, 300, 120, 0.03, 'square');
+    }
+  },
   /** « Le Clairon » (iteration 111): 0 it raises its bugle (a short breath and a rising « tu »), 1 the charge (« ta-ta-ta-taaa », a brassy G–C–E–G call), 2 silenced (a sour, sagging « couac »). */
   bugle(what: number) {
     if (!ctx) return;

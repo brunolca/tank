@@ -690,6 +690,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 100) tanks = tanks.map((t) => (t.kind === 'pinata' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 99 draw the Hérisson as a plain grey tank (rolled up, it simply rolls)
     // tabs older than iteration 105 draw the Bonhomme as a plain grey tank (disguised, it simply waits)
+    // tabs older than iteration 114 draw the Souffleur as a plain grey tank (its gusts are unknown events to them: they only see the pushes)
+    if (!att?.v || att.v < 114) tanks = tanks.map((t) => (t.kind === 'blower' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 111 draw the Clairon as a plain grey tank (its calls are unknown events to them)
     if (!att?.v || att.v < 111) tanks = tanks.map((t) => (t.kind === 'bugler' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 108 draw the Farceur as a plain grey tank (its surprise boxes are plain mines to them)

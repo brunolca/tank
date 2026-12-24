@@ -40,6 +40,7 @@ import { BUBBLE_BOUNCES, BUBBLE_LIFE, BUBBLE_R, BUBBLE_SPEED, BUBBLE_TRAP, FLAG_
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
+import { BLOW_ACC, BLOW_CRATE, BLOW_EVERY, BLOW_FIRST, BLOW_MINE, BLOW_PUSH, BLOW_SIGHT, BLOW_TIME, BLOW_TRACK, BLOW_WARN, FLAG_BLOW, blowAt, blowShell, type BlowState } from './souffleur';
 import { BUGLE_EVERY, BUGLE_FIRST, BUGLE_RALLY, BUGLE_SIGHT, BUGLE_WARN, RALLY_FIRE, RALLY_REACT, RALLY_SPEED, type BugleState, type ChargeState } from './clairon';
 import { BOX_ARM, BOX_EVERY, BOX_FIRST, BOX_GAP, BOX_LIFE, BOX_LOOKS, BOX_MAX, BOX_R, BOX_SHY, BOX_SPRING, type JesterState } from './farceur';
 import { BH_AMBUSH, BH_BUILD, BH_CALM, BH_OUT, BH_SET, BH_WAKE, type SnowguyState } from './bonhomme';
@@ -128,6 +129,7 @@ export interface Tank {
   jest?: JesterState; // « Le Farceur » (iteration 108): its next surprise box
   bugle?: BugleState; // « Le Clairon » (iteration 111): its next call, or the bugle raised
   rally?: ChargeState; // « Le Clairon » (iteration 111): this tank is under the charge (faster everything)
+  blow?: BlowState; // « Le Souffleur » (iteration 114): its next gust, its bellows filling, or the gust on
   gsnow?: GrandSnowState; // « Le Grand Bonhomme » (iteration 107): its balls of snow still stacked up
   swing?: SwingState; // « La Grande Piñata » (iteration 102): hung from a rope, it swings like a pendulum
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
@@ -329,6 +331,7 @@ export interface Bullet {
   candy?: boolean; // « La Piñata » (iteration 100): a wrapped sweet out of a Piñata (a plain slow shell, drawn as a sweet)
   repelled?: boolean; // « L’Aimant de poche » (iteration 104): a field bent it (announced once, counted once)
   bubble?: number; // « Le Lance-bulles » (iteration 112): a soap bubble, seconds since it was blown (it bursts at BUBBLE_LIFE)
+  gust?: number; // « Le Souffleur » (iteration 114): its speed when a gust first caught it (the gust never makes it faster)
   roll?: number; // « Le Tromblon » (iteration 103): a marble, seconds since it left the barrel (it slows down, then stops and pops); its volley shares `struck`
 }
 
@@ -725,6 +728,7 @@ export class Game {
     if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
     if (kind === 'bigsnowman') t.gsnow = { balls: 3 }; // « Le Grand Bonhomme » (iteration 107)
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
+    if (kind === 'blower') t.blow = { t: BLOW_FIRST + Math.random(), warn: 0, blow: 0, dir: 0, foe: 0 }; // « Le Souffleur » (iteration 114)
     if (kind === 'bugler') t.bugle = { t: BUGLE_FIRST + Math.random(), warn: 0, foe: 0 }; // « Le Clairon » (iteration 111)
     if (kind === 'bonhomme') t.snowy = { phase: 0, t: 0 }; // « Le Bonhomme » (iteration 105): it starts disguised
     if (kind === 'skater') t.skate = { t: SKATE_FIRST + Math.random() * 1.5, spin: 0, foe: 0 };
@@ -868,6 +872,11 @@ export class Game {
         this.rideBelt(t);
         continue;
       }
+      if (t.blow && this.updateBlower(t)) { // « Le Souffleur » (iteration 114): filling its bellows or blowing, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
       if (t.mag) this.updateMagnet(t);
       if (t.mortar) this.updateMortar(t);
       if (t.flour) this.updateMiller(t);
@@ -962,6 +971,7 @@ export class Game {
       }
     }
     this.separateTanks();
+    if (this.tanks.some((t) => t.alive && t.blow && t.blow.blow > 0)) this.stepGust(DT); // « Le Souffleur » (iteration 114)
     if (this.trawlers) this.stepTrawls();
     if (this.rescue) this.stepRescue(DT);
     if (this.quick) this.stepQuick(DT);
@@ -4142,6 +4152,119 @@ export class Game {
   }
 
   // -------------------------------------------------------------- « Le Bonhomme » (iteration 105)
+
+  // -------------------------------------------------------------- « Le Souffleur » (iteration 114)
+
+  /** Gusts blown, gusts cut short (the Souffleur shot with its bellows full or blowing), shells it turned round: the tests read them. */
+  gusts = 0;
+  gustCut = 0;
+  gustTurned = 0;
+
+  /**
+   * The Souffleur, once a tick. Its timer runs down; once it is out, the nearest foe it can see in a clear line within
+   * BLOW_SIGHT makes it fill its bellows (BLOW_WARN seconds, holding still, its horn turning to the foe: returns true).
+   * Then it blows for BLOW_TIME seconds, its horn slowly following the foe (stepGust does the pushing). While its
+   * bellows fill or it blows, the AI waits.
+   */
+  updateBlower(t: Tank): boolean {
+    const b = t.blow!;
+    const foe = b.foe ? this.tankById(b.foe) : undefined;
+    const toFoe = foe?.alive ? Math.atan2(foe.y - t.y, foe.x - t.x) : b.dir;
+    if (b.warn > 0) {
+      b.dir = rotateToward(b.dir, toFoe, Math.max(5, t.spec.turretSpeed) * DT); // its horn swings round to the foe
+      t.turret = b.dir;
+      b.warn -= DT;
+      if (b.warn > 0) return true;
+      b.warn = 0;
+      b.blow = BLOW_TIME;
+      b.dir = t.turret = toFoe;
+      this.gusts++;
+      this.events.push(['gust', r2(t.x), r2(t.y), 1, t.id, r2(b.dir)]);
+      return true;
+    }
+    if (b.blow > 0) {
+      b.dir = rotateToward(b.dir, toFoe, BLOW_TRACK * DT);
+      t.turret = b.dir;
+      b.blow -= DT;
+      if (b.blow > 0) return true;
+      b.blow = 0;
+      b.foe = 0;
+      b.t = BLOW_EVERY * (0.85 + Math.random() * 0.3);
+      this.events.push(['gust', r2(t.x), r2(t.y), 2, t.id, r2(b.dir)]);
+      return false;
+    }
+    if (b.t > 0) { b.t -= DT; return false; }
+    if (this.inTunnel(t) || t.chill !== undefined) return false;
+    let best: Tank | undefined, bd = BLOW_SIGHT;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o)) continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d < bd && this.lineClear(t.x, t.y, o.x, o.y)) { bd = d; best = o; }
+    }
+    if (!best) { b.t = 0.3; return false; } // nobody within reach: look again in a moment
+    b.warn = BLOW_WARN;
+    b.foe = best.id;
+    b.dir = t.turret;
+    t.vx = t.vy = 0;
+    this.events.push(['gust', r2(t.x), r2(t.y), 0, t.id, r2(Math.atan2(best.y - t.y, best.x - t.x))]);
+    return true;
+  }
+
+  /** The Souffleur is out: the bellows empty (a gust it was filling them for never comes), the gust stops at once. */
+  private hushBlower(t: Tank) {
+    const b = t.blow!;
+    if (b.warn > 0 || b.blow > 0) { this.gustCut++; this.events.push(['gust', r2(t.x), r2(t.y), 4, t.id, r2(b.dir)]); }
+    b.warn = 0;
+    b.blow = 0;
+    b.foe = 0;
+    b.t = BLOW_FIRST;
+  }
+
+  /**
+   * Every gust on the table, once a tick: the tanks in it are pushed away from the horn (not the Souffleur itself, nor
+   * the big and the anchored ones), the mines and the bonus crates slide, and the shells flying through are pulled
+   * away from it (blowShell: one fired down its throat turns round).
+   */
+  stepGust(dt: number) {
+    for (const s of this.tanks) {
+      if (!s.alive || !s.blow || s.blow.blow <= 0 || s.chill !== undefined) continue; // (frozen in an ice cube, it holds its breath)
+      const dir = s.blow.dir;
+      for (const o of this.tanks) {
+        if (o === s || !o.alive || under(o) || o.boss || o.rail || o.car || o.swing || o.kind === 'fort' || o.kind === 'turret' || o.r > 0.5) continue;
+        if ((o.hop && o.hop.air >= 0) || (o.scarab && o.scarab.phase >= 2)) continue;
+        const k = blowAt(this.tiles, s.x, s.y, dir, o.x, o.y);
+        if (k <= 0) continue;
+        const dx = o.x - s.x, dy = o.y - s.y, d = Math.hypot(dx, dy) || 1;
+        const step = BLOW_PUSH * k * dt;
+        [o.x, o.y] = moveCircle(this.tiles, o.x, o.y, (dx / d) * step, (dy / d) * step, o.r);
+      }
+      for (const m of this.mines) {
+        if (m.dead) continue;
+        const k = blowAt(this.tiles, s.x, s.y, dir, m.x, m.y);
+        if (k <= 0) continue;
+        const dx = m.x - s.x, dy = m.y - s.y, d = Math.hypot(dx, dy) || 1;
+        const step = BLOW_MINE * k * dt;
+        [m.x, m.y] = moveCircle(this.tiles, m.x, m.y, (dx / d) * step, (dy / d) * step, MINE_R);
+      }
+      for (const c of this.bonuses) {
+        const k = blowAt(this.tiles, s.x, s.y, dir, c.x, c.y);
+        if (k <= 0) continue;
+        const dx = c.x - s.x, dy = c.y - s.y, d = Math.hypot(dx, dy) || 1;
+        const step = BLOW_CRATE * k * dt;
+        [c.x, c.y] = moveCircle(this.tiles, c.x, c.y, (dx / d) * step, (dy / d) * step, BONUS_R);
+      }
+      for (const b of this.bullets) {
+        if (b.dead || b.yoyo || b.boom || b.bowl || b.roll !== undefined || b.rocket) continue; // a rocket is too fast for it
+        const k = blowAt(this.tiles, s.x, s.y, dir, b.x, b.y);
+        if (k <= 0) continue;
+        const dx = b.x - s.x, dy = b.y - s.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+        if (b.gust === undefined) b.gust = Math.hypot(b.vx, b.vy);
+        const toward = b.vx * ux + b.vy * uy < 0;
+        [b.vx, b.vy] = blowShell(b.vx, b.vy, ux, uy, BLOW_ACC * k, b.gust, dt);
+        if (toward && b.vx * ux + b.vy * uy > 0) { this.gustTurned++; this.events.push(['gust', r2(b.x), r2(b.y), 3, s.id, r2(Math.atan2(b.vy, b.vx))]); }
+      }
+    }
+  }
 
   // -------------------------------------------------------------- « Le Clairon » (iteration 111)
 
@@ -7375,6 +7498,7 @@ export class Game {
     if (t.gnaw && t.gnaw.cell >= 0) { this.events.push(['gnaw', t.gnaw.cell % W, (t.gnaw.cell / W) | 0, t.id, 2]); t.gnaw.cell = -1; } // « Le Castor »: the block is left half-gnawed
     if (t.conj) { t.conj.warn = 0; for (const d of this.decoys) if (d.owner === t.id) this.poofDecoy(d); } // the trick ends with it
     if (t.bugle) this.silenceBugler(t); // « Le Clairon » (iteration 111): the charge stops with it
+    if (t.blow) this.hushBlower(t); // « Le Souffleur » (iteration 114): the gust stops with it
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
       t.diedAt = this.tick;
@@ -7557,6 +7681,7 @@ export class Game {
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (b.umbrella ? BONUS_INFO.umbrella.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) | (t.bubbled && !t.netted && !t.dizzy ? FLAG_BUBBLE : 0) : 0)
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.bugle && t.bugle.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.blow ? (t.blow.warn > 0 ? FLAG_CHARGING : 0) | (t.blow.blow > 0 && t.chill === undefined ? FLAG_BLOW : 0) : 0) // « Le Souffleur » (iteration 114)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
@@ -7677,7 +7802,8 @@ export class Game {
     for (const o of this.tanks) {
       if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o)) continue;
       if (this.petard && !this.petardFoe(t, o)) continue;
-      const d = Math.hypot(o.x - t.x, o.y - t.y) * (o.bugle && t.kind === 'player' ? 0.6 : 1); // « Le Clairon » (iteration 111): AI-driven players silence it first
+      const d = Math.hypot(o.x - t.x, o.y - t.y) * (o.bugle && t.kind === 'player' ? 0.6 : 1) // « Le Clairon » (iteration 111): AI-driven players silence it first
+        * (o.blow && o.blow.warn > 0 && t.kind === 'player' ? 0.5 : 1); // « Le Souffleur » (iteration 114): and strike while its bellows fill
       if (d < bd) { bd = d; best = o; }
     }
     return best;

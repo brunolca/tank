@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 119, festive: true, seconds: 21, hud: true, shields: [0.5, 8, 15], gifts: [1.6, 8.4, 14.6], giftGrabs: [3.4, 10.2, 16.4], caption: 'Itération 113 : la veillée', sub: 'Le Cadeau : un paquet enrubanné… qui cache deux bonus à la fois' },
-  { mission: 3, festive: true, seconds: 13, shields: [0.5, 7], gifts: [2.2, 7.6], giftGrabs: [4, 9.4], caption: 'La table des fêtes', sub: 'Du 18 décembre au 6 janvier : guirlandes, sapins en bois, neige et grelots' },
-  { versus: [2, [1, 2, 2, 1]], arms: ['canon', 'fusee', 'bulles', 'canon'], festive: true, seconds: 12, gifts: [1.5, 6.5], giftGrabs: [3, 8], caption: 'En duel aussi', sub: 'Deux bonus d’un coup : Turbo et Parapluie, Gel et Bouclier… au petit bonheur' },
-  { manual: [6, ['caisses']], seconds: 6, caption: 'Au manuel', sub: 'Le Cadeau rejoint la page des caisses' },
+  { mission: 121, toughen: 30, toughenKind: 'blower', seconds: 22, hud: true, shields: [0.4, 8, 15.5], blowerFills: [1.4, 7.4, 13.4, 19], blowerShots: [2.5, 3.3, 8.5, 9.3, 14.5, 15.3], caption: 'Itération 114 : le Souffleur', sub: 'Un nouvel ennemi : il remplit son soufflet… et souffle une rafale qui repousse tout' },
+  { mission: 121, toughen: 30, toughenKind: 'blower', seconds: 14, shields: [0.4, 7.5], blowerFills: [1, 6.5, 11], blowerShots: [2.1, 2.9, 7.6, 8.4], caption: 'Demi-tour !', sub: 'Un obus tiré droit dans son cor ralentit, s’arrête… et repart vers son tireur' },
+  { mission: 121, seconds: 12, shields: [0.4, 6], blowerFills: [1.2, 6.2], caption: 'Courant d’air, 121ᵉ mission', sub: 'Les mines et les caisses glissent, les murs coupent le vent : prends-le de côté !' },
+  { manual: [7, ['bestiaire'], 'blower'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Souffleur a sa fiche, son pinceau dans l’atelier, et souffle dans les missions générées' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -134,6 +134,8 @@ try {
       for (const s of shot.jesterBoxes ?? []) setTimeout(() => d.jesterBox?.(), s * 1000); // « Le Farceur » (iteration 108): every Farceur leaves a surprise box behind it
       for (const s of shot.boxTraps ?? []) setTimeout(() => d.boxTrap?.(), s * 1000); // and the hero nearest to a box drives into it: « Surprise ! »
       for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar
+      for (const s of shot.blowerFills ?? []) setTimeout(() => d.blowerFill?.(), s * 1000); // « Le Souffleur » (iteration 114): every Souffleur with a hero in sight fills its bellows, the gust follows
+      for (const s of shot.blowerShots ?? []) setTimeout(() => d.blowerShot?.(), s * 1000); // and every hero with a blowing Souffleur in a clear line fires down its horn: the shell turns round
       for (const s of shot.bugleCalls ?? []) setTimeout(() => d.bugleCall?.(), s * 1000); // « Le Clairon » (iteration 111): every Clairon with a hero in sight raises its bugle, the charge follows
       for (const s of shot.bugleShots ?? []) setTimeout(() => d.bugleShot?.(), s * 1000); // and every hero with a Clairon in a clear line shoots it: « Couac ! »
       for (const s of shot.gbFans ?? []) setTimeout(() => d.gbFan?.(), s * 1000); // « Le Grand Bonhomme » (iteration 107): it raises its arms, then a fan of snowballs flies

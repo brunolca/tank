@@ -17,6 +17,7 @@ import { HOG_CURL, HOG_REGROW } from '../src/shared/herisson';
 import { BH_AMBUSH, BH_BUILD, BH_OUT, BH_WAKE } from '../src/shared/bonhomme';
 import { BOX_ARM, BOX_LIFE, BOX_MAX, BOX_SPRING } from '../src/shared/farceur';
 import { BUGLE_RALLY, BUGLE_WARN, RALLY_SPEED } from '../src/shared/clairon';
+import { BLOW_PUSH, BLOW_REACH, BLOW_TIME, BLOW_WARN, FLAG_BLOW, blowAt, blowVel } from '../src/shared/souffleur';
 import { KO_BOX } from '../src/shared/constants';
 import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
 import { ICE_BROKEN, ICE_CRACKED, ICE_CREAKING } from '../src/shared/craque';
@@ -10460,4 +10461,157 @@ console.log('total', Date.now() - t0, 'ms');
   const per = spent / Math.max(1, steps);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Cadeau OK (${cleared} partie(s) gagnée(s) par l’IA, ${opened} cadeau(x) ouvert(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Le Souffleur » (iteration 114): it fills its bellows on a foe in reach (FLAG_CHARGING, holding still), then blows
+// for BLOW_TIME seconds (FLAG_BLOW): the foe is pushed away (walls stop the gust), a mine and a crate in the cone slide,
+// a shell fired down its throat turns round; shot with its bellows full the gust never comes; the 121st mission has
+// three, the generated ones some from the 122nd (never the daily challenge), the workshop knows it; the AI beats
+// « Courant d’air » and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('SOUFFLEUR:', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = () => {
+    const g = new Game(box());
+    g.frozen = false;
+    const s = g.addTank('blower', 99, 14.5, 8.5, Math.PI);
+    s.spec = { ...s.spec, maxBullets: 0, speed: 0 };
+    s.turret = Math.PI;
+    const p = g.addTank('player', 0, 10.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0, speed: 0 };
+    return { g, s, p };
+  };
+  const run = (g: Game, n: number, see?: (e: GameEvent) => void) => {
+    for (let i = 0; i < n; i++) { g.step(new Map()); if (see) for (const e of g.events) see(e); g.events = []; }
+  };
+  {
+    const { g, s, p } = setup();
+    let filled = -1, blown = -1, stopped = -1, tick = 0, charging = false, blowing = false, moved = false, x0 = 0;
+    for (; tick < 30 * 8 && stopped < 0; tick++) {
+      g.step(new Map());
+      for (const e of g.events) {
+        if (e[0] !== 'gust' || e[4] !== s.id) continue;
+        if (e[3] === 0) { filled = tick; x0 = s.x; }
+        if (e[3] === 1) blown = tick;
+        if (e[3] === 2) stopped = tick;
+      }
+      g.events = [];
+      const nt = g.netTanks().find((t) => t[0] === s.id)!;
+      if (filled >= 0 && blown < 0 && nt[5] & FLAG_CHARGING) charging = true;
+      if (blown >= 0 && stopped < 0 && nt[5] & FLAG_BLOW) blowing = true;
+      if (filled >= 0 && stopped < 0 && Math.abs(s.x - x0) > 0.05) moved = true;
+    }
+    if (filled < 0) fail('le Souffleur ne remplit jamais son soufflet devant un joueur à portée');
+    if (blown < 0) fail('le Souffleur ne souffle jamais');
+    if (filled >= 0 && blown >= 0 && Math.abs((blown - filled) / 30 - BLOW_WARN) > 0.1) fail(`il souffle ${((blown - filled) / 30).toFixed(2)} s après avoir rempli son soufflet, au lieu de ${BLOW_WARN}`);
+    if (blown >= 0 && stopped >= 0 && Math.abs((stopped - blown) / 30 - BLOW_TIME) > 0.1) fail(`la rafale dure ${((stopped - blown) / 30).toFixed(2)} s au lieu de ${BLOW_TIME}`);
+    if (!charging) fail('le soufflet qui se remplit ne se voit pas (FLAG_CHARGING)');
+    if (!blowing) fail('la rafale ne se voit pas (FLAG_BLOW)');
+    if (moved) fail('le Souffleur roule pendant qu’il souffle');
+    if (p.x > 10.5 - BLOW_PUSH * BLOW_TIME * 0.4) fail(`le joueur n’est presque pas repoussé (x ${p.x.toFixed(2)})`);
+    // the client's prediction feels the same push: blowVel from the snapshot's spot and turret
+    const v = blowVel(g.tiles, 14.5, 8.5, Math.PI, 11, 8.5, BLOW_PUSH);
+    if (!(v[0] < -1 && Math.abs(v[1]) < 1e-6)) fail('blowVel ne pousse pas loin du cor');
+    if (blowAt(g.tiles, 14.5, 8.5, Math.PI, 14.5, 4.5) !== 0) fail('la rafale souffle hors de son cône');
+    if (blowAt(g.tiles, 14.5, 8.5, Math.PI, 14.5 - BLOW_REACH - 0.5, 8.5) !== 0) fail('la rafale souffle au-delà de sa portée');
+  }
+  {
+    // a wall between them: no gust at all
+    const { g, s } = setup();
+    for (let y = 1; y < H - 1; y++) g.tiles[y * W + 12] = Tile.Wall;
+    let filled = false;
+    run(g, 30 * 5, (e) => { if (e[0] === 'gust' && e[3] === 0 && e[4] === s.id) filled = true; });
+    if (filled) fail('le Souffleur souffle sur un joueur caché derrière un mur');
+    if (blowAt(g.tiles, 14.5, 8.5, Math.PI, 10.5, 8.5) !== 0) fail('la rafale traverse un mur');
+  }
+  {
+    // the mine and the crate slide, the shell fired down its throat turns round and misses it
+    const { g, s, p } = setup();
+    for (let i = 0; i < 30 * 6 && !(s.blow!.blow > 0); i++) { g.step(new Map()); g.events = []; }
+    if (!(s.blow!.blow > 0)) fail('pas de rafale à tester');
+    p.x = 9.5; // out of the way of the shell
+    p.y = 6.5;
+    g.mines.push({ id: 9001, owner: p.id, team: 0, x: 12, y: 9.4, t: 0, fuse: -1, dead: false });
+    g.bonuses.push({ id: 9002, x: 12, y: 7.6, kind: 'shield', t: 0, dead: false });
+    s.blow!.dir = Math.PI; s.turret = Math.PI; s.blow!.foe = 0; s.blow!.blow = BLOW_TIME;
+    g.bullets.push({ id: 9003, owner: p.id, x: 9.6, y: 8.5, vx: BULLET_SPEED, vy: 0, bounces: 1, rocket: false, dead: false });
+    let turned = 0;
+    for (let i = 0; i < Math.floor(30 * (BLOW_TIME - 0.2)); i++) {
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'gust' && e[3] === 3) turned++;
+      g.events = [];
+      if (!s.alive) break;
+    }
+    const m = g.mines.find((k) => k.id === 9001);
+    if (!m || m.x > 11.5) fail(`la mine ne glisse pas dans la rafale (x ${m?.x.toFixed(2)})`);
+    const c = g.bonuses.find((k) => k.id === 9002);
+    if (c && c.x > 11.5) fail(`la caisse ne glisse pas dans la rafale (x ${c.x.toFixed(2)})`);
+    if (!s.alive) fail('l’obus tiré droit dans la rafale touche quand même le Souffleur');
+    if (!turned || g.gustTurned < 1) fail('l’obus tiré dans la rafale ne fait jamais demi-tour');
+    const b = g.bullets.find((k) => k.id === 9003);
+    if (b && !b.dead && b.vx > 0) fail('l’obus file encore vers le Souffleur');
+    // a rocket goes through
+    const r = { id: 9004, owner: p.id, x: 9.6, y: 8.5, vx: 10.5, vy: 0, bounces: 1, rocket: true, dead: false };
+    s.blow!.blow = BLOW_TIME; s.blow!.dir = Math.PI;
+    g.bullets.push(r);
+    for (let i = 0; i < 20; i++) { g.step(new Map()); g.events = []; }
+    if (s.alive) fail('une roquette ne traverse pas la rafale');
+  }
+  {
+    // shot with its bellows filling: the gust never comes (« gust » 2, counted)
+    const { g, s } = setup();
+    for (let i = 0; i < 30 * 6 && !(s.blow!.warn > 0); i++) { g.step(new Map()); g.events = []; }
+    if (!(s.blow!.warn > 0)) fail('le soufflet ne se remplit jamais');
+    g.killTank(s, undefined);
+    if (!g.events.some((e) => e[0] === 'gust' && e[3] === 4)) fail('pas de fin de rafale quand le Souffleur tombe');
+    let blown = false;
+    run(g, 60, (e) => { if (e[0] === 'gust' && e[3] === 1) blown = true; });
+    if (blown) fail('le Souffleur abattu souffle quand même');
+    if (g.gustCut !== 1) fail(`rafales coupées : ${g.gustCut} au lieu d’une`);
+  }
+  // the missions: the 121st, the generated ones, the daily challenge, the workshop, the experience
+  const m121 = getMission(121);
+  if (m121.name !== 'Courant d’air' || m121.enemies.filter((e) => e.kind === 'blower').length !== 3) fail('la 121ᵉ mission n’a pas ses trois Souffleurs');
+  let gen = 0;
+  for (let m = 122; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'blower')) gen++;
+  if (gen < 5 || gen > 150) fail(`${gen} mission(s) générée(s) avec un Souffleur entre la 122ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 122; m++) if (m !== 121 && getMission(m).enemies.some((e) => e.kind === 'blower')) { fail(`un Souffleur dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'blower')) { fail(`jour ${day} : un Souffleur dans le défi du jour`); break; }
+  const am = { name: 'Souffleur', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + ')' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== ')') fail('le Souffleur se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'blower') fail('l’atelier ne pose pas le Souffleur');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Souffleur (${checkAtelier(am.map)})`);
+  if (killXp('blower') !== 2) fail('le Souffleur ne rapporte pas deux galons');
+  // the AI beats « Courant d’air »
+  let cleared = 0, spent = 0, steps = 0, gusts = 0, turned = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(121);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    gusts += s2.gusts; turned += s2.gustTurned;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « Courant d’air »');
+  if (!gusts) fail('le Souffleur ne souffle jamais pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Souffleur OK (${cleared} partie(s) gagnée(s) par l’IA, ${gusts} rafale(s), ${turned} obus renvoyé(s), ${gen} mission(s) générée(s) avec un Souffleur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
