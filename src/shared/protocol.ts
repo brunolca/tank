@@ -163,6 +163,7 @@ export type GameEvent =
   | ['marble', number, number, number] // x y tankId: « Le Tromblon » (iteration 103), a marble rolls to a stop and pops (older tabs ignore it)
   | ['repel', number, number, number] // x y tankId: « L’Aimant de poche » (iteration 104), that tank's field bends a foe's shell away (older tabs ignore it)
   | ['brolly', number, number, number] // x y tankId: « Le Parapluie » (iteration 110), a shell bounces off the canopy of tankId's umbrella (older tabs ignore it)
+  | ['gift', number, number, number, number, number] // x y tankId kindA kindB: « Le Cadeau » (iteration 113), tankId tears a gift open, two bonuses (indices in BONUS_KINDS) pop out (older tabs ignore it)
   | ['snag', number, number, number] // x y angle: a net snags on a wall (or is torn) and drops there (older tabs ignore it)
   | ['unload', number, number, number, number] // x y tankId shells: the Aimant throws back the shells it caught (iteration 27; older clients ignore it)
   | ['emote', number, number, number, number] // x y tankId line: « Les bulles » (iteration 30), a quick-chat bubble (index in EMOTES) above that tank; older clients ignore it

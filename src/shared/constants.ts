@@ -682,7 +682,7 @@ export const TUNNEL_SIGHT = 1.6;
 
 // ------------------------------------------------------------------ bonus crates
 // The index in BONUS_KINDS is what travels on the wire: append new kinds, never reorder.
-export const BONUS_KINDS = ['shield', 'bounce', 'turbo', 'fan', 'freeze', 'heavy', 'ghost', 'remote', 'yoyo', 'magnet', 'umbrella'] as const;
+export const BONUS_KINDS = ['shield', 'bounce', 'turbo', 'fan', 'freeze', 'heavy', 'ghost', 'remote', 'yoyo', 'magnet', 'umbrella', 'gift'] as const;
 export type BonusKind = (typeof BONUS_KINDS)[number];
 export const BONUS_R = 0.32;
 export const BONUS_LIFE = 16; // seconds a crate waits on the floor
@@ -706,6 +706,9 @@ export const BONUS_INFO: Record<BonusKind, { label: string; color: number; durat
   // iteration 110: « Le Parapluie » (an umbrella opens in front of the turret: the shells that strike it bounce back,
   // now the holder's, see parapluie.ts; older tabs do not draw the crate)
   umbrella: { label: 'Parapluie', color: 0x2f8cff, duration: 9, flag: 536870912 },
+  // iteration 113: « Le Cadeau » (wrapped up: two different bonuses pop out of it at once, see cadeau.ts; instant, like
+  // the Gel; older tabs do not draw the crate)
+  gift: { label: 'Cadeau', color: 0xff4a5a, duration: 0, flag: 0 },
 };
 /** « Passe-muraille » (iteration 52): a ghost shell crosses at most this many tiles of wall in one go (thicker: it fades). */
 export const GHOST_DEPTH = 3.2;

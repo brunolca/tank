@@ -377,6 +377,27 @@ function crateTexture(kind: BonusKind) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
+  if (kind === 'gift') {
+    // « Le Cadeau » (iteration 113): red wrapping paper with cream stripes and little stars, a green ribbon across
+    g.fillStyle = '#d8323c';
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#f6efe0';
+    for (let k = -128; k < 256; k += 32) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 12, 0); g.lineTo(k + 12 + 128, 128); g.lineTo(k + 128, 128); g.closePath(); g.fill(); }
+    g.fillStyle = '#ffd45a';
+    for (const [x, y] of [[22, 30], [92, 22], [30, 100], [100, 96], [64, 64]]) {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 3.2 : 7.5; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+      g.closePath(); g.fill();
+    }
+    g.fillStyle = '#2f9a52';
+    g.fillRect(52, 0, 24, 128); g.fillRect(0, 52, 128, 24);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(56, 0, 4, 128); g.fillRect(0, 56, 128, 4);
+    g.strokeStyle = 'rgba(80,10,15,0.5)'; g.lineWidth = 4; g.strokeRect(2, 2, 124, 124);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
   g.fillStyle = '#c9965a';
   g.fillRect(0, 0, 128, 128);
   g.strokeStyle = 'rgba(90,55,20,0.55)';
@@ -463,6 +484,34 @@ function crateTexture(kind: BonusKind) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/** « Le Cadeau » (iteration 113): the ribbon bow on a gift's lid (two loops, two tails, a knot), shared geometry and material. */
+let bowParts: { loop: THREE.BufferGeometry; tail: THREE.BufferGeometry; knot: THREE.BufferGeometry; mat: THREE.Material } | undefined;
+function giftBow() {
+  bowParts ??= {
+    loop: new THREE.TorusGeometry(0.1, 0.032, 8, 16),
+    tail: new THREE.BoxGeometry(0.06, 0.012, 0.2),
+    knot: new THREE.SphereGeometry(0.055, 10, 8),
+    mat: new THREE.MeshStandardMaterial({ color: 0x2f9a52, roughness: 0.45, metalness: 0.1 }),
+  };
+  const g = new THREE.Group();
+  for (const sgn of [-1, 1]) {
+    const loop = new THREE.Mesh(bowParts.loop, bowParts.mat);
+    loop.position.set(sgn * 0.1, 0.07, 0);
+    loop.rotation.z = -sgn * 0.45; // leaning out, like a bow tied tight
+    loop.scale.set(1, 0.8, 1.6);
+    const tail = new THREE.Mesh(bowParts.tail, bowParts.mat);
+    tail.position.set(sgn * 0.06, 0.005, 0.1 * sgn);
+    tail.rotation.y = sgn * 0.5;
+    g.add(loop, tail);
+  }
+  const knot = new THREE.Mesh(bowParts.knot, bowParts.mat);
+  knot.position.y = 0.05;
+  g.add(knot);
+  g.position.y = 0.29;
+  g.traverse((o) => { o.castShadow = true; });
+  return g;
 }
 
 /** Spiral swirl painted once and shared by every portal (tinted by the material colour). */
@@ -4814,6 +4863,7 @@ export class Renderer {
 
   /** Snowflakes fall over the table while it has ice (iteration 21) or snow (iteration 42). */
   private flakes(on: boolean) {
+    on ||= this.festiveOn; // « La veillée » (iteration 113): it snows over the table all through the holidays
     if (!on) { if (this.snow) this.snow.visible = false; return; }
     if (!this.snow) {
       for (let k = 0; k < SNOW_FLAKES; k++) {
@@ -4985,6 +5035,145 @@ export class Renderer {
    * « Le blizzard » (iteration 54): now and then a squall turns the table white. A veil of driven snow streams along the
    * wind, thick everywhere but in a small clearing around you (and your teammates), where you still see BLIZZARD_SIGHT tiles.
    */
+  // ---------------------------------------------------------------- « La veillée » (iteration 113): the table dressed for the holidays
+  private festiveOn = false;
+  private festiveGroup?: THREE.Group;
+  private bulbs?: THREE.InstancedMesh;
+  private bulbPhase: number[] = [];
+  private bulbTick = 0;
+  private treeStars: THREE.Mesh[] = [];
+  /** Garlands of lights scalloped along the frame, two wooden fir trees with their presents at the far corners, and snow. */
+  setFestive(on: boolean) {
+    this.festiveOn = on;
+    if (on && !this.festiveGroup) this.buildFestive();
+    if (this.festiveGroup) this.festiveGroup.visible = on;
+    this.flakes(this.iceCells.size > 0 || this.snowCells.size > 0);
+  }
+  get festiveShown() { return this.festiveOn; }
+
+  private buildFestive() {
+    const g = (this.festiveGroup = new THREE.Group());
+    // the garlands: a dark green wire sagging between pegs on the outer face of the frame, a bulb every third of a span
+    const top = WALL_H + 0.34, sag = 0.18, span = 1.45; // on top of the frame: every side shows from the camera
+    const wireMat = new THREE.MeshStandardMaterial({ color: 0x1f4a2a, roughness: 0.6 });
+    const bulbAt: THREE.Vector3[] = [];
+    const side = (x0: number, z0: number, x1: number, z1: number) => {
+      const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / span));
+      const pts: THREE.Vector3[] = [];
+      for (let k = 0; k <= n * 8; k++) {
+        const u = k / (n * 8), f = (u * n) % 1;
+        pts.push(new THREE.Vector3(x0 + (x1 - x0) * u, top - sag * 4 * f * (1 - f), z0 + (z1 - z0) * u));
+      }
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 16, 0.018, 4, false), wireMat));
+      for (let k = 0; k < n; k++) for (const f of [0.25, 0.5, 0.75]) {
+        const u = (k + f) / n;
+        bulbAt.push(new THREE.Vector3(x0 + (x1 - x0) * u, top - sag * 4 * f * (1 - f) - 0.06, z0 + (z1 - z0) * u));
+      }
+      // a little wooden peg holds the wire up at each end of a scallop
+      for (let k = 0; k <= n; k++) {
+        const peg = new THREE.Mesh(pegGeo, pegMat);
+        peg.position.set(x0 + ((x1 - x0) * k) / n, top - 0.17, z0 + ((z1 - z0) * k) / n);
+        g.add(peg);
+      }
+    };
+    const pegGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.36, 6), pegMat = new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: 0.7 });
+    const o = 0.3; // the middle of the frame's top
+    side(-o, -o, W + o, -o);
+    side(W + o, -o, W + o, H + o);
+    side(W + o, H + o, -o, H + o);
+    side(-o, H + o, -o, -o);
+    const bulbGeo = new THREE.SphereGeometry(0.075, 10, 8);
+    bulbGeo.scale(1, 1.45, 1);
+    const bulbs = (this.bulbs = new THREE.InstancedMesh(bulbGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), bulbAt.length));
+    const m = new THREE.Matrix4();
+    bulbAt.forEach((p, i) => { m.makeTranslation(p.x, p.y, p.z); bulbs.setMatrixAt(i, m); this.bulbPhase.push(Math.random() * Math.PI * 2); });
+    this.paintBulbs(0);
+    g.add(bulbs);
+    // two wooden fir trees beyond the far corners: three painted cones, a trunk, baubles, a golden star, presents at the foot
+    const wood = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.65 });
+    const green = wood(0x2f7d46), dark = wood(0x245f37), trunk = wood(0x7a4a26);
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 + Math.PI / 2, r = i % 2 ? 0.07 : 0.17; if (i) starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r); else starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.025);
+    const starMat = new THREE.MeshStandardMaterial({ color: 0xffd45a, emissive: 0xb07a10, emissiveIntensity: 0.7, metalness: 0.4, roughness: 0.35 });
+    const baubleGeo = new THREE.SphereGeometry(0.06, 10, 8);
+    const baubleMats = [0xd8323c, 0xffd45a, 0x4fa3ff, 0xf6efe0].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.25, metalness: 0.35 }));
+    const boxGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.08);
+    // beside the table, on the dark tabletop: a big one and a small one on each side (the tops stay clear of the play area)
+    for (const [tx, tz, sc] of [[-2.3, 3.2, 1.7], [W + 2.3, 3.2, 1.7], [-1.9, H - 3.4, 1.15], [W + 1.9, H - 3.4, 1.15]] as const) {
+      const tree = new THREE.Group();
+      const t0 = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.3, 10), trunk);
+      t0.position.y = 0.15;
+      tree.add(t0);
+      [[0.62, 0.55, 0.52], [0.48, 0.5, 0.88], [0.32, 0.44, 1.2]].forEach(([r, h, y], k) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12), k % 2 ? dark : green);
+        cone.position.y = y;
+        cone.castShadow = true;
+        tree.add(cone);
+        for (let b = 0; b < 5 - k; b++) {
+          const a = b * 2.4 + k, rr = r * 0.82, yy = y - h * 0.32;
+          const ball = new THREE.Mesh(baubleGeo, baubleMats[(b + k) % baubleMats.length]);
+          ball.position.set(Math.cos(a) * rr, yy, Math.sin(a) * rr);
+          tree.add(ball);
+        }
+      });
+      const star = new THREE.Mesh(starGeo, starMat);
+      star.position.y = 1.5;
+      tree.add(star);
+      this.treeStars.push(star);
+      ([[0.42, 0.1, 0.24, 0xd8323c], [-0.4, 0.22, 0.2, 0x4fa3ff], [0.1, 0.48, 0.18, 0xffd45a]] as const).forEach(([x, z, sz, c]) => {
+        const box = new THREE.Mesh(boxGeo, wood(c));
+        box.scale.setScalar(sz);
+        box.position.set(x, sz / 2, z);
+        box.rotation.y = x * 2;
+        box.castShadow = true;
+        const ribbon = new THREE.Mesh(boxGeo, wood(c === 0xd8323c ? 0x2f9a52 : 0xd8323c));
+        ribbon.scale.set(1.02, 1.02, 0.22);
+        box.add(ribbon);
+        tree.add(box);
+      });
+      tree.position.set(tx, 0, tz);
+      tree.scale.setScalar(sc);
+      tree.rotation.y = tx * 0.7;
+      tree.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = true; });
+      g.add(tree);
+    }
+    this.scene.add(g);
+  }
+
+  /** The garland's colours this frame: each bulb glows its colour, twinkling slowly on its own beat. */
+  private paintBulbs(time: number) {
+    const b = this.bulbs;
+    if (!b) return;
+    const COLS = [0xff4040, 0xffc93a, 0x3fd46a, 0x4fa3ff, 0xfff1c8];
+    const c = new THREE.Color();
+    for (let i = 0; i < b.count; i++) {
+      const k = 0.55 + 0.45 * Math.max(0, Math.sin(time * 1.7 + this.bulbPhase[i]));
+      c.setHex(COLS[i % COLS.length]).multiplyScalar(0.35 + 0.75 * k);
+      b.setColorAt(i, c);
+    }
+    if (b.instanceColor) b.instanceColor.needsUpdate = true;
+  }
+
+  private animateFestive(dt: number) {
+    this.bulbTick -= dt;
+    if (this.bulbTick <= 0) { this.bulbTick = 0.08; this.paintBulbs(this.time); }
+    for (const s of this.treeStars) s.rotation.y += dt * 0.9;
+  }
+
+  /** « Le Cadeau » (iteration 113): a gift torn open: scraps of paper and ribbon fly, golden sparkles, a little ring. */
+  giftBurst(x: number, y: number) {
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1.2 + Math.random() * 2.6, r = Math.random();
+      this.debris.emit({ x, y: 0.5, z: y, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 3, vz: Math.sin(a) * sp, life: 0.9 + Math.random() * 0.5, s0: 0.07 + Math.random() * 0.04, s1: 0.03, c0: r < 0.5 ? 0xd8323c : r < 0.78 ? 0xf6efe0 : 0x2f9a52, c1: r < 0.5 ? 0xb02a32 : 0xd8cfb8, grav: 7, drag: 1.4 });
+    }
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.8;
+      this.glow.emit({ x, y: 0.6, z: y, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 2, vz: Math.sin(a) * sp, life: 0.6 + Math.random() * 0.4, s0: 0.09, s1: 0.01, c0: 0xffffff, c1: 0xffd45a, drag: 2, grav: 1.5 });
+    }
+    this.bonusBurst(x, y, 0xffd45a, true);
+  }
+
   setBlizzard(on: boolean) {
     this.blizzOn = on;
     this.whiteNow = 0;
@@ -9638,6 +9827,7 @@ export class Renderer {
         const box = new THREE.Mesh(geo.crate, mat);
         box.castShadow = true;
         if (b.gold) box.scale.setScalar(1.35);
+        if (kind === 'gift') box.add(giftBow()); // « Le Cadeau » (iteration 113): a big ribbon bow on the lid
         const halo = new THREE.Mesh(geo.halo, new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.7, depthWrite: false }));
         halo.rotation.x = -Math.PI / 2;
         halo.position.y = 0.02;
@@ -10933,6 +11123,7 @@ export class Renderer {
     if (this.quickSwirls.length) this.animateQuick(dt);
     this.animateTunnels(dt);
     this.animateSnow(dt);
+    if (this.festiveGroup?.visible) this.animateFestive(dt);
     this.animateWind(dt);
     this.animateFog(dt);
     this.animateBlizzard();

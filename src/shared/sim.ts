@@ -47,6 +47,7 @@ import { HOG_BRAKE, HOG_CURL, HOG_DAZE, HOG_KNOCK, HOG_REGROW, HOG_ROLL, bounceH
 import { SKATE_EVERY, SKATE_FIRST, SKATE_FRIEND, SKATE_FRIEND_RANGE, SKATE_GRIP, SKATE_REACH, SKATE_SPIN, SKATE_STAR_SPEED, starAngles, type SkateState } from './patineuse';
 import { SCARAB_AMBUSH, SCARAB_DIVE, SCARAB_EVERY, SCARAB_FIRST, SCARAB_NEAR, SCARAB_RINGS, SCARAB_RISE, SCARAB_SPEED, SCARAB_UNDER, type ScarabState } from './scarabee';
 import { CRATE_PULL_R, CRATE_PULL_SPEED, REPEL_R, REPEL_TURN, repellable } from './aimant';
+import { giftContents } from './cadeau';
 import { UMBRELLA_ARC, UMBRELLA_BOUNCE, UMBRELLA_MAX_SPEED, UMBRELLA_SPEED } from './parapluie';
 import { SHELL_YOYO, YOYO_HOOK, YOYO_LIFE, YOYO_R, YOYO_REACH, YOYO_SPEED, type YoyoState } from './yoyo';
 import { FLAG_DAZED, FLAG_PLOW, PLOW_ARC, PLOW_CLEAR, PLOW_DAZE, PLOW_EVERY, PLOW_FIRST, PLOW_LOCK, PLOW_MIN_LANE, PLOW_RUN, PLOW_SPEED, PLOW_WARN, plowLane, plowStops, type PlowState } from './chasse';
@@ -3101,6 +3102,13 @@ export class Game {
   }
 
   giveBonus(t: Tank, kind: BonusKind) {
+    if (kind === 'gift') { // « Le Cadeau » (iteration 113): the paper tears, two different bonuses pop out at once
+      const inside = giftContents();
+      for (const k of inside) this.giveBonus(t, k);
+      this.events.push(['gift', r2(t.x), r2(t.y), t.id, BONUS_KINDS.indexOf(inside[0]), BONUS_KINDS.indexOf(inside[1])]);
+      this.gifts++;
+      return;
+    }
     if (kind === 'shield') t.buffs.shield = true;
     else if (kind === 'freeze') this.freezeFoes(t);
     else t.buffs[kind] = BONUS_INFO[kind].duration * (t.ranks && t.ranks[2] >= 2 ? LONG_BUFFS : 1);
@@ -6022,6 +6030,8 @@ export class Game {
   marbleHits = 0;
   /** « L’Aimant de poche » (iteration 104): foes' shells bent away by a magnet field (the bilan and the tests read it). */
   repels = 0;
+  /** « Le Cadeau » (iteration 113): gifts torn open on this table (the tests read it). */
+  gifts = 0;
   /** « Le Parapluie » (iteration 110): foes' shells sent back by an umbrella (the bilan and the tests read it). */
   brollies = 0;
 

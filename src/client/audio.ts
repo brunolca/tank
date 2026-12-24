@@ -456,6 +456,15 @@ export const sfx = {
       tone(t + 0.04, 0.18, 180, 70, 0.18, 'triangle');
     }
   },
+  /** « Le Cadeau » (iteration 113): paper torn open (two rips), then a little music box arpeggio and a sleigh bell. */
+  gift() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.07, 2600, 0.8, 0.14, 'bandpass', 4200);
+    noise(t + 0.08, 0.11, 2000, 0.8, 0.16, 'bandpass', 5000);
+    [784, 988, 1175, 1568, 1976].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.3, f, f, 0.08, 'triangle'));
+    for (let k = 0; k < 3; k++) { noise(t + 0.2 + k * 0.09, 0.06, 7000, 3, 0.07, 'bandpass', 8000); tone(t + 0.2 + k * 0.09, 0.08, 3300 + k * 160, 3300 + k * 160, 0.02, 'sine'); }
+  },
   /** « Le Parapluie » (iteration 110): a shell bounces off the canopy, a soft cloth « flop » and a springy « ploc » of the ribs. */
   brolly() {
     if (!ctx) return;
@@ -1746,6 +1755,13 @@ export function setMusicCharge(on: boolean) {
   charge = on;
 }
 
+/** « La veillée » (iteration 113): during the holidays, sleigh bells ring along with the march, and a music box plays a few notes. */
+let festiveMusic = false;
+export function setMusicFestive(on: boolean) {
+  festiveMusic = on;
+}
+const BELLS = [1568, 0, 1319, 0, 1175, 0, 1319, 1568, 1760, 0, 1568, 0, 1319, 0, 1175, 0];
+
 export function startMusic() {
   if (!ctx || musicTimer) return;
   nextNote = ctx.currentTime + 0.1;
@@ -1798,6 +1814,11 @@ function scheduleMusic() {
       const f = LEAD[s];
       if (f && s % 2 === 0) musicTone(t, spb * 0.7, f, f, 0.035, 'sawtooth');
       if (s % 8 === 6) musicNoise(t, 0.05, 4000, 0.25);
+    }
+    if (festiveMusic && !boss) { // sleigh bells on every beat (a double shake on the off-beats now and then), the music box every other bar
+      if (s % 2 === 0 || (s % 4 === 3 && Math.random() < 0.5)) musicNoise(t, 0.07, 6500, s % 4 === 0 ? 0.2 : 0.12);
+      const f = BELLS[s];
+      if (f && (step >> 4) % 2 === 1) musicTone(t, spb * 1.6, f, f, 0.028, 'sine');
     }
     nextNote += spb;
     step++;

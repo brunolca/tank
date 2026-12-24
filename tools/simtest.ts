@@ -7,6 +7,7 @@ import { ATELIER_SAMPLE, atelierLevel, blankMap, checkAtelier, cleanName, decode
 import { councilVerdict, taupeLevel, TAUPE_STAGES } from '../src/shared/taupe';
 import { applyTwist, DAILY_STAGES, DAILY_TWISTS, EIGHT_TWISTS_FROM, NINE_TWISTS_FROM, SEVEN_TWISTS_FROM, SIX_TWISTS_FROM, dailyLevel, dailyTwist, dayNumber, formatTicks } from '../src/shared/daily';
 import { EXTRA_LEVELS, VERSUS_ARENAS, bossOf, getMission, isBossMission, LEVELS, parseLevel, versusArena } from '../src/shared/levels';
+import { festive, giftContents } from '../src/shared/cadeau';
 import { floorSpeed, onQuick } from '../src/shared/physics';
 import { KO_QUICK, QUICK, QUICK_MINE, QUICK_SINK, QUICK_SLOW, TANK_R } from '../src/shared/constants';
 import { Game, driveStep, slideDrive, under, type Tank } from '../src/shared/sim';
@@ -2041,7 +2042,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: handmade 37 and 38, then some generated ones; never in the daily challenge nor the mole
   const mm: number[] = [];
-  for (let mission = 1; mission <= 128; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission); // up to the 128th since iteration 101 (« Le lac gelé » took the 111th)
+  for (let mission = 1; mission <= 136; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission); // up to the 136th since iteration 113 (« Le lac gelé » took the 111th, « Le réveillon » the 119th)
   if (!mm.includes(37) || !mm.includes(38)) fail('missions 37 et 38 sans Aimant');
   if (mm.some((x) => x < 37)) fail('Aimant avant la 37ᵉ mission');
   if (mm.length < 8) fail(`trop peu de missions avec des Aimants (${mm.length})`);
@@ -10391,4 +10392,72 @@ console.log('total', Date.now() - t0, 'ms');
   if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Lance-bulles OK (${settled}/8 manches terminées, ${traps} prise(s), ${pops} éclatement(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Le Cadeau » (iteration 113): a gift crate holds two different bonuses (never another gift), both given at once to the
+// tank that grabs it, with an event naming them; it travels as the 12th kind; the 119th mission drops gifts at night,
+// the AI beats it and the tick stays cheap
+{
+  const fail = (m: string) => { console.error('CADEAU:', m); process.exitCode = 1; };
+  const seen = new Set<string>();
+  for (let k = 0; k < 400; k++) {
+    const c = giftContents();
+    if (c.length !== 2 || c[0] === c[1]) { fail(`un cadeau contient ${c.join(', ')}`); break; }
+    if (c.includes('gift')) { fail('un cadeau dans un cadeau'); break; }
+    for (const x of c) seen.add(x);
+  }
+  if (seen.size < 10) fail(`seulement ${seen.size} bonus différents sortent des cadeaux`);
+  if (BONUS_KINDS.indexOf('gift') !== 11) fail('le cadeau n’est pas le 12ᵉ genre de caisse');
+  {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    const g = new Game(tiles);
+    const p = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.addTank('ash', 99, 18.5, 8.5, 0);
+    g.bonusOn = true;
+    const c = g.spawnBonus('gift')!;
+    c.x = 5.5; c.y = 8.5; c.t = 1;
+    g.frozen = false;
+    g.step(new Map());
+    const ev = g.events.find((e) => e[0] === 'gift');
+    if (!ev || ev[3] !== p.id) fail('ramasser un cadeau ne l’ouvre pas');
+    else {
+      const got = [BONUS_KINDS[ev[4] as number], BONUS_KINDS[ev[5] as number]];
+      for (const k of got) {
+        const has = k === 'shield' ? p.buffs.shield : k === 'freeze' ? true : (p.buffs as Record<string, unknown>)[k];
+        if (!has) fail(`le cadeau annonce « ${k} » mais le tank ne l’a pas`);
+      }
+      if ((p.buffs as Record<string, unknown>).gift) fail('le cadeau reste collé au tank comme un bonus');
+    }
+    if (g.gifts !== 1) fail(`${g.gifts} cadeau(x) ouvert(s) au lieu d’un`);
+  }
+  const m119 = getMission(119);
+  if (m119.name !== 'Le réveillon' || !m119.night) fail('la 119ᵉ mission n’est pas « Le réveillon », de nuit');
+  if (!EXTRA_LEVELS[119]?.crates?.includes('gift')) fail('la 119ᵉ mission ne fait pas tomber de cadeaux');
+  if (festive(new Date(2026, 11, 24)) !== true || festive(new Date(2027, 0, 6)) !== true || festive(new Date(2026, 11, 17)) || festive(new Date(2027, 0, 7)) || festive(new Date(2026, 6, 14))) fail('les fêtes ne tombent pas du 18 décembre au 6 janvier');
+  let cleared = 0, spent = 0, steps = 0, opened = 0;
+  for (let r = 0; r < 10 && (cleared < 2 || !opened); r++) {
+    const l = getMission(119);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    s2.bonusKinds = EXTRA_LEVELS[119].crates;
+    s2.bonusNext = 1;
+    s2.night = true;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 240 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netBonuses();
+      spent += performance.now() - t1; steps++;
+      s2.events = [];
+    }
+    opened += s2.gifts;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Réveillon »');
+  if (!opened) fail('personne n’ouvre jamais de cadeau pendant les parties du « Réveillon »');
+  const per = spent / Math.max(1, steps);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Cadeau OK (${cleared} partie(s) gagnée(s) par l’IA, ${opened} cadeau(x) ouvert(s), ${per.toFixed(3)} ms/tick)`);
 }

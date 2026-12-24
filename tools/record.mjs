@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { playAtelier: { name: 'La fête des bulles', map: ['......................', '......................', '.....b.......b........', '......................', '...........b..........', '..o.............b.....', '..o...................', '.......1....b.........', '..o.........o.....b...', '.......2....b.........', '..o...................', '..o.............b.....', '...........b..........', '......................', '.....b.......b........', '......................', '......................'] }, arms: ['bulles', 'bulles'], seconds: 22, hud: true, shields: [0.5, 7.5, 14.5], bubbles: [1.6, 2.6, 4.4, 5.4, 7.2, 8.2, 10, 11, 12.8, 13.8, 15.6, 16.6, 18.4, 19.4], caption: 'Itération 112 : le Lance-bulles', sub: 'Un huitième canon pour l’arsenal : il souffle de grosses bulles de savon' },
-  { versus: [2, [1, 2, 2, 1]], arms: ['bulles', 'canon', 'bulles', 'fusee'], seconds: 15, bubbles: [2, 3, 5.5, 6.5, 9, 10, 12.5, 13.5], caption: 'Emballé !', sub: 'Une bulle emprisonne : le tank pris flotte sans bouger ni tirer… et la deuxième le fait éclater' },
-  { mission: 109, seconds: 11, arms: ['bulles', 'canon'], shields: [0.5, 6], bubbles: [2, 3.5, 5, 6.5, 8, 9.5], caption: 'Même contre un boss', sub: 'Trop lourd pour s’envoler, il prend la bulle comme un obus' },
-  { arsenal: 7, seconds: 7, caption: 'Dans le salon', sub: 'Choisis le Lance-bulles parmi les huit canons : trois bulles à la fois, deux rebonds' },
-  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les huit canons' },
+  { mission: 119, festive: true, seconds: 21, hud: true, shields: [0.5, 8, 15], gifts: [1.6, 8.4, 14.6], giftGrabs: [3.4, 10.2, 16.4], caption: 'Itération 113 : la veillée', sub: 'Le Cadeau : un paquet enrubanné… qui cache deux bonus à la fois' },
+  { mission: 3, festive: true, seconds: 13, shields: [0.5, 7], gifts: [2.2, 7.6], giftGrabs: [4, 9.4], caption: 'La table des fêtes', sub: 'Du 18 décembre au 6 janvier : guirlandes, sapins en bois, neige et grelots' },
+  { versus: [2, [1, 2, 2, 1]], arms: ['canon', 'fusee', 'bulles', 'canon'], festive: true, seconds: 12, gifts: [1.5, 6.5], giftGrabs: [3, 8], caption: 'En duel aussi', sub: 'Deux bonus d’un coup : Turbo et Parapluie, Gel et Bouclier… au petit bonheur' },
+  { manual: [6, ['caisses']], seconds: 6, caption: 'Au manuel', sub: 'Le Cadeau rejoint la page des caisses' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -121,6 +120,9 @@ try {
       for (const s of shot.magnets ?? []) setTimeout(() => d.magnet?.(), s * 1000); // « L’Aimant de poche » (iteration 104): every hero gets the bonus (renewed)
       for (const s of shot.magnetVolleys ?? []) setTimeout(() => d.magnetVolley?.(), s * 1000); // and every foe in sight fires a plain shell straight at a magnet hero
       for (const s of shot.magnetCrates ?? []) setTimeout(() => d.magnetCrates?.(), s * 1000); // and crates drop near a magnet hero, which draws them in
+      if (shot.festive !== undefined) d.festive?.(shot.festive); // « La veillée » (iteration 113): the table dressed for the holidays, whatever the date
+      for (const s of shot.gifts ?? []) setTimeout(() => d.gifts?.(), s * 1000); // « Le Cadeau » (iteration 113): a gift drops in front of each hero
+      for (const s of shot.giftGrabs ?? []) setTimeout(() => d.giftGrab?.(), s * 1000); // and the nearest hero drives over it: the paper tears
       for (const s of shot.bubbles ?? []) setTimeout(() => d.bubble?.(), s * 1000); // « Le Lance-bulles » (iteration 112): every hero with a foe in sight blows a soap bubble at it (one already floating first)
       for (const s of shot.sprays ?? []) setTimeout(() => d.spray?.(), s * 1000); // « Le Tromblon » (iteration 103): every hero with a foe close enough in sight sprays a fan of marbles at it
       for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)

@@ -1,3 +1,4 @@
+import { GIFT_PAPER, GIFT_SHOUTS, festive } from '../shared/cadeau';
 import { type TankKind, ROD_SHOCK, isLamp, isMirror, isSolidTank as isSolidTankTile, BULLET_SPEED, GATE_COLORS, gateUp, isDrawbridge, isSnowman, reverseBelts, isSolidBullet, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, EMOTES, EMOTE_GAP, EMOTE_TIME, SEED_BLINK, BONUS_INFO, BONUS_KINDS, ICE, SAND, SNOW, PACKED, QUICK, KO_QUICK, isBossKind, CHECKPOINT_EVERY, DT, ENEMY_COLORS, enemyColor, specOf, FLAG_ALERT, FLAG_CHARGING, FLAG_FROZEN, SHELL_HEAVY, SHELL_GHOST, PLAYER_COLORS, SPECS, TANK_R, TICK_RATE, TURBO_MULT, Tile, W, H, WEAPONS, WEAPON_INFO, isPortal, isTunnel, isWeapon, playerSpec, tankRadius, type BonusKind, type TankSpec, type Weapon } from '../shared/constants';
 import { DOMINO_DIRS } from '../shared/domino';
 import { ATELIER_LIVES, ATELIER_SAMPLE, atelierKinds, atelierLevel, decodeAtelier, encodeAtelier } from '../shared/atelier';
@@ -52,7 +53,7 @@ import { CREAK_AT, ICE_CREAKING } from '../shared/craque';
 import { BRANCHES, TRAINING_SECONDS, XP_PER_GALON, canBuy, cleanRanks, canBuyAny, freeGalons, trainSpec, type Progress, type Ranks } from '../shared/skills';
 import { renderTree } from './skills';
 import { COUNCIL_SECONDS, TAUPE_MIN_PLAYERS, TAUPE_STAGES, VERDICT_SECONDS, taupeLevel, type CouncilState } from '../shared/taupe';
-import { initAudio, isMusicOn, setMusicCharge, setMusicIntensity, setRain, setVolume, setWind, sfx, startMusic, toggleMusic, volumes, windGust } from './audio';
+import { initAudio, isMusicOn, setMusicCharge, setMusicFestive, setMusicIntensity, setRain, setVolume, setWind, sfx, startMusic, toggleMusic, volumes, windGust } from './audio';
 import { gustAt, windAngle, windWords } from '../shared/wind';
 import { SQUALL_WARN, squallIn, whiteoutAt } from '../shared/blizzard';
 import { SAND_WARN, sandIn } from '../shared/fog';
@@ -83,6 +84,13 @@ const canvas = $<HTMLCanvasElement>('#game');
 const renderer = new Renderer(canvas);
 renderer.onFogHorn = () => { if (screen === 'game') sfx.foghorn(); }; // a foghorn far away, on foggy tables (iteration 26)
 renderer.onBeamSpot = () => { if (screen === 'game') sfx.beamSpot(); }; // « Le phare » (iteration 73): the beam sweeps over your tank
+// « La veillée » (iteration 113): the holidays dress the table up (?fetes=1 or ?fetes=0 forces it either way)
+{
+  const f = new URLSearchParams(location.search).get('fetes');
+  const on = f === null ? festive() : f !== '0';
+  renderer.setFestive(on);
+  setMusicFestive(on);
+}
 const controls = new Controls(canvas, (x, y) => renderer.screenToArena(x, y), $('#mine-btn'));
 hydrateIcons(); // « Les finitions » (iteration 46): the SVG icons of the page
 
@@ -2424,8 +2432,9 @@ function handleEvent(e: GameEvent, audible: boolean) {
         if (audible) sfx.steal();
         break;
       }
+      if (kind === 'gift') break; // « Le Cadeau » (iteration 113): its own event tells what was inside
       floater(e[1], e[2], `${info.label} !`, info.color);
-      if (audible && kind !== 'freeze') sfx.bonus(); // the frost has its own sound
+      if (audible && kind !== 'freeze') sfx.bonus(); // the frost and the gift have their own sound
       // the two crates of iteration 52 explain themselves the first time one is grabbed
       if (online && e[4] === myTankId && (kind === 'ghost' || kind === 'remote' || kind === 'yoyo' || kind === 'magnet' || kind === 'umbrella') && !crateTips.has(kind)) {
         crateTips.add(kind);
@@ -2434,6 +2443,18 @@ function handleEvent(e: GameEvent, audible: boolean) {
           : kind === 'magnet' ? 'Aimant de poche : pendant 10 secondes, ton champ détourne les obus ennemis qui arrivent sur toi, et les caisses des environs glissent jusqu’à toi ! Méfie-toi des tirs à bout portant.'
           : kind === 'yoyo' ? 'Yo-yo : pendant 10 secondes, ton canon lance un yo-yo ! Il traverse les ennemis à l’aller comme au retour, revient vers toi où que tu sois, et rapporte les caisses qu’il frôle.'
           : 'Détonateur : tes mines ne sautent plus au passage… Rappuie sur la touche des mines pour les faire sauter !', 5200);
+      }
+      break;
+    }
+    case 'gift': { // « Le Cadeau » (iteration 113): [x, y, tankId, kindA, kindB] the paper tears, two bonuses pop out
+      const a = BONUS_KINDS[e[4]], b = BONUS_KINDS[e[5]];
+      renderer.giftBurst(e[1], e[2]);
+      if (audible) sfx.gift();
+      floater(e[1], e[2] - 0.55, GIFT_SHOUTS[Math.floor(Math.random() * GIFT_SHOUTS.length)], GIFT_PAPER);
+      if (a && b) setTimeout(() => floater(e[1], e[2] - 1.1, `${BONUS_INFO[a].label} + ${BONUS_INFO[b].label}`, BONUS_INFO[a].color), 260);
+      if (online && e[3] === myTankId && a && b && !crateTips.has('gift')) {
+        crateTips.add('gift');
+        toast(`Un cadeau ! Dedans : ${BONUS_INFO[a].label} et ${BONUS_INFO[b].label}. Chaque paquet cache deux bonus différents, tirés au hasard.`, 4600);
       }
       break;
     }
@@ -4984,6 +5005,7 @@ const CRATES: [BonusKind, string][] = [
   ['yoyo', 'ton canon lance un yo-yo : il traverse tous les ennemis à l’aller comme au retour, revient vers toi et rapporte les caisses qu’il frôle'],
   ['umbrella', 'un parapluie rayé s’ouvre devant ton canon et tourne avec lui : les obus qui le frappent rebondissent et repartent vers leur tireur (ils deviennent les tiens) ; par le côté ou par-derrière, il ne protège pas'],
   ['magnet', 'un aimant flotte au-dessus de ton tank : son champ détourne les obus ennemis (pas ceux tirés à bout portant) et attire les caisses des environs'],
+  ['gift', 'un paquet-cadeau enrubanné : on ne sait jamais ce qu’il cache… En l’ouvrant, deux bonus différents en sortent d’un coup, tirés au hasard'],
 ];
 // enemies met in the campaign, the challenges, the boss rush… (iteration 35): the others are greyed out in the bestiary
 const MET_KEY = 'tanks.vus';
@@ -5235,7 +5257,7 @@ function manualPage(tab: ManualTab) {
     <p class="tip">Les obus rebondissent une fois sur les murs : attention à tes propres ricochets ! Ton canon se choisit dans le salon, avant chaque partie.</p>`;
   if (tab === 'modes') return `<ul class="modes">${MODES.map(([i, n, p, d]) => `<li><i>${icon(i)}</i><div><b>${escapeHtml(n)}</b><small>${escapeHtml(p)} joueurs</small><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <p class="tip">Crée une salle, choisis le mode dans le salon et partage le code : tes amis n’ont qu’à le taper.</p>`;
-  if (tab === 'caisses') return `<ul class="crates">${CRATES.map(([k, line]) => `<li class="${k === 'umbrella' ? 'new' : ''}" style="--c:${hex(BONUS_INFO[k].color)}"><i></i><div><b>${escapeHtml(BONUS_INFO[k].label)}</b><span>${escapeHtml(line)}</span></div></li>`).join('')}</ul>
+  if (tab === 'caisses') return `<ul class="crates">${CRATES.map(([k, line]) => `<li class="${k === 'gift' ? 'new' : ''}" style="--c:${hex(BONUS_INFO[k].color)}"><i></i><div><b>${escapeHtml(BONUS_INFO[k].label)}</b><span>${escapeHtml(line)}</span></div></li>`).join('')}</ul>
     <p class="tip">Les caisses tombent du ciel pendant les missions : roule dessus pour les ouvrir. Le Pilleur, lui aussi, les convoite.</p>`;
   if (tab === 'terrain') return `<ul class="terrain">${TERRAIN.map(([chs, n, d, fresh]) => `<li class="${fresh ? 'new' : ''}">${[...chs].map((c) => `<img src="${cellImage(c)}" alt="">`).join('')}<div><b>${escapeHtml(n)}</b><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <h3 class="weather-h">Le temps qu’il fait</h3>
@@ -7240,6 +7262,50 @@ if (params.has('demo')) {
           n++;
           break;
         }
+      }
+      return n;
+    },
+    /** « La veillée » (iteration 113): dress the table for the holidays (or undress it), whatever the date. */
+    festive(on = true) {
+      renderer.setFestive(on);
+      setMusicFestive(on);
+      return renderer.festiveShown;
+    },
+    /** « Le Cadeau » (iteration 113): a gift drops a couple of tiles in front of each hero, in a clear line (one per hero, `max` in all). */
+    gifts(max = 4) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player' || n >= max) continue;
+        for (let k = 0; k < 24; k++) {
+          const a = h.body + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12);
+          const x = Math.floor(h.x + Math.cos(a) * 2.2) + 0.5, y = Math.floor(h.y + Math.sin(a) * 2.2) + 0.5;
+          if (x < 1 || y < 1 || x > W - 1 || y > H - 1 || g.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.Empty || !g.lineClear(h.x, h.y, x, y)) continue;
+          if (g.bonuses.some((c) => Math.hypot(c.x - x, c.y - y) < 1.2)) continue;
+          const c = g.spawnBonus('gift');
+          if (!c) return n;
+          c.x = x; c.y = y;
+          n++;
+          break;
+        }
+      }
+      return n;
+    },
+    /** And the hero nearest to each gift on the table drives over it: the paper tears. */
+    giftGrab() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const c of g.bonuses) {
+        if (c.dead || c.kind !== 'gift') continue;
+        let best: Tank | undefined, bd = Infinity;
+        for (const h of g.tanks) {
+          if (!h.alive || h.kind !== 'player') continue;
+          const d = Math.hypot(h.x - c.x, h.y - c.y);
+          if (d < bd) { best = h; bd = d; }
+        }
+        if (best) { c.x = best.x; c.y = best.y; n++; }
       }
       return n;
     },

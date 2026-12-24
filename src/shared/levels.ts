@@ -480,6 +480,33 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 113: « La veillée ». Christmas Eve on the village square: night has fallen, snow covers the cobbles and the
+  // street lamps glow. Only gifts fall here (a shield now and then): each one torn open gives two bonuses at once. A
+  // Bonhomme hides among the snowmen around the big lamp in the middle, marine and yellow tanks guard the far side
+  119: {
+    name: 'Le réveillon',
+    night: true,
+    crates: ['gift', 'gift', 'shield'],
+    map: [
+      '......................',
+      '.1....&&&&&&&&&&...m..',
+      '......&&8&&&&&8&&.....',
+      '..2...&&&&##&&&&&.....',
+      '..........!.......y...',
+      '..!...###....###...!..',
+      '.....&&&&&&&&&&&&.....',
+      '.....&&8&&&oo&&8&&..a.',
+      '.....&&&&l!!o&&&&&....',
+      '.....&&8&&&oo&&8&&..p.',
+      '.....&&&&&&&&&&&&.....',
+      '..!...###....###...!..',
+      '...........!......y...',
+      '......&&&&##&&&&&.....',
+      '......&&8&&&&&8&&.....',
+      '......&&&&&&&&&&...m..',
+      '......................',
+    ],
+  },
   // iteration 111: « Le Clairon ». A bandstand on the barracks square: a Clairon stands on it between four cork posts,
   // the troop all around. The moment it sees you, it raises its bugle and sounds the charge: the whole square hurries.
   // Sneak along the walls and silence it first (best while its bugle is up), then take the others at their own pace

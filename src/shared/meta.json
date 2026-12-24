@@ -1,7 +1,7 @@
 {
-  "iteration": 112,
-  "date": "2026-12-23",
-  "title": "Le Lance-bulles",
+  "iteration": 113,
+  "date": "2026-12-24",
+  "title": "La veillée",
   "journal": [
     {
       "iteration": 1,
@@ -1362,6 +1362,19 @@
         "Une bulle ne détruit pas : elle emprisonne ! Le tank pris s’élève et flotte pendant plus de deux secondes, sans rouler ni tirer… et une deuxième bulle, ou n’importe quel obus, le fait éclater pour de bon : « Pop ! »",
         "Les bulles survolent les mines et traversent tes coéquipiers ; un obus qui en croise une la crève et file sa route. Sur un boss, trop lourd pour s’envoler, la bulle éclate et le touche comme un obus.",
         "Les rivaux de l’accueil s’essaient parfois au Lance-bulles, le manuel le présente à la page « Commandes », et dans le salon les huit canons se rangent trois par trois."
+      ]
+    },
+    {
+      "iteration": 113,
+      "date": "2026-12-24",
+      "title": "La veillée",
+      "notes": [
+        "Une nouvelle caisse tombe sur la table : le Cadeau, emballé de papier rouge rayé, ruban vert et gros nœud sur le couvercle. Personne ne sait ce qu’il cache…",
+        "Ramasse-le et le papier se déchire : deux bonus différents en sortent d’un coup, tirés au hasard. Turbo et Parapluie, Gel et Bouclier… à toi d’en profiter !",
+        "Du 18 décembre au 6 janvier, la table s’habille pour les fêtes : guirlandes d’ampoules qui scintillent tout autour du cadre, deux petits sapins en bois avec leurs paquets, et la neige qui tombe doucement.",
+        "Pendant les fêtes, des grelots accompagnent la petite marche, et une boîte à musique joue quelques notes.",
+        "Nouvelle mission faite main, la 119ᵉ « Le réveillon » : une place de village enneigée, de nuit, sous les réverbères. Il n’y tombe que des cadeaux… et un Bonhomme se cache parmi les bonshommes de neige.",
+        "Le manuel présente le Cadeau à la page « Caisses »."
       ]
     }
   ]
