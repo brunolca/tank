@@ -39,6 +39,7 @@ import { FLAG_SLED, SL_DEER, SL_GOLD, SL_RED, SL_SACK } from '../shared/traineau
 import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
 import { BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
+import { GLAZIER_GLASS, GLAZIER_WOOD, PANE_BLINK, PANE_LIFE } from '../shared/vitrier';
 import { BLOWER_BRASS, BLOWER_LEATHER, BLOW_HALF, BLOW_REACH, FLAG_BLOW } from '../shared/souffleur';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
@@ -874,6 +875,17 @@ const blowBrassMat = new THREE.MeshStandardMaterial({ color: BLOWER_BRASS, rough
 const blowLeatherMat = new THREE.MeshStandardMaterial({ color: BLOWER_LEATHER, roughness: 0.75 });
 const blowLeatherDark = new THREE.MeshStandardMaterial({ color: 0x7e2a1e, roughness: 0.8 });
 const blowWoodMat = new THREE.MeshStandardMaterial({ color: 0xc89a62, roughness: 0.7 });
+// « Le Vitrier » (iteration 116): a wooden rack on its back deck holding three tall glass panes, a putty knife by its gun
+const glazGeo = {
+  base: new THREE.BoxGeometry(0.3, 0.05, 0.46),
+  post: new THREE.BoxGeometry(0.035, 0.36, 0.035),
+  pane: new THREE.BoxGeometry(0.015, 0.3, 0.38),
+  blade: new THREE.BoxGeometry(0.12, 0.012, 0.09),
+  grip: new THREE.CylinderGeometry(0.022, 0.022, 0.12, 8),
+};
+const glazWoodMat = new THREE.MeshStandardMaterial({ color: GLAZIER_WOOD, roughness: 0.7 });
+const glazGlassMat = new THREE.MeshStandardMaterial({ color: GLAZIER_GLASS, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.72, emissive: 0x9fd8f0, emissiveIntensity: 0.25 });
+const glazSteelMat = new THREE.MeshStandardMaterial({ color: 0xc8ced6, roughness: 0.3, metalness: 0.8 });
 const trombGeo = {
   pipe: new THREE.CylinderGeometry(0.06, 0.055, 0.26, 14),
   bell: new THREE.CylinderGeometry(0.13, 0.065, 0.16, 18, 1, true),
@@ -3381,6 +3393,34 @@ function buildTank(info: TankInfo): TankView {
     }
     view.jester = { horns };
   }
+  if (info.kind === 'glazier') {
+    // « Le Vitrier » (iteration 116): its rack of panes on the back deck (they catch the light), a putty knife on the turret
+    const rack = new THREE.Group();
+    const base = new THREE.Mesh(glazGeo.base, glazWoodMat);
+    rack.add(base);
+    for (const pz of [-0.21, 0.21]) for (const px of [-0.12, 0.12]) {
+      const post = new THREE.Mesh(glazGeo.post, glazWoodMat);
+      post.position.set(px, 0.18, pz);
+      rack.add(post);
+    }
+    for (let i = 0; i < 3; i++) {
+      const pane = new THREE.Mesh(glazGeo.pane, glazGlassMat);
+      pane.position.set(-0.08 + i * 0.08, 0.18, 0);
+      pane.rotation.z = (i - 1) * 0.06;
+      rack.add(pane);
+    }
+    rack.position.set(-0.14, 0.5, 0);
+    rack.traverse((o) => { o.castShadow = true; });
+    hull.add(rack);
+    const knife = new THREE.Group();
+    const blade = new THREE.Mesh(glazGeo.blade, glazSteelMat);
+    blade.position.x = 0.08;
+    const grip = new THREE.Mesh(glazGeo.grip, glazWoodMat);
+    grip.rotation.z = Math.PI / 2;
+    knife.add(blade, grip);
+    knife.position.set(0.05, 0.16, 0.2);
+    turret.add(knife);
+  }
   if (info.kind === 'blower') {
     // « Le Souffleur » (iteration 114): its gun is a short pipe flaring into a wide brass horn; the bellows sit on the back
     // deck, folds of red leather between two boards (they swell as it fills them and squeeze flat as it blows)
@@ -4839,6 +4879,7 @@ export class Renderer {
     this.snowmen.clear();
     for (const mr of this.mirrors.values()) { this.levelGroup.remove(mr.root); mr.glass.dispose(); }
     this.mirrors.clear();
+    this.panes.clear();
     for (const lp of this.lamps.values()) { this.levelGroup.remove(lp.root); this.levelGroup.remove(lp.pool); lp.globe.dispose(); (lp.pool.material as THREE.Material).dispose(); }
     this.lamps.clear();
     for (const m of this.mills) this.levelGroup.remove(m.root);
@@ -6982,6 +7023,55 @@ export class Renderer {
     this.mirrors.set(y * W + x, { root, pane, glass, angle: pane.rotation.y, flash: 0 });
   }
 
+  /** « Le Vitrier » (iteration 116): its panes on the table (cell → seconds since planted), for the pop-in and the blink at the end. */
+  private panes = new Map<number, number>();
+
+  /** « Le Vitrier » (iteration 116): a pane planted on that cell (it springs up out of the floor, with a glint). */
+  plantPane(cx: number, cy: number, tile: number) {
+    const i = cy * W + cx;
+    const old = this.mirrors.get(i);
+    if (old) { this.levelGroup.remove(old.root); old.glass.dispose(); this.mirrors.delete(i); }
+    this.addMirror(cx, cy, tile);
+    const mr = this.mirrors.get(i)!;
+    mr.root.scale.set(1, 0.05, 1);
+    mr.flash = 1;
+    this.panes.set(i, 0);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      this.smoke.emit({ x: cx + 0.5 + Math.cos(a) * 0.3, y: 0.1, z: cy + 0.5 + Math.sin(a) * 0.3, vx: Math.cos(a) * 0.8, vy: 0.4, vz: Math.sin(a) * 0.8, life: 0.45, s0: 0.08, s1: 0.18, c0: 0xeaf6fb, c1: 0xbfe2f2, drag: 2 });
+    }
+  }
+
+  /** « Le Vitrier » (iteration 116): a pane falls apart (broken: its Vitrier is out, a shower of glass; or its time is out, a few shards). */
+  breakPane(cx: number, cy: number, broken: boolean) {
+    const i = cy * W + cx;
+    const mr = this.mirrors.get(i);
+    this.panes.delete(i);
+    if (!mr) return;
+    this.levelGroup.remove(mr.root);
+    mr.glass.dispose();
+    this.mirrors.delete(i);
+    const n = broken ? 22 : 10;
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, sp = (broken ? 1.5 : 0.7) + Math.random() * 2;
+      this.debris.emit({ x: cx + 0.5, y: 0.3 + Math.random() * 0.4, z: cy + 0.5, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 2.5, vz: Math.sin(a) * sp, life: 0.7 + Math.random() * 0.5, s0: 0.05 + Math.random() * 0.04, s1: 0.02, c0: Math.random() < 0.7 ? 0xdff3fb : 0xffffff, c1: 0x9fd8f0, grav: 8, drag: 1.2 });
+    }
+    if (broken) this.shake = Math.max(this.shake, 0.05);
+  }
+
+  /** « Le Vitrier » (iteration 116): its panes spring up, then blink before they fall apart. */
+  private animatePanes(dt: number) {
+    for (const [i, age0] of this.panes) {
+      const mr = this.mirrors.get(i);
+      if (!mr) { this.panes.delete(i); continue; }
+      const age = age0 + dt;
+      this.panes.set(i, age);
+      const k = Math.min(1, age / 0.22);
+      mr.root.scale.set(1, 0.05 + 0.95 * (1 - (1 - k) * (1 - k)), 1);
+      mr.root.visible = age < PANE_LIFE - PANE_BLINK || Math.floor(age * 8) % 2 === 0;
+    }
+  }
+
   /** A flip of the switches: that mirror turns a quarter turn on its pivot (always the same way round). */
   turnMirror(cx: number, cy: number, tile: number) {
     const mr = this.mirrors.get(cy * W + cx);
@@ -8083,6 +8173,7 @@ export class Renderer {
     if (this.snowmen.size) this.animateSnowmen(list, dt);
     if (this.gnaws.size) this.animateGnaws(dt);
     if (this.mirrors.size) this.animateMirrors(dt);
+    if (this.panes.size) this.animatePanes(dt);
     if (this.bumpers.size) this.animateBumpers(dt);
     if (this.rods.size) this.animateRods(dt);
     if (this.dominoes.size) this.animateDominoes(dt);

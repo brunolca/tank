@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 122, toughen: 30, toughenKind: 'sleigh', seconds: 22, hud: true, festive: true, shields: [0.4, 8, 15.5], slRounds: [1.4, 7.6, 14], boxTraps: [5.6, 12.2], boxShots: [10.4, 18.5], caption: 'Itération 115 : le Traîneau', sub: 'Un boss pour Noël : quand ses grelots sonnent, il file faire sa tournée en semant des paquets' },
-  { mission: 122, toughen: 30, toughenKind: 'sleigh', seconds: 14, festive: true, shields: [0.4, 7], slRounds: [0.8, 8], slHits: [4.5, 10.5], caption: 'Seuls les vrais cadeaux scintillent', sub: 'Ses paquets piégés sautent quand on roule dessus… et tous les trois coups, un vrai cadeau tombe de sa hotte' },
-  { mission: 122, seconds: 12, festive: true, shields: [0.4, 6], slRounds: [1], slPops: [6.5], caption: 'La tournée, 122ᵉ mission', sub: 'À sa chute, sa hotte crève : deux vrais cadeaux, et tous ses paquets s’éteignent' },
-  { manual: [7, ['bestiaire'], 'sleigh'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Traîneau a sa fiche, son pinceau dans l’atelier, et revient aux 130ᵉ, 330ᵉ, 530ᵉ missions' },
+  { mission: 123, toughen: 30, toughenKind: 'glazier', seconds: 22, hud: true, shields: [0.4, 8, 15.5], glazierPanes: [1.2, 4.2, 7.4, 10.6, 13.8, 17], caption: 'Itération 116 : le Vitrier', sub: 'Un nouvel ennemi : il plante une vitre à côté de lui… et tire aussitôt dessus' },
+  { mission: 123, toughen: 30, toughenKind: 'glazier', seconds: 14, shields: [0.4, 7], glazierPanes: [0.8, 3.4, 6, 8.6], caption: 'À angle droit !', sub: 'Son obus tourne sur le verre et t’arrive par le côté : ses vitres renvoient aussi les tiens' },
+  { mission: 123, seconds: 13, shields: [0.4, 6.5], glazierPanes: [0.8, 2.6, 4.4], glazierDowns: [7.5, 10], caption: 'La miroiterie, 123ᵉ mission', sub: 'Abats un Vitrier, et toutes ses vitres volent en éclats' },
+  { manual: [7, ['bestiaire'], 'glazier'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Vitrier a sa fiche, son pinceau dans l’atelier, et vitre les missions générées' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -134,6 +134,8 @@ try {
       for (const s of shot.jesterBoxes ?? []) setTimeout(() => d.jesterBox?.(), s * 1000); // « Le Farceur » (iteration 108): every Farceur leaves a surprise box behind it
       for (const s of shot.boxTraps ?? []) setTimeout(() => d.boxTrap?.(), s * 1000); // and the hero nearest to a box drives into it: « Surprise ! »
       for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar
+      for (const s of shot.glazierPanes ?? []) setTimeout(() => d.glazierPane?.(), s * 1000); // « Le Vitrier » (iteration 116): every Vitrier plants a pane now if it finds a shot to set up, and fires at the glass
+      for (const s of shot.glazierDowns ?? []) setTimeout(() => d.glazierDown?.(), s * 1000); // and a hero knocks out a Vitrier with panes standing: they all shatter
       for (const s of shot.blowerFills ?? []) setTimeout(() => d.blowerFill?.(), s * 1000); // « Le Souffleur » (iteration 114): every Souffleur with a hero in sight fills its bellows, the gust follows
       for (const s of shot.blowerShots ?? []) setTimeout(() => d.blowerShot?.(), s * 1000); // and every hero with a blowing Souffleur in a clear line fires down its horn: the shell turns round
       for (const s of shot.bugleCalls ?? []) setTimeout(() => d.bugleCall?.(), s * 1000); // « Le Clairon » (iteration 111): every Clairon with a hero in sight raises its bugle, the charge follows

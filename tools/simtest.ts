@@ -17,6 +17,7 @@ import { HOG_CURL, HOG_REGROW } from '../src/shared/herisson';
 import { BH_AMBUSH, BH_BUILD, BH_OUT, BH_WAKE } from '../src/shared/bonhomme';
 import { BOX_ARM, BOX_LIFE, BOX_MAX, BOX_SPRING } from '../src/shared/farceur';
 import { BUGLE_RALLY, BUGLE_WARN, RALLY_SPEED } from '../src/shared/clairon';
+import { PANE_LIFE, PANE_MAX } from '../src/shared/vitrier';
 import { BLOW_PUSH, BLOW_REACH, BLOW_TIME, BLOW_WARN, FLAG_BLOW, blowAt, blowVel } from '../src/shared/souffleur';
 import { KO_BOX } from '../src/shared/constants';
 import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
@@ -10747,4 +10748,112 @@ console.log('total', Date.now() - t0, 'ms');
   if (!runs || !parcels) fail('le Traîneau ne fait jamais sa tournée pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Traîneau OK (${cleared + cleared130} partie(s) gagnée(s) par l’IA, ${runs} tournée(s), ${parcels} paquet(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Vitrier » (iteration 116): it plants a pane (a mirror) near it and fires at the glass at once, the shell turns and
+// knocks out a foe it could not hit straight; never more than PANE_MAX panes at once, each one falls apart after
+// PANE_LIFE seconds, all of them shatter with their Vitrier (the mission's own mirrors stay); the 123rd mission has three,
+// the generated ones some from the 124th (never the daily challenge), the workshop knows it; the AI beats « La
+// miroiterie » and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('VITRIER :', m); process.exitCode = 1; bad = true; };
+  const box = (open = false) => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    if (!open) for (let y = 10; y < H - 1; y++) tiles[y * W + 8] = Tile.Wall; // no straight line from the Vitrier to its foe
+    tiles[1 * W + 20] = Tile.MirrorB; // a mirror of the mission, far away
+    return tiles;
+  };
+  const setup = (tough = false) => {
+    const g = new Game(box(tough));
+    g.frozen = false;
+    const v = g.addTank('glazier', 99, 4.5, 12.5, 0);
+    v.spec = { ...v.spec, speed: 0, fireCd: 999 }; // only its pane shots
+    const p = g.addTank('player', 0, 12.5, 9.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, maxBullets: 0, speed: 0 };
+    if (tough) p.buffs.invuln = 1e9;
+    return { g, v, p };
+  };
+  if (g0Line()) fail('le décor du test laisse une ligne droite');
+  function g0Line() { const { g, v, p } = setup(); return g.lineClear(v.x, v.y, p.x, p.y); }
+  {
+    const { g, v, p } = setup();
+    let planted = -1, ko = -1, glint = false;
+    for (let tick = 0; tick < 30 * 10 && ko < 0; tick++) {
+      g.step(new Map());
+      for (const e of g.events) {
+        if (e[0] === 'pane' && e[4] === v.id && e[5] === 0 && planted < 0) planted = tick;
+        if (e[0] === 'glint') glint = true;
+        if (e[0] === 'ko' && e[1] === p.id) { ko = tick; if (e[3] !== KO_MIRROR) fail(`le joueur tombe autrement que par la vitre (cause ${e[3]})`); }
+      }
+      g.events = [];
+    }
+    if (planted < 0) fail('le Vitrier ne plante jamais de vitre');
+    if (!glint) fail('aucun obus ne tourne sur une vitre');
+    if (ko < 0) fail('le tir préparé sur la vitre ne touche jamais le joueur');
+    if (g.paneShots < 1) fail('le Vitrier ne tire pas sur sa vitre');
+  }
+  {
+    // never more than PANE_MAX at once, each falls apart in time; all shatter with it, the mission's own mirror stays
+    const { g, v } = setup(true);
+    let most = 0, old = 0;
+    for (let tick = 0; tick < Math.floor(30 * (PANE_LIFE + 8)); tick++) {
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'pane' && e[5] === 1) old++;
+      g.events = [];
+      most = Math.max(most, v.glaze!.panes.length);
+      const glass = g.tiles.filter((t) => t === Tile.MirrorA || t === Tile.MirrorB).length - 1;
+      if (glass > PANE_MAX) { fail(`${glass} vitres sur la table`); break; }
+    }
+    if (most < 2) fail(`le Vitrier ne garde jamais plus d’une vitre (${most})`);
+    if (!old) fail('aucune vitre ne tombe au bout de son temps');
+    const cells = v.glaze!.panes.map((q) => q.cell);
+    if (!cells.length) fail('pas de vitre à briser');
+    g.killTank(v, undefined);
+    const broken = g.events.filter((e) => e[0] === 'pane' && e[5] === 2).length;
+    if (broken !== cells.length) fail(`${broken} vitre(s) brisée(s) sur ${cells.length}`);
+    if (cells.some((c) => g.tiles[c] !== Tile.Empty)) fail('une vitre reste debout après la chute du Vitrier');
+    if (g.tiles[1 * W + 20] !== Tile.MirrorB) fail('le miroir de la mission se brise avec le Vitrier');
+  }
+  // the missions: the 123rd, the generated ones, the daily challenge, the workshop, the experience
+  const m123 = getMission(123);
+  if (m123.name !== 'La miroiterie' || m123.enemies.filter((e) => e.kind === 'glazier').length !== 3) fail('la 123ᵉ mission n’a pas ses trois Vitriers');
+  let gen = 0;
+  for (let m = 124; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'glazier')) gen++;
+  if (gen < 5 || gen > 150) fail(`${gen} mission(s) générée(s) avec un Vitrier entre la 124ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 124; m++) if (m !== 123 && getMission(m).enemies.some((e) => e.kind === 'glazier')) { fail(`un Vitrier dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'glazier')) { fail(`jour ${day} : un Vitrier dans le défi du jour`); break; }
+  const am = { name: 'Vitrier', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + '9' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== '9') fail('le Vitrier se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'glazier') fail('l’atelier ne pose pas le Vitrier');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Vitrier (${checkAtelier(am.map)})`);
+  if (killXp('glazier') !== 2) fail('le Vitrier ne rapporte pas deux galons');
+  // the AI beats « La miroiterie »
+  let cleared = 0, spent = 0, steps = 0, set = 0, shots = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(123);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    set += s2.panesSet; shots += s2.paneShots;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La miroiterie »');
+  if (!set) fail('le Vitrier ne plante jamais de vitre pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Vitrier OK (${cleared} partie(s) gagnée(s) par l’IA, ${set} vitre(s) plantée(s), ${shots} tir(s) sur le verre, ${gen} mission(s) générée(s) avec un Vitrier, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

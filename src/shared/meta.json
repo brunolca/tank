@@ -1,7 +1,7 @@
 {
-  "iteration": 115,
+  "iteration": 116,
   "date": "2026-12-25",
-  "title": "Le Traîneau",
+  "title": "Le Vitrier",
   "journal": [
     {
       "iteration": 1,
@@ -1399,6 +1399,18 @@
         "Ces paquets ressemblent trait pour trait à des cadeaux… mais ce sont des pièges : roule dessus et ils te sautent au nez ! Tire-les de loin. Un vrai cadeau scintille, un paquet piégé jamais.",
         "Tous les trois coups, un vrai cadeau tombe de sa hotte. Quand il tombe pour de bon, sa hotte crève : deux cadeaux de plus, et tous ses paquets s’éteignent d’un coup.",
         "Nouvelle mission faite main, la 122ᵉ « La tournée », autour du grand sapin de la place du village. Le Traîneau revient ensuite aux 130ᵉ, 330ᵉ, 530ᵉ missions, a sa fiche au bestiaire et son pinceau dans l’atelier."
+      ]
+    },
+    {
+      "iteration": 116,
+      "date": "2026-12-25",
+      "title": "Le Vitrier",
+      "notes": [
+        "Un nouvel ennemi saumon arrive sur la table : le Vitrier, un râtelier de bois chargé de trois vitres sur le dos et un petit couteau à mastic sur la tourelle.",
+        "Toutes les cinq secondes environ, il plante une vitre sur une case libre à côté de lui… et tire aussitôt dessus. Son obus tourne à angle droit sur le verre et t’arrive par le côté que tu ne surveillais pas.",
+        "Faute de tir à préparer, il plante sa vitre entre vous deux, en bouclier. Ses vitres renvoient aussi tes obus : sers-t’en pour le prendre à revers.",
+        "Chaque vitre tient quatorze secondes, clignote avant de tomber, et toutes volent en éclats quand le Vitrier est abattu.",
+        "Une nouvelle mission faite main, la 123ᵉ « La miroiterie », avec trois Vitriers ; ensuite, il vitre de temps en temps les missions générées. Il a sa fiche au bestiaire et son pinceau dans l’atelier."
       ]
     }
   ]

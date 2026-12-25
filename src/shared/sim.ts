@@ -41,6 +41,7 @@ import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, mar
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { FLAG_SLED, SL_DASH, SL_DROP, SL_EVERY, SL_FIRST, SL_GAP, SL_MAX, SL_RUN, SL_SHY, SL_TURN, SL_WARN, sleighHeading, type SleighState } from './traineau';
 import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
+import { PANE_AIM, PANE_BROKEN, PANE_EVERY, PANE_FIRST, PANE_LIFE, PANE_MAX, PANE_NEAR, PANE_OLD, PANE_REACH, PANE_RETRY, PANE_SET, PANE_SIGHT, newGlazier, type GlazierState } from './vitrier';
 import { BLOW_ACC, BLOW_CRATE, BLOW_EVERY, BLOW_FIRST, BLOW_MINE, BLOW_PUSH, BLOW_SIGHT, BLOW_TIME, BLOW_TRACK, BLOW_WARN, FLAG_BLOW, blowAt, blowShell, type BlowState } from './souffleur';
 import { BUGLE_EVERY, BUGLE_FIRST, BUGLE_RALLY, BUGLE_SIGHT, BUGLE_WARN, RALLY_FIRE, RALLY_REACT, RALLY_SPEED, type BugleState, type ChargeState } from './clairon';
 import { BOX_ARM, BOX_EVERY, BOX_FIRST, BOX_GAP, BOX_LIFE, BOX_LOOKS, BOX_MAX, BOX_R, BOX_SHY, BOX_SPRING, type JesterState } from './farceur';
@@ -130,6 +131,7 @@ export interface Tank {
   jest?: JesterState; // « Le Farceur » (iteration 108): its next surprise box
   bugle?: BugleState; // « Le Clairon » (iteration 111): its next call, or the bugle raised
   rally?: ChargeState; // « Le Clairon » (iteration 111): this tank is under the charge (faster everything)
+  glaze?: GlazierState; // « Le Vitrier » (iteration 116): its panes on the table, its next one, the shot it lines up
   blow?: BlowState; // « Le Souffleur » (iteration 114): its next gust, its bellows filling, or the gust on
   gsnow?: GrandSnowState; // « Le Grand Bonhomme » (iteration 107): its balls of snow still stacked up
   sled?: SleighState; // « Le Traîneau » (iteration 115): its round, and the presents already out of its sack
@@ -410,7 +412,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
+  glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -731,6 +733,7 @@ export class Game {
     if (kind === 'bigsnowman') t.gsnow = { balls: 3 }; // « Le Grand Bonhomme » (iteration 107)
     if (kind === 'sleigh') t.sled = { run: 0, drop: 0, dir: t.body, prizes: 0 }; // « Le Traîneau » (iteration 115)
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
+    if (kind === 'glazier') t.glaze = newGlazier(); // « Le Vitrier » (iteration 116)
     if (kind === 'blower') t.blow = { t: BLOW_FIRST + Math.random(), warn: 0, blow: 0, dir: 0, foe: 0 }; // « Le Souffleur » (iteration 114)
     if (kind === 'bugler') t.bugle = { t: BUGLE_FIRST + Math.random(), warn: 0, foe: 0 }; // « Le Clairon » (iteration 111)
     if (kind === 'bonhomme') t.snowy = { phase: 0, t: 0 }; // « Le Bonhomme » (iteration 105): it starts disguised
@@ -872,6 +875,11 @@ export class Game {
       if (t.jest) this.updateJester(t);
       if (t.sled && t.sled.run > 0) { this.sleighRun(t); this.rideBelt(t); continue; } // « Le Traîneau » (iteration 115): on its round, it drives itself
       if (t.bugle && this.updateBugler(t)) { // « Le Clairon » (iteration 111): the bugle raised, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
+      if (t.glaze && this.updateGlazier(t)) { // « Le Vitrier » (iteration 116): lining up its shot at the glass, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
         continue;
@@ -4271,6 +4279,126 @@ export class Game {
 
   // -------------------------------------------------------------- « Le Bonhomme » (iteration 105)
 
+  // -------------------------------------------------------------- « Le Vitrier » (iteration 116)
+
+  /** Panes planted by the Vitriers, shots it fired at them, panes shattered with their Vitrier: the tests read them. */
+  panesSet = 0;
+  paneShots = 0;
+  panesBroken = 0;
+
+  /**
+   * The Vitrier, once a tick. Its panes age (one whose time is out cracks and falls apart). While it lines up a shot at a
+   * pane it just planted, it holds still with its gun swinging to the glass, then fires (returns true meanwhile). Once
+   * its timer is out, it looks for a pane to plant (glazierPlan) and plants it.
+   */
+  updateGlazier(t: Tank): boolean {
+    const g = t.glaze!;
+    for (const p of g.panes) {
+      p.life -= DT;
+      if (p.life <= 0 && isMirror(this.tiles[p.cell])) this.dropPane(t, p.cell, PANE_OLD);
+    }
+    g.panes = g.panes.filter((p) => p.life > 0 && isMirror(this.tiles[p.cell]));
+    if (g.aim > 0) {
+      t.turret = rotateToward(t.turret, g.ang, Math.max(7, t.spec.turretSpeed) * DT);
+      g.aim -= DT;
+      if (g.aim > 0) return true;
+      g.aim = 0;
+      t.turret = g.ang;
+      t.fireCd = 0;
+      if (this.tryFire(t)) this.paneShots++;
+      return false;
+    }
+    if (g.t > 0) { g.t -= DT; return false; }
+    g.t = PANE_RETRY;
+    if (g.panes.length >= PANE_MAX || this.inTunnel(t) || t.chill !== undefined || this.ownBullets(t) >= t.spec.maxBullets) return false;
+    const plan = this.glazierPlan(t);
+    if (!plan) return false;
+    this.tiles[plan.cell] = plan.tile;
+    this.mirrors = true;
+    g.panes.push({ cell: plan.cell, life: PANE_LIFE });
+    g.set++;
+    this.panesSet++;
+    this.events.push(['pane', plan.cell % W, (plan.cell / W) | 0, plan.tile, t.id, PANE_SET]);
+    if (t.ai) { t.ai.path = []; t.ai.pathT = 0; }
+    t.vx = t.vy = 0;
+    const [a, b] = PANE_EVERY;
+    g.t = a + Math.random() * (b - a);
+    if (plan.shoot) { g.aim = PANE_AIM; g.ang = plan.ang; return true; }
+    return false;
+  }
+
+  /**
+   * Where the Vitrier plants its next pane, and which way it leans: for every free cell between PANE_NEAR and
+   * PANE_REACH from it that it can shoot straight at, and both diagonals, the shot is cast with the pane in place; the
+   * pane that sends its shell into a foe first (before a friend, before itself) and soonest wins (shoot: true). With no
+   * such shot, a foe that has it in a clear line gets a pane in its way (masonSpot), leaning at random: a deflector.
+   */
+  glazierPlan(t: Tank): { cell: number; tile: number; ang: number; shoot: boolean } | undefined {
+    const foes = this.tanks.filter((o) => o.alive && o.team !== t.team && !under(o) && !this.inTunnel(o) && this.canSee(t, o) && Math.hypot(o.x - t.x, o.y - t.y) < PANE_SIGHT);
+    if (!foes.length) return undefined;
+    const friends = this.tanks.filter((o) => o.alive && o.team === t.team && !under(o));
+    const bounces = t.spec.bounces;
+    let best: { cell: number; tile: number; ang: number; shoot: boolean } | undefined, bestLen = Infinity;
+    const R = Math.ceil(PANE_REACH);
+    for (let cy = Math.floor(t.y) - R; cy <= Math.floor(t.y) + R; cy++) {
+      for (let cx = Math.floor(t.x) - R; cx <= Math.floor(t.x) + R; cx++) {
+        if (cx < 0 || cy < 0 || cx >= W || cy >= H) continue;
+        const cell = cy * W + cx;
+        if (this.tiles[cell] !== Tile.Empty) continue;
+        const px = cx + 0.5, py = cy + 0.5, d = Math.hypot(px - t.x, py - t.y);
+        if (d < PANE_NEAR || d > PANE_REACH) continue;
+        const ang = Math.atan2(py - t.y, px - t.x);
+        const direct = castRicochet(this.tiles, t.x, t.y, ang, 0, d)[0];
+        if (!direct || Math.hypot(direct.x1 - px, direct.y1 - py) > 0.05) continue; // something stands in the way of the glass
+        for (const tile of [Tile.MirrorA, Tile.MirrorB]) {
+          this.tiles[cell] = tile;
+          const segs = castRicochet(this.tiles, t.x, t.y, ang, bounces, 24);
+          this.tiles[cell] = Tile.Empty;
+          if (segs.length < 2) continue;
+          let len = 0, hit: Tank | undefined;
+          for (let i = 0; i < segs.length && !hit; i++) {
+            const s = segs[i], sl = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
+            let near = Infinity;
+            for (const o of foes) { const k = segCircle(s, o.x, o.y, o.r + 0.05); if (k >= 0 && k < near) { near = k; hit = o; } }
+            for (const o of friends) {
+              if (o.id === t.id && i === 0) continue;
+              const k = segCircle(s, o.x, o.y, o.r + 0.15);
+              if (k >= 0 && k <= near) { near = k; hit = undefined; i = segs.length; }
+            }
+            if (hit) len += sl * near;
+            else len += sl;
+          }
+          if (hit && len < bestLen) { bestLen = len; best = { cell, tile, ang, shoot: true }; }
+        }
+      }
+    }
+    if (best && !this.canBuild(best.cell)) best = undefined;
+    if (best) return best;
+    // no shot to set up: a deflector in the way of a foe that has it in its sights
+    for (const o of foes) {
+      if (!this.lineClear(t.x, t.y, o.x, o.y) || Math.hypot(o.x - t.x, o.y - t.y) > 9) continue;
+      const cell = this.masonSpot(t, o);
+      if (cell < 0) continue;
+      return { cell, tile: Math.random() < 0.5 ? Tile.MirrorA : Tile.MirrorB, ang: t.turret, shoot: false };
+    }
+    return undefined;
+  }
+
+  /** A pane of the Vitrier t falls apart (why: PANE_OLD, its time is out, or PANE_BROKEN, its Vitrier is out). */
+  private dropPane(t: Tank, cell: number, why: number) {
+    this.tiles[cell] = Tile.Empty;
+    this.events.push(['pane', cell % W, (cell / W) | 0, 0, t.id, why]);
+  }
+
+  /** The Vitrier is out: every pane it planted shatters. */
+  private shatterPanes(t: Tank) {
+    const g = t.glaze!;
+    for (const p of g.panes) if (isMirror(this.tiles[p.cell])) { this.dropPane(t, p.cell, PANE_BROKEN); this.panesBroken++; }
+    g.panes = [];
+    g.aim = 0;
+    g.t = PANE_FIRST;
+  }
+
   // -------------------------------------------------------------- « Le Souffleur » (iteration 114)
 
   /** Gusts blown, gusts cut short (the Souffleur shot with its bellows full or blowing), shells it turned round: the tests read them. */
@@ -7618,6 +7746,7 @@ export class Game {
     if (t.conj) { t.conj.warn = 0; for (const d of this.decoys) if (d.owner === t.id) this.poofDecoy(d); } // the trick ends with it
     if (t.bugle) this.silenceBugler(t); // « Le Clairon » (iteration 111): the charge stops with it
     if (t.blow) this.hushBlower(t); // « Le Souffleur » (iteration 114): the gust stops with it
+    if (t.glaze) this.shatterPanes(t); // « Le Vitrier » (iteration 116): its panes fall apart with it
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
       t.diedAt = this.tick;

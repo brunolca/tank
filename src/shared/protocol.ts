@@ -127,6 +127,7 @@ export type GameEvent =
   | ['dig', number, number, number] // x y tankId: the Foreur goes under the table (iteration 11)
   | ['quake', number, number, number, number] // x y seconds tankId: the ground shakes where the Foreur is about to burst out
   | ['erupt', number, number, number] // x y tankId: it bursts out (older clients ignore all three and just see the damage)
+  | ['pane', number, number, number, number, number] // cx cy tile tankId why: « Le Vitrier » (iteration 116), why 0 it plants a pane (tile: MirrorA or MirrorB), 1 a pane cracks at the end of its time, 2 it shatters with its Vitrier (tile 0: the cell is floor again); older clients ignore it
   | ['gust', number, number, number, number, number] // x y what tankId angle: « Le Souffleur » (iteration 114): 0 it fills its bellows (angle: toward its foe), 1 it blows (angle: its horn), 2 the gust dies down, 4 it is shot with its bellows full or blowing (the gust stops at once), 3 a shell turned round in the gust (at x y, angle: where it flies now; tankId: the Souffleur); older clients ignore it
   | ['bugle', number, number, number, number, number] // x y what tankId n: « Le Clairon » (iteration 111): 0 it raises its bugle (n: the foe it spotted), 1 it sounds the charge (n: tanks under it), 2 it is silenced, the charge stops (n 0); older clients ignore it
   | ['jester', number, number, number, number, number?] // x y what tankId [foeId]: « Le Farceur » (iteration 108): 0 it leaves a surprise box, 1 a foe springs one (foeId), 2 one fizzles out; older clients ignore it

@@ -33,9 +33,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)  q bigsnowman (the Grand Bonhomme, a boss, iteration 107)  z jester (the Farceur, iteration 108)  $ bugler (the Clairon, iteration 111)  ) blower (the Souffleur, iteration 114)  7 sleigh (the Traîneau, a boss, iteration 115)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)  q bigsnowman (the Grand Bonhomme, a boss, iteration 107)  z jester (the Farceur, iteration 108)  $ bugler (the Clairon, iteration 111)  ) blower (the Souffleur, iteration 114)  7 sleigh (the Traîneau, a boss, iteration 115)  9 glazier (the Vitrier, iteration 116)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  '7': 'sleigh', ')': 'blower', b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme', q: 'bigsnowman', z: 'jester', $: 'bugler',
+  '9': 'glazier', '7': 'sleigh', ')': 'blower', b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme', q: 'bigsnowman', z: 'jester', $: 'bugler',
 };
 
 export interface LevelDef {
@@ -480,6 +480,32 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 116: « Le Vitrier ». The glassworks: long open aisles between cork racks, a Vitrier in each far corner and a
+  // third one in the middle, a marine and a pink tank to keep you busy. No pane stands here at first: they plant them as
+  // they go, and fire at the glass at once, so the shell turns at right angles and comes from the side. Knock a Vitrier
+  // out and all its panes shatter; until then, its glass turns your shells too
+  123: {
+    name: 'La miroiterie',
+    map: [
+      '......................',
+      '.1..............o...9.',
+      '......................',
+      '..2.....######........',
+      '..............#...m...',
+      '....#.................',
+      '....#.......oo....#...',
+      '....#.............#...',
+      '.........#.9..#...#...',
+      '...#.....#....#.......',
+      '...#.......oo.........',
+      '...#..............#...',
+      '..........#.......p...',
+      '..........######......',
+      '......................',
+      '.o..................9.',
+      '......................',
+    ],
+  },
   // iteration 115: « Le Traîneau ». Christmas Day on the village green: a big red sleigh pulled by two wooden reindeer
   // makes its rounds round the great fir in the middle. When its bells ring, it dashes off and drops parcels behind it:
   // they look just like Cadeaux, but they are traps. Only real Cadeaux fall here, and one tumbles out of its sack every
@@ -3140,6 +3166,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 116 && enemies.length >= 3) {
       const rj = rng(mission * 6997 + 108);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black' || e.kind === 'thief') && rj() < 0.12) { e.kind = 'jester'; break; }
+    }
+    // the Vitrier (iteration 116) plants its panes from the 124th: at most one, in place of a plain tank (never on the daily, which must stay stable)
+    if (opt.seed === undefined && mission > 123 && enemies.length >= 3) {
+      const rv = rng(mission * 7537 + 116);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black') && rv() < 0.1) { e.kind = 'glazier'; break; }
     }
     // the Souffleur (iteration 114) blows from the 122nd: at most one, in place of a plain tank (never on the daily, which must stay stable)
     if (opt.seed === undefined && mission > 121 && enemies.length >= 3) {
