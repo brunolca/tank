@@ -572,6 +572,29 @@ export const sfx = {
       noise(t, 0.2, 800, 0.8, 0.02, 'lowpass', 300);
     }
   },
+  /** « Le Traîneau » (iteration 115): 0 its bells ring (« ding ding ding »), 1 it sets off (sleigh bells shaken all along its round, hooves), 2 a present tumbles out (a music-box run), 3 the round is over (a last shake), 4 a parcel drops (a soft paper thump), 5 its sack bursts (a cascade of bells). */
+  sleigh(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const shake = (at: number, g = 0.03) => { noise(at, 0.09, 5200, 3, g, 'bandpass', 6400); tone(at, 0.08, 2637, 2637, g * 0.5, 'triangle'); };
+    if (what === 0) {
+      [1568, 1568, 2093].forEach((f, i) => { tone(t + i * 0.22, 0.3, f, f, 0.05, 'triangle'); tone(t + i * 0.22, 0.2, f * 2.01, f * 2.01, 0.015, 'sine'); shake(t + i * 0.22 + 0.02, 0.02); });
+    } else if (what === 1) {
+      for (let i = 0; i < 14; i++) shake(t + i * 0.2 + (i % 2) * 0.03, 0.028);
+      for (let i = 0; i < 10; i++) noise(t + i * 0.27, 0.05, 420, 2, 0.05, 'bandpass', 300); // hooves on the boards
+    } else if (what === 2) {
+      [1047, 1319, 1568, 2093].forEach((f, i) => tone(t + i * 0.08, 0.22, f, f, 0.035, 'triangle'));
+      shake(t + 0.34, 0.03);
+    } else if (what === 3) {
+      shake(t, 0.025); shake(t + 0.12, 0.015);
+    } else if (what === 4) {
+      noise(t, 0.08, 800, 1, 0.035, 'lowpass', 400);
+      tone(t, 0.06, 260, 160, 0.03, 'sine');
+    } else {
+      for (let i = 0; i < 8; i++) { const f = 2093 * Math.pow(0.89, i); tone(t + i * 0.07, 0.25, f, f, 0.035, 'triangle'); shake(t + i * 0.07, 0.025); }
+      noise(t, 0.4, 900, 0.8, 0.06, 'lowpass', 500);
+    }
+  },
   /** « Le Farceur » (iteration 108): 0 it leaves a surprise box (a little jingle of bells), 1 a box springs (a « boing » of a spring and a cheeky toot), 2 one fizzles out (a sad « pfff »). */
   jester(what: number) {
     if (!ctx) return;

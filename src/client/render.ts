@@ -35,6 +35,7 @@ import { SKATE_CREAM, SKATE_PINK, SKATE_SILVER } from '../shared/patineuse';
 import { PIN_FRINGES, PIN_HAT, PIN_PINK, PIN_SWEETS } from '../shared/pinata';
 import { GP_CONES, GP_GOLD, GP_HANG, GP_PINK, GP_ROPE_TOP } from '../shared/grandepinata';
 import { GB_CARROT, GB_SCARF, ballsFor } from '../shared/grandbonhomme';
+import { FLAG_SLED, SL_DEER, SL_GOLD, SL_RED, SL_SACK } from '../shared/traineau';
 import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
 import { BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
@@ -220,6 +221,7 @@ interface FlagView {
 interface TankView {
   info: TankInfo;
   /** « Le Grand Bonhomme » (iteration 107): its stack of balls (bottom up), the face and hat that sit on the top one, its arms, the balls shown, how far its arms are raised, a shake after a hit. */
+  sled?: { deer: THREE.Group[]; legs: THREE.Object3D[][]; heads: THREE.Object3D[]; bells: THREE.Object3D[]; sack: THREE.Object3D; ring: number; ph: number; puff: number; lx: number; ly: number }; // « Le Traîneau » (iteration 115)
   gb?: { stack: THREE.Group; balls: THREE.Object3D[]; face: THREE.Group; arms: THREE.Object3D[]; scarf: THREE.Object3D; shown: number; arms01: number; shake: number; look: number };
   /** « Le siège » (iteration 76): the fort's four tower roofs (they fall off as it takes hits), its flag, the last hit points shown. */
   fort?: { roofs: THREE.Object3D[]; flag: THREE.Object3D; shown: number };
@@ -1470,6 +1472,39 @@ const gbGeo = {
   snowball: new THREE.SphereGeometry(0.11, 12, 9),
 };
 const gbScarfMat = new THREE.MeshStandardMaterial({ color: GB_SCARF, roughness: 0.75 });
+// « Le Traîneau » (iteration 115): a red wooden sleigh with gold trim on two curled runners, a bulging sack of presents,
+// two wooden reindeer in harness with antlers and a bell on the collar (in hull units, before the boss scale)
+const slGeo = {
+  runner: new THREE.BoxGeometry(0.84, 0.03, 0.035),
+  curl: new THREE.TorusGeometry(0.09, 0.016, 6, 14, Math.PI * 1.2),
+  strut: new THREE.BoxGeometry(0.03, 0.1, 0.03),
+  body: new THREE.BoxGeometry(0.6, 0.2, 0.5),
+  back: new THREE.BoxGeometry(0.1, 0.34, 0.52),
+  nose: new THREE.CylinderGeometry(0.1, 0.1, 0.5, 14, 1, false, 0, Math.PI),
+  trim: new THREE.BoxGeometry(0.62, 0.03, 0.03),
+  trimSide: new THREE.BoxGeometry(0.03, 0.03, 0.52),
+  sack: new THREE.SphereGeometry(0.2, 16, 12),
+  knot: new THREE.ConeGeometry(0.06, 0.12, 10),
+  present: new THREE.BoxGeometry(0.1, 0.1, 0.1),
+  shaft: new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6).rotateZ(Math.PI / 2),
+  barrel: new THREE.CylinderGeometry(0.035, 0.045, 0.3, 10).rotateZ(Math.PI / 2),
+  deerBody: new THREE.CapsuleGeometry(0.06, 0.16, 4, 10).rotateZ(Math.PI / 2),
+  leg: new THREE.CylinderGeometry(0.014, 0.012, 0.15, 6).translate(0, -0.075, 0),
+  neck: new THREE.CylinderGeometry(0.03, 0.04, 0.13, 8),
+  head: new THREE.BoxGeometry(0.1, 0.06, 0.06),
+  antler: new THREE.CylinderGeometry(0.007, 0.01, 0.11, 5).translate(0, 0.055, 0),
+  tine: new THREE.CylinderGeometry(0.005, 0.007, 0.05, 4).translate(0, 0.025, 0),
+  tail: new THREE.SphereGeometry(0.025, 8, 6),
+  bell: new THREE.SphereGeometry(0.022, 10, 8),
+  collar: new THREE.TorusGeometry(0.04, 0.01, 6, 14),
+};
+const slRedMat = new THREE.MeshStandardMaterial({ color: SL_RED, roughness: 0.4, metalness: 0.05 });
+const slGoldMat = new THREE.MeshStandardMaterial({ color: SL_GOLD, roughness: 0.3, metalness: 0.6, emissive: 0x3a2a05, emissiveIntensity: 0.3 });
+const slDeerMat = new THREE.MeshStandardMaterial({ color: SL_DEER, roughness: 0.75 });
+const slSackMat = new THREE.MeshStandardMaterial({ color: SL_SACK, roughness: 0.95 });
+const slDarkMat = new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 0.85 });
+const slTailMat = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 });
+const slPresentMats = [0x2ec4b6, 0xffd23f, 0xff6fae, 0x7bd389].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
 const gbCarrotMat = new THREE.MeshStandardMaterial({ color: GB_CARROT, roughness: 0.55 });
 const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
 const pupilMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1f, roughness: 0.2 });
@@ -3217,6 +3252,104 @@ function buildTank(info: TankInfo): TankView {
     stack.scale.setScalar(GB_LOOK); // its bottom ball then fills its hit circle
     root.add(stack);
     view.gb = { stack, balls, face, arms, scarf, shown: -1, arms01: 0, shake: 0, look: NaN }; // shown -1: placed on the first frame
+  }
+  if (info.kind === 'sleigh') {
+    // « Le Traîneau » (iteration 115): no tank to see, a sleigh in harness; its little gold cannon peeps out of the sack
+    for (const c of [...hull.children, ...turret.children]) c.visible = false;
+    const sled = new THREE.Group();
+    for (const z of [-0.24, 0.24]) {
+      const run = new THREE.Mesh(slGeo.runner, slGoldMat);
+      run.position.set(-0.04, 0.02, z);
+      const curl = new THREE.Mesh(slGeo.curl, slGoldMat);
+      curl.position.set(0.38, 0.11, z);
+      curl.rotation.z = -Math.PI * 0.55;
+      sled.add(run, curl);
+      for (const x of [-0.3, 0.1]) { const st = new THREE.Mesh(slGeo.strut, slGoldMat); st.position.set(x, 0.08, z); sled.add(st); }
+    }
+    const body = new THREE.Mesh(slGeo.body, slRedMat);
+    body.position.set(-0.06, 0.22, 0);
+    const nose = new THREE.Mesh(slGeo.nose, slRedMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.rotation.y = -Math.PI / 2;
+    nose.position.set(0.24, 0.22, 0);
+    const back = new THREE.Mesh(slGeo.back, slRedMat);
+    back.position.set(-0.36, 0.37, 0);
+    sled.add(body, nose, back);
+    for (const z of [-0.255, 0.255]) { const tr = new THREE.Mesh(slGeo.trim, slGoldMat); tr.position.set(-0.06, 0.32, z); sled.add(tr); }
+    const tb = new THREE.Mesh(slGeo.trimSide, slGoldMat);
+    tb.position.set(-0.36, 0.55, 0);
+    sled.add(tb);
+    const sack = new THREE.Group();
+    const bag = new THREE.Mesh(slGeo.sack, slSackMat);
+    bag.scale.set(1, 1.05, 1.15);
+    const knot = new THREE.Mesh(slGeo.knot, slSackMat);
+    knot.position.y = 0.22;
+    sack.add(bag, knot);
+    for (const [x, y, z, i, r] of [[0.08, 0.15, 0.11, 0, 0.4], [0.02, 0.18, -0.12, 1, -0.3], [-0.1, 0.16, 0.02, 2, 0.8]] as const) {
+      const p = new THREE.Mesh(slGeo.present, slPresentMats[i]);
+      p.position.set(x, y, z);
+      p.rotation.set(r, r * 1.3, r * 0.5);
+      sack.add(p);
+    }
+    sack.position.set(-0.14, 0.42, 0);
+    sled.add(sack);
+    for (const z of [-0.1, 0.1]) { const sh = new THREE.Mesh(slGeo.shaft, slDarkMat); sh.position.set(0.52, 0.17, z * 1.6); sled.add(sh); }
+    const deer: THREE.Group[] = [], legs: THREE.Object3D[][] = [], heads: THREE.Object3D[] = [], bells: THREE.Object3D[] = [];
+    for (const z of [-0.16, 0.16]) {
+      const d = new THREE.Group();
+      const b = new THREE.Mesh(slGeo.deerBody, slDeerMat);
+      b.position.y = 0.22;
+      d.add(b);
+      const tail = new THREE.Mesh(slGeo.tail, slTailMat);
+      tail.position.set(-0.15, 0.25, 0);
+      d.add(tail);
+      const ls: THREE.Object3D[] = [];
+      for (const [lx, lz] of [[0.09, 0.035], [0.09, -0.035], [-0.09, 0.035], [-0.09, -0.035]]) {
+        const l = new THREE.Mesh(slGeo.leg, slDeerMat);
+        l.position.set(lx, 0.2, lz);
+        d.add(l);
+        ls.push(l);
+      }
+      const head = new THREE.Group();
+      const neck = new THREE.Mesh(slGeo.neck, slDeerMat);
+      neck.position.set(0, 0.05, 0);
+      neck.rotation.z = -0.5;
+      const hd = new THREE.Mesh(slGeo.head, slDeerMat);
+      hd.position.set(0.06, 0.12, 0);
+      const snout = new THREE.Mesh(slGeo.tail, slDarkMat);
+      snout.position.set(0.115, 0.115, 0);
+      head.add(neck, hd, snout);
+      for (const side of [-1, 1]) {
+        const an = new THREE.Group();
+        const main = new THREE.Mesh(slGeo.antler, slDarkMat);
+        an.add(main);
+        for (const [h, a] of [[0.05, 0.9], [0.085, -0.8]] as const) { const t = new THREE.Mesh(slGeo.tine, slDarkMat); t.position.y = h; t.rotation.z = a; an.add(t); }
+        an.position.set(0.04, 0.15, side * 0.025);
+        an.rotation.x = side * 0.45;
+        an.rotation.z = 0.25;
+        head.add(an);
+      }
+      const collar = new THREE.Mesh(slGeo.collar, slRedMat);
+      collar.rotation.y = Math.PI / 2;
+      collar.rotation.x = 0.4;
+      collar.position.set(0.01, 0.03, 0);
+      const bell = new THREE.Mesh(slGeo.bell, slGoldMat);
+      bell.position.set(0.035, -0.015, 0);
+      head.add(collar, bell);
+      head.position.set(0.1, 0.25, 0);
+      d.add(head);
+      d.position.set(0.68, 0, z);
+      d.scale.setScalar(1.25); // a little bigger than life, to read from above
+      sled.add(d);
+      deer.push(d); legs.push(ls); heads.push(head); bells.push(bell);
+    }
+    sled.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+    hull.add(sled);
+    const gun = new THREE.Mesh(slGeo.barrel, slGoldMat);
+    gun.position.set(0.12, 0.2, 0);
+    gun.castShadow = true;
+    turret.add(gun);
+    view.sled = { deer, legs, heads, bells, sack, ring: 0, ph: 0, puff: 0, lx: NaN, ly: NaN };
   }
   if (info.kind === 'jester') {
     // « Le Farceur » (iteration 108): its collar of points, its jester's cap (the horns droop and jingle), its diamonds
@@ -8009,6 +8142,7 @@ export class Renderer {
       if (v.pinata) this.tankPinata(v, t, dt);
       if (v.gp) this.tankGrandPinata(v, t, dt);
       if (v.gb) this.tankGrandSnow(v, t, dt, visible);
+      if (v.sled) this.tankSleigh(v, t, dt, visible);
       if (v.blower) this.tankBlower(v, t, dt, visible);
       if (v.bugler) this.tankBugler(v, t, dt, visible);
       if (this.charges.size || v.charge) this.tankCharge(v, t, dt, visible);
@@ -8050,6 +8184,7 @@ export class Renderer {
       if (v.wheels) { this.tankTrain(v, t, visible, dt); continue; } // « Le Tortillard »: on rails, no tread marks
       if (v.gp) continue; // « La Grande Piñata » (iteration 102): it hangs, no tread marks
       if (v.gb) continue; // « Le Grand Bonhomme » (iteration 107): its trail is drawn by tankGrandSnow
+      if (v.sled) continue; // « Le Traîneau » (iteration 115): its runner tracks are drawn by tankSleigh
       if (v.mound && this.tankDrill(v, t, dt)) continue;
       if (v.snowguy && this.tankSnowguy(v, t, dt, visible)) continue;
       if (v.hog && this.tankHog(v, t, dt, visible)) continue;
@@ -8414,6 +8549,99 @@ export class Renderer {
       if (visible && Math.random() < 0.5) this.snowPuff(t.x, 0.1, t.y, 2);
       v.lastMarkX = t.x; v.lastMarkY = t.y;
     }
+  }
+
+  /**
+   * « Le Traîneau » (iteration 115): the reindeer gallop (faster on its round, FLAG_SLED), their heads bob and their bells
+   * shake when its bells ring (FLAG_CHARGING); two thin runner tracks behind it, snow and golden sparkles on its round.
+   */
+  private tankSleigh(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const g = v.sled!;
+    const fx = t.fx ?? 0, run = !!(fx & FLAG_SLED), ring = !!(fx & FLAG_CHARGING);
+    if (Number.isNaN(g.lx)) { g.lx = t.x; g.ly = t.y; }
+    const sp = Math.min(8, Math.hypot(t.x - g.lx, t.y - g.ly) / Math.max(dt, 1e-3));
+    const moving = t.alive && sp > 0.15;
+    g.ph += dt * (moving ? 6 + sp * 2.6 : 0);
+    g.ring = Math.max(ring ? 1 : 0, g.ring - dt * 2);
+    for (let i = 0; i < g.deer.length; i++) {
+      const ph = g.ph + i * 1.3;
+      const amp = moving ? Math.min(0.9, 0.35 + sp * 0.12) : 0;
+      g.legs[i].forEach((l, k) => { l.rotation.z = Math.sin(ph + (k < 2 ? 0 : Math.PI)) * amp; });
+      g.deer[i].position.y = moving ? Math.abs(Math.sin(ph)) * 0.03 * (run ? 1.6 : 1) : 0;
+      g.heads[i].rotation.z = Math.sin(ph * 0.5) * 0.08 + g.ring * Math.sin(this.time * 18 + i) * 0.22;
+      g.bells[i].rotation.x = Math.sin(this.time * (ring ? 30 : 8) + i) * (ring ? 0.8 : 0.2);
+    }
+    g.sack.rotation.z = Math.sin(this.time * 3.1) * 0.04 + (moving ? Math.sin(g.ph * 0.5) * 0.05 : 0);
+    if (visible && t.alive && ring && Math.random() < 20 * dt) {
+      const b = (t.body ?? 0), fxp = t.x + Math.cos(b) * 1.15, fyp = t.y + Math.sin(b) * 1.15;
+      this.glow.emit({ x: fxp + (Math.random() - 0.5) * 0.5, y: 0.75, z: fyp + (Math.random() - 0.5) * 0.5, vx: (Math.random() - 0.5) * 0.8, vy: 0.9, vz: (Math.random() - 0.5) * 0.8, life: 0.5, s0: 0.06, s1: 0.02, c0: 0xfff2b0, c1: SL_GOLD, drag: 1.2 });
+    }
+    if (visible && t.alive && run) {
+      g.puff += dt;
+      if (g.puff > 0.05) {
+        g.puff = 0;
+        const b = t.body ?? 0, bx = t.x - Math.cos(b) * 0.7, by = t.y - Math.sin(b) * 0.7;
+        this.snowPuff(bx, 0.08, by, 2);
+        this.glow.emit({ x: bx + (Math.random() - 0.5) * 0.6, y: 0.35 + Math.random() * 0.3, z: by + (Math.random() - 0.5) * 0.6, vx: (Math.random() - 0.5) * 0.4, vy: 0.4, vz: (Math.random() - 0.5) * 0.4, life: 0.7, s0: 0.05, s1: 0.01, c0: 0xffffff, c1: SL_GOLD, drag: 1 });
+      }
+    }
+    // two thin runner tracks
+    if (Number.isNaN(v.lastMarkX)) { v.lastMarkX = t.x; v.lastMarkY = t.y; }
+    const d = Math.hypot(t.x - v.lastMarkX, t.y - v.lastMarkY);
+    if (d > 0.25 && d < 2) {
+      const x0 = v.lastMarkX, y0 = v.lastMarkY, a = Math.atan2(t.y - y0, t.x - x0), nx = -Math.sin(a) * 0.4, ny = Math.cos(a) * 0.4;
+      this.floorMark((c) => {
+        c.strokeStyle = 'rgba(70,50,35,0.2)';
+        c.lineCap = 'round';
+        c.lineWidth = 2.2;
+        c.beginPath();
+        for (const k of [-1, 1]) { c.moveTo((x0 + nx * k) * PX, (y0 + ny * k) * PX); c.lineTo((t.x + nx * k) * PX, (t.y + ny * k) * PX); }
+        c.stroke();
+      });
+      v.lastMarkX = t.x; v.lastMarkY = t.y;
+    } else if (d >= 2) { v.lastMarkX = t.x; v.lastMarkY = t.y; }
+    g.lx = t.x; g.ly = t.y;
+  }
+
+  /** « Le Traîneau » (iteration 115): 0 its bells ring, 1 it sets off, 2 a present tumbles out of its sack, 4 a parcel drops, 5 its sack bursts. */
+  sleighFx(x: number, y: number, what: number, id: number) {
+    const v = this.tanks.get(id);
+    if (what === 0) {
+      if (v?.sled) v.sled.ring = 1;
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        this.glow.emit({ x: x + Math.cos(a) * 0.8, y: 0.9, z: y + Math.sin(a) * 0.8, vx: Math.cos(a) * 0.9, vy: 0.7, vz: Math.sin(a) * 0.9, life: 0.7, s0: 0.08, s1: 0.02, c0: 0xfff2b0, c1: SL_GOLD, drag: 1.4 });
+      }
+      return;
+    }
+    if (what === 1) { this.snowPuff(x, 0.15, y, 16); return; }
+    if (what === 2 || what === 5) {
+      const n = what === 5 ? 40 : 18;
+      const cols = [0x2ec4b6, 0xffd23f, 0xff6fae, 0x7bd389, 0xffffff, SL_RED];
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, s2 = 1 + Math.random() * (what === 5 ? 3.5 : 2);
+        const c = cols[i % cols.length];
+        this.debris.emit({ x, y: 0.7, z: y, vx: Math.cos(a) * s2, vy: 2 + Math.random() * 2.5, vz: Math.sin(a) * s2, life: 1.1, s0: 0.06, s1: 0.04, c0: c, c1: c, grav: 7, drag: 0.6 });
+      }
+      for (let k = 0; k < 10; k++) this.glow.emit({ x: x + (Math.random() - 0.5), y: 0.8, z: y + (Math.random() - 0.5), vx: 0, vy: 0.8, vz: 0, life: 0.8, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: SL_GOLD, drag: 1 });
+      return;
+    }
+    if (what === 4) this.snowPuff(x, 0.1, y, 4);
+  }
+
+  /** « Le Traîneau » (iteration 115) falls: splinters of red and gold, presents fly out of the burst sack, a puff of snow. */
+  sleighFall(x: number, y: number) {
+    this.snowPuff(x, 0.4, y, 50);
+    for (let i = 0; i < 16; i++) this.debris.emit({ x, y: 0.5, z: y, vx: (Math.random() - 0.5) * 4, vy: 2.5 + Math.random() * 2.5, vz: (Math.random() - 0.5) * 4, life: 1.2, s0: 0.08, s1: 0.06, c0: i % 3 ? SL_RED : SL_GOLD, c1: i % 3 ? SL_RED : SL_GOLD, grav: 8, drag: 0.4 });
+    for (let i = 0; i < 5; i++) {
+      const p = new THREE.Mesh(slGeo.present, slPresentMats[i % slPresentMats.length]);
+      p.scale.setScalar(1.6);
+      p.position.set(x, 0.8, y);
+      this.levelGroup.add(p);
+      const a = (i / 5) * Math.PI * 2 + Math.random() * 0.5;
+      this.falling.push({ obj: p, vy: 3 + Math.random() * 1.5, vx: Math.cos(a) * 1.6, vz: Math.sin(a) * 1.6, spin: new THREE.Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6), t: 0, life: 1.8 });
+    }
+    this.shake = Math.max(this.shake, 0.3);
   }
 
   /** « Le Grand Bonhomme » (iteration 107): 0 a ball tumbles off its top (snow flies), 2 it raises its arms, 3 a fan of snowballs flies. */
@@ -10799,6 +11027,7 @@ export class Renderer {
     const g = new THREE.Group();
     const box = new THREE.Mesh(geo.crate, mat);
     box.castShadow = true;
+    if (kind === 'gift') box.add(giftBow()); // « Le Traîneau » (iteration 115): its parcels wear the Cadeau's bow too
     const haloMat = new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.7, depthWrite: false });
     const halo = new THREE.Mesh(geo.halo, haloMat);
     halo.rotation.x = -Math.PI / 2;

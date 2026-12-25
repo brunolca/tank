@@ -36,6 +36,7 @@ import { BLOWER_LEATHER, BLOWER_SKY, BLOW_PUSH, BLOW_TIME, FLAG_BLOW, blowVel } 
 import { PIN_PINK, SHELL_CANDY } from '../shared/pinata';
 import { GP_PINK } from '../shared/grandepinata';
 import { GB_CARROT, GB_SCARF, SHELL_SNOW } from '../shared/grandbonhomme';
+import { SL_GOLD, SL_RED } from '../shared/traineau';
 import { BEAVER_REACH, BEAVER_TOOTH } from '../shared/castor';
 import { SHEAR_HANDLE, SHEAR_REACH, SHEAR_TIME } from '../shared/jardinier';
 import { PLOW_BEACON } from '../shared/chasse';
@@ -616,6 +617,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   const spinFight = enemies.some((e) => e.kind === 'spinner');
   const gpFight = enemies.some((e) => e.kind === 'bigpinata'); // « La Grande Piñata » (iteration 102)
   const gbFight = enemies.some((e) => e.kind === 'bigsnowman'); // « Le Grand Bonhomme » (iteration 107)
+  const slFight = enemies.some((e) => e.kind === 'sleigh'); // « Le Traîneau » (iteration 115)
   if (online && coopLike(msg.mode)) meetEnemies(enemies.map((e) => e.kind));
   if (coopLike(msg.mode)) {
     // « Le bilan » (iteration 45): a full-screen briefing, as in the original, instead of the banner
@@ -624,11 +626,11 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
       ? { kicker: 'Défi du jour · étape', big: `${msg.daily.stage}/${msg.daily.stages}`, sub: TWIST_INFO[msg.daily.twist]?.label ?? '', cls: 'daily' }
       : msg.mode === 'rush'
       ? (rushSt >= RUSH_STAGES ? { kicker: 'Ronde des boss · le bouquet final', big: `${rushSt}/${RUSH_STAGES}`, sub: 'Deux boss à la fois : sépare-les, et garde un œil sur chacun !', cls: 'boss rush' }
-        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight), cls: 'boss rush' })
+        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight), cls: 'boss rush' })
       : msg.mode === 'taupe' ? { kicker: 'La taupe · étape', big: `${msg.mission}/${TAUPE_STAGES}`, sub: '', cls: 'mole' }
       : msg.mode === 'atelier' ? { kicker: 'Atelier · mission maison', big: '', sub: `${ATELIER_LIVES} vies pour en venir à bout`, cls: 'atelier' }
-      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
-      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight), cls: 'boss' }
+      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
+      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight), cls: 'boss' }
       : { kicker: 'Mission', big: String(msg.mission), sub: '', cls: '' };
     hideBanner();
     hideSheet();
@@ -675,6 +677,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   }
   if (myTankId < 0) toast('Partie en cours : tu rejoindras à la prochaine manche.', 4000);
   else if (msg.mode === 'siege' && msg.mission === 1) setTimeout(() => toast('Le siège : les ennemis arrivent par les bords de la table et foncent sur le fort. Chaque obus qui le touche lui coûte un point de vie, et s’il tombe, c’est fini ! Toi, tu reviens près du fort quelques secondes après avoir sauté. Tes obus ne lui font rien.', 6400), 2200);
+  else if (slFight) setTimeout(() => toast('Le Traîneau : quand ses grelots sonnent, « Ding ding ding ! », il part faire sa tournée à toute allure et lâche des paquets derrière lui. Ils ressemblent à des cadeaux… mais ce sont des pièges : n’y roule pas, tire dessus de loin ! Un vrai cadeau scintille, un paquet piégé jamais. Tous les trois coups, un vrai cadeau tombe de sa hotte, et quand il tombe, tous ses paquets s’éteignent.', 6400), 2200);
   else if (gbFight) setTimeout(() => toast('Le Grand Bonhomme : quand il lève ses deux bras, « Boules de neige ! », un éventail de boules de neige part droit sur toi. Chaque fois que tu lui enlèves un tiers de ses forces, une boule tombe du haut du bonhomme et roule à travers la table : écarte-toi, tes obus s’y perdent ! Sans sa tête, puis sans son ventre, il file de plus en plus vite.', 5600), 2200);
   else if (gpFight) setTimeout(() => toast('La Grande Piñata : suspendue à sa corde, elle se balance au-dessus de la table et te bouscule au passage. Quand elle tourne sur elle-même, « Ça tourne ! », une couronne de bonbons part dans tous les sens : sors de leur chemin ! Chaque coup en secoue d’autres, tous les trois coups une caisse tombe… et une mine posée sous son passage lui saute dessus.', 5600), 2200);
   else if (spinFight) setTimeout(() => toast('Le Grand Lanceur : quand la grosse toupie de sa tourelle s’emballe, « Zzzziiiiip ! », il lâche toute une gerbe de toupies en éventail. Écarte-toi de son canon ! Ses toupies ne lui font rien… sauf celles que TU lui renvoies : tire sur une toupie pour l’envoyer sur lui, elle lui coûte un point de vie et il voit trente-six chandelles.', 7200), 2200);
@@ -851,8 +854,9 @@ function siegeFortLine(tanks: TankInfo[], hp: unknown): string {
 }
 
 /** One line on how to beat the boss of the table (the intro banner of a boss fight). */
-function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false, spin = false, gp = false, gb = false) {
-  return gb ? 'Tous les trois coups, une boule de neige tombe de sa tête et roule droit sur toi : écarte-toi de sa ligne ! Plus léger, il file plus vite.'
+function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false, spin = false, gp = false, gb = false, sl = false) {
+  return sl ? 'Quand ses grelots sonnent, il file faire sa tournée et sème des paquets piégés : seuls les vrais cadeaux scintillent ! Tous les trois coups, un vrai cadeau tombe de sa hotte.'
+    : gb ? 'Tous les trois coups, une boule de neige tombe de sa tête et roule droit sur toi : écarte-toi de sa ligne ! Plus léger, il file plus vite.'
     : gp ? 'Elle se balance au bout de sa corde et lance des couronnes de bonbons. Chaque coup en secoue d’autres… et tous les trois coups, une caisse tombe !'
     : spin ? 'Il lâche des gerbes de toupies. Tire sur une toupie pour la lui renvoyer : elle le blesse et l’étourdit !'
     : plow ? 'Quand son moteur gronde, il fonce tout droit dans son couloir orange : écarte-toi ! Sa lame renvoie les obus, mais contre un mur, il est sonné.'
@@ -1635,6 +1639,10 @@ const GUST_CUT_WORDS = ['Pschiit…', 'À bout de souffle !', 'Fff… pfut.'];
 const BUGLE_WORDS = ['Taratata !', 'À la charge !', 'Tsoin-tsoin !', 'En avant !'];
 const BUGLE_CUT_WORDS = ['Couac !', 'Fin de la fanfare !', 'Couic !'];
 const BOX_SPRING_WORDS = ['Surprise !', 'Coucou !', 'Poisson d’avril !', 'Attrapé !'];
+/** « Le Traîneau » (iteration 115): what you hear as its bells ring, as it sets off, and as a present tumbles out of its sack. */
+const SL_BELL_WORDS = ['Ding ding ding !', 'Dring dring !', 'Les grelots !'];
+const SL_GO_WORDS = ['En route !', 'C’est la tournée !', 'Hue, les rennes !', 'Place, place !'];
+const SL_GIFT_WORDS = ['Un vrai cadeau !', 'Oups, un paquet !', 'La hotte se vide !'];
 const BOX_LAID_WORDS = ['Hé hé !', 'Un cadeau…', 'Pour toi !'];
 /** « Le Bonhomme » (iteration 105): what you hear as it bursts out of its snowman. */
 const SNOWGUY_OUT = ['Coucou !', 'Surprise !', 'Bouh !', 'C’était moi !'];
@@ -1883,6 +1891,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
         const kind = renderer.tankKind(e[3])!;
         renderer.explosion(e[1], e[2], true, renderer.tankColor(e[3]));
         for (let i = 1; i <= 3; i++) setTimeout(() => renderer.explosion(e[1] + (Math.random() - 0.5) * 1.4, e[2] + (Math.random() - 0.5) * 1.4, false, kind === 'drill' ? 0x8a5a33 : kind === 'thunder' ? 0x8fc0ff : kind === 'sower' ? 0x7fd05a : kind === 'bombard' ? 0xc9a66b : kind === 'train' ? 0x8a8a8a : kind === 'magus' ? 0xc9a7f2 : kind === 'windmill' ? 0xf2e6c6 : kind === 'trawler' ? 0x9fd8e8 : kind === 'plow' ? 0xffffff : kind === 'spinner' ? 0x3d7bff : 0xf2c14e), i * 180);
+        if (kind === 'sleigh') { renderer.sleighFall(e[1], e[2]); if (audible) setTimeout(() => sfx.sleigh(5), 200); } // « Le Traîneau » (iteration 115): its runners fly off, the reindeer bolt
         if (kind === 'bigsnowman') { renderer.gbMelt(e[1], e[2]); if (audible) setTimeout(() => sfx.gsnow(1), 200); } // « Le Grand Bonhomme » (iteration 107): it melts into a heap of snow
         if (kind === 'bigpinata') { renderer.gpFall(e[1], e[2], e[3]); if (audible) setTimeout(() => sfx.pinata(1), 200); } // « La Grande Piñata » (iteration 102): the rope snaps, its cones scatter
         if (kind === 'spinner') { renderer.spinnerFall(e[1], e[2]); if (audible) setTimeout(() => sfx.top(4), 300); } // « Le Grand Lanceur » (iteration 92): its tops scatter, the giant one rolls away
@@ -2631,6 +2640,14 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (e[3] === 2 && online && e[4] === myTankId) controls.rumble(0.5, 220);
       if (audible) sfx.hog(e[3]);
       break;
+    case 'sleigh': // « Le Traîneau » (iteration 115): 0 its bells ring, 1 it sets off, 2 a present tumbles out, 3 the round is over, 4 a parcel drops, 5 its sack bursts
+      renderer.sleighFx(e[1], e[2], e[3], e[4]);
+      if (e[3] === 0) floater(e[1], e[2], SL_BELL_WORDS[Math.floor(Math.random() * SL_BELL_WORDS.length)], SL_GOLD); // the sounds, written: readable without them
+      else if (e[3] === 1) floater(e[1], e[2], SL_GO_WORDS[Math.floor(Math.random() * SL_GO_WORDS.length)], SL_RED);
+      else if (e[3] === 2) floater(e[1], e[2], SL_GIFT_WORDS[Math.floor(Math.random() * SL_GIFT_WORDS.length)], SL_GOLD);
+      else if (e[3] === 5) floater(e[1], e[2], 'Tout le sac est vidé !', SL_GOLD);
+      if (audible) sfx.sleigh(e[3]);
+      break;
     case 'gsnow': // « Le Grand Bonhomme » (iteration 107): 0 a ball tumbles off and rolls, 1 it melts, 2 it raises its arms, 3 a fan of snowballs flies
       renderer.gbFx(e[1], e[2], e[3], e[4], e[5], e[6]);
       if (e[3] === 0) floater(e[1], e[2], GB_FALL_WORDS[e[5] >= 2 ? 0 : 1][Math.floor(Math.random() * 3)], GB_CARROT); // the sounds, written: readable without them
@@ -2823,6 +2840,7 @@ function updateBoss(tanks: RTank[], hpOf: (id: number) => number, maxOf: (id: nu
   bar.classList.toggle('spinner', bossKind === 'spinner');
   bar.classList.toggle('bigpinata', bossKind === 'bigpinata');
   bar.classList.toggle('bigsnowman', bossKind === 'bigsnowman');
+  bar.classList.toggle('sleigh', bossKind === 'sleigh');
   $('#boss-hp').textContent = `${hp} / ${max}`;
   $('#boss-fill').style.width = `${(100 * hp) / max}%`;
 }
@@ -5013,6 +5031,7 @@ const BESTIARY: [TankKind, string][] = [
   ['wagon', 'accroché derrière le Tortillard, son petit canon tire sur les côtés de la voie'],
   ['train', 'boss : fait le tour de la table sur ses rails et écrase tout ce qui est sur la voie ; de face, son chasse-pierres renvoie les obus'],
   ['magus', 'boss : devient quatre d’un coup de baguette, et chaque coup reçu l’échange avec un de ses mirages'],
+  ['sleigh', 'boss : un grand traîneau rouge tiré par deux rennes de bois ; quand ses grelots sonnent, il file faire sa tournée à toute allure et sème derrière lui des paquets qui ressemblent à des cadeaux, mais qui sautent quand on roule dessus ; un vrai cadeau scintille, un paquet piégé jamais ; tous les trois coups, un vrai cadeau tombe de sa hotte, et à sa chute, tous ses paquets s’éteignent'],
   ['bigsnowman', 'boss : un bonhomme de neige géant en trois boules ; il lève les bras et lance un éventail de boules de neige ; tous les trois coups, une boule tombe de son sommet et roule à travers la table en renversant tout, et il file plus vite sans elle'],
   ['bigpinata', 'boss : suspendue à une corde, elle se balance au-dessus de la table et bouscule qui elle croise ; elle tourne sur elle-même et lance une couronne de bonbons ; chaque coup en secoue d’autres, et tous les trois coups une caisse tombe ; une mine sous son passage lui saute dessus'],
   ['spinner', 'boss : la grosse toupie de sa tourelle s’emballe, et il lâche une gerbe de toupies en éventail ; ses toupies ne lui font rien, sauf celles que tes obus lui renvoient : elles le blessent et l’étourdissent'],
@@ -5083,6 +5102,11 @@ function tankSvg(kind: string, known: boolean) {
   const barrel = s.maxBullets === 0
     ? `<circle cx="24" cy="24" r="5" fill="${dark}"/><circle cx="24" cy="24" r="3" fill="${c}" opacity=".6"/>` // a mortar: a wide round mouth
     : `<rect x="24" y="${s.rocket ? 21 : 22}" width="${s.rocket ? 19 : 17}" height="${s.rocket ? 6 : 4}" rx="2" fill="${dark}"/>`;
+  if (kind === 'sleigh' && known) {
+    // « Le Traîneau » (iteration 115): seen from above, the red sleigh and its sack, two reindeer ahead with their antlers
+    const deer = (y: number) => `<path d="M30 ${y} L35 ${y}" stroke="#6b4526" stroke-width="1"/><ellipse cx="38" cy="${y}" rx="4.2" ry="2.4" fill="#9a6a3e" stroke="${dark}" stroke-width="1"/><circle cx="42.6" cy="${y}" r="1.7" fill="#9a6a3e" stroke="${dark}" stroke-width=".8"/><path d="M42 ${y - 1.5} l-1 -2.6 m1 2.6 l1.6 -2.2 M42 ${y + 1.5} l-1 2.6 m1 -2.6 l1.6 2.2" stroke="#6b4526" stroke-width=".9" fill="none"/><circle cx="35" cy="${y}" r="1" fill="#f2c14e"/>`;
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">${ring}<path d="M6 12 H30 Q34 12 34 15 M6 36 H30 Q34 36 34 33" fill="none" stroke="#f2c14e" stroke-width="2" stroke-linecap="round"/><rect x="7" y="14" width="23" height="20" rx="5" fill="#c8322f" stroke="${dark}" stroke-width="1.4"/><rect x="9.5" y="16.5" width="18" height="15" rx="3.5" fill="none" stroke="#f2c14e" stroke-width="1.2"/><circle cx="15" cy="24" r="6.5" fill="#8c6a45" stroke="${dark}" stroke-width="1"/><path d="M11 21 Q15 19 19 21" stroke="#5e4329" stroke-width="1" fill="none"/><rect x="19" y="18" width="6" height="5" fill="#2ec4b6" stroke="${dark}" stroke-width=".6"/><rect x="20" y="26" width="5" height="4.5" fill="#ffd23f" stroke="${dark}" stroke-width=".6"/>${deer(19)}${deer(29)}</svg>`;
+  }
   if (kind === 'bigsnowman' && known) {
     // « Le Grand Bonhomme » (iteration 107): seen from above, its three balls one inside the other, its hat in the middle, a carrot
     return `<svg viewBox="0 0 48 48" aria-hidden="true">${ring}<path d="M8 30 L2 38 M40 30 L46 38" stroke="#6b4526" stroke-width="2" stroke-linecap="round"/><circle cx="24" cy="24" r="17" fill="#f4f8fd" stroke="${dark}" stroke-width="1.4"/><circle cx="24" cy="24" r="12.5" fill="#eaf2fb" stroke="#b9cde3" stroke-width="1"/><path d="M14 31 Q24 38 34 31" fill="none" stroke="#e2453c" stroke-width="3.2" stroke-linecap="round"/><circle cx="24" cy="24" r="9" fill="#f4f8fd" stroke="#b9cde3" stroke-width="1"/><circle cx="24" cy="24" r="6.2" fill="#23242c"/><circle cx="24" cy="24" r="4.2" fill="#2f3038" stroke="#e2453c" stroke-width="1.2"/><path d="M33 22.5 L43 24 L33 25.5 Z" fill="#ff8a2a" stroke="${dark}" stroke-width=".6"/></svg>`;
@@ -5175,6 +5199,7 @@ function enemySheet(kind: string) {
   if (kind === 'yoyo') tags.push('Yo-yo à ficelle', 'Aller et retour', 'Immobile au lancer');
   if (kind === 'artificer') tags.push('Pétards collants', 'Par-dessus les murs');
   if (kind === 'magus') tags.push('Trois mirages', 'Escamotage');
+  if (kind === 'sleigh') tags.push('Tournée à toute allure', 'Paquets piégés', 'Un vrai cadeau tous les trois coups');
   if (kind === 'bigsnowman') tags.push('Trois boules de neige', 'Éventails de boules', 'Une boule qui roule tous les trois coups');
   if (kind === 'bigpinata') tags.push('Se balance au bout d’une corde', 'Couronnes de bonbons', 'Une caisse tous les trois coups');
   if (kind === 'spinner') tags.push('Gerbes de toupies', 'Renvoie-lui ses toupies', 'Étourdi au retour');
@@ -7480,6 +7505,34 @@ if (params.has('demo')) {
         if (h.ai) h.ai.aim = ang;
         h.fireCd = 0;
         if (g.tryFire(h)) n++;
+      }
+      return n;
+    },
+    /** « Le Traîneau » (iteration 115): every Traîneau rings its bells now (it sets off on its round SL_WARN later). */
+    slRound() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.sled || !t.boss || t.boss.warn > 0 || t.sled.run > 0 || t.chill !== undefined) continue;
+        t.boss.volleyT = 0;
+        n++;
+      }
+      return n;
+    },
+    /** And a hero's hit costs it a third of its hit points (a real Cadeau tumbles out); pop: it falls, its sack bursts. */
+    slHit(pop = false) {
+      const g = attract;
+      if (!g) return 0;
+      const hero = g.tanks.find((h) => h.alive && h.kind === 'player');
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.sled) continue;
+        t.hp = pop ? 1 : Math.max(2, t.maxHp - Math.floor((t.sled.prizes + 1) * t.maxHp / 3) + 1);
+        t.buffs.invuln = 0;
+        t.buffs.shield = false;
+        g.killTank(t, hero);
+        n++;
       }
       return n;
     },

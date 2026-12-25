@@ -1,7 +1,7 @@
 {
-  "iteration": 114,
-  "date": "2026-12-24",
-  "title": "Le Souffleur",
+  "iteration": 115,
+  "date": "2026-12-25",
+  "title": "Le Traîneau",
   "journal": [
     {
       "iteration": 1,
@@ -1387,6 +1387,18 @@
         "Gare à tes tirs : un obus envoyé droit dans son cor ralentit, s’arrête et fait demi-tour vers toi ! Les murs coupent le vent, les tunnels t’en abritent, et une roquette va trop vite pour lui.",
         "Le bon moment pour l’abattre : pendant qu’il gonfle son soufflet, ou de côté, hors de son cône de vent, dessiné sur le sol pendant qu’il souffle. Tes coéquipiers pilotés par l’ordinateur le savent aussi.",
         "Nouvelle mission faite main, la 121ᵉ « Courant d’air » : trois Souffleurs gardent une grande salle pleine de courants d’air. Le Souffleur apparaît ensuite dans les missions générées, a sa fiche au bestiaire et son pinceau dans l’atelier."
+      ]
+    },
+    {
+      "iteration": 115,
+      "date": "2026-12-25",
+      "title": "Le Traîneau",
+      "notes": [
+        "Joyeux Noël ! Un quatorzième boss arrive sur la table : le Traîneau, un grand traîneau de bois rouge et or, sa hotte pleine de paquets, tiré par deux rennes de bois aux grelots dorés.",
+        "Quand ses grelots sonnent, « Ding ding ding ! », il part faire sa tournée : il file à toute allure à travers la table, contourne les murs et sème des paquets derrière lui.",
+        "Ces paquets ressemblent trait pour trait à des cadeaux… mais ce sont des pièges : roule dessus et ils te sautent au nez ! Tire-les de loin. Un vrai cadeau scintille, un paquet piégé jamais.",
+        "Tous les trois coups, un vrai cadeau tombe de sa hotte. Quand il tombe pour de bon, sa hotte crève : deux cadeaux de plus, et tous ses paquets s’éteignent d’un coup.",
+        "Nouvelle mission faite main, la 122ᵉ « La tournée », autour du grand sapin de la place du village. Le Traîneau revient ensuite aux 130ᵉ, 330ᵉ, 530ᵉ missions, a sa fiche au bestiaire et son pinceau dans l’atelier."
       ]
     }
   ]

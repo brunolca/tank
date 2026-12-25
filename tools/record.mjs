@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 121, toughen: 30, toughenKind: 'blower', seconds: 22, hud: true, shields: [0.4, 8, 15.5], blowerFills: [1.4, 7.4, 13.4, 19], blowerShots: [2.5, 3.3, 8.5, 9.3, 14.5, 15.3], caption: 'Itération 114 : le Souffleur', sub: 'Un nouvel ennemi : il remplit son soufflet… et souffle une rafale qui repousse tout' },
-  { mission: 121, toughen: 30, toughenKind: 'blower', seconds: 14, shields: [0.4, 7.5], blowerFills: [1, 6.5, 11], blowerShots: [2.1, 2.9, 7.6, 8.4], caption: 'Demi-tour !', sub: 'Un obus tiré droit dans son cor ralentit, s’arrête… et repart vers son tireur' },
-  { mission: 121, seconds: 12, shields: [0.4, 6], blowerFills: [1.2, 6.2], caption: 'Courant d’air, 121ᵉ mission', sub: 'Les mines et les caisses glissent, les murs coupent le vent : prends-le de côté !' },
-  { manual: [7, ['bestiaire'], 'blower'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Souffleur a sa fiche, son pinceau dans l’atelier, et souffle dans les missions générées' },
+  { mission: 122, toughen: 30, toughenKind: 'sleigh', seconds: 22, hud: true, festive: true, shields: [0.4, 8, 15.5], slRounds: [1.4, 7.6, 14], boxTraps: [5.6, 12.2], boxShots: [10.4, 18.5], caption: 'Itération 115 : le Traîneau', sub: 'Un boss pour Noël : quand ses grelots sonnent, il file faire sa tournée en semant des paquets' },
+  { mission: 122, toughen: 30, toughenKind: 'sleigh', seconds: 14, festive: true, shields: [0.4, 7], slRounds: [0.8, 8], slHits: [4.5, 10.5], caption: 'Seuls les vrais cadeaux scintillent', sub: 'Ses paquets piégés sautent quand on roule dessus… et tous les trois coups, un vrai cadeau tombe de sa hotte' },
+  { mission: 122, seconds: 12, festive: true, shields: [0.4, 6], slRounds: [1], slPops: [6.5], caption: 'La tournée, 122ᵉ mission', sub: 'À sa chute, sa hotte crève : deux vrais cadeaux, et tous ses paquets s’éteignent' },
+  { manual: [7, ['bestiaire'], 'sleigh'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Traîneau a sa fiche, son pinceau dans l’atelier, et revient aux 130ᵉ, 330ᵉ, 530ᵉ missions' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -138,6 +138,9 @@ try {
       for (const s of shot.blowerShots ?? []) setTimeout(() => d.blowerShot?.(), s * 1000); // and every hero with a blowing Souffleur in a clear line fires down its horn: the shell turns round
       for (const s of shot.bugleCalls ?? []) setTimeout(() => d.bugleCall?.(), s * 1000); // « Le Clairon » (iteration 111): every Clairon with a hero in sight raises its bugle, the charge follows
       for (const s of shot.bugleShots ?? []) setTimeout(() => d.bugleShot?.(), s * 1000); // and every hero with a Clairon in a clear line shoots it: « Couac ! »
+      for (const s of shot.slRounds ?? []) setTimeout(() => d.slRound?.(), s * 1000); // « Le Traîneau » (iteration 115): its bells ring, then it dashes off on its round, dropping parcels
+      for (const s of shot.slHits ?? []) setTimeout(() => d.slHit?.(), s * 1000); // a hero's hit costs it a third of its hit points: a real Cadeau tumbles out
+      for (const s of shot.slPops ?? []) setTimeout(() => d.slHit?.(true), s * 1000); // and it falls: its sack bursts, its parcels fizzle out
       for (const s of shot.gbFans ?? []) setTimeout(() => d.gbFan?.(), s * 1000); // « Le Grand Bonhomme » (iteration 107): it raises its arms, then a fan of snowballs flies
       for (const s of shot.gbHits ?? []) setTimeout(() => d.gbHit?.(), s * 1000); // a hero's hit knocks its top ball off: it rolls across the table
       for (const s of shot.gbPops ?? []) setTimeout(() => d.gbHit?.(true), s * 1000); // and the last ball falls: it melts

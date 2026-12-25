@@ -38,6 +38,7 @@ import { BEACON_REACH, BEACON_REVEAL, BEACON_SPIN, inBeam } from '../src/shared/
 import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche';
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_SPEED, SHELL_BOWL } from '../src/shared/quille';
 import { SHELL_SNOW, ballsFor } from '../src/shared/grandbonhomme';
+import { FLAG_SLED, SL_MAX } from '../src/shared/traineau';
 import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
 import { DOMINO_RESET } from '../src/shared/domino';
 import { HEDGE_REGROW } from '../src/shared/haie';
@@ -713,7 +714,7 @@ console.log('total', Date.now() - t0, 'ms');
 // the Foreur (iteration 11): the boss of even tens; it digs, burrows toward a foe, shakes the ground, then bursts out
 {
   const fail = (m: string) => { console.error('FOREUR:', m); process.exitCode = 1; };
-  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'plow'], [150, 'bombard'], [200, 'plow'], [110, 'boss'], [120, 'bigsnowman'], [320, 'bigsnowman'], [420, 'drill'], [160, 'train'], [170, 'magus'], [210, 'spinner'], [310, 'bigpinata'], [510, 'boss'], [220, 'drill']] as const) { // (iteration 102: the Grande Piñata took 310)
+  for (const [mission, kind] of [[10, 'boss'], [20, 'drill'], [30, 'thunder'], [40, 'sower'], [50, 'bombard'], [60, 'train'], [70, 'magus'], [80, 'windmill'], [130, 'sleigh'], [330, 'sleigh'], [230, 'thunder'], [430, 'thunder'], [90, 'trawler'], [190, 'trawler'], [140, 'sower'], [100, 'plow'], [150, 'bombard'], [200, 'plow'], [110, 'boss'], [120, 'bigsnowman'], [320, 'bigsnowman'], [420, 'drill'], [160, 'train'], [170, 'magus'], [210, 'spinner'], [310, 'bigpinata'], [510, 'boss'], [220, 'drill']] as const) { // (iteration 102: the Grande Piñata took 310)
     if (!getMission(mission).enemies.some((e) => e.kind === kind)) fail(`la mission ${mission} devrait opposer ${kind}`);
   }
   if (getMission(20).night || getMission(120).night || getMission(20).storm) fail('le Foreur se bat de jour, sans orage');
@@ -794,7 +795,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 122; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 124; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 124th since iteration 115 (« La tournée » took the 122nd), up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -1166,7 +1167,7 @@ console.log('total', Date.now() - t0, 'ms');
 // the Grondeur (iteration 18): the third boss calls the lightning on each foe; its own strikes never touch it
 {
   const fail = (m: string) => { console.error('GRONDEUR : ' + m); process.exitCode = 1; };
-  for (const m of [30, 130, 230]) {
+  for (const m of [30, 230, 430]) { // (since iteration 115 the Traîneau holds 130, 330…)
     const lvl = getMission(m);
     if (!lvl.storm || lvl.enemies.filter((e) => e.kind === 'thunder').length !== 1) fail(`la mission ${m} devrait opposer le Grondeur, sous l’orage`);
     for (const e of lvl.enemies) if (lvl.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un ennemi part dans un mur`);
@@ -4822,7 +4823,7 @@ console.log('total', Date.now() - t0, 'ms');
     for (const e of l.enemies) if (l.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un tank dans un mur`);
     if ((l.wind !== undefined) !== (m % 200 === 180)) fail(`mission ${m} : la tempête, c’est un passage sur deux`);
   }
-  for (const m of [30, 130, 230]) if (bossOf(m) !== 'thunder') fail(`le Grondeur a perdu la mission ${m}`);
+  for (const m of [30, 230, 430]) if (bossOf(m) !== 'thunder') fail(`le Grondeur a perdu la mission ${m}`);
   for (let m = 10; m <= 70; m += 10) if (getMission(m).enemies.some((e) => e.kind === 'windmill')) fail(`Grand Moulin trop tôt (${m})`);
   for (let day = SEVEN_TWISTS_FROM; day < SEVEN_TWISTS_FROM + 40; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'windmill')) fail('Grand Moulin dans le défi du jour');
   for (let seed = 1; seed < 10; seed++) for (let st = 1; st <= TAUPE_STAGES; st++) if (taupeLevel(seed * 31, st).enemies.some((e) => e.kind === 'windmill')) fail('Grand Moulin dans la taupe');
@@ -10614,4 +10615,136 @@ console.log('total', Date.now() - t0, 'ms');
   if (!gusts) fail('le Souffleur ne souffle jamais pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Souffleur OK (${cleared} partie(s) gagnée(s) par l’IA, ${gusts} rafale(s), ${turned} obus renvoyé(s), ${gen} mission(s) générée(s) avec un Souffleur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Traîneau » (iteration 115): a boss sleigh; its bells ring, then it dashes on its round and drops parcels dressed up
+// as Cadeaux (surprise boxes: a foe driving into one springs it); every third of its hit points a real Cadeau falls out;
+// when it falls its sack bursts (two Cadeaux) and its parcels fizzle out; the 122nd mission and the 130th, 330th… hold it;
+// the workshop knows it; the AI beats it, cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('TRAÎNEAU :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const GIFT = BONUS_KINDS.indexOf('gift');
+  if (!isBossKind('sleigh') || killXp('sleigh') !== 8 || SPECS.sleigh.hp !== 9) fail('le Traîneau devrait être un boss à 9 PV');
+  {
+    // its rounds: bells, a dash (much faster than it drives, flagged), parcels dressed up as Cadeaux behind it, never too many
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('sleigh', 99, 15.5, 8.5, 0);
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    let bells = 0, offs = 0, ends = 0, fast = 0, flagged = false, most = 0, nan = false;
+    for (let i = 0; i < 30 * 30; i++) {
+      p.buffs.invuln = 1;
+      const x0 = k.x, y0 = k.y;
+      g.step(new Map());
+      if (k.sled!.run > 0 && Math.hypot(k.x - x0, k.y - y0) / DT > SPECS.sleigh.speed * 2) fast++;
+      for (const e of g.events) {
+        if (e[0] !== 'sleigh' || e[4] !== k.id) continue;
+        if (e[3] === 0) bells++;
+        if (e[3] === 1) offs++;
+        if (e[3] === 3) ends++;
+      }
+      const t = g.netTanks().find((n) => n[0] === k.id);
+      if (t && k.sled!.run > 0 && ((t[5] as number) & FLAG_SLED)) flagged = true;
+      most = Math.max(most, g.mines.filter((m) => !m.dead && m.owner === k.id).length);
+      if (k.x !== k.x || k.y !== k.y) nan = true;
+      g.events = [];
+    }
+    if (!k.alive) fail('le Traîneau saute tout seul (sur ses propres paquets ?)');
+    if (bells < 3 || offs < 3 || ends < 2) fail(`le Traîneau ne fait pas ses tournées (${bells} grelots, ${offs} départs, ${ends} fins)`);
+    if (fast < 30) fail(`le Traîneau ne fonce pas pendant sa tournée (${fast} ticks rapides)`);
+    if (!flagged) fail('la tournée du Traîneau ne se voit pas dans les instantanés');
+    if (g.parcels < 4) fail(`le Traîneau ne lâche que ${g.parcels} paquet(s)`);
+    if (most > SL_MAX[1]) fail(`${most} paquets du Traîneau sur la table à la fois`);
+    const parcel = g.mines.find((m) => !m.dead && m.owner === k.id);
+    if (parcel && parcel.box !== GIFT) fail('les paquets du Traîneau ne ressemblent pas à des Cadeaux');
+    if (parcel && g.netMines().find((n) => n[0] === parcel.id)?.[7] !== 1 + GIFT) fail('les paquets du Traîneau ne partent pas en Cadeaux dans les instantanés');
+    if (nan) fail('le Traîneau part dans les choux (NaN)');
+  }
+  {
+    // a parcel is a trap: a player driving into it springs it and is blown up
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('sleigh', 99, 18.5, 3.5, 0);
+    k.spec = { ...k.spec, speed: 0, maxBullets: 0 };
+    k.boss!.volleyT = 99;
+    const p = g.addTank('player', 0, 5.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.buffs.invuln = 0;
+    g.mines.push({ id: 9999, owner: k.id, team: 99, x: 7.5, y: 8.5, t: 1, fuse: -1, dead: false, box: GIFT });
+    let sprung = false;
+    for (let i = 0; i < 30 * 3 && p.alive; i++) { g.step(new Map([['p1', { s: i, mx: 1, my: 0, a: 0, f: 0, m: 0 }]])); if (g.events.some((e) => e[0] === 'jester' && e[3] === 1)) sprung = true; g.events = []; }
+    if (!sprung || p.alive) fail(`un paquet piégé ne saute pas sous le joueur (${sprung ? 'déclenché' : 'pas déclenché'}, joueur ${p.alive ? 'debout' : 'à terre'})`);
+  }
+  {
+    // hits: a real Cadeau every third of its hit points; it falls: two more, and its parcels fizzle out
+    const g = new Game(box());
+    g.frozen = false;
+    g.bonusOn = true;
+    const k = g.addTank('sleigh', 99, 15.5, 8.5, 0);
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    for (const [x, y] of [[12.5, 4.5], [10.5, 12.5], [6.5, 3.5]]) g.mines.push({ id: g.nextId++, owner: k.id, team: 99, x, y, t: 1, fuse: -1, dead: false, box: GIFT });
+    let hits = 0;
+    for (let i = 0; i < 9 && k.alive; i++) {
+      k.buffs.invuln = 0;
+      const before = g.sleighGifts;
+      g.killTank(k, p, 0);
+      hits++;
+      if (k.alive && (g.sleighGifts > before) !== (hits === 3 || hits === 6)) { fail(`après ${hits} coups, un Cadeau ${g.sleighGifts > before ? 'tombe' : 'ne tombe pas'}`); break; }
+    }
+    if (k.alive) fail('neuf coups ne viennent pas à bout du Traîneau');
+    if (g.sleighGifts !== 4) fail(`le Traîneau lâche ${g.sleighGifts} Cadeau(x) en tout (4 attendus)`);
+    if (g.bonuses.filter((c) => c.kind === 'gift').length !== 4) fail('les Cadeaux du Traîneau ne sont pas des Cadeaux');
+    if (g.parcelsFizzled !== 3 || g.mines.some((m) => !m.dead && m.owner === k.id)) fail(`${g.parcelsFizzled} paquet(s) éteint(s) à sa chute (3 attendus)`);
+    if (!g.events.some((e) => e[0] === 'sleigh' && e[3] === 5)) fail('le sac du Traîneau ne crève pas');
+  }
+  // missions
+  const m122 = getMission(122);
+  if (m122.name !== 'La tournée' || m122.enemies.filter((e) => e.kind === 'sleigh').length !== 1) fail('la 122ᵉ mission n’a pas son Traîneau');
+  if (m122.crates?.join() !== 'gift') fail('il ne tombe pas que des Cadeaux dans « La tournée »');
+  for (const m of [130, 330, 530]) if (getMission(m).enemies.filter((e) => e.kind === 'sleigh').length !== 1) fail(`la ${m}ᵉ mission n’a pas son Traîneau`);
+  for (const m of [30, 230, 430]) if (!getMission(m).enemies.some((e) => e.kind === 'thunder')) fail(`le Grondeur a perdu la ${m}ᵉ mission`);
+  for (let m = 1; m < 130; m++) if (m !== 122 && getMission(m).enemies.some((e) => e.kind === 'sleigh')) { fail(`un Traîneau dès la mission ${m}`); break; }
+  const am = { name: 'Traîneau', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 12) + '7' + am.map[8].slice(13);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][12] !== '7') fail('le Traîneau se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'sleigh') fail('l’atelier ne pose pas le Traîneau');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Traîneau (${checkAtelier(am.map)})`);
+  // the AI beats the 122nd mission (and the 130th), and the tick stays cheap
+  let cleared = 0, cleared130 = 0, spent = 0, steps = 0, runs = 0, parcels = 0, worst = 0;
+  for (let r = 0; r < 24 && (cleared < 1 || cleared130 < 1); r++) {
+    const mission = r % 2 ? 130 : 122;
+    const l = getMission(mission);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    if (l.crates) s2.bonusKinds = l.crates;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      if (i % 450 === 0) s2.spawnBonus();
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    runs += s2.sleighRuns; parcels += s2.parcels;
+    if (s2.aliveCount(99) === 0) { if (mission === 122) cleared++; else cleared130++; }
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La tournée »');
+  if (!cleared130) fail('l’IA ne vient jamais à bout du Traîneau de la 130ᵉ mission');
+  if (!runs || !parcels) fail('le Traîneau ne fait jamais sa tournée pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Traîneau OK (${cleared + cleared130} partie(s) gagnée(s) par l’IA, ${runs} tournée(s), ${parcels} paquet(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

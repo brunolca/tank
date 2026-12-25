@@ -39,6 +39,7 @@ import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATE
 import { BUBBLE_BOUNCES, BUBBLE_LIFE, BUBBLE_R, BUBBLE_SPEED, BUBBLE_TRAP, FLAG_BUBBLE, SHELL_BUBBLE, bubbleSway } from './bulles';
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
+import { FLAG_SLED, SL_DASH, SL_DROP, SL_EVERY, SL_FIRST, SL_GAP, SL_MAX, SL_RUN, SL_SHY, SL_TURN, SL_WARN, sleighHeading, type SleighState } from './traineau';
 import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
 import { BLOW_ACC, BLOW_CRATE, BLOW_EVERY, BLOW_FIRST, BLOW_MINE, BLOW_PUSH, BLOW_SIGHT, BLOW_TIME, BLOW_TRACK, BLOW_WARN, FLAG_BLOW, blowAt, blowShell, type BlowState } from './souffleur';
 import { BUGLE_EVERY, BUGLE_FIRST, BUGLE_RALLY, BUGLE_SIGHT, BUGLE_WARN, RALLY_FIRE, RALLY_REACT, RALLY_SPEED, type BugleState, type ChargeState } from './clairon';
@@ -131,6 +132,7 @@ export interface Tank {
   rally?: ChargeState; // « Le Clairon » (iteration 111): this tank is under the charge (faster everything)
   blow?: BlowState; // « Le Souffleur » (iteration 114): its next gust, its bellows filling, or the gust on
   gsnow?: GrandSnowState; // « Le Grand Bonhomme » (iteration 107): its balls of snow still stacked up
+  sled?: SleighState; // « Le Traîneau » (iteration 115): its round, and the presents already out of its sack
   swing?: SwingState; // « La Grande Piñata » (iteration 102): hung from a rope, it swings like a pendulum
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
   netted?: boolean; // caught in a Pêcheur's net (with chill: the seconds left in it)
@@ -705,7 +707,7 @@ export class Game {
       buffs: { shield: false, bounce: 0, turbo: 0, fan: 0, invuln: 0 },
       r: spec.size ?? TANK_R, hp: spec.hp ?? 1, maxHp: spec.hp ?? 1, reveal: 0, alert: false, vx: 0, vy: 0,
     };
-    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : kind === 'spinner' ? SPIN_FIRST + Math.random() : kind === 'bigpinata' ? GP_FIRST + Math.random() : kind === 'bigsnowman' ? GB_FIRST + Math.random() : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
+    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : kind === 'spinner' ? SPIN_FIRST + Math.random() : kind === 'bigpinata' ? GP_FIRST + Math.random() : kind === 'bigsnowman' ? GB_FIRST + Math.random() : kind === 'sleigh' ? SL_FIRST + Math.random() : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
     if (kind === 'beaver') t.gnaw = { cell: -1, t: 0, rest: 0 };
     if (kind === 'gardener') t.garden = { t: GARDEN_FIRST + Math.random(), cells: [], last: cellOf(x, y), back: -1, cool: 1 + Math.random(), snip: 0, cell: -1 };
     if (kind === 'plow') t.plow = { phase: 0, t: PLOW_FIRST + Math.random(), dir: t.body, run: 0, foe: 0 };
@@ -727,6 +729,7 @@ export class Game {
     }
     if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
     if (kind === 'bigsnowman') t.gsnow = { balls: 3 }; // « Le Grand Bonhomme » (iteration 107)
+    if (kind === 'sleigh') t.sled = { run: 0, drop: 0, dir: t.body, prizes: 0 }; // « Le Traîneau » (iteration 115)
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
     if (kind === 'blower') t.blow = { t: BLOW_FIRST + Math.random(), warn: 0, blow: 0, dir: 0, foe: 0 }; // « Le Souffleur » (iteration 114)
     if (kind === 'bugler') t.bugle = { t: BUGLE_FIRST + Math.random(), warn: 0, foe: 0 }; // « Le Clairon » (iteration 111)
@@ -867,6 +870,7 @@ export class Game {
       } else if (t.boss) this.updateBoss(t);
       if (t.build) this.updateMason(t);
       if (t.jest) this.updateJester(t);
+      if (t.sled && t.sled.run > 0) { this.sleighRun(t); this.rideBelt(t); continue; } // « Le Traîneau » (iteration 115): on its round, it drives itself
       if (t.bugle && this.updateBugler(t)) { // « Le Clairon » (iteration 111): the bugle raised, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
@@ -3136,6 +3140,7 @@ export class Game {
   updateBoss(t: Tank) {
     if (t.kind === 'magus') return; // « Le Grand Illusionniste » (iteration 60): no volleys, its tricks are its weapon (updateConjurer)
     if (t.kind === 'train') return; // the Tortillard off its rails (no rails on this table): no volleys, just a tough target
+    if (t.sled && t.sled.run > 0) return; // « Le Traîneau » (iteration 115): on its round, its timers wait
     const bs = t.boss!;
     const thunder = t.kind === 'thunder', sower = t.kind === 'sower', bombard = t.kind === 'bombard', trawler = t.kind === 'trawler';
     if (bs.warn > 0) {
@@ -3150,7 +3155,7 @@ export class Game {
         if (f) { bs.tx = f.x; bs.ty = f.y; }
         t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 4 * DT);
       }
-      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else if (t.swing) this.sweetRing(t); else if (t.gsnow) this.snowFan(t); else this.bossVolley(t); }
+      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else if (t.swing) this.sweetRing(t); else if (t.gsnow) this.snowFan(t); else if (t.sled) this.sleighSetOff(t); else this.bossVolley(t); }
       return;
     }
     if (trawler) this.trawlSweep(t);
@@ -3189,12 +3194,17 @@ export class Game {
         if (!this.nearestFoe(t) || this.ownSnow(t) >= GB_MAX_SNOW) { bs.volleyT = 0.5; return; }
         this.events.push(['gsnow', r2(t.x), r2(t.y), 2, t.id, t.gsnow.balls]); // 2: it raises both arms
       }
+      if (t.sled) {
+        // « Le Traîneau » (iteration 115): only with a foe in sight; its bells ring, then it sets off on its round
+        if (!this.nearestFoe(t)) { bs.volleyT = 0.5; return; }
+        this.events.push(['sleigh', r2(t.x), r2(t.y), 0, t.id]); // 0: its bells ring
+      }
       const mill = t.kind === 'windmill';
       const spin = t.kind === 'spinner';
       const gp = !!t.swing;
       const gb = !!t.gsnow;
-      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : spin ? SPIN_WARN : gp ? GP_WARN : gb ? GB_WARN : BOSS_VOLLEY_WARN;
-      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : spin ? SPIN_EVERY : gp ? GP_EVERY : gb ? GB_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
+      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : spin ? SPIN_WARN : gp ? GP_WARN : gb ? GB_WARN : t.sled ? SL_WARN : BOSS_VOLLEY_WARN;
+      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : spin ? SPIN_EVERY : gp ? GP_EVERY : gb ? GB_EVERY : t.sled ? SL_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
     }
   }
 
@@ -4149,6 +4159,114 @@ export class Game {
     this.events.push(['gsnow', r2(t.x), r2(t.y), 1, t.id, 0]);
     if (t.gsnow) t.gsnow.balls = 0;
     if (this.dropPrize(t)) this.gbCrates++;
+  }
+
+  // -------------------------------------------------------------- « Le Traîneau » (iteration 115)
+
+  /** Rounds it set off on, parcels it dropped, presents out of its sack, parcels that fizzled when it fell: the tests read them. */
+  sleighRuns = 0;
+  parcels = 0;
+  sleighGifts = 0;
+  parcelsFizzled = 0;
+
+  /** The free run (tiles, at most 6) from where it stands down `a`: walls, cork, holes and other tanks stop it. */
+  sleighLane(t: Tank, a: number): number {
+    const dx = Math.cos(a), dy = Math.sin(a);
+    let d = 0;
+    while (d < 6) {
+      const nd = d + 0.25, x = t.x + dx * nd, y = t.y + dy * nd;
+      if (!inTable(x, y) || plowStops(this.tiles, x, y, t.r) || isFragile(tileAt(this.tiles, Math.floor(x + dx * t.r), Math.floor(y + dy * t.r)))) break;
+      if (this.tanks.some((o) => o !== t && o.alive && !under(o) && Math.hypot(o.x - x, o.y - y) < o.r + t.r)) break;
+      d = nd;
+    }
+    return d;
+  }
+
+  /** Its bells have rung: off it goes on its round, first toward its nearest foe (or down its longest lane). */
+  sleighSetOff(t: Tank) {
+    const st = t.sled!, rage = t.boss?.rage ? 1 : 0;
+    const f = this.nearestFoe(t);
+    const a = f ? Math.atan2(f.y - t.y, f.x - t.x) : t.body;
+    st.dir = sleighHeading(a, (b) => this.sleighLane(t, b), a);
+    st.run = SL_RUN[rage];
+    st.drop = SL_DROP[rage];
+    if (t.ai) { t.ai.path = []; t.ai.goal = undefined; t.ai.pathT = 0; }
+    this.sleighRuns++;
+    t.reveal = NIGHT_REVEAL;
+    this.events.push(['sleigh', r2(t.x), r2(t.y), 1, t.id]); // 1: it sets off
+  }
+
+  /** One tick of its round: it swerves round what is ahead, dashes on, and drops a parcel behind it now and then. */
+  sleighRun(t: Tank) {
+    const st = t.sled!, rage = t.boss?.rage ? 1 : 0;
+    const f = this.nearestFoe(t);
+    st.dir = sleighHeading(st.dir, (b) => this.sleighLane(t, b), f ? Math.atan2(f.y - t.y, f.x - t.x) : undefined);
+    t.body = rotateToward(t.body, st.dir, SL_TURN * DT);
+    t.turret = rotateToward(t.turret, t.body, 4 * DT);
+    const speed = SL_DASH[rage]; // a sleigh: the snow does not slow it down
+    const [nx, ny] = resolveCircle(this.tiles, t.x + Math.cos(t.body) * speed * DT, t.y + Math.sin(t.body) * speed * DT, t.r);
+    t.vx = (nx - t.x) / DT;
+    t.vy = (ny - t.y) / DT;
+    t.x = nx;
+    t.y = ny;
+    st.drop -= DT;
+    if (st.drop <= 0) st.drop = this.dropParcel(t) ? SL_DROP[rage] : 0.1;
+    st.run -= DT;
+    if (st.run <= 0) {
+      st.run = 0;
+      this.events.push(['sleigh', r2(t.x), r2(t.y), 3, t.id]); // 3: the round is over, it slows down
+    }
+  }
+
+  /** A parcel dressed up as a Cadeau, just behind it (on bare floor, clear of other parcels, mines, crates and foes). */
+  dropParcel(t: Tank): boolean {
+    const rage = t.boss?.rage ? 1 : 0;
+    const x = t.x - Math.cos(t.body) * (t.r + 0.2), y = t.y - Math.sin(t.body) * (t.r + 0.2);
+    if (!inTable(x, y) || tileAt(this.tiles, Math.floor(x), Math.floor(y)) !== Tile.Empty || (this.quick && onQuick(this.belts, x, y))) return false;
+    let own = 0;
+    for (const m of this.mines) {
+      if (m.dead) continue;
+      if (m.owner === t.id && m.box !== undefined) own++;
+      if (Math.hypot(m.x - x, m.y - y) < SL_GAP) return false;
+    }
+    if (own >= SL_MAX[rage]) return false;
+    if (this.bonuses.some((c) => !c.dead && Math.hypot(c.x - x, c.y - y) < SL_GAP)) return false;
+    if (this.tanks.some((o) => o.alive && o.team !== t.team && !under(o) && Math.hypot(o.x - x, o.y - y) < SL_SHY)) return false;
+    this.mines.push({ id: this.nextId++, owner: t.id, team: t.team, x: r2(x), y: r2(y), t: 0, fuse: -1, dead: false, box: BONUS_KINDS.indexOf('gift') });
+    this.parcels++;
+    this.events.push(['sleigh', r2(x), r2(y), 4, t.id]); // 4: a parcel drops off the back
+    return true;
+  }
+
+  /** It is hit (hp left > 0): every third of its hit points gone, a real Cadeau tumbles out of its sack. */
+  sleighHit(t: Tank) {
+    const st = t.sled!;
+    const thirds = Math.min(2, Math.floor((3 * (t.maxHp - t.hp)) / Math.max(1, t.maxHp)));
+    if (thirds <= st.prizes) return;
+    st.prizes = thirds;
+    const before = this.bonuses.length;
+    if (this.bonusOn) this.dropLoot(t, 'gift', false);
+    if (this.bonuses.length > before) this.sleighGifts++;
+    this.events.push(['sleigh', r2(t.x), r2(t.y), 2, t.id]); // 2: a present tumbles out
+  }
+
+  /** It falls: its sack bursts, two real Cadeaux spill out, and every parcel it left on the table fizzles out. */
+  sleighBurst(t: Tank) {
+    let n = 0;
+    for (const m of this.mines) {
+      if (m.dead || m.owner !== t.id || m.box === undefined || m.fuse >= 0) continue;
+      m.dead = true;
+      n++;
+      this.events.push(['jester', r2(m.x), r2(m.y), 2, m.owner]);
+    }
+    this.parcelsFizzled += n;
+    if (t.sled) t.sled.run = 0;
+    for (let i = 0; i < 2; i++) {
+      const before = this.bonuses.length;
+      if (this.bonusOn) this.dropLoot(t, 'gift', false);
+      if (this.bonuses.length > before) this.sleighGifts++;
+    }
+    this.events.push(['sleigh', r2(t.x), r2(t.y), 5, t.id, n]); // 5: the sack bursts (n parcels fizzled)
   }
 
   // -------------------------------------------------------------- « Le Bonhomme » (iteration 105)
@@ -7480,6 +7598,7 @@ export class Game {
       if (t.kind === 'pinata') this.pinataSpray(t, false); // « La Piñata » (iteration 100): a spray of sweets
       if (t.swing) this.bigPinataHit(t); // « La Grande Piñata » (iteration 102): sweets, and now and then a crate
       if (t.gsnow) this.grandSnowHit(t); // « Le Grand Bonhomme » (iteration 107): its top ball may tumble off and roll
+      if (t.sled) this.sleighHit(t); // « Le Traîneau » (iteration 115): a real present may tumble out of its sack
       return;
     }
     if (t.buffs.shield) {
@@ -7515,6 +7634,7 @@ export class Game {
     if (t.kind === 'pinata' && cause !== KO_FALL && cause !== KO_QUICK) this.pinataSpray(t, true); // « La Piñata » (iteration 100): it bursts, and its crate drops
     if (t.swing) this.bigPinataBurst(t); // « La Grande Piñata » (iteration 102): confetti, sweets and two crates
     if (t.gsnow) this.grandSnowMelt(t); // « Le Grand Bonhomme » (iteration 107): a heap of snow and a last crate
+    if (t.sled) this.sleighBurst(t); // « Le Traîneau » (iteration 115): its sack bursts, its parcels fizzle out
     if (this.siege) this.dropPlanks(t); // « Les renforts » (iteration 78)
     if (t.crane) this.scrapFall(t, killer);
     if (t.cracker) { this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 7, 0, 0]); t.cracker = undefined; } // « L’Artificier »: gone with its carrier
@@ -7682,6 +7802,7 @@ export class Game {
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (b.umbrella ? BONUS_INFO.umbrella.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) | (t.bubbled && !t.netted && !t.dizzy ? FLAG_BUBBLE : 0) : 0)
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.bugle && t.bugle.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.blow ? (t.blow.warn > 0 ? FLAG_CHARGING : 0) | (t.blow.blow > 0 && t.chill === undefined ? FLAG_BLOW : 0) : 0) // « Le Souffleur » (iteration 114)
+      | (t.sled && t.sled.run > 0 ? FLAG_SLED : 0) // « Le Traîneau » (iteration 115): on its round
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
