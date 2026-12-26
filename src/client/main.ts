@@ -17,6 +17,7 @@ import { CURL_HURRY, CURL_RESPAWN, CURL_RING_PTS, CURL_ROUND, CURL_STONES, CURL_
 import { FLIP_COLOR, FLIP_HURRY, FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROUND, FLIP_TARGET, decodeFlip, flipArena, flipFmt, flipLeader, newFlip } from '../shared/flipper';
 import { PAINT_HURRY, PAINT_RESPAWN, PAINT_ROUND, PAINT_TARGET, decodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct, paintable } from '../shared/peinture';
 import { PETARD_COLOR, PETARD_SPEED, PETARD_TARGET, PETARD_WARN, newPetard, petardArena } from '../shared/petard';
+import { CHAIR_COLOR, CHAIR_KNOCKED, CHAIR_LEFT, CHAIR_NOBODY, CHAIR_OUT, CHAIR_PLAY, CHAIR_SAT, CHAIR_STOP, CHAIR_STOPPED, CHAIR_TARGET, chairArena, decodeChairs, newChairs } from '../shared/chaises';
 import { CRACKER_COLOR } from '../shared/artificier';
 import { FLOAT_COLOR, NET_COLOR, NET_SPEED, NET_TIME, SHELL_NET } from '../shared/peche';
 import { BOWL_SPEED, PIN_RED, SHELL_BOWL } from '../shared/quille';
@@ -56,7 +57,7 @@ import { CREAK_AT, ICE_CREAKING } from '../shared/craque';
 import { BRANCHES, TRAINING_SECONDS, XP_PER_GALON, canBuy, cleanRanks, canBuyAny, freeGalons, trainSpec, type Progress, type Ranks } from '../shared/skills';
 import { renderTree } from './skills';
 import { COUNCIL_SECONDS, TAUPE_MIN_PLAYERS, TAUPE_STAGES, VERDICT_SECONDS, taupeLevel, type CouncilState } from '../shared/taupe';
-import { initAudio, isMusicOn, setMusicCharge, setMusicFestive, setMusicIntensity, setRain, setVolume, setWind, sfx, startMusic, toggleMusic, volumes, windGust } from './audio';
+import { initAudio, isMusicOn, setMusicCharge, setMusicChairs, setMusicFestive, setMusicIntensity, setRain, setVolume, setWind, sfx, startMusic, toggleMusic, volumes, windGust } from './audio';
 import { gustAt, windAngle, windWords } from '../shared/wind';
 import { SQUALL_WARN, squallIn, whiteoutAt } from '../shared/blizzard';
 import { SAND_WARN, sandIn } from '../shared/fog';
@@ -112,9 +113,9 @@ let bestMission = Math.max(1, Number(localStorage.getItem('tanks.best')) || 1);
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 /** The coop campaign and the daily challenge share their rules (lives, enemies, results). */
-const coopLike = (m: Mode) => m !== 'versus' && m !== 'billard' && m !== 'curling' && m !== 'baudruche' && m !== 'puzzle' && m !== 'rallye' && m !== 'drapeau' && m !== 'caisses' && m !== 'couronne' && m !== 'ballon' && m !== 'petard' && m !== 'peinture' && m !== 'flipper';
+const coopLike = (m: Mode) => m !== 'chaises' && m !== 'versus' && m !== 'billard' && m !== 'curling' && m !== 'baudruche' && m !== 'puzzle' && m !== 'rallye' && m !== 'drapeau' && m !== 'caisses' && m !== 'couronne' && m !== 'ballon' && m !== 'petard' && m !== 'peinture' && m !== 'flipper';
 /** Free-for-all modes that need at least two tanks (rivals count). */
-const needsTwo = (m: Mode) => m === 'versus' || m === 'billard' || m === 'curling' || m === 'baudruche' || m === 'puzzle' || m === 'rallye' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard' || m === 'peinture' || m === 'flipper';
+const needsTwo = (m: Mode) => m === 'chaises' || m === 'versus' || m === 'billard' || m === 'curling' || m === 'baudruche' || m === 'puzzle' || m === 'rallye' || m === 'drapeau' || m === 'caisses' || m === 'couronne' || m === 'ballon' || m === 'petard' || m === 'peinture' || m === 'flipper';
 /** Modes played Bleus against Rouges: « Drapeaux » (iteration 24) and « Le ballon » (iteration 55). */
 const teamPlay = (m: Mode) => m === 'drapeau' || m === 'ballon';
 
@@ -316,6 +317,10 @@ const HUNT_RESPAWN_TXT = String(HUNT_RESPAWN).replace('.', ','); // « 2,5 »
 /** « La couronne » (iteration 50): its cushion, and each tank's reign this round in tenths of a second (tank id → tenths), from the snapshots. */
 /** « Le pétard » (iteration 61): who carries the lit firecracker (0: nobody), its fuse in tenths (when the snapshot came), the fuse it had, and the handovers of each tank this round. */
 let petardHudTxt = '';
+/** « Les chaises musicales » (iteration 117): the music and the stools, from the snapshots (when it came, what the HUD says). */
+let chairView: ReturnType<typeof decodeChairs>;
+let chairAt = 0, chairKey = '', chairHudTxt = '';
+let chairBoardTick = 0; // (the demo: when its scoreboard was last drawn)
 /** « La peinture » (iteration 67): the paint on the floor (tank id per cell), the cells each colour covers, the floor that takes paint. */
 let paintGrid: number[] | undefined;
 let paintCnt = new Map<number, number>();
@@ -502,6 +507,9 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   if (msg.mode === 'couronne') { ctfLeft = CROWN_ROUND; ctfLeftAt = performance.now(); }
   petardHolder = petardFuse = petardLen = 0; petardKey = ''; petardHudTxt = ''; petardPasses = new Map();
   renderer.setPetard(msg.mode === 'petard');
+  chairView = undefined; chairKey = ''; chairHudTxt = '';
+  renderer.setChairs(msg.mode === 'chaises');
+  setMusicChairs(msg.mode === 'chaises' ? 1 : 0);
   // « La peinture » (iteration 67): a bare floor, the clock
   paintGrid = msg.mode === 'peinture' ? new Array(W * H).fill(0) : undefined;
   paintCnt = new Map(); paintKey = '';
@@ -586,6 +594,8 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
     ? `<b>Manche ${msg.mission}</b><span>Le ballon · premier à ${BALL_TARGET} buts</span>`
     : msg.mode === 'petard'
     ? `<b>Manche ${msg.mission}</b><span>Le pétard · premier à ${PETARD_TARGET}</span>`
+    : msg.mode === 'chaises'
+    ? `<b>Manche ${msg.mission}</b><span>Les chaises musicales · premier à ${CHAIR_TARGET}</span>`
     : msg.mode === 'peinture'
     ? `<b>Manche ${msg.mission}</b><span>La peinture · premier à ${PAINT_TARGET}</span>`
     : msg.mode === 'flipper'
@@ -649,6 +659,9 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   } else if (msg.mode === 'couronne') {
     banner(`La couronne · manche ${msg.mission}${wx}`, 'Prends la couronne et garde-la !',
       `Porte-la ${CROWN_HOLD} secondes en tout pour gagner la manche. Touché ? Elle tombe de ta tête.`, `intro crown${wxCls}`);
+  } else if (msg.mode === 'chaises') {
+    banner(`Les chaises musicales · manche ${msg.mission}${wx}`, 'Quand la musique s’arrête, assieds-toi !',
+      `Des chaises surgissent, une de moins que de tanks : roule dessus et restes-y. Qui n’en a pas au bout de ${CHAIR_STOP} secondes est éliminé. Les obus ne font que sonner… et font tomber de sa chaise.`, `intro chairs${wxCls}`);
   } else if (msg.mode === 'petard') {
     banner(`Le pétard · manche ${msg.mission}${wx}`, 'Refile le pétard avant qu’il éclate !',
       'Fonce dans un tank ou touche-le d’un obus pour le lui passer. Les obus ne font que sonner. Le dernier debout gagne.', `intro petard${wxCls}`);
@@ -900,7 +913,7 @@ function onPhase(msg: Extract<ServerMsg, { t: 'phase' }>) {
   }
   if (council) { council = undefined; $('#council').hidden = true; }
   if (prev === msg.phase && msg.phase === 'playing') return;
-  if (prev === 'playing' && ((msg.phase === 'cleared' && currentMode !== 'siege') || msg.phase === 'failed' || (msg.phase === 'roundEnd' && currentMode !== 'caisses' && currentMode !== 'couronne' && currentMode !== 'ballon' && currentMode !== 'peinture' && currentMode !== 'flipper' && currentMode !== 'billard' && currentMode !== 'curling' && currentMode !== 'rallye'))) queueReel(); // (the film has no ball in it: no replay of a goal)
+  if (prev === 'playing' && ((msg.phase === 'cleared' && currentMode !== 'siege') || msg.phase === 'failed' || (msg.phase === 'roundEnd' && currentMode !== 'caisses' && currentMode !== 'couronne' && currentMode !== 'ballon' && currentMode !== 'peinture' && currentMode !== 'flipper' && currentMode !== 'billard' && currentMode !== 'curling' && currentMode !== 'chaises' && currentMode !== 'rallye'))) queueReel(); // (the film has no ball in it: no replay of a goal)
   else if (msg.phase !== 'cleared' && msg.phase !== 'failed' && msg.phase !== 'roundEnd') stopReel();
   switch (msg.phase) {
     case 'intro':
@@ -974,6 +987,9 @@ function onPhase(msg: Extract<ServerMsg, { t: 'phase' }>) {
         const mine = crownHeld.get(myTankId);
         const won = /règne/.test(msg.text ?? '');
         banner(won ? 'Vive le roi !' : 'Fin du règne', msg.text ?? '', mine !== undefined ? `Tu as porté la couronne ${Math.floor(mine / 10)} s` : '', 'good crown');
+      } else if (currentMode === 'chaises') {
+        const mine = chairView?.seats.get(myTankId) ?? 0;
+        banner(/dernière chaise/.test(msg.text ?? '') ? 'Dernière chaise !' : 'Fin de manche', msg.text ?? '', myTankId >= 0 ? `Tu as trouvé une chaise ${mine} fois` : '', 'good chairs');
       } else if (currentMode === 'petard') {
         const mine = petardPasses.get(myTankId) ?? 0;
         banner(/dernier/.test(msg.text ?? '') ? 'Boum !' : 'Fin de manche', msg.text ?? '', `Tu as refilé le pétard ${mine} fois`, 'good petard');
@@ -1127,6 +1143,13 @@ function onSnap(msg: Extract<ServerMsg, { t: 'snap' }>) {
     renderer.setGold(fz.gold);
     const key = [...fz.pts].join(',');
     if (key !== flipKey) { flipKey = key; flipPts = fz.pts; renderHud(); }
+  }
+  const cz = currentMode === 'chaises' ? decodeChairs(msg.Ch) : undefined;
+  if (cz) {
+    // « Les chaises musicales » (iteration 117): the stools, who sits on them, and the stools kept for the scoreboard
+    chairView = cz; chairAt = performance.now();
+    const key = `${cz.phase}|${cz.chairs.map((c) => `${c.cell}:${c.by}`).join(',')}|${[...cz.seats].join(',')}`;
+    if (key !== chairKey) { chairKey = key; renderHud(); }
   }
   if (Array.isArray(msg.Q) && msg.Q.length >= 3) {
     // « Le pétard » (iteration 61): who carries it, the fuse, and the handovers for the scoreboard
@@ -1507,6 +1530,13 @@ function onlineFrame(dt: number) {
     const lap = currentMode === 'rallye' && raceProg.has(myTankId) ? `Tour ${rallyLap(raceProg.get(myTankId)!.done)}/${RALLY_LAPS} · ` : ''; // « Le rallye » (iteration 82): my lap too
     $('#hud-enemies').textContent = `${lap}⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
     $('#hud-enemies').classList.toggle('hurry', left <= (currentMode === 'caisses' ? HUNT_HURRY : currentMode === 'couronne' ? CROWN_HURRY : currentMode === 'ballon' ? BALL_HURRY : currentMode === 'peinture' ? PAINT_HURRY : currentMode === 'flipper' ? FLIP_HURRY : currentMode === 'billard' ? BILLARD_HURRY : currentMode === 'curling' ? CURL_HURRY : currentMode === 'rallye' ? RALLY_HURRY : 30) && phase === 'playing');
+  } else if (currentMode === 'chaises') {
+    // « Les chaises musicales » (iteration 117): the music plays, or it stopped and the seconds left to sit down
+    const left = chairView ? Math.max(0, chairView.left - (phase === 'playing' ? (performance.now() - chairAt) / 1000 : 0)) : 0;
+    const sat = !!chairView?.chairs.some((c) => c.by === myTankId);
+    const txt = chairHud(chairView?.phase ?? 0, left, chairView?.chairs.length ?? 0, sat);
+    if (txt !== chairHudTxt) { chairHudTxt = txt; $('#hud-enemies').innerHTML = `${icon('chair')} ${escapeHtml(txt)}`; }
+    $('#hud-enemies').classList.toggle('hurry', chairView?.phase === 1 && !sat && phase === 'playing');
   } else if (currentMode === 'petard') {
     // « Le pétard » (iteration 61): whose back it burns on, and the last seconds of the fuse
     const left = petardHolder ? Math.max(0, petardFuse / 10 - (phase === 'playing' ? (performance.now() - petardAt) / 1000 : 0)) : 0;
@@ -1574,6 +1604,7 @@ function onlineFrame(dt: number) {
   renderer.syncBonuses(bonuses);
   const flags: RFlag[] | undefined = ctfBases ? a.F.map((f) => ({ team: f[0], x: f[1], y: f[2], carrier: f[3], state: f[4], left: f[5] })) : undefined;
   if (flags) renderer.syncFlags(flags);
+  if (currentMode === 'chaises') renderer.syncChairs(chairView?.chairs ?? [], chairView?.phase ?? 0, chairView ? Math.max(0, chairView.left - (phase === 'playing' ? (performance.now() - chairAt) / 1000 : 0)) : 0);
   if (currentMode === 'petard') renderer.syncPetard(petardHolder, petardHolder ? Math.max(0, petardFuse / 10 - (phase === 'playing' ? (performance.now() - petardAt) / 1000 : 0)) : 0, petardLen / 10);
   if (raceGates) {
     // « Le rallye » (iteration 82): my next arch glows in my colour, an arrow beside my tank points the way
@@ -2420,6 +2451,9 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (what === 2) floater(x, y - 0.5, online && who === myTankId ? 'Splash !' : 'Splotch !', color);
       break;
     }
+    case 'chair':
+      chairEvent(e[1], e[2], e[3], e[4], e[5], audible);
+      break;
     case 'petard': {
       // « Le pétard » (iteration 61): [x, y, tankId, what, fromId] 0 lit, 1-2-4 handed over, 3 fuse nearly out, 5 dazed, 6 bang
       const [, x, y, who, what, from] = e;
@@ -2459,7 +2493,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
         else if ((online && audible) || demoOn) toast(name ? `${name} saute avec le pétard !` : 'Boum !', 2000);
         if (me) controls.rumble(1, 300);
       }
-      if (attract && attractVs?.petard) renderVsBoard();
+      if (attract && (attractVs?.petard || attractVs?.chairs)) renderVsBoard(); // (« Les chaises musicales », iteration 117: the same dazes)
       else renderHud();
       break;
     }
@@ -2508,7 +2542,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (renderer.tankKind(e[3]) !== 'player' && online) toast('Brrr ! Un ennemi a pris le gel : te voilà pris dans la glace.', 3000);
       break;
     case 'thaw':
-      if (renderer.petardOn) break; // « Le pétard »: the dazed tank comes to its senses (no ice cube to break)
+      if (renderer.petardOn || renderer.chairsOn) break; // « Le pétard »: the dazed tank comes to its senses (no ice cube to break)
       renderer.thaw(e[1], e[2]);
       if (audible) sfx.thaw();
       break;
@@ -3245,6 +3279,13 @@ function renderHud() {
     sb.innerHTML = crownRows([...infos.values()].filter((t) => t.kind === 'player').map((t) => ({
       id: t.id, name: t.name ?? '?', color: t.color, bot: isRivalId(t.pid ?? ''), tenths: crownHeld.get(t.id) ?? 0, rounds: scores[t.pid ?? ''] ?? 0, mine: t.id === myTankId, king: t.id === crownHolder,
     })));
+  } else if (currentMode === 'chaises') {
+    // « Les chaises musicales » (iteration 117): who sits, who is out, stools kept this round, then rounds won
+    const snap = snaps[snaps.length - 1];
+    sb.innerHTML = chairRows([...infos.values()].filter((t) => t.kind === 'player').map((t) => ({
+      name: t.name ?? '?', color: t.color, bot: isRivalId(t.pid ?? ''), seats: chairView?.seats.get(t.id) ?? 0, rounds: scores[t.pid ?? ''] ?? 0, mine: t.id === myTankId,
+      sat: !!chairView?.chairs.some((c) => c.by === t.id), out: !!snap && !((snap.T.get(t.id)?.[5] ?? 1) & 1),
+    })));
   } else if (currentMode === 'petard') {
     // « Le pétard » (iteration 61): who carries it, who is out, handovers this round, then rounds won
     const snap = snaps[snaps.length - 1];
@@ -3305,6 +3346,63 @@ function paintRows(rows: { name: string; color: number; bot: boolean; pct: numbe
   return rows.sort((a, b) => b.pct - a.pct || b.rounds - a.rounds)
     .map((r) => `<div class="sb-row paint${r.mine ? ' mine' : ''}${r.pct > 0 && r.pct === top ? ' lead' : ''}" style="--c:${hex(r.color)}"><i style="--c:${hex(r.color)}"></i><span>${escapeHtml(r.name)}${r.bot ? ' <em>IA</em>' : ''}</span><em class="pct" title="Part de la table à sa couleur">${r.pct} %</em><b title="Manches gagnées">${r.rounds}</b><u style="width:${Math.min(100, r.pct)}%"></u></div>`)
     .join('');
+}
+
+/** « Les chaises musicales » (iteration 117): the scoreboard rows, most rounds first; the seated glow, the ones out are struck out. */
+function chairRows(rows: { name: string; color: number; bot: boolean; seats: number; rounds: number; mine: boolean; sat: boolean; out: boolean }[]) {
+  return rows.sort((a, b) => b.rounds - a.rounds || Number(a.out) - Number(b.out))
+    .map((r) => `<div class="sb-row chairs${r.mine ? ' mine' : ''}${r.sat ? ' sat' : ''}${r.out ? ' out' : ''}"><i style="--c:${hex(r.color)}"></i><span>${r.sat ? `${icon('chair')} ` : ''}${escapeHtml(r.name)}${r.bot ? ' <em>IA</em>' : ''}</span><em class="passes" title="Chaises trouvées cette manche">${icon('chair')} ${r.seats}</em><b title="Manches gagnées">${r.rounds}</b></div>`)
+    .join('');
+}
+
+/** « Les chaises musicales » (iteration 117): what the HUD says, the music playing or the seconds left to sit down. */
+function chairHud(ph: number, left: number, n: number, sat: boolean) {
+  if (ph !== 1) return '♪ La musique joue…';
+  const s = Math.ceil(left);
+  return sat ? `Assis ! Tiens bon · ${s}` : `Stop ! ${n} chaise${n > 1 ? 's' : ''} · ${s}`;
+}
+
+/** « Les chaises musicales » (iteration 117): the events of the stools (see CHAIR_STOPPED… in chaises.ts). */
+function chairEvent(x: number, y: number, what: number, a: number, b: number, audible: boolean) {
+  const me = online && a === myTankId;
+  const tankOf = (id: number) => (online ? infos.get(id) : attract?.tankById(id));
+  const name = tankOf(a)?.name ?? '';
+  const demoOn = !!attractVs?.chairs && document.body.classList.contains('demo') && screen === 'game';
+  if (what === CHAIR_STOPPED) {
+    setMusicChairs(2);
+    if (audible) sfx.chair(0);
+    renderer.chairsStop();
+    floater(W / 2, H / 2 - 1, 'STOP !', CHAIR_COLOR);
+    if (online && audible && phase === 'playing') toast(`La musique s’arrête ! ${a} chaise${a > 1 ? 's' : ''} : vite, assieds-toi !`, 1800);
+    if (online) controls.rumble(0.4, 160);
+  } else if (what === CHAIR_SAT) {
+    renderer.chairSit(x, y, renderer.tankColor(a));
+    if (audible) sfx.chair(1, me);
+    floater(x, y - 0.6, me ? 'Assis !' : 'Pouf !', me ? 0xffe9a0 : renderer.tankColor(a));
+  } else if (what === CHAIR_KNOCKED) {
+    if (audible) sfx.chair(2, me);
+    floater(x, y - 0.8, me ? 'Éjecté !' : online && b === myTankId ? 'Place libre !' : 'Éjecté !', 0xffd45a);
+    if (me) controls.rumble(0.6, 180);
+  } else if (what === CHAIR_LEFT) {
+    if (me) floater(x, y - 0.6, 'Tu te lèves !', 0xffd45a);
+  } else if (what === CHAIR_OUT) {
+    renderer.bonusBurst(x, y, CHAIR_COLOR, true);
+    renderer.starPuff(x, y, 0.8);
+    floater(x, y - 0.6, 'Pas de chaise !', CHAIR_COLOR);
+    if (audible) sfx.chair(3, me);
+    if (online && audible && me) toast('Pas de chaise pour toi : tu es éliminé de la manche !', 2600);
+    else if ((online && audible) || demoOn) toast(name ? `${name} reste debout : éliminé !` : 'Éliminé !', 1800);
+    if (me) controls.rumble(0.8, 260);
+  } else if (what === CHAIR_PLAY) {
+    setMusicChairs(1);
+    if (audible) sfx.chair(4);
+    floater(W / 2, H / 2 - 1, `♪ C’est reparti ! ${a} en lice`, 0xffe9a0);
+  } else if (what === CHAIR_NOBODY) {
+    setMusicChairs(1);
+    floater(W / 2, H / 2 - 1, 'Personne d’assis : on rejoue !', 0xffe9a0);
+  }
+  if (attract && attractVs?.chairs) renderVsBoard();
+  else renderHud();
 }
 
 /** « Le pétard » (iteration 61): the scoreboard rows, most rounds first; the carrier's row burns, the blown-up ones are struck out. */
@@ -3401,6 +3499,8 @@ function renderLobby() {
     ? `Le flipper : chacun pour soi, ${FLIP_ROUND} secondes par manche sur une table de flipper couverte de champignons. Chaque champignon que touchent tes obus rapporte 10 points, puis 20, 30… le long d’un même tir. Le champignon d’or rapporte ${FLIP_JACKPOT} fois plus (le jackpot !), puis il s’allume ailleurs. Un tank touché vaut ${FLIP_KILL} points et revient dans son coin. Le plus gros score gagne la manche, premier à ${FLIP_TARGET} manches. Seul ? Ajoute des rivaux pilotés par l’ordinateur.`
     : lobbyMode === 'peinture'
     ? `La peinture : chacun pour soi, ${PAINT_ROUND} secondes par manche sur une table toute nue. Tes chenilles peignent le sol à ta couleur, chaque ricochet de tes obus laisse une tache au pied du mur, tes mines éclaboussent large, et un tank que tu touches éclate en une flaque à ta couleur. La peinture recouvre la peinture : à la fin du chrono, la plus grande surface gagne la manche. Premier à ${PAINT_TARGET} manches. Seul ou à deux ? Ajoute des rivaux pilotés par l’ordinateur.`
+    : lobbyMode === 'chaises'
+    ? `Les chaises musicales : chacun pour soi, au son d’un orgue de barbarie. Tant que la musique joue, roule, tire, place-toi : ici, les obus ne détruisent personne, ils sonnent une seconde. Quand la musique s’arrête, des chaises surgissent du plancher, une de moins que de tanks : roule sur l’une d’elles pour t’y asseoir et restes-y. Un obus fait tomber de sa chaise, et la place est à prendre ! Au bout de ${CHAIR_STOP} secondes, qui n’a pas de chaise est éliminé, puis la musique repart avec une chaise de moins. Le dernier assis gagne la manche, premier à ${CHAIR_TARGET} manches.`
     : lobbyMode === 'petard'
     ? `Le pétard : chacun pour soi, et un pétard allumé sur le dos de l’un des tanks. Ici, les obus ne détruisent personne : ils sonnent une seconde. Pour te débarrasser du pétard, fonce dans un autre tank ou touche-le d’un obus (en bande, c’est plus beau). Quand la mèche est consumée : boum, son porteur sort de la manche et un nouveau pétard s’allume. Le dernier debout gagne. Premier à ${PETARD_TARGET} manches. Seul ou à deux ? Ajoute des rivaux pilotés par l’ordinateur.`
     : lobbyMode === 'couronne'
@@ -3665,6 +3765,7 @@ function showResults(r: Results) {
     : r.mode === 'caisses' ? `${r.players[0]?.name ?? ''} remporte la chasse aux caisses !`
     : r.mode === 'couronne' ? `${r.players[0]?.name ?? ''} règne sur la table !`
     : r.mode === 'petard' ? `${r.players[0]?.name ?? ''} n’a jamais sauté !`
+    : r.mode === 'chaises' ? `${r.players[0]?.name ?? ''} ne reste jamais debout !`
     : r.mode === 'peinture' ? `${r.players[0]?.name ?? ''} repeint la table à sa couleur !`
     : r.mode === 'flipper' ? `${r.players[0]?.name ?? ''} fait sauter la banque du flipper !`
     : r.mode === 'billard' ? `${r.players[0]?.name ?? ''} rafle le tapis vert !`
@@ -3683,20 +3784,21 @@ function showResults(r: Results) {
   const curl = r.mode === 'curling'; // « Le curling » (iteration 109): points scored in the house over the game
   const daub = r.mode === 'peinture'; // « La peinture » (iteration 67): the best share of the table in a round
   const hot = r.mode === 'petard'; // « Le pétard » (iteration 61): firecrackers handed over
+  const seat = r.mode === 'chaises'; // « Les chaises musicales » (iteration 117): stools kept
   const coop = coopLike(r.mode);
   const ff = coop && r.players.some((p) => p.ff !== undefined);
   const gal = r.players.some((p) => p.g !== undefined);
   $('#results-title').textContent = title;
   $('#results-body').innerHTML = `
     <table>
-      <thead><tr><th>Joueur</th>${coop ? kinds.map((k) => `<th title="${specOf(k).label}"><i class="dot" style="--c:${hex(enemyColor(k))}"></i></th>`).join('') : '<th>Kills</th>'}${ff ? '<th title="Coéquipiers détruits">Tirs amis</th>' : ''}${gal ? '<th title="Galons gagnés pendant la campagne">★</th>' : ''}${ctf ? (r.mode === 'ballon' ? '<th title="Buts marqués">Buts</th>' : '<th title="Drapeaux rapportés à la base">Drapeaux</th>') : ''}${hunt ? '<th title="Caisses ramassées pendant la partie">Caisses</th>' : ''}${reign ? '<th title="Secondes passées couronné pendant la partie">Règne</th>' : ''}${hot ? '<th title="Pétards refilés pendant la partie">Passes</th>' : ''}${daub ? '<th title="Meilleure part de la table peinte en une manche">Peinture</th>' : ''}${pin ? '<th title="Meilleur score en une manche">Record</th>' : ''}${race ? '<th title="Balises passées pendant la partie">Balises</th>' : ''}${cue ? '<th title="Points empochés pendant la partie">Billes</th>' : ''}${curl ? '<th title="Points marqués dans la maison pendant la partie">Maison</th>' : ''}<th>Morts</th><th>${coop ? 'Total' : 'Manches'}</th></tr></thead>
+      <thead><tr><th>Joueur</th>${coop ? kinds.map((k) => `<th title="${specOf(k).label}"><i class="dot" style="--c:${hex(enemyColor(k))}"></i></th>`).join('') : '<th>Kills</th>'}${ff ? '<th title="Coéquipiers détruits">Tirs amis</th>' : ''}${gal ? '<th title="Galons gagnés pendant la campagne">★</th>' : ''}${ctf ? (r.mode === 'ballon' ? '<th title="Buts marqués">Buts</th>' : '<th title="Drapeaux rapportés à la base">Drapeaux</th>') : ''}${hunt ? '<th title="Caisses ramassées pendant la partie">Caisses</th>' : ''}${reign ? '<th title="Secondes passées couronné pendant la partie">Règne</th>' : ''}${hot ? '<th title="Pétards refilés pendant la partie">Passes</th>' : ''}${seat ? '<th title="Chaises trouvées pendant la partie">Chaises</th>' : ''}${daub ? '<th title="Meilleure part de la table peinte en une manche">Peinture</th>' : ''}${pin ? '<th title="Meilleur score en une manche">Record</th>' : ''}${race ? '<th title="Balises passées pendant la partie">Balises</th>' : ''}${cue ? '<th title="Points empochés pendant la partie">Billes</th>' : ''}${curl ? '<th title="Points marqués dans la maison pendant la partie">Maison</th>' : ''}<th>Morts</th><th>${coop ? 'Total' : 'Manches'}</th></tr></thead>
       <tbody>${r.players
         .map((p) => {
           const kills = Object.values(p.kills).reduce((s, v) => s + (v ?? 0), 0);
           const team = ctf && (p.team === 1 || p.team === 2) ? ` <em class="ia" style="color:${hex(TEAM_COLORS[p.team - 1])}">${TEAM_NAMES[p.team - 1]}</em>` : '';
           return `<tr><td><i class="dot" style="--c:${hex(p.color)}"></i>${escapeHtml(p.name)}${team}${p.bot !== undefined ? ` <em class="ia">IA ${RIVAL_LEVELS[rivalLevel(p.bot)].label.toLowerCase()}</em>` : ''}</td>${
             coop ? kinds.map((k) => `<td>${p.kills[k] ?? '·'}</td>`).join('') : `<td>${kills}</td>`
-          }${ff ? `<td>${p.ff || '·'}</td>` : ''}${gal ? `<td>${p.g ?? '·'}</td>` : ''}${ctf ? `<td>${p.caps || '·'}</td>` : ''}${hunt ? `<td>${p.crates || '·'}</td>` : ''}${reign ? `<td>${p.crown ? `${p.crown} s` : '·'}</td>` : ''}${hot ? `<td>${p.passes || '·'}</td>` : ''}${daub ? `<td>${p.paint ? `${p.paint} %` : '·'}</td>` : ''}${pin ? `<td>${p.flip ? flipFmt(p.flip) : '·'}</td>` : ''}${race ? `<td>${p.rally || '·'}</td>` : ''}${cue || curl ? `<td>${p.pots || '·'}</td>` : ''}<td>${p.deaths}</td><td><b>${p.score}</b></td></tr>`;
+          }${ff ? `<td>${p.ff || '·'}</td>` : ''}${gal ? `<td>${p.g ?? '·'}</td>` : ''}${ctf ? `<td>${p.caps || '·'}</td>` : ''}${hunt ? `<td>${p.crates || '·'}</td>` : ''}${reign ? `<td>${p.crown ? `${p.crown} s` : '·'}</td>` : ''}${hot ? `<td>${p.passes || '·'}</td>` : ''}${seat ? `<td>${p.seats || '·'}</td>` : ''}${daub ? `<td>${p.paint ? `${p.paint} %` : '·'}</td>` : ''}${pin ? `<td>${p.flip ? flipFmt(p.flip) : '·'}</td>` : ''}${race ? `<td>${p.rally || '·'}</td>` : ''}${cue || curl ? `<td>${p.pots || '·'}</td>` : ''}<td>${p.deaths}</td><td><b>${p.score}</b></td></tr>`;
         })
         .join('')}</tbody>
     </table>${coop && runStars.missions ? starsResultHtml(r.mode === 'coop') : ''}${r.daily ? dailyResultHtml(r.daily) : ''}${r.rush ? rushResultHtml(r.rush) : ''}${r.taupe ? taupeResultHtml(r.taupe, r.players) : ''}${r.siege ? siegeResultHtml(r.siege) : ''}`;
@@ -3722,7 +3824,7 @@ let attractName = '';
 let attractPrev = new Map<number, { x: number; y: number; body: number; turret: number }>();
 
 /** A versus of AI rivals (iteration 17): the videos, and now and then the home-screen background. */
-interface AttractVersus { curling?: boolean; billard?: boolean; balloons?: boolean; held?: number[]; round: number; levels?: number[]; scores?: number[]; chain?: boolean; petard?: boolean; fuse?: number; paint?: boolean; flip?: boolean; race?: boolean; lead?: number; seconds?: number; puzzle?: boolean; calm?: number; fallen?: number } // puzzle: « Le puzzle » (iteration 91), its rules on its arenas; calm: seconds before the first piece comes loose, fallen: pieces already gone at the start (videos) // flip: « Le flipper » (iteration 72), its rules on its tables; // paint: « La peinture » (iteration 67), its rules on its arenas; seconds: how long its round lasts (videos) // petard: « Le pétard » (iteration 61), its rules on its arenas; fuse: seconds of the first fuse (videos)
+interface AttractVersus { chairs?: boolean; music?: number; curling?: boolean; billard?: boolean; balloons?: boolean; held?: number[]; round: number; levels?: number[]; scores?: number[]; chain?: boolean; petard?: boolean; fuse?: number; paint?: boolean; flip?: boolean; race?: boolean; lead?: number; seconds?: number; puzzle?: boolean; calm?: number; fallen?: number } // puzzle: « Le puzzle » (iteration 91), its rules on its arenas; calm: seconds before the first piece comes loose, fallen: pieces already gone at the start (videos) // flip: « Le flipper » (iteration 72), its rules on its tables; // paint: « La peinture » (iteration 67), its rules on its arenas; seconds: how long its round lasts (videos) // petard: « Le pétard » (iteration 61), its rules on its arenas; fuse: seconds of the first fuse (videos)
 /** « Drapeaux » (iteration 24): two teams of AI rivals, for the videos and the home-screen background. */
 interface AttractFlags { round: number; levels?: number[]; teams?: [number, number]; chain?: boolean; carry?: boolean } // carry: the round opens with a Bleu already holding the red flag, by the Rouges' base (videos)
 /** « La chasse aux caisses » (iteration 37): four AI rivals racing for the crates, for the videos and the home-screen background. */
@@ -3767,7 +3869,8 @@ function startAttract(opts: AttractOpts = attractOpts) {
     if (r < 0.92 && r >= 0.86) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], puzzle: true }); return; } // and, from iteration 91, a jigsaw
     if (r < 0.96 && r >= 0.92) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], balloons: true }); return; } // and, from iteration 98, balloons
     if (r >= 0.96 && r < 0.98) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], billard: true }); return; } // and, from iteration 106, a game of billiards
-    if (r >= 0.98) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], curling: true }, ['canon']); return; } // and, from iteration 109, a game of curling
+    if (r >= 0.98 && r < 0.99) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], curling: true }, ['canon']); return; } // and, from iteration 109, a game of curling
+    if (r >= 0.99 || (r < 0.5 && r >= 0.47)) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], chairs: true }); return; } // and, from iteration 117, musical chairs
     if (r < 0.8 && r >= 0.74) { startAttract({ siege: { wave: 1 + Math.floor(Math.random() * 9), chain: true }, heroes: true, arms: VS_ARMS }); return; } // and, from iteration 76, a siege
     if (r < 0.74 && r >= 0.66) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], flip: true }); return; } // and, from iteration 72, a pinball round
     if (r < 0.66 && r >= 0.58) { startAttractVersus({ round: Math.floor(Math.random() * 12), levels: [1, 2, 1, 2], paint: true }); return; } // and, from iteration 67, a paint round
@@ -3890,7 +3993,7 @@ let petardFirstFuse = 0;
 /** Four rivals, one team each, on a versus arena: the last one standing scores (and, in the videos, the next round follows). */
 function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
   const rl = vs.race ? rallyArena(vs.round) : undefined; // « Le rallye » (iteration 82)
-  const lvl = rl ? rl : vs.curling ? curlArena(vs.round) : vs.billard ? billardArena(vs.round) : vs.puzzle ? puzzleArena(vs.round) : vs.flip ? flipArena(vs.round) : vs.paint ? paintArena(vs.round) : vs.petard ? petardArena(vs.round) : versusArena(vs.round);
+  const lvl = rl ? rl : vs.chairs ? chairArena(vs.round) : vs.curling ? curlArena(vs.round) : vs.billard ? billardArena(vs.round) : vs.puzzle ? puzzleArena(vs.round) : vs.flip ? flipArena(vs.round) : vs.paint ? paintArena(vs.round) : vs.petard ? petardArena(vs.round) : versusArena(vs.round);
   const g = new Game(lvl.tiles, lvl.belts);
   g.bonusOn = true;
   g.bonusNext = 3; g.bonusEvery = [6, 9];
@@ -3899,6 +4002,12 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
     g.petard = newPetard();
     g.bonusKinds = ['shield', 'bounce', 'fan', 'heavy'];
     if (vs.fuse) { g.petard.wait = 0.8; petardFirstFuse = vs.fuse; } else petardFirstFuse = 0;
+  }
+  if (vs.chairs) {
+    // « Les chaises musicales » (iteration 117): the same rules as online (music: a shorter first tune, in the videos)
+    g.chairs = newChairs();
+    if (vs.music) g.chairs.t = vs.music;
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan'];
   }
   if (vs.paint) {
     // « La peinture » (iteration 67): the same rules as online (a shorter round in the videos)
@@ -3942,6 +4051,7 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
     spawns = lvl.spawns.map(([x, y]) => { const s = nearestFree(g.tiles, Math.floor(x + (x < W / 2 ? 2 : -2)), Math.floor(y + (y < H / 2 ? 2 : -2)), used); used.push(s); return s; });
   }
   renderer.setPetard(!!vs.petard);
+  renderer.setChairs(!!vs.chairs);
   renderer.setPaint(!!vs.paint);
   attractPaintSec = -1;
   g.night = !!lvl.night;
@@ -3984,7 +4094,10 @@ function startAttractVersus(vs: AttractVersus, arms?: Weapon[]) {
   renderer.setPuzzle(!!g.puzzle);
   renderer.setBalloons(!!g.balloons);
   renderer.setBillard(!!g.billard, g.tiles, !!vs.curling);
-  if (vs.curling && document.body.classList.contains('demo') && screen === 'game') {
+  if (vs.chairs && document.body.classList.contains('demo') && screen === 'game') {
+    banner(`Les chaises musicales · manche ${vs.round + 1}`, 'Quand la musique s’arrête, assieds-toi !', `Une chaise de moins que de tanks : qui reste debout est éliminé !`, 'intro chairs');
+    setTimeout(hideBanner, 2600);
+  } else if (vs.curling && document.body.classList.contains('demo') && screen === 'game') {
     banner(`Le curling · manche ${vs.round + 1}`, lvl.name.replace(/^Le curling · /, ''), `Fais glisser tes pierres jusqu’à la maison : toutes les ${CURL_TALLY} secondes, elle compte !`, 'intro flip curling');
     setTimeout(hideBanner, 2600);
   } else if (g.billard && document.body.classList.contains('demo') && screen === 'game') {
@@ -4298,6 +4411,15 @@ function renderVsBoard() {
   document.body.classList.add('vs-demo');
   $('#hud').hidden = false;
   const g = attract;
+  if (vs.chairs && g?.chairs) {
+    const c = g.chairs;
+    const txt = chairHud(c.phase, c.t, c.chairs.length, false);
+    $('#hud-enemies').innerHTML = `${icon('chair')} ${escapeHtml(c.phase === 1 ? txt : `${txt} · manche ${vs.round + 1}`)}`;
+    $('#scoreboard').innerHTML = chairRows(g.tanks.filter((t) => t.kind === 'player').map((t, i) => ({
+      name: t.name ?? '', color: t.color, bot: true, seats: c.seats.get(t.id) ?? 0, rounds: vs.scores[i] ?? 0, mine: false, sat: c.chairs.some((h) => h.by === t.id), out: !t.alive,
+    })));
+    return;
+  }
   if (vs.petard && g?.petard) {
     const p = g.petard;
     const holder = p.holder ? g.tankById(p.holder) : undefined;
@@ -4430,6 +4552,7 @@ function endAttractVersus(g: Game) {
       banner(`La peinture · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} repeint la table !` : 'Égalité de peinture !', w >= 0 ? `${pct} % de la table à sa couleur` : '', 'intro paint');
     } else if (vs.balloons) banner(`Les baudruches · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} garde ses ballons !` : 'Plus un ballon en l’air !', w >= 0 ? `${lead?.hp ?? 1} ballon${(lead?.hp ?? 1) > 1 ? 's' : ''} au bout de la ficelle` : '', 'intro balloons');
     else if (vs.puzzle) banner(`Le puzzle · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} est le dernier sur le puzzle !` : 'Tout le monde est tombé !', w >= 0 ? `${vs.scores[w]} manche${vs.scores[w] > 1 ? 's' : ''} gagnée${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro puzzle');
+    else if (vs.chairs) banner(`Les chaises musicales · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} garde la dernière chaise !` : 'Égalité !', w >= 0 ? `${vs.scores[w]} manche${vs.scores[w] > 1 ? 's' : ''} gagnée${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro chairs');
     else if (vs.petard) banner(`Le pétard · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} est le dernier debout !` : 'Égalité !', w >= 0 ? `${vs.scores[w]} manche${vs.scores[w] > 1 ? 's' : ''} gagnée${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro petard');
     else banner(`Versus · manche ${vs.round + 1}`, w >= 0 ? `${vs.names[w]} gagne la manche !` : 'Égalité !', w >= 0 ? `${vs.scores[w]} point${vs.scores[w] > 1 ? 's' : ''}` : '', 'intro');
     setTimeout(hideBanner, 2200);
@@ -4566,6 +4689,10 @@ function attractFrame(dt: number) {
   renderer.syncBonuses(bonuses);
   const flags: RFlag[] | undefined = g.flags ? g.netFlags()!.map((f): RFlag => ({ team: f[0], x: f[1], y: f[2], carrier: f[3], state: f[4], left: f[5] })) : undefined;
   if (flags) renderer.syncFlags(flags);
+  if (g.chairs) {
+    renderer.syncChairs(g.chairs.chairs, g.chairs.phase, g.chairs.t);
+    if (attractVs?.chairs && Math.abs(g.tick - chairBoardTick) >= 6) { chairBoardTick = g.tick; renderVsBoard(); } // the countdown (a frame may step several ticks)
+  }
   if (g.petard) {
     if (petardFirstFuse && g.petard.holder) { g.petard.fuse = g.petard.len = petardFirstFuse; petardFirstFuse = 0; } // the videos: a shorter first fuse
     renderer.syncPetard(g.petard.holder, g.petard.fuse, g.petard.len);
@@ -4638,11 +4765,11 @@ function attractFrame(dt: number) {
     if (attractVs?.curling && g.billard) attractCurlClock(g);
     if (attractVs?.race && g.race) attractRaceClock(g);
     if (attractVs?.puzzle && g.puzzle && g.tick % 6 === 0) attractPuzzleCount(g);
-    if (!attractEnd && (attractVs?.race ? !!g.race?.winner || (g.race?.time ?? 0) >= RALLY_ROUND : attractVs?.flip ? (g.flip?.time ?? 0) >= FLIP_ROUND : attractVs?.curling ? (g.billard?.time ?? 0) >= CURL_ROUND : attractVs?.billard ? !g.billard?.balls.length || (g.billard?.time ?? 0) >= BILLARD_ROUND : attractVs?.paint ? (g.paint?.time ?? 0) >= PAINT_ROUND : alive <= 1 || g.tick > TICK_RATE * (attractVs?.puzzle ? 150 : attractVs?.petard ? 90 : 60))) { attractEnd = g.tick + TICK_RATE * 2.5; endAttractVersus(g); }
+    if (!attractEnd && (attractVs?.race ? !!g.race?.winner || (g.race?.time ?? 0) >= RALLY_ROUND : attractVs?.flip ? (g.flip?.time ?? 0) >= FLIP_ROUND : attractVs?.curling ? (g.billard?.time ?? 0) >= CURL_ROUND : attractVs?.billard ? !g.billard?.balls.length || (g.billard?.time ?? 0) >= BILLARD_ROUND : attractVs?.paint ? (g.paint?.time ?? 0) >= PAINT_ROUND : alive <= 1 || g.tick > TICK_RATE * (attractVs?.puzzle ? 150 : attractVs?.petard || attractVs?.chairs ? 90 : 60))) { attractEnd = g.tick + TICK_RATE * 2.5; endAttractVersus(g); }
     if (attractEnd && g.tick > attractEnd) {
       const vs = attractVs!;
       attract = undefined;
-      if (vs.chain && Math.max(...vs.scores) < (vs.puzzle ? PUZZLE_TARGET : vs.balloons ? BALLOON_TARGET : vs.curling ? CURL_TARGET : vs.billard ? BILLARD_TARGET : 5)) startAttract({ versus: { ...vs, round: vs.round + 1, scores: vs.scores }, arms: attractOpts.arms });
+      if (vs.chain && Math.max(...vs.scores) < (vs.chairs ? CHAIR_TARGET : vs.puzzle ? PUZZLE_TARGET : vs.balloons ? BALLOON_TARGET : vs.curling ? CURL_TARGET : vs.billard ? BILLARD_TARGET : 5)) startAttract({ versus: { ...vs, round: vs.round + 1, scores: vs.scores }, arms: attractOpts.arms });
       else { attractOpts = {}; startAttract({}); }
     }
   } else if (attractOpts.siege) {
@@ -4861,6 +4988,7 @@ function frame(now: number) {
   controls.padMenu = screen === 'game' && !$('#menu').hidden;
   if (!demoMode) navStep(now);
   setMusicCharge(renderer.charging); // « Le Clairon » (iteration 111): the march hurries during a charge
+  setMusicChairs(renderer.chairsOn && (screen === 'game' || attract) ? (renderer.chairsStopped ? 2 : 1) : 0); // « Les chaises musicales » (iteration 117): the barrel organ, or silence
   renderer.render(rdt);
   requestAnimationFrame(frame);
 }
@@ -5239,6 +5367,7 @@ const MODES: [string, string, string, string][] = [
   ['flag', 'Drapeaux', '2 à 4', `Les Bleus contre les Rouges : prends le drapeau d’en face et rapporte-le chez toi. Première équipe à ${CTF_TARGET} manches.`],
   ['ball', 'Le ballon', '2 à 4', `Les Bleus contre les Rouges, un ballon de plage et deux buts : pousse-le à coups d’obus, de chenilles ou de mines. Première équipe à ${BALL_TARGET} buts.`],
   ['crate', 'La chasse aux caisses', '2 à 4', `Les caisses pleuvent, chacune vaut un point, et la caisse dorée en vaut ${HUNT_GOLD}. Premier à ${HUNT_TARGET} manches.`],
+  ['chair', 'Les chaises musicales', '2 à 4', `Un orgue de barbarie joue : quand il s’arrête, des chaises surgissent, une de moins que de tanks. Roule sur l’une d’elles et restes-y ! Les obus ne font que sonner… et font tomber de sa chaise. Qui reste debout au bout de ${CHAIR_STOP} secondes est éliminé, et la musique repart avec une chaise de moins. Premier à ${CHAIR_TARGET} manches.`],
   ['petard', 'Le pétard', '2 à 4', `Un pétard allumé à refiler : fonce dans un tank ou touche-le d’un obus. Les obus ne font que sonner. Quand la mèche est consumée, son porteur saute ! Le dernier debout gagne, premier à ${PETARD_TARGET} manches.`],
   ['balloon', 'Les baudruches', '2 à 4', `Chaque tank porte ${BALLOON_START} ballons : un coup coupe une ficelle et le ballon s’envole au ras de la table. Attrape ceux qui flottent (les tiens comme ceux des autres), jusqu’à ${BALLOON_MAX}. Sans ballon, éliminé ! Au bout d’une minute, ils se dégonflent un à un. Premier à ${BALLOON_TARGET} manches.`],
   ['puzzle', 'Le puzzle', '2 à 4', `La table est un puzzle en bois : ses pièces se détachent une à une et tombent dans le noir, avec tout ce qu’il y a dessus. Une pièce qui tremble va tomber : quitte-la ! Le dernier tank debout gagne, premier à ${PUZZLE_TARGET} manches.`],
@@ -5698,7 +5827,7 @@ function debugMoved() {
 }
 (window as unknown as { __debug: unknown }).__debug = {
   get state() {
-    return { marbles: renderer.marblesDrawn(), soap: renderer.soapDrawn(), screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, flip: currentMode === 'flipper' || (attract && attractVs?.flip) ? { on: !!(attract?.flip ?? currentMode === 'flipper'), gold: attract?.flip?.gold ?? flipGold, total: [...(attract?.flip?.pts ?? flipPts).values()].reduce((a, b) => a + b, 0), jackpots: attract?.flip?.jackpots, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, paint: currentMode === 'peinture' || (attract && attractVs?.paint) ? { on: !!(attract?.paint ?? paintGrid), cells: attract?.paint ? paintCounts(attract.paint.grid).size ? [...paintCounts(attract.paint.grid).values()].reduce((a, b) => a + b, 0) : 0 : [...paintCnt.values()].reduce((a, b) => a + b, 0), colours: attract?.paint ? paintCounts(attract.paint.grid).size : paintCnt.size, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, siege: currentMode === 'siege' ? { pile: plankPile, sites: [...infos.values()].filter((t) => t.kind === 'turret').length, fort: [...infos.values()].some((t) => t.kind === 'fort'), bar: $('#boss-name').textContent ?? '' } : undefined, race: currentMode === 'rallye' || (attract && attractVs?.race) ? { gates: (attract?.race?.gates ?? raceGates)?.length ?? 0, done: Object.fromEntries(attract?.race ? attract.race.done : [...raceProg].map(([k, v]) => [k, v.done])), winner: attract?.race?.winner, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, balloons: currentMode === 'baudruche' || (attract && attractVs?.balloons) ? { on: balloonsOn || !!attract?.balloons, loose: attract?.balloons ? attract.balloons.loose.length : Math.floor((snaps[snaps.length - 1]?.X?.length ?? 0) / 5), held: attract?.balloons ? attract.tanks.filter((t) => t.kind === 'player').map((t) => (t.alive ? t.hp : 0)) : [snaps[snaps.length - 1]?.T.get(myTankId)?.[6] ?? 0], drawn: renderer.balloonsDrawn(), hud: $('#hud-enemies').textContent ?? '' } : undefined, curling: currentMode === 'curling' || (attract && attractVs?.curling) ? { on: curlOn && billardOn, stones: attract?.billard ? attract.billard.balls.length : decodeBillard(snaps[snaps.length - 1]?.A)?.balls.length ?? 0, pts: Object.fromEntries(attract?.billard ? attract.billard.pts : bilPts), drawn: renderer.stonesDrawn(), board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, billard: currentMode === 'billard' || (attract && attractVs?.billard) ? { on: billardOn || !!attract?.billard, balls: attract?.billard ? attract.billard.balls.length : decodeBillard(snaps[snaps.length - 1]?.A)?.balls.length ?? 0, pts: Object.fromEntries(attract?.billard ? attract.billard.pts : bilPts), potted: attract?.billard?.potted, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, puzzle: currentMode === 'puzzle' || (attract && attractVs?.puzzle) ? { on: !!(attract?.puzzle ?? puzzleOn), left: attract?.puzzle ? piecesLeft(attract.tiles) : puzzleLeft, holes: (attract?.tiles ?? tiles).filter((t) => t === Tile.Hole).length, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
+    return { marbles: renderer.marblesDrawn(), soap: renderer.soapDrawn(), screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, flip: currentMode === 'flipper' || (attract && attractVs?.flip) ? { on: !!(attract?.flip ?? currentMode === 'flipper'), gold: attract?.flip?.gold ?? flipGold, total: [...(attract?.flip?.pts ?? flipPts).values()].reduce((a, b) => a + b, 0), jackpots: attract?.flip?.jackpots, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, paint: currentMode === 'peinture' || (attract && attractVs?.paint) ? { on: !!(attract?.paint ?? paintGrid), cells: attract?.paint ? paintCounts(attract.paint.grid).size ? [...paintCounts(attract.paint.grid).values()].reduce((a, b) => a + b, 0) : 0 : [...paintCnt.values()].reduce((a, b) => a + b, 0), colours: attract?.paint ? paintCounts(attract.paint.grid).size : paintCnt.size, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, chairs: currentMode === 'chaises' || (attract && attractVs?.chairs) ? { on: renderer.chairsOn, phase: attract?.chairs ? attract.chairs.phase : chairView?.phase ?? -1, stools: attract?.chairs ? attract.chairs.chairs.length : chairView?.chairs.length ?? 0, sat: attract?.chairs ? attract.chairs.chairs.filter((c) => c.by).length : chairView?.chairs.filter((c) => c.by).length ?? 0, seats: [...(attract?.chairs ? attract.chairs.seats : chairView?.seats ?? new Map<number, number>()).values()].reduce((a, b) => a + b, 0), drawn: renderer.chairsDrawn(), alive: attract ? attract.tanks.filter((t) => t.kind === 'player' && t.alive).length : [...(snaps[snaps.length - 1]?.T.values() ?? [])].filter((t) => (t[5] ?? 0) & 1).length, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, siege: currentMode === 'siege' ? { pile: plankPile, sites: [...infos.values()].filter((t) => t.kind === 'turret').length, fort: [...infos.values()].some((t) => t.kind === 'fort'), bar: $('#boss-name').textContent ?? '' } : undefined, race: currentMode === 'rallye' || (attract && attractVs?.race) ? { gates: (attract?.race?.gates ?? raceGates)?.length ?? 0, done: Object.fromEntries(attract?.race ? attract.race.done : [...raceProg].map(([k, v]) => [k, v.done])), winner: attract?.race?.winner, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, balloons: currentMode === 'baudruche' || (attract && attractVs?.balloons) ? { on: balloonsOn || !!attract?.balloons, loose: attract?.balloons ? attract.balloons.loose.length : Math.floor((snaps[snaps.length - 1]?.X?.length ?? 0) / 5), held: attract?.balloons ? attract.tanks.filter((t) => t.kind === 'player').map((t) => (t.alive ? t.hp : 0)) : [snaps[snaps.length - 1]?.T.get(myTankId)?.[6] ?? 0], drawn: renderer.balloonsDrawn(), hud: $('#hud-enemies').textContent ?? '' } : undefined, curling: currentMode === 'curling' || (attract && attractVs?.curling) ? { on: curlOn && billardOn, stones: attract?.billard ? attract.billard.balls.length : decodeBillard(snaps[snaps.length - 1]?.A)?.balls.length ?? 0, pts: Object.fromEntries(attract?.billard ? attract.billard.pts : bilPts), drawn: renderer.stonesDrawn(), board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, billard: currentMode === 'billard' || (attract && attractVs?.billard) ? { on: billardOn || !!attract?.billard, balls: attract?.billard ? attract.billard.balls.length : decodeBillard(snaps[snaps.length - 1]?.A)?.balls.length ?? 0, pts: Object.fromEntries(attract?.billard ? attract.billard.pts : bilPts), potted: attract?.billard?.potted, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, puzzle: currentMode === 'puzzle' || (attract && attractVs?.puzzle) ? { on: !!(attract?.puzzle ?? puzzleOn), left: attract?.puzzle ? piecesLeft(attract.tiles) : puzzleLeft, holes: (attract?.tiles ?? tiles).filter((t) => t === Tile.Hole).length, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
   },
 };
 if (params.has('demo')) {
@@ -5864,6 +5993,14 @@ if (params.has('demo')) {
      * « Le pétard » (iteration 61): four AI rivals handing a lit firecracker round on the arena of that round. `fuse`:
      * seconds of the first fuse (a short one for the videos). Returns the rivals' names.
      */
+    chaises(round = 0, levels?: number[], arms?: Weapon[], music = 0, chain = false) {
+      // « Les chaises musicales » (iteration 117): four AI rivals and the barrel organ (music: seconds before the first stop). Returns their names.
+      show('game');
+      attract = undefined;
+      hideBanner();
+      startAttract({ versus: { round, levels, chain, chairs: true, music: Number(music) > 0 ? Number(music) : undefined }, arms: arms?.filter(isWeapon) });
+      return attractVs?.names;
+    },
     petard(round = 0, levels?: number[], arms?: Weapon[], fuse = 0, chain = false) {
       show('game');
       attract = undefined;
@@ -6031,7 +6168,7 @@ if (params.has('demo')) {
       const me: PlayerInfo = { id: pid, name: myName, color: PLAYER_COLORS[0], host: true, connected: true, score: 0, weapon: myWeapon };
       const bots: PlayerInfo[] = [0, 1, 2].map((i) => ({ id: `ia:${i + 1}`, name: RIVAL_NAMES[i * 3], color: PLAYER_COLORS[i + 1], host: false, connected: true, score: 0, weapon: VS_ARMS[i], bot: i }));
       lobbyPlayers = [me];
-      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' || mode === 'peinture' || mode === 'flipper' || mode === 'siege' || mode === 'rallye' || mode === 'puzzle' || mode === 'baudruche' || mode === 'billard' || mode === 'curling' ? mode : 'versus';
+      lobbyMode = mode === 'coop' || mode === 'drapeau' || mode === 'caisses' || mode === 'couronne' || mode === 'ballon' || mode === 'petard' || mode === 'peinture' || mode === 'flipper' || mode === 'siege' || mode === 'rallye' || mode === 'puzzle' || mode === 'baudruche' || mode === 'billard' || mode === 'curling' || mode === 'chaises' ? mode : 'versus';
       roomCode = 'SOLO7';
       phase = 'lobby';
       renderLobby();
@@ -6234,7 +6371,7 @@ if (params.has('demo')) {
         if (t === 'bestiaire') later(() => page.querySelector(`[data-k="${focusKind}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900);
         else if (t === 'commandes') later(() => page.querySelector('.arsenal-list li.new')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // « Le Boomerang » (iteration 89), « L’Obusier » (iteration 95): the arsenal
         else if (t === 'caisses') later(() => page.querySelector('.crates li.new')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // « L’Aimant de poche » (iteration 104): the newest crate
-        else if (t === 'modes') later(() => [...page.querySelectorAll('.modes li')].find((li) => /baudruches/i.test(li.textContent ?? ''))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // the newest mode (« Les baudruches », iteration 98)
+        else if (t === 'modes') later(() => [...page.querySelectorAll('.modes li')].find((li) => /chaises musicales/i.test(li.textContent ?? ''))?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900); // the newest mode (« Les chaises musicales », iteration 117; « Les baudruches » before)
         else if (t === 'terrain') {
           // the newest cell (« Les ponts-levis », iteration 48) comes into view; without one, the page rolls down to the weather
           const fresh = page.querySelector('li.new');
@@ -7474,6 +7611,31 @@ if (params.has('demo')) {
       return n;
     },
     /** « Le Clairon » (iteration 111): every hero with a Clairon in a clear line shoots it (« Couac ! »). Returns how many fired. */
+    /** « Les chaises musicales » (iteration 117): the music stops now (the stools pop up). Returns 1 if it did. */
+    chairStop() {
+      const c = attract?.chairs;
+      if (!c || c.phase !== 0) return 0;
+      c.t = 0.01;
+      return 1;
+    },
+    /** And a tank with a clear line to a seated rival fires at it: off the cushion! Returns how many shots went. */
+    chairKnock() {
+      const g = attract;
+      const c = g?.chairs;
+      if (!g || !c || c.phase !== 1) return 0;
+      let n = 0;
+      for (const ch of c.chairs) {
+        if (!ch.by || n) continue;
+        const h = g.tanks.find((t) => t.alive && t.kind === 'player' && t.id !== ch.by && t.chill === undefined && !c.chairs.some((o) => o.by === t.id) && g.lineClear(t.x, t.y, ch.x, ch.y));
+        if (!h) continue;
+        const ang = Math.atan2(ch.y - h.y, ch.x - h.x);
+        h.turret = ang;
+        if (h.ai) h.ai.aim = ang;
+        h.fireCd = 0;
+        if (g.tryFire(h)) n++;
+      }
+      return n;
+    },
     bugleShot() {
       const g = attract;
       if (!g) return 0;

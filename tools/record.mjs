@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 123, toughen: 30, toughenKind: 'glazier', seconds: 22, hud: true, shields: [0.4, 8, 15.5], glazierPanes: [1.2, 4.2, 7.4, 10.6, 13.8, 17], caption: 'Itération 116 : le Vitrier', sub: 'Un nouvel ennemi : il plante une vitre à côté de lui… et tire aussitôt dessus' },
-  { mission: 123, toughen: 30, toughenKind: 'glazier', seconds: 14, shields: [0.4, 7], glazierPanes: [0.8, 3.4, 6, 8.6], caption: 'À angle droit !', sub: 'Son obus tourne sur le verre et t’arrive par le côté : ses vitres renvoient aussi les tiens' },
-  { mission: 123, seconds: 13, shields: [0.4, 6.5], glazierPanes: [0.8, 2.6, 4.4], glazierDowns: [7.5, 10], caption: 'La miroiterie, 123ᵉ mission', sub: 'Abats un Vitrier, et toutes ses vitres volent en éclats' },
-  { manual: [7, ['bestiaire'], 'glazier'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Vitrier a sa fiche, son pinceau dans l’atelier, et vitre les missions générées' },
+  { chaises: [0, [2, 2, 2, 2], 3], seconds: 24, chairKnocks: [4.6, 5.4], chairStops: [14.5], caption: 'Itération 117 : les chaises musicales', sub: 'Un nouveau mode : quand la musique s’arrête, une chaise de moins que de tanks !' },
+  { still: true, seconds: 16, chairKnocks: [2.2, 3, 11, 11.8], chairStops: [8], caption: 'Éjecté !', sub: 'Les obus ne font que sonner… et font tomber de sa chaise : la place est à prendre' },
+  { still: true, seconds: 14, chairStops: [3, 12], chairKnocks: [5, 5.8], caption: 'Le dernier assis gagne', sub: 'Qui reste debout est éliminé, et la musique repart avec une chaise de moins' },
+  { manual: [7, ['modes'], 'chair'], seconds: 7, caption: 'Au manuel', sub: 'Les chaises musicales ont leur page, à jouer de 2 à 4, rivaux compris' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -64,6 +64,7 @@ try {
       else if (shot.playAtelier) { const a = d.atelierSample(); d.playAtelier({ ...a, ...shot.playAtelier }, shot.arms); }
       else if (shot.arsenal) { d.play(3, true, false, undefined, undefined, ['canon', 'fusee']); d.arsenal(shot.arsenal * 1000); }
       else if (shot.versus) d.versus(shot.versus[0], shot.versus[1], shot.arms);
+      else if (shot.chaises) d.chaises(shot.chaises[0], shot.chaises[1], shot.arms, shot.chaises[2], true); // « Les chaises musicales » (iteration 117): [round, levels, seconds before the first stop]
       else if (shot.curling) d.curling(shot.curling[0], shot.curling[1], shot.arms, shot.curling[2], true); // « Le curling » (iteration 109): [round, levels, seconds]
       else if (shot.billard) d.billard(shot.billard[0], shot.billard[1], shot.arms, shot.billard[2], true); // « Le billard » (iteration 106): [round, levels, seconds]
       else if (shot.baudruche) d.baudruche(shot.baudruche[0], shot.baudruche[1], shot.arms, shot.baudruche[2], true); // « Les baudruches » (iteration 98): [round, levels, balloons of each rival at the start]
@@ -134,6 +135,8 @@ try {
       for (const s of shot.jesterBoxes ?? []) setTimeout(() => d.jesterBox?.(), s * 1000); // « Le Farceur » (iteration 108): every Farceur leaves a surprise box behind it
       for (const s of shot.boxTraps ?? []) setTimeout(() => d.boxTrap?.(), s * 1000); // and the hero nearest to a box drives into it: « Surprise ! »
       for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar
+      for (const s of shot.chairStops ?? []) setTimeout(() => d.chairStop?.(), s * 1000); // « Les chaises musicales » (iteration 117): the music stops now
+      for (const s of shot.chairKnocks ?? []) setTimeout(() => d.chairKnock?.(), s * 1000); // and a tank fires at a seated rival: off the cushion!
       for (const s of shot.glazierPanes ?? []) setTimeout(() => d.glazierPane?.(), s * 1000); // « Le Vitrier » (iteration 116): every Vitrier plants a pane now if it finds a shot to set up, and fires at the glass
       for (const s of shot.glazierDowns ?? []) setTimeout(() => d.glazierDown?.(), s * 1000); // and a hero knocks out a Vitrier with panes standing: they all shatter
       for (const s of shot.blowerFills ?? []) setTimeout(() => d.blowerFill?.(), s * 1000); // « Le Souffleur » (iteration 114): every Souffleur with a hero in sight fills its bellows, the gust follows

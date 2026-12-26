@@ -1,7 +1,7 @@
 {
-  "iteration": 116,
-  "date": "2026-12-25",
-  "title": "Le Vitrier",
+  "iteration": 117,
+  "date": "2026-12-26",
+  "title": "Les chaises musicales",
   "journal": [
     {
       "iteration": 1,
@@ -1411,6 +1411,18 @@
         "Faute de tir à préparer, il plante sa vitre entre vous deux, en bouclier. Ses vitres renvoient aussi tes obus : sers-t’en pour le prendre à revers.",
         "Chaque vitre tient quatorze secondes, clignote avant de tomber, et toutes volent en éclats quand le Vitrier est abattu.",
         "Une nouvelle mission faite main, la 123ᵉ « La miroiterie », avec trois Vitriers ; ensuite, il vitre de temps en temps les missions générées. Il a sa fiche au bestiaire et son pinceau dans l’atelier."
+      ]
+    },
+    {
+      "iteration": 117,
+      "date": "2026-12-26",
+      "title": "Les chaises musicales",
+      "notes": [
+        "Un nouveau mode versus, « Les chaises musicales », de 2 à 4 tanks, rivaux compris : un orgue de barbarie joue une petite ritournelle pendant que les tanks roulent sur la table.",
+        "Quand la musique s’arrête, « Stop ! » : des tabourets de bois au coussin rouge surgissent du plancher, une chaise de moins que de tanks. Roule sur l’une d’elles pour t’y asseoir, et restes-y !",
+        "Ici, les obus ne détruisent personne : ils sonnent une seconde… et font tomber de sa chaise celui qui s’y était installé. La place est à prendre !",
+        "Au bout de quatre secondes, qui n’a pas de chaise est éliminé, puis la musique repart avec une chaise de moins. Le dernier assis gagne la manche, premier à trois manches.",
+        "Les rivaux pilotés par l’ordinateur savent jouer, le mode a sa page dans le manuel, et il s’invite de temps en temps dans le fond d’écran de l’accueil."
       ]
     }
   ]

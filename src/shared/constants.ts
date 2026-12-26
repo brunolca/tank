@@ -866,6 +866,7 @@ export const KO_BOWL = 15; // « Le Quilleur » (iteration 77): knocked down by 
 export const KO_BUMP = 14; // « Les champignons » (iteration 69): a shell kicked back by a bumper (older tabs read a plain shell)
 export const KO_YOYO = 17; // « Le Yo-yo » (iteration 80): struck by its yo-yo, on the way out or back (n: 1 on the way back; older tabs read a plain shell)
 export const KO_DOMINO = 16; // « Les dominos » (iteration 79): crushed by the last domino of a chain (older tabs read a plain shell)
+export const KO_CHAIR = 20; // « Les chaises musicales » (iteration 117): no stool when the music stopped (older tabs read a plain shell)
 export const KO_BOX = 19; // « Le Farceur » (iteration 108): a surprise box went off under it (older tabs read a mine)
 export const KO_PLOW = 18; // « Le Chasse-neige » (iteration 84): knocked over by its charge (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)

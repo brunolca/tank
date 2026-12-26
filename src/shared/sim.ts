@@ -2,7 +2,7 @@ import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH,
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, KO_CHAIR, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -15,6 +15,7 @@ import { CONJ_DECOYS, CONJ_EVERY, CONJ_FIRST, CONJ_LIFE, CONJ_MAX, CONJ_MIN, CON
 import { PAINT_BURST, PAINT_NET, PAINT_RESPAWN, PAINT_SPLASH, encodePaint, paintable, type PaintState } from './peinture';
 import { FLIP_KILL, FLIP_RESPAWN, encodeFlip, flipPoints, nextGold, type FlipState } from './flipper';
 import { RALLY_GATES, RALLY_PASS, RALLY_RESPAWN, RALLY_TOTAL, encodeRally, nearestGate, rallyNext, type RallyState } from './rallye';
+import { type Chair, CHAIR_DAZE, CHAIR_HOLD, CHAIR_KNOCK, CHAIR_KNOCKED, CHAIR_LEFT, CHAIR_NOBODY, CHAIR_OUT, CHAIR_PLAY, CHAIR_REPLAY, CHAIR_SAFE, CHAIR_SAT, CHAIR_SIT, CHAIR_STOP, CHAIR_STOPPED, encodeChairs, musicLength, pickChairs, type ChairState } from './chaises';
 import { PETARD_BLAST, PETARD_COOL, PETARD_DAZE, PETARD_RELIGHT, PETARD_SAFE, PETARD_SPEED, PETARD_TOUCH, PETARD_WARN, fuseLength, type PetardState } from './petard';
 import { CROWN_COOL, CROWN_GRAB, CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_WARN, type CrownState } from './couronne';
 import { BALL_BLAST, BALL_BOUNCE, BALL_CAMBER, BALL_SLOPE, BALL_DRAG, BALL_ICE_DRAG, BALL_IDLE, BALL_KICK, BALL_MAX, BALL_PUSH, BALL_R, BALL_RESPAWN, GOAL_BOTTOM, GOAL_TOP, KICKOFF, goalAt, goalOf, ownGoal, type BallState } from './ballon';
@@ -578,6 +579,8 @@ export class Game {
   ball?: BallState;
   /** « Le pétard » (iteration 61): the firecracker of the round (undefined in every other mode). Shells only daze. */
   petard?: PetardState;
+  /** « Les chaises musicales » (iteration 117): the music and the stools of the round (undefined in every other mode). Shells only daze. */
+  chairs?: ChairState;
   /** « La peinture » (iteration 67): the paint on the floor of the round (undefined in every other mode). */
   paint?: PaintState;
   /** « Le flipper » (iteration 72): the score of the round and its golden bumper (undefined in every other mode). */
@@ -1011,6 +1014,7 @@ export class Game {
     if (this.crown) this.stepCrown(DT);
     if (this.ball) this.stepBall(DT);
     if (this.petard) this.stepPetard(DT);
+    if (this.chairs) this.stepChairs(DT);
     if (this.paint) this.stepPaint(DT);
     if (this.flip) this.stepFlip(DT);
     if (this.race) this.stepRally(DT);
@@ -2389,6 +2393,183 @@ export class Game {
     const out = [p.holder, p.holder ? Math.max(0, Math.ceil(p.fuse * 10)) : 0, Math.round(p.len * 10)];
     for (const [id, n] of p.passes) out.push(id, n);
     return out;
+  }
+
+  // -------------------------------------------------------------- « Les chaises musicales » (iteration 117)
+
+  /** Stools kept at the end of a stop (the tests read them), and tanks sent out for want of one. */
+  chairSeated = 0;
+  chairOuts = 0;
+
+  /**
+   * The music plays for a while; when it stops, one stool fewer than there are tanks in the round pops up. A tank whose
+   * hull's middle comes onto a free stool sits on it, and keeps it until it drifts off (or is knocked off). At the end of
+   * the stop, every tank of the round without a stool is out; then the stools fold away and the music plays again.
+   */
+  stepChairs(dt: number) {
+    const s = this.chairs!;
+    const alive = this.tanks.filter((t) => t.alive && t.kind === 'player');
+    if (alive.length < 2) { // the round is over (the room ends it): the stools stay as they are, the music stays off
+      if (s.phase === 0) s.t = Math.max(s.t, 1);
+      this.chairBrains(alive);
+      return;
+    }
+    s.t -= dt;
+    if (s.phase === 0) {
+      if (s.t <= 0) {
+        const cells = pickChairs(this.tiles, this.belts, alive, alive.length - 1);
+        s.chairs = cells.map((cell) => ({ cell, x: (cell % W) + 0.5, y: Math.floor(cell / W) + 0.5, by: 0 }));
+        s.phase = 1; s.t = CHAIR_STOP; s.stops++;
+        this.events.push(['chair', 0, 0, CHAIR_STOPPED, s.chairs.length, 0]);
+        for (const c of s.chairs) {
+          // a mine laid where a stool pops up is swept aside: it goes off at once, harmlessly
+          for (const m of this.mines) if (!m.dead && Math.hypot(m.x - c.x, m.y - c.y) < 0.5) m.fuse = m.fuse >= 0 ? Math.min(m.fuse, 0.05) : 0.05;
+        }
+      }
+    } else {
+      for (const c of s.chairs) {
+        if (c.by) {
+          const t = this.tankById(c.by);
+          if (!t || !t.alive || t.chill !== undefined || Math.hypot(t.x - c.x, t.y - c.y) > CHAIR_HOLD) {
+            if (t && t.alive && t.chill === undefined) this.events.push(['chair', r2(c.x), r2(c.y), CHAIR_LEFT, t.id, 0]);
+            c.by = 0;
+          }
+        }
+        if (!c.by) {
+          let best: Tank | undefined, bd = CHAIR_SIT;
+          for (const t of alive) {
+            if (t.chill !== undefined || under(t) || s.chairs.some((o) => o.by === t.id)) continue;
+            const d = Math.hypot(t.x - c.x, t.y - c.y);
+            if (d < bd) { bd = d; best = t; }
+          }
+          if (best) {
+            c.by = best.id;
+            this.events.push(['chair', r2(c.x), r2(c.y), CHAIR_SAT, best.id, 0]);
+            if (best.ai && Math.random() < 0.3) this.botSay(best, EMOTE_HEHE);
+          }
+        }
+      }
+      if (s.t <= 0) this.chairsEnd(s, alive);
+    }
+    this.chairBrains(alive);
+  }
+
+  /** The end of a stop: whoever has no stool is out (unless nobody sat at all: the stop is played again). */
+  private chairsEnd(s: ChairState, alive: Tank[]) {
+    const seated = new Set(s.chairs.filter((c) => c.by).map((c) => c.by));
+    if (!seated.size) {
+      this.events.push(['chair', 0, 0, CHAIR_NOBODY, alive.length, 0]);
+      s.phase = 0; s.t = CHAIR_REPLAY; s.chairs = [];
+      return;
+    }
+    for (const id of seated) s.seats.set(id, (s.seats.get(id) ?? 0) + 1);
+    this.chairSeated += seated.size;
+    for (const t of alive) if (!seated.has(t.id)) this.chairOut(t);
+    s.outs = this.tanks.filter((t) => t.kind === 'player' && !t.alive).length;
+    s.chairs = [];
+    s.phase = 0;
+    s.t = musicLength(Math.random());
+    if (seated.size >= 2) this.events.push(['chair', 0, 0, CHAIR_PLAY, seated.size, 0]);
+  }
+
+  /** A tank without a stool when the time is up: out of the round, in a puff of confetti. */
+  private chairOut(t: Tank) {
+    t.alive = false;
+    t.chill = t.netted = t.dizzy = t.bubbled = undefined;
+    this.chairOuts++;
+    this.events.push(['chair', r2(t.x), r2(t.y), CHAIR_OUT, t.id, 0]);
+    this.events.push(['ko', t.id, 0, KO_CHAIR, 0]);
+    this.onKill?.(t, undefined);
+    if (t.ai && Math.random() < 0.5) this.botSay(t, EMOTE_OUPS);
+  }
+
+  /** A shell (or a blast) that would destroy a tank only dazes it; on a stool, it is knocked off it. */
+  private chairHit(t: Tank, killer: Tank | undefined) {
+    const s = this.chairs!;
+    const c = s.chairs.find((o) => o.by === t.id);
+    t.chill = CHAIR_DAZE;
+    t.dizzy = true;
+    t.vx = t.vy = 0;
+    t.buffs.invuln = CHAIR_DAZE + CHAIR_SAFE;
+    if (t.ai) t.ai.dodgeT = 0;
+    if (c) {
+      c.by = 0;
+      // thrown off the cushion, away from whoever hit it (or any way, if it came from straight above)
+      let dx = killer && killer !== t ? t.x - killer.x : Math.cos(t.body), dy = killer && killer !== t ? t.y - killer.y : Math.sin(t.body);
+      const d = Math.hypot(dx, dy) || 1;
+      dx /= d; dy /= d;
+      [t.x, t.y] = resolveCircle(this.tiles, c.x + dx * CHAIR_KNOCK, c.y + dy * CHAIR_KNOCK, t.r);
+      this.events.push(['chair', r2(c.x), r2(c.y), CHAIR_KNOCKED, t.id, killer?.id ?? 0]);
+      if (killer?.ai && killer !== t) this.botSay(killer, EMOTE_HEHE);
+    }
+    this.events.push(['petard', r2(t.x), r2(t.y), t.id, 5, killer?.id ?? 0]); // the « dazed » of the firecracker round: stars and a « bong »
+  }
+
+  /** Is o worth a shell from the AI tank t? Never a dazed tank; during a stop, mostly whoever sits on (or races to) a stool it wants. */
+  chairFoe(t: Tank, o: Tank) {
+    if (o.chill !== undefined || o.buffs.invuln > 0) return false;
+    const s = this.chairs!;
+    if (s.phase === 0) return true;
+    const want = t.ai?.spot; // the stool it sits on or makes for: only whoever sits on it or comes near it
+    return !want || Math.hypot(o.x - want[0], o.y - want[1]) < 3;
+  }
+
+  /**
+   * AI tanks of a musical round. While the music plays they wander round the middle of the table. When it stops, each
+   * one makes for the stool it can reach first (a free one rather than a taken one) and stays on it.
+   */
+  private chairBrains(alive: Tank[]) {
+    const s = this.chairs!;
+    // who goes for which stool: the seated stay put, then the nearest tank–stool pairs first; the tanks left over go and
+    // contest the stool nearest to them (a shell knocks its sitter off)
+    const plan = new Map<number, Chair>();
+    if (s.phase === 1 && s.chairs.length) {
+      const free = s.chairs.filter((c) => {
+        if (!c.by) return true;
+        plan.set(c.by, c);
+        return false;
+      });
+      const pairs: [number, Tank, Chair][] = [];
+      for (const t of alive) if (!plan.has(t.id)) for (const c of free) pairs.push([Math.hypot(c.x - t.x, c.y - t.y), t, c]);
+      pairs.sort((a, b) => a[0] - b[0]);
+      const taken = new Set<Chair>();
+      for (const [, t, c] of pairs) if (!plan.has(t.id) && !taken.has(c)) { plan.set(t.id, c); taken.add(c); }
+      for (const t of alive) {
+        if (plan.has(t.id)) continue;
+        let best: Chair | undefined, bd = Infinity;
+        for (const c of s.chairs) { const d = Math.hypot(c.x - t.x, c.y - t.y); if (d < bd) { bd = d; best = c; } }
+        if (best) plan.set(t.id, best);
+      }
+    }
+    for (const t of alive) {
+      if (!t.ai) continue;
+      const ai = t.ai;
+      ai.mineCd = 5; // no mines: they would only blow up in their own faces round the stools
+      let cell: number | undefined;
+      if (s.phase === 1 && s.chairs.length) {
+        const pick = plan.get(t.id);
+        cell = pick?.cell;
+        ai.spot = pick ? [pick.x, pick.y] : undefined;
+      } else {
+        ai.spot = undefined;
+        // round the middle of the table: a new spot now and then (or when it got there)
+        const old = ai.goal;
+        const there = old !== undefined && Math.hypot((old % W) + 0.5 - t.x, Math.floor(old / W) + 0.5 - t.y) < 0.8;
+        if (old !== undefined && !there && (this.tick + t.id * 11) % 75 !== 0) continue;
+        for (let k = 0; k < 12; k++) {
+          const cx = Math.floor(W / 2 + (Math.random() - 0.5) * (W - 6)), cy = Math.floor(H / 2 + (Math.random() - 0.5) * (H - 5));
+          const i = cy * W + cx;
+          if (this.tiles[i] === Tile.Empty && (this.belts[i] ?? 0) === 0) { cell = i; break; }
+        }
+        if (cell === undefined) cell = old;
+      }
+      if (cell !== ai.goal) { ai.goal = cell; ai.path = []; ai.pathT = 0; }
+    }
+  }
+
+  /** The music and the stools for the snapshots (see encodeChairs). */
+  netChairs(): number[] | undefined {
+    return this.chairs ? encodeChairs(this.chairs) : undefined;
   }
 
   // -------------------------------------------------------------- « Le ballon » (iteration 55)
@@ -6595,6 +6776,7 @@ export class Game {
     for (const o of this.tanks) {
       if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o)) continue;
       if (this.petard && !this.petardFoe(t, o)) continue;
+      if (this.chairs && !this.chairFoe(t, o)) continue;
       const d = Math.hypot(o.x - t.x, o.y - t.y);
       if (d >= ROO_MIN && d <= BOOM_MAX) foes.push([o, d]);
     }
@@ -7737,6 +7919,7 @@ export class Game {
       return;
     }
     if (this.petard && t.kind === 'player' && cause !== KO_FALL && cause !== KO_QUICK) { this.petardHit(t, killer, cause, n); return; } // « Le pétard » (iteration 61): only dazed
+    if (this.chairs && t.kind === 'player' && cause !== KO_FALL && cause !== KO_QUICK) { this.chairHit(t, killer); return; } // « Les chaises musicales » (iteration 117): only dazed
     if (t.rail) this.derail(t, killer); // first, so the locomotive's own blast is the last one (the replay shows it)
     t.alive = false;
     t.chill = t.netted = t.dizzy = t.bubbled = undefined;
@@ -8052,6 +8235,7 @@ export class Game {
     for (const o of this.tanks) {
       if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o)) continue;
       if (this.petard && !this.petardFoe(t, o)) continue;
+      if (this.chairs && !this.chairFoe(t, o)) continue;
       const d = Math.hypot(o.x - t.x, o.y - t.y) * (o.bugle && t.kind === 'player' ? 0.6 : 1) // « Le Clairon » (iteration 111): AI-driven players silence it first
         * (o.blow && o.blow.warn > 0 && t.kind === 'player' ? 0.5 : 1); // « Le Souffleur » (iteration 114): and strike while its bellows fill
       if (d < bd) { bd = d; best = o; }
@@ -8069,7 +8253,7 @@ export class Game {
     t.alert = !!foe;
     if (!foe) {
       if (this.flip && t.kind === 'player' && this.flipIdle(t)) return; // « Le flipper » (iteration 72): nobody in sight, the golden bumper is
-      if (this.race && t.kind === 'player' && ai.goal !== undefined && spec.speed > 0) { // « Le rallye » (iteration 82): nobody in sight, keep racing
+      if ((this.race || this.chairs) && t.kind === 'player' && ai.goal !== undefined && spec.speed > 0) { // « Le rallye » (iteration 82): nobody in sight, keep racing (« Les chaises musicales », iteration 117: keep heading for the stool)
         ai.locked = false;
         this.aiMove(t, { x: (ai.goal % W) + 0.5, y: Math.floor(ai.goal / W) + 0.5 });
         t.turret = rotateToward(t.turret, t.body, spec.turretSpeed * DT);
@@ -8251,6 +8435,7 @@ export class Game {
       const res = this.traceShot(t, ang, bounces);
       if (!res.hit || res.hit.team === t.team) return;
       if (this.petard && !this.petardFoe(t, res.hit)) return;
+      if (this.chairs && !this.chairFoe(t, res.hit)) return;
       const turn = Math.abs(angDiff(t.turret, ang));
       const score = bias - res.len * 0.08 - turn * 0.6;
       if (score > bestScore) { bestScore = score; bestAng = ang; }
@@ -8309,6 +8494,7 @@ export class Game {
       if (t.mag?.on) continue; // its field will catch it
       if (t.buffs.umbrella && Math.abs(angDiff(t.turret, Math.atan2(-ry, -rx))) < UMBRELLA_ARC * 0.8) continue; // « Le Parapluie » (iteration 110): it trusts its umbrella
       if (this.petard && this.petard.holder === t.id && (b.id + this.tick) % 3 !== 0) continue; // « Le pétard »: the carrier is in too much of a hurry to dodge (most of the time)
+      if (this.chairs?.phase === 1 && ai.spot && (b.id + this.tick) % 3 !== 0) continue; // « Les chaises musicales » (iteration 117): racing for a stool, no time to dodge (most of the time)
       const cx = rx - b.vx * tt, cy = ry - b.vy * tt;
       const d = Math.hypot(cx, cy);
       if (d > t.r + 0.55) continue;
@@ -8420,9 +8606,9 @@ export class Game {
     }
 
     // « Le curling » (iteration 109): close to the spot behind its stone, straight there, then hold still and shoot
-    if (ai.spot && this.billard?.curl) {
+    if (ai.spot && (this.billard?.curl || this.chairs)) { // « Les chaises musicales » (iteration 117): onto the cushion, and stay there
       const dx = ai.spot[0] - t.x, dy = ai.spot[1] - t.y, d = Math.hypot(dx, dy);
-      if (d < 0.2) { ai.path = []; return; }
+      if (d < (this.chairs ? 0.1 : 0.2)) { ai.path = []; return; }
       if (d < 2.2 && this.lineClear(t.x, t.y, ai.spot[0], ai.spot[1])) { ai.path = []; this.driveTank(t, dx / d, dy / d, DT); return; }
     }
     ai.pathT -= DT;

@@ -1370,6 +1370,35 @@ export const sfx = {
     tone(t, big ? 0.16 : 0.07, big ? 340 : 520, big ? 90 : 180, (big ? 0.14 : 0.05) * (mine ? 1.3 : 1), 'sine');
     if (big) for (let i = 0; i < 4; i++) tone(t + 0.1 + i * 0.05 + Math.random() * 0.02, 0.04, 700 + Math.random() * 500, 300, 0.03, 'sine');
   },
+  /**
+   * « Les chaises musicales » (iteration 117): 0 the music stops (a needle scratched across the record, then a short
+   * whistle), 1 a tank sits on a cushion (a soft « pouf »), 2 one is knocked off it (a wooden clatter), 3 one is out (a
+   * sad little slide down), 4 the music starts again (a crank of the barrel organ).
+   */
+  chair(what: number, mine = false) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.22, 2500, 1.2, 0.22, 'bandpass', 600);
+      tone(t, 0.2, 700, 120, 0.08, 'sawtooth');
+      tone(t + 0.24, 0.09, 2350, 2350, 0.07, 'square');
+      tone(t + 0.36, 0.22, 2350, 2200, 0.07, 'square');
+    } else if (what === 1) {
+      noise(t, 0.16, 500, 0.8, mine ? 0.3 : 0.16, 'lowpass', 150);
+      tone(t, 0.12, 220, 140, mine ? 0.1 : 0.05, 'sine');
+      if (mine) { tone(t + 0.08, 0.1, 784, 784, 0.05, 'triangle'); tone(t + 0.17, 0.16, 1047, 1047, 0.05, 'triangle'); }
+    } else if (what === 2) {
+      for (let i = 0; i < 3; i++) tone(t + i * 0.06, 0.06, 900 - i * 180, 500 - i * 100, 0.07, 'triangle');
+      noise(t, 0.12, 1800, 2, 0.12, 'bandpass');
+    } else if (what === 3) {
+      for (let i = 0; i < 3; i++) tone(t + i * 0.16, 0.15, 523 - i * 60, 500 - i * 60, mine ? 0.09 : 0.05, 'triangle');
+      tone(t + 0.48, 0.5, 330, 180, mine ? 0.09 : 0.05, 'triangle');
+    } else {
+      for (let i = 0; i < 5; i++) noise(t + i * 0.05, 0.04, 1200 + i * 200, 3, 0.08, 'bandpass');
+      tone(t + 0.25, 0.1, 523, 523, 0.06, 'square');
+      tone(t + 0.35, 0.16, 784, 784, 0.06, 'square');
+    }
+  },
   petard(what: number, mine = false) {
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -1847,6 +1876,16 @@ export function setMusicFestive(on: boolean) {
 }
 const BELLS = [1568, 0, 1319, 0, 1175, 0, 1319, 1568, 1760, 0, 1568, 0, 1319, 0, 1175, 0];
 
+/**
+ * « Les chaises musicales » (iteration 117): 1 a barrel organ plays a merry tune over the march (heard even with the
+ * music turned off: it is the game's own cue), 2 it has stopped, and the march with it: silence; 0 neither.
+ */
+let chairsMusic = 0;
+export function setMusicChairs(v: number) {
+  chairsMusic = v;
+}
+const ORGAN = [523, 659, 784, 659, 523, 659, 784, 0, 587, 698, 880, 698, 587, 698, 880, 0, 659, 784, 988, 784, 659, 784, 1047, 0, 988, 880, 784, 698, 659, 587, 523, 0];
+
 export function startMusic() {
   if (!ctx || musicTimer) return;
   nextNote = ctx.currentTime + 0.1;
@@ -1883,6 +1922,15 @@ function scheduleMusic() {
   while (nextNote < ctx.currentTime + 0.2) {
     const t = nextNote;
     const s = step % 16;
+    if (chairsMusic === 2) { nextNote += spb; step++; continue; } // « Les chaises musicales »: the music has stopped
+    if (chairsMusic === 1) { // the barrel organ: a reedy tune with a wobble, and a « oom-pah » under it
+      const f = ORGAN[step % 32];
+      const bus = musicOn ? musicBus : sfxBus;
+      const g = musicOn ? 1 : 0.35;
+      if (f) { tone(t, spb * 0.85, f, f * 1.004, 0.045 * g, 'square', bus); tone(t, spb * 0.85, f * 2, f * 2, 0.018 * g, 'triangle', bus); }
+      if (s % 4 === 0) tone(t, spb * 0.9, 131, 131, 0.07 * g, 'triangle', bus);
+      else if (s % 4 === 2) { tone(t, spb * 0.6, 196, 196, 0.04 * g, 'triangle', bus); tone(t, spb * 0.6, 262, 262, 0.03 * g, 'triangle', bus); }
+    }
     // snare march pattern
     if (s % 4 === 2 || (intensity > 0 && s % 2 === 1 && Math.random() < (boss ? 0.5 : 0.3))) {
       musicNoise(t, 0.09, 2500, 0.35);

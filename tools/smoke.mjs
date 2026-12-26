@@ -419,6 +419,39 @@ try {
   if (!curlSum(cus) && cus.phase === 'playing') fail(`curling : personne ne marque dans la maison en 45 secondes (${JSON.stringify(cus.curling)})`);
   await cu.context().close();
 
+  // « Les chaises musicales » (iteration 117): alone against two rivals; the music stops, two stools pop up (in the
+  // snapshots and on the table), somebody sits down, and somebody is out at the end of the stop
+  const mc = await page('chaises', server.url + '/');
+  await sleep(1500);
+  await mc.click('#btn-create');
+  await mc.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await mc.click('#mode-select button[data-mode="chaises"]');
+  await mc.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  if (!/chaise/.test(await mc.locator('#mode-desc').innerText())) fail('chaises : le salon ne décrit pas le mode');
+  await mc.click('#btn-rival');
+  await sleep(500);
+  await mc.click('#btn-rival');
+  await sleep(1000);
+  await mc.click('#btn-start');
+  await sleep(4500);
+  let mcs = await state(mc);
+  for (let i = 0; i < 30 && mcs.chairs?.phase !== 1; i++) { await sleep(400); mcs = await state(mc); }
+  if (!mcs.online || mcs.myTankId < 0) fail(`chaises : pas en partie (écran ${mcs.screen}, phase ${mcs.phase})`);
+  if (!mcs.chairs?.on) fail('chaises : le mode n’est pas reconnu par le client');
+  if (mcs.chairs?.phase !== 1) fail(`chaises : la musique ne s’arrête jamais (${JSON.stringify(mcs.chairs)})`);
+  else {
+    if (mcs.chairs.stools !== 2) fail(`chaises : ${mcs.chairs.stools} chaise(s) pour 3 tanks`);
+    await sleep(600);
+    mcs = await state(mc);
+    if (mcs.chairs?.phase === 1 && !(mcs.chairs.drawn >= 2)) fail(`chaises : les chaises ne sont pas dessinées (${mcs.chairs.drawn})`);
+    if (!/Stop|Assis/.test(mcs.chairs?.hud ?? '')) fail(`chaises : le HUD n’annonce pas l’arrêt (${mcs.chairs?.hud})`);
+  }
+  if (mcs.chairs?.board !== 3) fail('chaises : le tableau ne montre pas les 3 tanks');
+  for (let i = 0; i < 40 && (mcs.chairs?.alive ?? 3) >= 3 && mcs.phase === 'playing'; i++) { await sleep(400); mcs = await state(mc); }
+  if ((mcs.chairs?.alive ?? 3) >= 3 && mcs.phase === 'playing') fail(`chaises : personne n’est éliminé après l’arrêt (${JSON.stringify(mcs.chairs)})`);
+  await mc.context().close();
+
   // « Le ballon » (iteration 55): alone with three rivals, Bleus against Rouges, the ball leaves the kick-off spot
   const foot = await page('ballon', server.url + '/');
   await sleep(1500);
@@ -515,5 +548,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, baudruches, billard, curling, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, baudruches, billard, curling, chaises musicales, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
 process.exit(0);

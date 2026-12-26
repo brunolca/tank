@@ -32,8 +32,9 @@ import { HUNT_CRATES, HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, huntAre
 import { BALL_CRATES, BALL_IDLE, BALL_PITCH_COUNT, BALL_R, BALL_ROUND, GOAL_BOTTOM, GOAL_TOP, KICKOFF, ballArena, goalAt, newBall } from '../src/shared/ballon';
 import { FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROUND, FLIP_TABLES, decodeFlip, flipArena, flipFmt, flipLeader, flipPoints, newFlip } from '../src/shared/flipper';
 import { PAINT_BURST, PAINT_RESPAWN, PAINT_ROUND, decodePaint, encodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct } from '../src/shared/peinture';
+import { CHAIR_FAR, CHAIR_FIRST, CHAIR_GAP, CHAIR_HOLD, CHAIR_MUSIC, CHAIR_STOP, chairArena, decodeChairs, newChairs } from '../src/shared/chaises';
 import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petardArena } from '../src/shared/petard';
-import { FLAG_CRACKER, KO_PETARD, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
+import { FLAG_CRACKER, KO_PETARD, KO_CHAIR, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
 import { MILL_SPIN, sailHit } from '../src/shared/moulin';
 import { BEACON_REACH, BEACON_REVEAL, BEACON_SPIN, inBeam } from '../src/shared/phare';
 import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche';
@@ -3212,6 +3213,90 @@ console.log('total', Date.now() - t0, 'ms');
   if (passes < 8) fail(`les rivaux ne se refilent presque jamais le pétard (${passes} passes en 8 manches)`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`pétard OK (${decided}/8 manches décidées, ${passes} passes, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Les chaises musicales » (iteration 117): the music stops, one stool fewer than tanks pops up, a tank on a stool keeps
+// it until it is knocked off (a shell only dazes), whoever has none at the end of the stop is out; AI rounds end with one
+// tank standing, and the rivals do sit down
+{
+  const fail = (m: string) => { console.error('chaises : ' + m); process.exitCode = 1; };
+  {
+    const g = new Game(new Array(W * H).fill(Tile.Empty).map((_, i) => (i % W === 0 || i % W === W - 1 || i < W || i >= W * (H - 1) ? Tile.Wall : Tile.Empty)));
+    g.chairs = newChairs();
+    const a = g.addTank('player', 1, 3.5, 3.5, 0, 'a', 'A');
+    const b = g.addTank('player', 2, 18.5, 13.5, 0, 'b', 'B');
+    const c = g.addTank('player', 3, 18.5, 3.5, 0, 'c', 'C');
+    g.frozen = false;
+    // a shell only dazes
+    g.killTank(b, c);
+    if (!b.alive || b.chill === undefined) fail('un obus détruit au lieu de sonner');
+    for (let i = 0; i < 30 * (CHAIR_FIRST[1] + 0.2) && g.chairs.phase === 0; i++) g.step(new Map());
+    if (g.chairs.phase !== 1) fail('la musique ne s’arrête jamais');
+    if (g.chairs.chairs.length !== 2) fail(`${g.chairs.chairs.length} chaises pour 3 tanks`);
+    for (const ch of g.chairs.chairs) for (const t of [a, b, c]) if (Math.hypot(ch.x - t.x, ch.y - t.y) < CHAIR_FAR - 0.01) fail('une chaise apparaît sous le nez d’un tank');
+    const [s1, s2] = g.chairs.chairs;
+    if (Math.hypot(s1.x - s2.x, s1.y - s2.y) < CHAIR_GAP - 0.01) fail('deux chaises collées');
+    // a sits on the first, c on the second; b gets nowhere
+    a.x = s1.x + 0.1; a.y = s1.y; b.chill = undefined; b.buffs.invuln = 0;
+    g.step(new Map());
+    if (s1.by !== a.id) fail('le tank posé sur la chaise ne s’assied pas');
+    // b knocks a off with a shell: dazed, thrown off, the stool is free; b drives on it and takes it
+    g.killTank(a, b);
+    if (!a.alive || s1.by === a.id || Math.hypot(a.x - s1.x, a.y - s1.y) < CHAIR_HOLD) fail('un obus ne fait pas tomber de sa chaise');
+    b.x = s1.x; b.y = s1.y - 0.1;
+    g.step(new Map());
+    if (s1.by !== b.id) fail('la chaise libérée ne se reprend pas');
+    // a dazed tank cannot sit
+    a.x = s2.x; a.y = s2.y;
+    g.step(new Map());
+    if (s2.by === a.id) fail('un tank sonné s’assied');
+    a.x = 10.5; a.y = 8.5;
+    c.x = s2.x + 0.05; c.y = s2.y;
+    g.step(new Map());
+    if (s2.by !== c.id) fail('c ne s’assied pas');
+    a.x = 10.5; a.y = 8.5; a.chill = undefined;
+    g.events = [];
+    const net = g.netChairs()!;
+    const dec = decodeChairs(net);
+    if (!dec || dec.phase !== 1 || dec.chairs.length !== 2 || dec.chairs[0].by !== b.id) fail(`vue réseau inattendue ${JSON.stringify(net)}`);
+    for (let i = 0; i < 30 * CHAIR_STOP + 2 && g.chairs.phase === 1; i++) { b.x = s1.x; b.y = s1.y; c.x = s2.x; c.y = s2.y; g.step(new Map()); }
+    if (a.alive) fail('le tank sans chaise reste dans la manche');
+    if (!b.alive || !c.alive) fail('un tank assis est éliminé');
+    if (!g.events.some((e) => e[0] === 'ko' && e[1] === a.id && e[3] === KO_CHAIR)) fail('pas de KO « chaise »');
+    if (g.chairs.phase !== 0 || g.chairs.chairs.length) fail('les chaises ne se replient pas');
+    if (g.chairs.seats.get(b.id) !== 1) fail('chaise gardée non comptée');
+    // nobody sits: replayed, nobody out
+    for (let i = 0; i < 30 * (CHAIR_MUSIC[1] + 0.2) && g.chairs.phase === 0; i++) g.step(new Map());
+    if (g.chairs.chairs.length !== 1) fail(`${g.chairs.chairs.length} chaises pour 2 tanks`);
+    for (let i = 0; i < 30 * CHAIR_STOP + 2 && g.chairs.phase === 1; i++) { b.x = 2.5; b.y = 2.5; c.x = 19.5; c.y = 14.5; g.step(new Map()); }
+    if (!b.alive || !c.alive) fail('personne assis : quelqu’un est quand même éliminé');
+  }
+  let decided = 0, worst = 0, spent = 0, steps = 0, seats = 0;
+  for (let round = 0; round < 8; round++) {
+    const lvl = chairArena(round);
+    if (lvl.storm || lvl.night || lvl.fog !== undefined || lvl.blizzard) fail(`${lvl.name} : nuit, orage ou brouillard dans l’arène`);
+    const g = new Game(lvl.tiles, lvl.belts);
+    g.setRail(lvl.rail);
+    g.bonusOn = true; g.bonusNext = 5; g.bonusEvery = [8, 12];
+    g.bonusKinds = ['shield', 'turbo', 'bounce', 'fan'];
+    g.chairs = newChairs();
+    lvl.spawns.slice(0, 4).forEach(([x, y], i) => makeRival(g, g.addTank('player', i + 1, x, y, 0, `ia:${i + 1}`, `R${i}`), round % 3));
+    g.frozen = false;
+    while (g.tick < 30 * 120 && g.tanks.filter((t) => t.alive).length > 1) {
+      const t1 = performance.now();
+      g.step(new Map());
+      const dt = performance.now() - t1;
+      spent += dt; steps++; worst = Math.max(worst, dt);
+      g.events = [];
+    }
+    if (g.tanks.filter((t) => t.alive).length === 1) decided++;
+    seats += g.chairSeated;
+  }
+  const per = spent / Math.max(1, steps);
+  if (decided < 7) fail(`trop de manches sans dernier assis (${decided} sur 8)`);
+  if (seats < 8 * 4) fail(`les rivaux s’assoient trop peu (${seats} chaises gardées en 8 manches)`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`chaises OK (${decided}/8 manches décidées, ${seats} chaises gardées, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
 
 // « Les interrupteurs » (iteration 40): a shell on a switch flips every gate, gates never rise onto a tank, the AI copes

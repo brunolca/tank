@@ -3,6 +3,7 @@ import { BOOM_TIP, BOOM_WOOD } from '../shared/boomerang';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PETARD_WARN } from '../shared/petard';
+import { CHAIR_COLOR, CHAIR_STOP, CHAIR_WOOD } from '../shared/chaises';
 import { CRACKER_COLOR, CRACKER_FUSE, CRACKER_STICK, CRACKER_WARN } from '../shared/artificier';
 import { FLAG_CRACKER } from '../shared/constants';
 import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
@@ -4214,6 +4215,9 @@ function buildTank(info: TankInfo): TankView {
 }
 
 // ------------------------------------------------------------------ renderer
+
+/** « Les chaises musicales » (iteration 117): one stool on the table, and where it is in its animations. */
+interface Stool { root: THREE.Group; seat: THREE.Group; cushion: THREE.Mesh; halo: THREE.Mesh; haloMat: THREE.MeshBasicMaterial; clock: THREE.Mesh; clockMat: THREE.MeshBasicMaterial; pop: number; gone: number; by: number; squash: number; lift: number }
 
 export class Renderer {
   readonly renderer: THREE.WebGLRenderer;
@@ -10064,7 +10068,7 @@ export class Renderer {
    */
   private tankIce(v: TankView, t: RTank, dt: number) {
     const frozen = t.alive && !!((t.fx ?? 0) & FLAG_FROZEN) && !v.under && !this.lostInFog(t, v);
-    if (this.petardOn || (frozen && !!((t.fx ?? 0) & FLAG_DIZZY))) {
+    if (this.petardOn || this.chairsOn || (frozen && !!((t.fx ?? 0) & FLAG_DIZZY))) {
       // « Le pétard » (iteration 61), « Les toupies » (iteration 87): no ice cube, a dazed tank sees stars (a little ring of them spins round its turret)
       if (frozen && v.root.visible) {
         for (let k = 0; k < 2; k++) {
@@ -11985,6 +11989,160 @@ export class Renderer {
       ring.position.set(x, 0.05, y);
       this.scene.add(ring);
       this.shocks.push({ mesh: ring, t: 0, max: 0.35, size: 1.6 });
+    }
+  }
+
+  // -------------------------------------------------------------- « Les chaises musicales » (iteration 117)
+
+  /** The musical round is on (a dazed tank sees stars, no ice cube), and the music is stopped right now. */
+  chairsOn = false;
+  chairsStopped = false;
+  private chairsView?: {
+    group: THREE.Group; mats: THREE.Material[]; geos: THREE.BufferGeometry[];
+    wood: THREE.MeshStandardMaterial; cushion: THREE.MeshStandardMaterial;
+    stools: Map<number, Stool>;
+    last: number;
+    /** Tank id → how far it is raised onto its stool (0 to 1), so it climbs on and off smoothly. */
+    lifts: Map<number, number>;
+  };
+
+  /** Build (or take away) the parts of the stools: four turned legs, a round seat, a red cushion, rings on the floor. */
+  setChairs(on: boolean) {
+    this.chairsOn = on;
+    this.chairsStopped = false;
+    const v = this.chairsView;
+    if (v) {
+      this.scene.remove(v.group);
+      for (const s of v.stools.values()) { s.haloMat.dispose(); s.clockMat.dispose(); }
+      for (const m of v.mats) m.dispose();
+      for (const g of v.geos) g.dispose();
+      this.chairsView = undefined;
+    }
+    if (!on) return;
+    const wood = new THREE.MeshStandardMaterial({ color: CHAIR_WOOD, roughness: 0.75 });
+    const cushion = new THREE.MeshStandardMaterial({ color: CHAIR_COLOR, roughness: 0.9, emissive: 0x3a0508, emissiveIntensity: 0.5 });
+    const button = new THREE.MeshStandardMaterial({ color: 0xf3e6c8, roughness: 0.6 });
+    const geos: THREE.BufferGeometry[] = [
+      new THREE.CylinderGeometry(0.03, 0.022, 0.2, 8).translate(0, 0.1, 0), // a leg
+      new THREE.CylinderGeometry(0.31, 0.3, 0.045, 24).translate(0, 0.2, 0), // the seat
+      new THREE.SphereGeometry(0.27, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.32, 1).translate(0, 0.222, 0), // the cushion
+      new THREE.CylinderGeometry(0.035, 0.035, 0.02, 10).translate(0, 0.31, 0), // its button
+      new THREE.TorusGeometry(0.2, 0.012, 6, 24).rotateX(Math.PI / 2).translate(0, 0.08, 0), // the stretcher between the legs
+      new THREE.RingGeometry(0.4, 0.5, 40).rotateX(-Math.PI / 2), // the halo of the tank sitting on it
+      new THREE.RingGeometry(0.52, 0.58, 40).rotateX(-Math.PI / 2), // the countdown ring
+    ];
+    const group = new THREE.Group();
+    this.scene.add(group);
+    this.chairsView = { group, mats: [wood, cushion, button], geos, wood, cushion, stools: new Map(), last: this.time, lifts: new Map() };
+  }
+
+  private buildStool(): Stool {
+    const v = this.chairsView!;
+    const [legG, seatG, cushG, buttonG, ringG, haloG, clockG] = v.geos;
+    const root = new THREE.Group();
+    const seat = new THREE.Group();
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + (k * Math.PI) / 2;
+      const leg = new THREE.Mesh(legG, v.wood);
+      leg.position.set(Math.cos(a) * 0.21, 0, Math.sin(a) * 0.21);
+      leg.rotation.set(Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12);
+      leg.castShadow = true;
+      seat.add(leg);
+    }
+    const top = new THREE.Mesh(seatG, v.wood);
+    top.castShadow = true;
+    const cushion = new THREE.Mesh(cushG, v.cushion);
+    cushion.castShadow = true;
+    const btn = new THREE.Mesh(buttonG, v.mats[2]);
+    const ring = new THREE.Mesh(ringG, v.wood);
+    seat.add(top, cushion, btn, ring);
+    const haloMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+    const halo = new THREE.Mesh(haloG, haloMat);
+    halo.position.y = 0.025;
+    const clockMat = new THREE.MeshBasicMaterial({ color: CHAIR_COLOR, transparent: true, opacity: 0.6, depthWrite: false });
+    const clock = new THREE.Mesh(clockG, clockMat);
+    clock.position.y = 0.022;
+    root.add(seat, halo, clock);
+    v.group.add(root);
+    return { root, seat, cushion, halo, haloMat, clock, clockMat, pop: 0, gone: 0, by: 0, squash: 0, lift: 0 };
+  }
+
+  /**
+   * The stools of the stop, as the snapshots tell them: a new one springs up out of the floor, a taken one glows in the
+   * colour of the tank on it (raised onto the cushion), the ring round each one shrinks with the seconds left; once the
+   * music plays again they sink back into the floor.
+   */
+  syncChairs(list: { cell: number; by: number }[], ph: number, left: number) {
+    const v = this.chairsView;
+    if (!v) return;
+    const dt = Math.max(0, Math.min(0.1, this.time - v.last));
+    v.last = this.time;
+    this.chairsStopped = ph === 1;
+    const seen = new Set<number>();
+    for (const c of ph === 1 ? list : []) {
+      seen.add(c.cell);
+      let s = v.stools.get(c.cell);
+      if (!s || s.gone > 0) {
+        if (s) { v.group.remove(s.root); s.haloMat.dispose(); s.clockMat.dispose(); }
+        s = this.buildStool();
+        s.root.position.set((c.cell % W) + 0.5, 0, Math.floor(c.cell / W) + 0.5);
+        s.root.rotation.y = (c.cell * 1.7) % (Math.PI * 2);
+        v.stools.set(c.cell, s);
+        this.starPuff(s.root.position.x, s.root.position.z, 0.45);
+      }
+      if (c.by !== s.by) { s.squash = c.by ? 1 : 0.5; s.by = c.by; if (c.by) s.haloMat.color.setHex(this.tankColor(c.by)); }
+      s.pop = Math.min(1, s.pop + dt * 3.2);
+      s.squash = Math.max(0, s.squash - dt * 3);
+      // springs up with a little overshoot
+      const p = s.pop, k = p >= 1 ? 1 : 1 - Math.pow(1 - p, 3) * Math.cos(p * 7);
+      s.seat.scale.set(1, Math.max(0.01, k * (1 - s.squash * 0.25)), 1);
+      s.seat.position.y = (k - 1) * 0.3;
+      s.haloMat.opacity = s.by ? 0.75 + 0.2 * Math.sin(this.time * 6) : Math.max(0, s.haloMat.opacity - dt * 4);
+      const u = Math.max(0, Math.min(1, left / CHAIR_STOP));
+      s.clock.scale.setScalar(0.8 + 0.9 * u);
+      s.clockMat.opacity = (s.by ? 0.25 : 0.65) * (u < 0.3 ? 0.6 + 0.4 * Math.sin(this.time * 18) : 1);
+      s.clock.visible = left > 0.05;
+    }
+    for (const [cell, s] of v.stools) {
+      if (seen.has(cell)) continue;
+      // folded away: it sinks into the floor
+      if (s.gone === 0) { s.gone = 0.001; s.by = 0; s.clock.visible = false; }
+      s.gone += dt * 2.5;
+      s.haloMat.opacity = Math.max(0, s.haloMat.opacity - dt * 4);
+      s.seat.position.y = -s.gone * 0.32;
+      s.seat.scale.y = Math.max(0.01, 1 - s.gone);
+      if (s.gone >= 1) { v.group.remove(s.root); s.haloMat.dispose(); s.clockMat.dispose(); v.stools.delete(cell); }
+    }
+    // the tanks on a stool sit up on its cushion
+    const on = new Map<number, number>();
+    for (const s of v.stools.values()) if (s.by && s.gone === 0) on.set(s.by, s.pop);
+    for (const [id, tv] of this.tanks) {
+      const was = v.lifts.get(id) ?? 0;
+      const want = on.has(id) ? 1 : 0;
+      const now = want > was ? Math.min(want, was + dt * 6) : Math.max(want, was - dt * 5);
+      if (now > 0) v.lifts.set(id, now); else v.lifts.delete(id);
+      if (now > 0 && tv.root.visible) tv.root.position.y += 0.2 * now;
+    }
+  }
+
+  /** Stools standing on the table right now (the smoke test reads it). */
+  chairsDrawn() {
+    return this.chairsView ? [...this.chairsView.stools.values()].filter((s) => s.gone === 0).length : 0;
+  }
+
+  /** The music stops: a red flash runs round the table's frame. */
+  chairsStop() {
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3;
+      this.glow.emit({ x: W / 2, y: 0.6, z: H / 2, vx: Math.cos(a) * sp * 2, vy: 0.5 + Math.random(), vz: Math.sin(a) * sp * 1.5, life: 0.5 + Math.random() * 0.3, s0: 0.12, s1: 0.02, c0: 0xffffff, c1: CHAIR_COLOR, drag: 1.5 });
+    }
+  }
+
+  /** A tank lands on a cushion: a puff of feathers in its colour. */
+  chairSit(x: number, y: number, color: number) {
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.4;
+      this.glow.emit({ x: x + Math.cos(a) * 0.2, y: 0.4, z: y + Math.sin(a) * 0.2, vx: Math.cos(a) * sp, vy: 0.6 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.3, s0: 0.09, s1: 0.03, c0: 0xffffff, c1: color, drag: 2.5, grav: 1.5 });
     }
   }
 
