@@ -1220,6 +1220,28 @@ const hedgeSolid = hedgeTones.map((c) => new THREE.MeshStandardMaterial({ color:
 const hedgeGlass = hedgeTones.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, flatShading: true, transparent: true, opacity: 0.32, depthWrite: false }));
 const hedgeTwigMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.9 });
 
+// « Les tonneaux » (iteration 118): a toy powder keg, its bulging staves of honey wood, two brass hoops, a red band round
+// its belly with a little white star, a dark lid and a short fuse sticking out of it
+const KEG_H = 0.72;
+const kegGeo = (() => {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push(new THREE.Vector2(0.3 + 0.07 * Math.sin(Math.PI * u), u * KEG_H)); }
+  return new THREE.LatheGeometry(pts, 14);
+})();
+const kegLidGeo = new THREE.CircleGeometry(0.3, 14);
+const kegHoopGeo = new THREE.TorusGeometry(0.335, 0.025, 5, 18);
+const kegBandGeo = new THREE.CylinderGeometry(0.375, 0.375, 0.13, 18, 1, true);
+const kegFuseGeo = new THREE.CylinderGeometry(0.022, 0.022, 0.2, 5);
+const kegStarGeo = new THREE.CircleGeometry(0.06, 5);
+const kegStaveGeo = new THREE.BoxGeometry(0.12, 0.6, 0.035);
+const kegWoodMat = new THREE.MeshStandardMaterial({ color: 0xcf8f4c, roughness: 0.85, flatShading: true });
+const kegLidMat = new THREE.MeshStandardMaterial({ color: 0xe0ac6c, roughness: 0.85 });
+const kegRingGeo = new THREE.RingGeometry(0.17, 0.25, 18);
+const kegHoopMat = new THREE.MeshStandardMaterial({ color: 0xd2a640, roughness: 0.4, metalness: 0.6 });
+const kegBandMat = new THREE.MeshStandardMaterial({ color: 0xd8443a, roughness: 0.7, side: THREE.DoubleSide });
+const kegFuseMat = new THREE.MeshStandardMaterial({ color: 0x3a2f28, roughness: 0.9 });
+const kegStarMat = new THREE.MeshBasicMaterial({ color: 0xfff3dc });
+
 // « Les dominos » (iteration 79): a giant domino, an ivory slab standing on its edge, its two faces painted with a dark
 // middle line, a brass pin and two rows of pips (random per cell, the faces cached by their pair of numbers)
 const DOMINO_H = 1.0, DOMINO_T = 0.3, DOMINO_W = 0.84;
@@ -4395,6 +4417,8 @@ export class Renderer {
   private bridges = new Map<number, THREE.Group>();
   private falling: { obj: THREE.Object3D; vy: number; spin: THREE.Vector3; t: number; vx?: number; vz?: number; life?: number }[] = [];
   /** « Les bonshommes de neige » (iteration 53): the snowmen of the table, by cell; the head (with its hat) looks at the nearest tank. */
+  /** « Les tonneaux » (iteration 118): the powder kegs by cell, and those whose fuse burns (seconds since it was lit). */
+  private kegs = new Map<number, { root: THREE.Group; fuse: THREE.Object3D; lit: number }>();
   private snowmen = new Map<number, { root: THREE.Group; head?: THREE.Group; x: number; y: number; look: number; wobble: number }>();
   /** « Les miroirs » (iteration 57): the mirrors of the table, by cell; each turns toward its angle and flashes on a glint. */
   private mirrors = new Map<number, { root: THREE.Group; pane: THREE.Group; glass: THREE.MeshStandardMaterial; angle: number; flash: number }>();
@@ -4881,6 +4905,8 @@ export class Renderer {
     this.falling = [];
     for (const sm of this.snowmen.values()) this.levelGroup.remove(sm.root);
     this.snowmen.clear();
+    for (const kg of this.kegs.values()) this.levelGroup.remove(kg.root);
+    this.kegs.clear();
     for (const mr of this.mirrors.values()) { this.levelGroup.remove(mr.root); mr.glass.dispose(); }
     this.mirrors.clear();
     this.panes.clear();
@@ -4985,6 +5011,7 @@ export class Renderer {
         else if (t === Tile.Beacon) this.addBeacon(x, y);
         else if (t === Tile.Domino || t === Tile.DominoDown) this.addDomino(tiles, x, y, t === Tile.DominoDown);
         else if (t === Tile.Hedge || t === Tile.HedgeCut) this.addHedge(x, y, t === Tile.Hedge);
+        else if (t === Tile.Keg) this.addKeg(x, y);
       }
     }
     // the switches show which gates stand (red at the start); a late arrival reads it off the map
@@ -7332,6 +7359,123 @@ export class Renderer {
     this.hedges.set(y * W + x, { root, parts, tones, h, want: h, shake: 0, glass: false, seed });
   }
 
+  /** « Les tonneaux » (iteration 118): a powder keg on its cell, each one turned its own way. */
+  private addKeg(x: number, y: number) {
+    const root = new THREE.Group();
+    root.position.set(x + 0.5, 0, y + 0.5);
+    root.rotation.y = (((x * 73856093) ^ (y * 19349663)) >>> 0) % 628 / 100;
+    const body = new THREE.Mesh(kegGeo, kegWoodMat);
+    body.castShadow = body.receiveShadow = true;
+    root.add(body);
+    const lid = new THREE.Mesh(kegLidGeo, kegLidMat);
+    lid.rotation.x = -Math.PI / 2;
+    lid.position.y = KEG_H - 0.005;
+    root.add(lid);
+    const ring = new THREE.Mesh(kegRingGeo, kegBandMat); // a red ring painted on the lid: a keg reads as one from above
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = KEG_H;
+    root.add(ring);
+    for (const hy of [0.1, KEG_H - 0.1]) {
+      const hoop = new THREE.Mesh(kegHoopGeo, kegHoopMat);
+      hoop.rotation.x = Math.PI / 2;
+      hoop.position.y = hy;
+      hoop.scale.setScalar(0.97);
+      root.add(hoop);
+    }
+    const band = new THREE.Mesh(kegBandGeo, kegBandMat);
+    band.position.y = KEG_H / 2;
+    root.add(band);
+    for (const a of [0, Math.PI]) {
+      const star = new THREE.Mesh(kegStarGeo, kegStarMat);
+      star.position.set(Math.sin(a) * 0.378, KEG_H / 2, Math.cos(a) * 0.378);
+      star.rotation.y = a;
+      root.add(star);
+    }
+    const fuse = new THREE.Mesh(kegFuseGeo, kegFuseMat);
+    fuse.position.set(0.1, KEG_H + 0.08, 0.04);
+    fuse.rotation.z = -0.5;
+    root.add(fuse);
+    this.levelGroup.add(root);
+    this.kegs.set(y * W + x, { root, fuse, lit: -1 });
+  }
+
+  /** « Les tonneaux »: the fuse of that keg is lit (it sparkles and the keg trembles until it bursts). */
+  kegLit(cx: number, cy: number) {
+    const kg = this.kegs.get(cy * W + cx);
+    if (kg && kg.lit < 0) kg.lit = 0;
+  }
+
+  /** The burning fuses spit sparks, their kegs tremble and swell a little. */
+  private animateKegs(dt: number) {
+    for (const [key, kg] of this.kegs) {
+      if (kg.lit < 0) continue;
+      kg.lit += dt;
+      const u = Math.min(1, kg.lit / 0.55);
+      kg.root.rotation.z = Math.sin(this.time * 55 + key) * 0.05 * (0.3 + u);
+      kg.root.rotation.x = Math.cos(this.time * 47 + key) * 0.04 * (0.3 + u);
+      const sw = 1 + 0.08 * u + Math.sin(this.time * 40) * 0.02;
+      kg.root.scale.set(sw, 1 + 0.05 * u, sw);
+      kg.fuse.scale.y = Math.max(0.15, 1 - u * 0.85);
+      const tip = new THREE.Vector3(0.18, KEG_H + 0.16 - u * 0.12, 0.04).applyMatrix4(kg.root.matrixWorld);
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.4;
+        this.glow.emit({
+          x: tip.x, y: tip.y, z: tip.z, vx: Math.cos(a) * sp, vy: 0.8 + Math.random() * 1.6, vz: Math.sin(a) * sp,
+          life: 0.18 + Math.random() * 0.2, s0: 0.07 + Math.random() * 0.05, s1: 0.01, c0: Math.random() < 0.5 ? 0xfff6b0 : 0xffb43d, c1: 0xff5a1e, grav: 4, drag: 2,
+        });
+      }
+    }
+  }
+
+  /**
+   * « Badaboum ! »: the keg bursts. Its staves and hoops fly out over the table and bounce, with a burst of paper confetti
+   * and a puff of black powder smoke (the blast itself comes with the 'mboom' event). n: its rank in the chain.
+   */
+  kegBurst(cx: number, cy: number, n: number) {
+    const key = cy * W + cx;
+    const kg = this.kegs.get(key);
+    const x = cx + 0.5, z = cy + 0.5;
+    if (kg) {
+      this.kegs.delete(key);
+      this.levelGroup.remove(kg.root);
+      // a dozen staves, the two hoops and the lid tumble out
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + Math.random() * 0.3;
+        const stave = new THREE.Mesh(kegStaveGeo, kegWoodMat);
+        stave.position.set(x + Math.cos(a) * 0.3, 0.36, z + Math.sin(a) * 0.3);
+        stave.rotation.y = -a;
+        stave.castShadow = true;
+        this.levelGroup.add(stave);
+        const sp = 2 + Math.random() * 2.5;
+        this.falling.push({ obj: stave, vy: 3 + Math.random() * 3, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, spin: new THREE.Vector3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 14), t: 0, life: 1.1 + Math.random() * 0.5 });
+      }
+      for (let i = 0; i < 3; i++) {
+        const part = new THREE.Mesh(i < 2 ? kegHoopGeo : kegLidGeo, i < 2 ? kegHoopMat : kegLidMat);
+        part.position.set(x, 0.3 + i * 0.2, z);
+        part.rotation.x = Math.PI / 2;
+        this.levelGroup.add(part);
+        const a = Math.random() * Math.PI * 2;
+        this.falling.push({ obj: part, vy: 4 + Math.random() * 2.5, vx: Math.cos(a) * 1.4, vz: Math.sin(a) * 1.4, spin: new THREE.Vector3((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 4), t: 0, life: 1.3 + Math.random() * 0.4 });
+      }
+    }
+    const confetti = [0xffd84a, 0xff5a8c, 0x4ac8ff, 0x7be36a, 0xfff3dc, 0xd8443a];
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3.2;
+      this.debris.emit({
+        x, y: 0.6, z, vx: Math.cos(a) * sp, vy: 3 + Math.random() * 4.5, vz: Math.sin(a) * sp,
+        life: 1.4 + Math.random() * 1, s0: 0.06 + Math.random() * 0.04, s1: 0.04, c0: confetti[i % confetti.length], c1: confetti[(i + 2) % confetti.length], grav: 4.5, drag: 1.8,
+      });
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, sp = Math.random() * 1.4;
+      this.smoke.emit({
+        x, y: 0.5, z, vx: Math.cos(a) * sp, vy: 1.2 + Math.random() * 1.6, vz: Math.sin(a) * sp,
+        life: 1.4 + Math.random(), s0: 0.3, s1: 0.8 + Math.random() * 0.3, c0: 0x2a2624, c1: 0x8d8780, drag: 1.8,
+      });
+    }
+    this.shake = Math.max(this.shake, Math.min(0.6, 0.38 + n * 0.04));
+  }
+
   /** « Le Jardinier » (iteration 86): a sapling sprouts on that cell, a little stump of leaves rising out of a ring of earth. */
   hedgeSprout(cx: number, cy: number) {
     const cell = cy * W + cx;
@@ -8095,6 +8239,7 @@ export class Renderer {
 
   removeBlock(cx: number, cy: number) {
     const key = cy * W + cx;
+    if (this.kegs.has(key)) { this.kegBurst(cx, cy, 1); return; } // « Les tonneaux » (iteration 118): it bursts (the 'keg' event follows)
     const sm = this.snowmen.get(key);
     if (sm) {
       // « Les bonshommes de neige » (iteration 53): it falls into a heap of snow, its twigs and scarf tumble down
@@ -11586,6 +11731,7 @@ export class Renderer {
     this.animateRising(dt);
     if (this.gates.size || this.lifts.size || this.switches.length) this.animateGates(dt);
     this.animateFalling(dt);
+    if (this.kegs.size) this.animateKegs(dt); // « Les tonneaux » (iteration 118)
     if (this.loosePieces.size || this.sinkingPieces.length) this.animatePuzzle(dt); // « Le puzzle » (iteration 91)
     if (this.sinkingSlabs.length) this.animateSlabs(dt); // « La glace qui craque » (iteration 101)
     if (this.night > 0.5 && Math.random() < 5 * dt) {

@@ -393,6 +393,22 @@ export const sfx = {
     noise(t, 0.09, 900, 1, 0.18, 'lowpass');
     noise(t, 0.03, 2200, 2, 0.08, 'bandpass');
   },
+  /** « Les tonneaux » (iteration 118): the fuse catches, « Pschhh », a fizzing hiss that rises. */
+  kegFuse() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.5, 5200, 1.5, 0.07, 'bandpass', 7800);
+    noise(t + 0.05, 0.45, 3000, 3, 0.04, 'highpass');
+    tone(t, 0.03, 1800, 1400, 0.03, 'square');
+  },
+  /** The keg bursts: on top of the blast, the crack of splintering staves and a little paper « pop » of confetti, higher down the chain (n). */
+  kegBurst(n: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 4; i++) noise(t + i * 0.025, 0.05, 2400 + i * 300, 2, 0.12, 'bandpass', 1600);
+    const f = 340 * Math.pow(2, Math.min(10, n - 1) / 12);
+    tone(t + 0.04, 0.12, f, f * 1.8, 0.07, 'triangle');
+  },
   /** « Les haies » (iteration 85): a shell plunges into a hedge, « Frrt ! », a rustle of leaves and the snip of a twig. */
   hedge() {
     if (!ctx) return;

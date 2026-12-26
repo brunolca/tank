@@ -18,6 +18,8 @@ import { BH_AMBUSH, BH_BUILD, BH_OUT, BH_WAKE } from '../src/shared/bonhomme';
 import { BOX_ARM, BOX_LIFE, BOX_MAX, BOX_SPRING } from '../src/shared/farceur';
 import { BUGLE_RALLY, BUGLE_WARN, RALLY_SPEED } from '../src/shared/clairon';
 import { PANE_LIFE, PANE_MAX } from '../src/shared/vitrier';
+import { KEG_FUSE } from '../src/shared/tonneau';
+import { KO_KEG } from '../src/shared/constants';
 import { BLOW_PUSH, BLOW_REACH, BLOW_TIME, BLOW_WARN, FLAG_BLOW, blowAt, blowVel } from '../src/shared/souffleur';
 import { KO_BOX } from '../src/shared/constants';
 import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
@@ -797,7 +799,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 124; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 124th since iteration 115 (« La tournée » took the 122nd), up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 127; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 127th since iteration 118 (« La poudrière » took the 124th), up to the 124th since iteration 115 (« La tournée » took the 122nd), up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -2846,7 +2848,7 @@ console.log('total', Date.now() - t0, 'ms');
   // the missions: two handmade ones, dunes in some generated missions from the 47th, never in the daily challenge
   for (const n of [46, 48]) if (!getMission(n).belts?.includes(SAND)) fail(`la mission ${n} devrait avoir du sable`);
   const dunes: number[] = [];
-  for (let n = 41; n <= 165; n++) { // up to the 165th since iteration 108: « La boîte à surprises » (116) took a generated sandy mission; up to the 160th since iteration 101: « Le lac gelé » (111) took a generated mission; the 155th since iteration 99: « Le roncier » (108) took a generated sandy mission; the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
+  for (let n = 41; n <= 170; n++) { // up to the 170th since iteration 118: « La poudrière » (124) took a generated sandy mission; up to the 165th since iteration 108: « La boîte à surprises » (116) took a generated sandy mission; up to the 160th since iteration 101: « Le lac gelé » (111) took a generated mission; the 155th since iteration 99: « Le roncier » (108) took a generated sandy mission; the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
     const lvl = getMission(n);
     if (EXTRA_LEVELS[n] || isBossMission(n) || !lvl.belts?.includes(SAND)) continue;
     if (n < 47) fail(`du sable trop tôt (mission ${n})`);
@@ -10941,4 +10943,151 @@ console.log('total', Date.now() - t0, 'ms');
   if (!set) fail('le Vitrier ne plante jamais de vitre pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Vitrier OK (${cleared} partie(s) gagnée(s) par l’IA, ${set} vitre(s) plantée(s), ${shots} tir(s) sur le verre, ${gen} mission(s) générée(s) avec un Vitrier, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Les tonneaux » (iteration 118): a powder keg stops tanks and shells; a shell lights it and it bursts KEG_FUSE later like
+// a big mine (the shooter's), lighting the kegs around it one after the other; a mine lights it too; the AI shoots the keg
+// beside a foe; the 124th mission is full of them, the generated ones have some from the 125th (never the daily), the
+// workshop knows it; the AI beats « La poudrière » and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('TONNEAUX :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (!isSolidBullet(Tile.Keg)) fail('un obus traverse le tonneau');
+  {
+    // a shell into a keg: lit, then « Badaboum ! » after the fuse, the enemy beside it is knocked out, credited to the shooter
+    const tiles = box();
+    tiles[8 * W + 12] = Tile.Keg;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const e = g.addTank('brown', 99, 12.5, 9.8, 0);
+    e.spec = { ...e.spec, fireCd: 999, maxBullets: 0 };
+    p.turret = 0;
+    if (!g.tryFire(p)) fail('le joueur ne tire pas');
+    let lit = -1, burst = -1, ko = -1, killer = -1;
+    for (let tick = 0; tick < 30 * 4 && burst < 0; tick++) {
+      g.step(new Map());
+      for (const ev of g.events) {
+        if (ev[0] === 'keg' && ev[3] === 0) lit = tick;
+        if (ev[0] === 'keg' && ev[3] === 1) burst = tick;
+        if (ev[0] === 'ko' && ev[1] === e.id) { ko = ev[3] as number; killer = ev[2] as number; }
+      }
+      g.events = [];
+    }
+    if (lit < 0) fail('l’obus n’allume pas le tonneau');
+    if (burst < 0) fail('le tonneau ne saute jamais');
+    else if (Math.abs((burst - lit) / 30 - KEG_FUSE) > 0.1) fail(`le tonneau saute ${((burst - lit) / 30).toFixed(2)} s après l’obus`);
+    if (g.tiles[8 * W + 12] !== Tile.Empty) fail('le tonneau reste debout');
+    if (e.alive || ko !== KO_KEG) fail(`l’ennemi à côté du tonneau survit (cause ${ko})`);
+    if (killer !== p.id) fail('l’explosion n’est pas créditée au tireur');
+    if (!p.alive) fail('le tireur, loin du tonneau, est touché');
+    if (g.bullets.some((b) => !b.dead && b.owner === p.id)) fail('l’obus ricoche sur le tonneau au lieu d’être avalé');
+  }
+  {
+    // a chain: a row of four kegs, the first lit, all four burst one after the other, their ranks rising
+    const tiles = box();
+    for (let x = 6; x < 10; x++) tiles[5 * W + x] = Tile.Keg;
+    tiles[12 * W + 15] = Tile.Keg; // far away: it stays
+    const g = new Game(tiles);
+    g.frozen = false;
+    g.addTank('player', 0, 2.5, 14.5, 0x3d7bff, 'p1', 'P');
+    g.lightKeg(5 * W + 6, 0, KEG_FUSE, 1);
+    const order: number[] = [], ranks: number[] = [];
+    for (let tick = 0; tick < 30 * 4; tick++) {
+      g.step(new Map());
+      for (const ev of g.events) if (ev[0] === 'keg' && ev[3] === 1) { order.push(ev[1] as number); ranks.push(ev[5] as number); }
+      g.events = [];
+    }
+    if (order.join() !== '6,7,8,9') fail(`la chaîne saute dans le désordre (${order.join()})`);
+    if (ranks.join() !== '1,2,3,4') fail(`rangs de la chaîne : ${ranks.join()}`);
+    if (g.tiles[12 * W + 15] !== Tile.Keg) fail('un tonneau lointain saute aussi');
+    if (g.kegBursts !== 4) fail(`${g.kegBursts} tonneau(x) sauté(s) au lieu de 4`);
+  }
+  {
+    // a mine lights a keg; a tank cannot drive through one
+    const tiles = box();
+    tiles[8 * W + 10] = Tile.Keg;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 8.6, 8.5, 0x3d7bff, 'p1', 'P');
+    for (let i = 0; i < 40; i++) g.step(new Map([['p1', { s: i + 1, mx: 1, my: 0, a: 0, f: 0, m: 0 }]]));
+    if (p.x > 10 - p.r + 0.02) fail(`un tank roule dans le tonneau (x ${p.x.toFixed(2)})`);
+    g.mines.push({ id: 77, owner: p.id, team: 0, x: 11.5, y: 9.6, t: 5, fuse: 0.05, dead: false });
+    p.x = 3.5; p.y = 3.5;
+    let burst = false;
+    for (let i = 0; i < 30 * 2; i++) { g.step(new Map()); if (g.events.some((ev) => ev[0] === 'keg' && ev[3] === 1)) burst = true; g.events = []; }
+    if (!burst) fail('une mine n’allume pas le tonneau voisin');
+  }
+  {
+    // the AI shoots the keg beside its foe rather than wait for a shot at it
+    const tiles = box();
+    for (let y = 3; y < 14; y++) tiles[y * W + 11] = Tile.Wall; // a wall between them, no straight line, no easy ricochet…
+    tiles[13 * W + 11] = Tile.Empty;
+    tiles[9 * W + 13] = Tile.Keg; // …but a keg on the foe's side
+    tiles[9 * W + 11] = Tile.Empty; // with a window onto it
+    const g = new Game(tiles);
+    g.frozen = false;
+    const a = g.addTank('player', 0, 4.5, 9.5, 0x3d7bff, 'p1', 'P');
+    g.enableAI(a, { skill: 3, aimError: 0 });
+    a.spec = { ...a.spec, speed: 0, bounces: 0 };
+    const e = g.addTank('brown', 99, 14.5, 10.6, 0);
+    e.spec = { ...e.spec, fireCd: 999, maxBullets: 0 };
+    if (g.kegShot(a) === undefined) fail('l’IA ne voit pas le tir sur le tonneau');
+    let ko = -1;
+    for (let tick = 0; tick < 30 * 8 && e.alive; tick++) { g.step(new Map()); for (const ev of g.events) if (ev[0] === 'ko' && ev[1] === e.id) ko = ev[3] as number; g.events = []; }
+    if (e.alive || ko !== KO_KEG) fail(`l’IA ne fait pas sauter le tonneau à côté de son ennemi (cause ${ko})`);
+    // never with a friend beside the keg
+    const g2 = new Game(tiles);
+    const a2 = g2.addTank('player', 0, 4.5, 9.5, 0x3d7bff, 'p1', 'P');
+    g2.enableAI(a2, { skill: 3, aimError: 0 });
+    g2.addTank('brown', 99, 14.5, 10.6, 0);
+    g2.addTank('player', 0, 14.5, 8.4, 0xff4d5e, 'p2', 'Q');
+    if (g2.kegShot(a2) !== undefined) fail('l’IA vise un tonneau à côté d’un ami');
+  }
+  // the missions: the 124th, the generated ones, the daily challenge, the workshop
+  const m124 = getMission(124);
+  const kegsIn = (l: { tiles: number[] }) => l.tiles.filter((t) => t === Tile.Keg).length;
+  if (m124.name !== 'La poudrière' || kegsIn(m124) < 10) fail('la 124ᵉ mission n’a pas ses tonneaux');
+  let gen = 0;
+  for (let m = 125; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && kegsIn(getMission(m)) > 0) gen++;
+  if (gen < 20 || gen > 140) fail(`${gen} mission(s) générée(s) avec des tonneaux entre la 125ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 124; m++) if (kegsIn(getMission(m))) { fail(`des tonneaux dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (kegsIn(dailyLevel(day, st))) { fail(`jour ${day} : des tonneaux dans le défi du jour`); break; }
+  const am = { name: 'Poudre', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 12) + '0' + am.map[8].slice(13);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][12] !== '0') fail('le tonneau se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).tiles[8 * W + 12] !== Tile.Keg) fail('l’atelier ne pose pas le tonneau');
+  am.map[3] = am.map[3].slice(0, 18) + 'b' + am.map[3].slice(19);
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un tonneau (${checkAtelier(am.map)})`);
+  // the AI beats « La poudrière »
+  let cleared = 0, spent = 0, steps = 0, bursts = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(124);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    bursts += s2.kegBursts;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La poudrière »');
+  if (!bursts) fail('aucun tonneau ne saute pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Tonneaux OK (${cleared} partie(s) gagnée(s) par l’IA, ${bursts} tonneau(x) sauté(s), ${gen} mission(s) générée(s) avec des tonneaux, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

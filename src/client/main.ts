@@ -707,6 +707,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (msg.mode === 'coop' && msg.mission === 117) setTimeout(() => toast('Jour de pluie : ici ne tombent que des caisses « Parapluie ». Ouvre-en un, tourne ton canon vers les tirs et renvoie-les à l’envoyeur ! Face aux Remparts, gare au ping-pong : leurs boucliers renvoient aussi !', 6400), 2200);
   else if (msg.mode === 'coop' && msg.mission === 113) setTimeout(() => toast('Le champ magnétique : ici ne tombent que des caisses « Aimant de poche ». Attrape-en une, et pendant 10 secondes les obus ennemis se détournent de toi, et les caisses viennent toutes seules ! Mais un obus tiré à bout portant passe quand même.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
+  else if (tiles.includes(Tile.Keg) && msg.mission === 124) setTimeout(() => toast('Les tonneaux de poudre : tire dans un tonneau, « Pschhh… », et il saute comme une grosse mine, en allumant ses voisins ! Vise le tonneau à côté d’un ennemi plutôt que l’ennemi… mais eux aussi savent le faire : ne t’arrête jamais près d’un tonneau.', 7000), 2200); // « Les tonneaux » (iteration 118)
   else if (enemies.some((e) => e.kind === 'glazier')) setTimeout(() => toast('Le Vitrier : il plante une vitre à côté de lui et tire aussitôt dessus ! Son obus tourne à angle droit sur le verre et t’arrive par le côté. Ses vitres renvoient aussi tes obus : sers-t’en. Abats-le, et toutes ses vitres volent en éclats.', 6400), 2200); // « Le Vitrier » (iteration 116)
   else if (enemies.some((e) => e.kind === 'blower')) setTimeout(() => toast('Le Souffleur : quand tu passes à sa portée, il remplit son soufflet… et souffle ! Sa rafale te repousse, fait glisser les mines et les caisses, et un obus tiré droit dans son cor fait demi-tour vers toi. Prends-le de côté, ou tire pendant qu’il gonfle son soufflet.', 6400), 2200); // « Le Souffleur » (iteration 114)
   else if (enemies.some((e) => e.kind === 'bugler')) setTimeout(() => toast('Le Clairon : dès qu’il te voit, il lève son clairon et sonne la charge ! Pendant quelques secondes, tous les ennemis de la table foncent sur toi, rechargent plus vite et tirent sans hésiter. Fais-le taire en premier : abattu pendant la charge, la fanfare s’arrête net… et clairon levé, il ne bouge plus !', 7000), 2200); // « Le Clairon » (iteration 111)
@@ -1994,6 +1995,17 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.sow(e[1], e[2], e[3]);
       floater(e[1], e[2], 'Il sème !', enemyColor('sower'));
       if (audible) sfx.sow(e[4]);
+      break;
+    case 'keg': // « Les tonneaux » (iteration 118): a keg is lit (0), or bursts (1: its cell is floor, the blast comes as an 'mboom')
+      if (e[3] === 0) {
+        renderer.kegLit(e[1], e[2]);
+        if (e[5] <= 1) floater(e[1] + 0.5, e[2] + 0.5, 'Pschhh…', 0xffb43d);
+        if (audible) sfx.kegFuse();
+      } else {
+        renderer.kegBurst(e[1], e[2], e[5]);
+        if (e[5] !== 2) floater(e[1] + 0.5, e[2] + 0.5, e[5] >= 3 ? `Badaboum ×${e[5]} !` : 'Badaboum !', 0xff7a3d); // (the second of a chain says nothing: the words would pile up)
+        if (audible) sfx.kegBurst(e[5]);
+      }
       break;
     case 'block':
       if (renderer.hasSnowman(e[1], e[2])) { // « Les bonshommes de neige » (iteration 53): it falls into a heap of snow
@@ -5427,7 +5439,7 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['=', 'Tunnel', 'Un passage couvert : on s’y cache, les obus rebondissent sur son toit.'],
   ['*+', 'Portails', 'Entre dans l’un, ressors par l’autre de la même couleur. Les obus aussi.'],
   ['>', 'Tapis roulant', 'Il emporte les tanks, les mines et les caisses dans le sens de la flèche.'],
-  ['~', 'Glace', 'On y glisse : pour tourner, il faut s’y prendre tôt. Une explosion la fend ; une deuxième la perce, et la dalle fendue cède aussi sous un tank qui s’y attarde : plouf, dans l’eau glacée !', true],
+  ['~', 'Glace', 'On y glisse : pour tourner, il faut s’y prendre tôt. Une explosion la fend ; une deuxième la perce, et la dalle fendue cède aussi sous un tank qui s’y attarde : plouf, dans l’eau glacée !'],
   [',', 'Sable', 'On y roule moins vite, et une mine posée dans le sable s’y enfouit.'],
   ['&', 'Neige', 'On s’y enfonce et on y roule moins vite, mais chaque tank y trace une piste tassée, rapide, que la neige finit par recouvrir. Une mine posée dans la neige disparaît dessous, et les tanks blancs y laissent des traces.'],
   ['%', 'Interrupteur', 'Tire dessus : toutes les barrières basculent. Les ennemis aussi peuvent le toucher…'],
@@ -5441,6 +5453,7 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['Z', 'Phare', 'Sa tour arrête les tanks et les obus. Son faisceau tourne au-dessus de la table, par-dessus les murs : tous ceux qu’il balaie sont vus de partout un instant, même la nuit, dans la brume ou la farine. Seul un tunnel t’en cache. Tire dans la tour, « Clong ! », et il tourne dans l’autre sens.'],
   ['T', 'Paratonnerre', 'Il arrête les tanks et les obus. Sous l’orage, toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe de cuivre : personne n’est touché, c’est un abri. Mais le courant court dans le sol et fait sauter les mines posées à son pied… pose-en une, attire un ennemi, et attends l’éclair !'],
   [';', 'Haie', 'Une haie de buis bien taillée : les tanks roulent dedans et s’y cachent. Les ennemis ne t’y voient que de tout près, ou quand tu tires. Un obus qui y entre est avalé, « Frrt ! », et la taille en petit buisson que les obus survolent, le temps qu’elle repousse. Tire depuis le bord de la haie : l’obus traverse ta case, mais pas la suivante. Une mine taille toutes les haies autour d’elle.'],
+  ['0', 'Tonneau de poudre', 'Un tonneau de bois cerclé de laiton, sa mèche sur le couvercle : il arrête les tanks et les obus. Un obus qui le touche allume la mèche, « Pschhh… », et une demi-seconde plus tard, « Badaboum ! » : il saute comme une grosse mine et allume tous les tonneaux autour de lui. Une mine, la foudre, un boulet ou un domino l’allument aussi. Les ennemis savent viser le tonneau à côté de toi !', true],
   ['|', 'Domino', 'Un domino géant debout sur la tranche : il arrête les tanks et les obus. Tire dedans et il tombe, sur le suivant, qui tombe à son tour… Le dernier de la ligne écrase ce qu’il y a au bout : tank, mine ou liège. Une mine ou une boule de bowling les renverse aussi. Couché, on roule dessus, et il se relève au bout de quatorze secondes.'],
   ['6', 'Toupie', 'Une grosse toupie en bois qui file tout droit et rebondit partout. Un tank qu’elle percute est bousculé et voit trente-six chandelles : il ne roule plus et ne tire plus un instant. Tire dessus, « Tac ! » : elle repart plus vite dans le sens de ton obus. Vise un ennemi avec ! Elle fait aussi sauter les mines.'],
   ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.'],
@@ -7560,6 +7573,38 @@ if (params.has('demo')) {
         if (t.glaze.set > before) n++;
       }
       return n;
+    },
+    /**
+     * « Les tonneaux » (iteration 118): every hero (or, with foes true, every enemy) with a powder keg in a clear line and
+     * a foe beside it fires a real shell at the keg. When nobody has such a shot, the keg nearest to a foe of the heroes
+     * is lit at once, as if shot. Returns how many kegs were aimed at (or lit).
+     */
+    kegShot(foes = false) {
+      const g = attract;
+      if (!g || !g.kegs) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || (t.kind === 'player') === foes) continue;
+        const ang = g.kegShot(t);
+        if (ang === undefined) continue;
+        t.turret = ang;
+        t.fireCd = 0;
+        if (g.tryFire(t)) n++;
+      }
+      if (n || foes) return n;
+      const hero = g.tanks.find((h) => h.alive && h.kind === 'player');
+      let best = -1, bd = Infinity;
+      for (let i = 0; i < W * H; i++) {
+        if (g.tiles[i] !== Tile.Keg || g.kegFuses.some((k) => k.cell === i)) continue;
+        for (const e of g.tanks) {
+          if (!e.alive || e.kind === 'player') continue;
+          const d = Math.hypot(e.x - (i % W) - 0.5, e.y - Math.floor(i / W) - 0.5);
+          if (d < bd) { bd = d; best = i; }
+        }
+      }
+      if (best < 0) return 0;
+      g.lightKeg(best, hero?.id ?? 0, 0.55, 1);
+      return 1;
     },
     /** « Le Vitrier » (iteration 116): the hero nearest to a Vitrier with panes on the table knocks it out (all its panes shatter). Returns how many fell. */
     glazierDown() {

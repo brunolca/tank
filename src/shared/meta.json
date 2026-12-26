@@ -1,7 +1,7 @@
 {
-  "iteration": 117,
+  "iteration": 118,
   "date": "2026-12-26",
-  "title": "Les chaises musicales",
+  "title": "Les tonneaux de poudre",
   "journal": [
     {
       "iteration": 1,
@@ -1423,6 +1423,18 @@
         "Ici, les obus ne détruisent personne : ils sonnent une seconde… et font tomber de sa chaise celui qui s’y était installé. La place est à prendre !",
         "Au bout de quatre secondes, qui n’a pas de chaise est éliminé, puis la musique repart avec une chaise de moins. Le dernier assis gagne la manche, premier à trois manches.",
         "Les rivaux pilotés par l’ordinateur savent jouer, le mode a sa page dans le manuel, et il s’invite de temps en temps dans le fond d’écran de l’accueil."
+      ]
+    },
+    {
+      "iteration": 118,
+      "date": "2026-12-26",
+      "title": "Les tonneaux de poudre",
+      "notes": [
+        "Nouvelle case : le tonneau de poudre, en bois couleur miel, cerclé de laiton, une bande rouge étoilée autour du ventre et une petite mèche sur le couvercle. Il arrête les tanks et les obus comme un mur.",
+        "Tire dedans : l’obus est avalé, la mèche crépite, « Pschhh… », et une demi-seconde plus tard, « Badaboum ! » : le tonneau saute comme une grosse mine, dans une pluie de douelles et de confettis.",
+        "Chaque tonneau qui saute allume ses voisins : une rangée part en chaîne, l’un après l’autre. Une mine, la foudre, un boulet ou le dernier domino d’une ligne les allument aussi.",
+        "Les ennemis savent viser le tonneau à côté de toi, tes coéquipiers pilotés par l’ordinateur celui qui est à côté d’un ennemi, et tout le monde s’écarte d’une mèche allumée.",
+        "Nouvelle mission faite main, la 124ᵉ « La poudrière », pleine de tonneaux. Dès la 125ᵉ, une mission générée sur quatre cache les siens ; l’atelier gagne un pinceau « Tonneau » et le manuel présente la nouvelle case."
       ]
     }
   ]

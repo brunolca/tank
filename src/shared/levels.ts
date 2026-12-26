@@ -3,6 +3,7 @@ import { BEACON_CHAR } from './phare';
 import { DOMINO_CHAR } from './domino';
 import { TOP_CHAR } from './toupie';
 import { HEDGE_CHAR } from './haie';
+import { KEG_CHAR } from './tonneau';
 import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, BUMPER_CHAR, ROD_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
 
 // Legend: . empty  # wall  H tall wall  o cork (destructible)  _ hole
@@ -30,6 +31,8 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         | « Les dominos » (iteration 79): a giant domino standing on its edge; it stops tanks and shells, a shell knocks it
 //           over away from the hit, onto the next cell: a line of them falls one after the other, and the last one
 //           crushes whatever lies where it lands (see domino.ts); fallen, it is floor, and it stands up again later
+//         0 « Les tonneaux » (iteration 118): a powder keg; it stops tanks and shells, a shell lights its fuse and it
+//           bursts like a big mine, lighting the kegs around it (a row goes off one after the other); burst, it is floor
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
@@ -480,6 +483,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 118: « Les tonneaux ». The powder store: rows of wooden kegs all over the floor, and the enemies keep close
+  // to them. A shell into a keg lights its fuse: it bursts like a big mine and lights the kegs around it. Shoot the keg
+  // next to a tank rather than the tank; but they know it too: never wait beside a keg
+  124: {
+    name: 'La poudrière',
+    map: [
+      '......................',
+      '..1.......#.......0.a.',
+      '..........#.......0...',
+      '..2.......#...........',
+      '..........#.....##..m.',
+      '...............0#.....',
+      '.......0.......0#.....',
+      '.......0..............',
+      '...##......00.....##..',
+      '...........00..b......',
+      '.......0..............',
+      '.......0.......#..00..',
+      '....####.......#......',
+      '..........#........p..',
+      '..........#..0........',
+      '..........#..0....y...',
+      '......................',
+    ],
+  },
   // iteration 116: « Le Vitrier ». The glassworks: long open aisles between cork racks, a Vitrier in each far corner and a
   // third one in the middle, a marine and a pink tank to keep you busy. No pane stands here at first: they plant them as
   // they go, and fire at the glass at once, so the shell turns at right angles and comes from the side. Knock a Vitrier
@@ -2845,6 +2873,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c === BEACON_CHAR) tiles[i] = Tile.Beacon; // « Le phare » (iteration 73)
       else if (c === DOMINO_CHAR) tiles[i] = Tile.Domino; // « Les dominos » (iteration 79)
       else if (c === HEDGE_CHAR) tiles[i] = Tile.Hedge; // « Les haies » (iteration 85)
+      else if (c === KEG_CHAR) tiles[i] = Tile.Keg; // « Les tonneaux » (iteration 118)
       else if (c === MIRROR_A_CHAR) tiles[i] = Tile.MirrorA;
       else if (c === MIRROR_B_CHAR) tiles[i] = Tile.MirrorB;
       else if (c === SWITCH_CHAR) tiles[i] = Tile.Switch;
@@ -3389,6 +3418,29 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
           for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) cells.push(y * W + x);
           if (!cells.every((c) => tiles[c] === Tile.Empty && !belts?.[c] && !near(c % W, Math.floor(c / W), 1.6))) continue;
           for (const c of cells) tiles[c] = Tile.Hedge;
+          k++;
+        }
+      }
+    }
+    // « Les tonneaux » (iteration 118): from the 125th, about one mission in four sets down two to four little rows of
+    // powder kegs (one to three), on open floor with a free cell all round (an island: they never cut the table in two),
+    // well away from the players' corner; own stream, nothing else moves
+    if (opt.seed === undefined && mission > 124) {
+      const rk = rng(mission * 8123 + 118);
+      if (rk() < 0.25) {
+        const ring = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+        const open = (c: number) => c >= 0 && c < W * H && tiles[c] === Tile.Empty && !belts?.[c];
+        const placed: number[] = [];
+        for (let k = 0, n = 2 + Math.floor(rk() * 3), tries = 0; k < n && tries < 80; tries++) {
+          const len = 1 + Math.floor(rk() * 3), horiz = rk() < 0.5;
+          const x0 = 2 + Math.floor(rk() * (W - 4 - (horiz ? len : 1))), y0 = 2 + Math.floor(rk() * (H - 4 - (horiz ? 1 : len)));
+          const cells = [...Array(len).keys()].map((j) => (y0 + (horiz ? 0 : j)) * W + x0 + (horiz ? j : 0));
+          if (!cells.every((c) => open(c) && ring.every((d) => open(c + d) || cells.includes(c + d)))) continue;
+          if (cells.some((c) => spawns.some(([sx, sy]) => Math.hypot(sx - (c % W) - 0.5, sy - Math.floor(c / W) - 0.5) < 5))) continue;
+          if (cells.some((c) => enemies.some((e) => Math.hypot(e.x - (c % W) - 0.5, e.y - Math.floor(c / W) - 0.5) < 1.4))) continue;
+          if (cells.some((c) => placed.some((q) => Math.max(Math.abs((q % W) - (c % W)), Math.abs(Math.floor(q / W) - Math.floor(c / W))) < 3))) continue;
+          for (const c of cells) tiles[c] = Tile.Keg;
+          placed.push(...cells);
           k++;
         }
       }

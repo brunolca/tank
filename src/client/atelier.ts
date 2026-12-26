@@ -219,6 +219,19 @@ function drawCell(g: CanvasRenderingContext2D, px: number, py: number, s: number
     g.strokeStyle = 'rgba(42,29,18,0.7)'; g.lineWidth = Math.max(1, s * 0.035); g.beginPath(); g.arc(cx, cy, s * 0.42, -0.4, 0.9); g.stroke();
     g.beginPath(); g.arc(cx, cy, s * 0.42, Math.PI - 0.4, Math.PI + 0.9); g.stroke();
     g.lineWidth = 1;
+  } else if (c === '0') {
+    // a powder keg (iteration 118), seen from above: a round lid of honey wood, a brass hoop, a red band peeking out and the fuse
+    const cx = px + s / 2, cy = py + s / 2;
+    g.fillStyle = 'rgba(40,30,20,0.25)'; g.beginPath(); g.arc(cx + s * 0.05, cy + s * 0.06, s * 0.42, 0, 7); g.fill();
+    g.fillStyle = '#d8443a'; g.beginPath(); g.arc(cx, cy, s * 0.43, 0, 7); g.fill();
+    g.fillStyle = '#d2a640'; g.beginPath(); g.arc(cx, cy, s * 0.36, 0, 7); g.fill();
+    g.fillStyle = '#a8703c'; g.beginPath(); g.arc(cx, cy, s * 0.3, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(60,35,15,0.45)'; g.lineWidth = 1;
+    for (const k of [-0.12, 0.02, 0.16]) { g.beginPath(); g.moveTo(cx + s * k, cy - s * 0.27); g.lineTo(cx + s * k, cy + s * 0.27); g.stroke(); }
+    g.strokeStyle = '#3a2f28'; g.lineWidth = Math.max(1.5, s * 0.07);
+    g.beginPath(); g.moveTo(cx + s * 0.04, cy); g.lineTo(cx + s * 0.2, cy - s * 0.14); g.stroke();
+    g.fillStyle = '#ffb43d'; g.beginPath(); g.arc(cx + s * 0.21, cy - s * 0.15, s * 0.06, 0, 7); g.fill();
+    g.lineWidth = 1;
   } else if (c === ';') {
     // a hedge (iteration 85): a dark green square of box, rounded, with a few lighter leafy puffs
     g.fillStyle = '#2f6b34'; rr(px + 1, py + 1, s - 2, s - 2, s * 0.22); g.fill();

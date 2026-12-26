@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { chaises: [0, [2, 2, 2, 2], 3], seconds: 24, chairKnocks: [4.6, 5.4], chairStops: [14.5], caption: 'Itération 117 : les chaises musicales', sub: 'Un nouveau mode : quand la musique s’arrête, une chaise de moins que de tanks !' },
-  { still: true, seconds: 16, chairKnocks: [2.2, 3, 11, 11.8], chairStops: [8], caption: 'Éjecté !', sub: 'Les obus ne font que sonner… et font tomber de sa chaise : la place est à prendre' },
-  { still: true, seconds: 14, chairStops: [3, 12], chairKnocks: [5, 5.8], caption: 'Le dernier assis gagne', sub: 'Qui reste debout est éliminé, et la musique repart avec une chaise de moins' },
-  { manual: [7, ['modes'], 'chair'], seconds: 7, caption: 'Au manuel', sub: 'Les chaises musicales ont leur page, à jouer de 2 à 4, rivaux compris' },
+  { mission: 124, seconds: 22, hud: true, shields: [0.4, 8, 15.5], kegShots: [2, 5.5, 9, 12.5, 16, 19.5], caption: 'Itération 118 : les tonneaux de poudre', sub: 'Une nouvelle case : tire dans un tonneau… « Pschhh… », et il saute comme une grosse mine' },
+  { mission: 124, seconds: 15, shields: [0.4, 7.5], kegShots: [1.5, 4.5], kegTraps: [8, 11], caption: 'Badaboum, en chaîne !', sub: 'Chaque tonneau allume ses voisins… et les ennemis savent viser celui qui est à côté de toi' },
+  { mission: 124, seconds: 12, shields: [0.4, 6], kegShots: [3, 7.5], caption: 'La poudrière, 124ᵉ mission', sub: 'Ensuite, une mission générée sur quatre cache ses tonneaux, et l’atelier a son pinceau' },
+  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Le tonneau de poudre a sa place à la page « Terrain »' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -132,6 +132,8 @@ try {
       for (const s of shot.iceAgain ?? []) setTimeout(() => d.iceBoom?.(true), s * 1000); // a second one at the same spot: the cracked slabs break
       for (const s of shot.iceTraps ?? []) setTimeout(() => d.iceTrap?.(), s * 1000); // the slab under an enemy cracks, groans and gives way
       for (const s of shot.shields ?? []) setTimeout(() => d.heroShields?.(), s * 1000); // every hero standing gets a shield bubble (a long scene under fire)
+      for (const s of shot.kegShots ?? []) setTimeout(() => d.kegShot?.(), s * 1000); // « Les tonneaux » (iteration 118): every hero with a keg beside a foe in a clear line shoots it (else the keg nearest a foe is lit)
+      for (const s of shot.kegTraps ?? []) setTimeout(() => d.kegShot?.(true), s * 1000); // and every enemy with a keg beside a hero in sight shoots it
       for (const s of shot.jesterBoxes ?? []) setTimeout(() => d.jesterBox?.(), s * 1000); // « Le Farceur » (iteration 108): every Farceur leaves a surprise box behind it
       for (const s of shot.boxTraps ?? []) setTimeout(() => d.boxTrap?.(), s * 1000); // and the hero nearest to a box drives into it: « Surprise ! »
       for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar

@@ -2,7 +2,7 @@ import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH,
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, KO_CHAIR, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, KO_CHAIR, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, KO_KEG, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -30,6 +30,7 @@ import { BALLOON_DEFLATE, BALLOON_GRAB, BALLOON_GRACE, BALLOON_KICK, BALLOON_LIF
 import { CURL_DRAG, CURL_FRICTION, CURL_KICK, CURL_REACH, CURL_RESPAWN, CURL_TALLY, HOUSE_X, HOUSE_Y, curlTally, stonePoints } from './curling';
 import { BILLARD_RESPAWN, BILLE_BLAST, BILLE_BOUNCE, BILLE_CLACK, BILLE_DRAG, BILLE_KICK, BILLE_MAX, BILLE_PUSH, BILLE_R, POCKET_PULL, billePoints, encodeBillard, type BillardState } from './billard';
 import { PUZZLE_WARN, pieceAt, pieceCells, pieceEmpty, puzzleGap, type PuzzleState } from './puzzle';
+import { KEG_BLAST, KEG_CHAIN, KEG_FUSE, KEG_REACH } from './tonneau';
 import { DOMINO_DIRS, DOMINO_FALL, DOMINO_RESET, blastDir, circleInBox, crushBox, dominoDir } from './domino';
 import { BEACON_COOL, BEACON_REVEAL, BEACON_SPIN, inBeam, newBeacons, type Beacon } from './phare';
 import { FLAG_DIZZY, TOP_NET_FAST, TOP_NET_TIRED, TOP_BLAST, TOP_CALM, TOP_DAZE, TOP_FAST, TOP_KNOCK, TOP_MAX, TOP_R, TOP_SAFE, TOP_SPEED, TOP_WOBBLE, TOP_WOBBLE_ANG, topStart, type Top } from './toupie';
@@ -363,6 +364,7 @@ export interface Mine {
   remote?: boolean; // « Détonateur » (iteration 52): no tank sets it off by rolling over it, its owner does (mine key)
   box?: number; // « Le Farceur » (iteration 108): a surprise box dressed up as that bonus crate (index in BONUS_KINDS): a foe touching it springs it
   gulp?: number; // « Les sables mouvants » (iteration 59): seconds spent in quicksand (QUICK_MINE: swallowed, harmlessly)
+  keg?: number; // « Les tonneaux » (iteration 118): not a mine, the burst of a powder keg (its rank in the chain); never in this.mines
 }
 
 interface AIState {
@@ -620,6 +622,10 @@ export class Game {
   hedgeGrow = new Map<number, number>();
   /** Shells the hedges swallowed so far (the tests read it). */
   hedgeBites = 0;
+  /** « Les tonneaux » (iteration 118): the table has powder kegs; those lit right now (fuse: seconds left, by: who lit the chain, n: its rank); kegs burst so far (the tests read it). */
+  kegs = false;
+  kegFuses: { cell: number; fuse: number; by: number; n: number }[] = [];
+  kegBursts = 0;
   /** Times a lighthouse's beam caught a tank that was not in it the tick before (the tests read it). */
   beamCatches = 0;
   /** « Les paratonnerres » (iteration 70): the cells of the table's lightning rods. */
@@ -701,6 +707,7 @@ export class Game {
     this.tiles.forEach((t, i) => { if (t === Tile.DominoDown) this.dominoDowns.set(i, DOMINO_RESET); });
     this.hedges = this.tiles.some((t) => t === Tile.Hedge || t === Tile.HedgeCut);
     this.tiles.forEach((t, i) => { if (t === Tile.HedgeCut) this.hedgeGrow.set(i, HEDGE_REGROW); });
+    this.kegs = this.tiles.some((t) => t === Tile.Keg);
   }
 
   addTank(kind: TankKind, team: number, x: number, y: number, color: number, pid?: string, name?: string): Tank {
@@ -997,6 +1004,7 @@ export class Game {
     if (this.mills.length) this.stepMills(DT);
     if (this.beacons.length) this.stepBeacons(DT);
     if (this.dominos) this.stepDominos(DT);
+    if (this.kegFuses.length) this.stepKegs(DT); // « Les tonneaux » (iteration 118)
     if (this.hedgeGrow.size) this.stepHedges(DT);
     const sdt = DT / SUBSTEPS;
     for (let s = 0; s < SUBSTEPS; s++) this.stepBullets(sdt);
@@ -1679,6 +1687,64 @@ export class Game {
     }
   }
 
+  // -------------------------------------------------------------- « Les tonneaux » (iteration 118)
+
+  /** A shell (or a ball, a marble) at (x, y) of radius r runs into kegs: each one it touches is lit. True when it touched one. */
+  hitKeg(x: number, y: number, by: number, r = BULLET_R): boolean {
+    let hit = false;
+    for (let fy = Math.floor(y - r); fy <= Math.floor(y + r); fy++) {
+      for (let fx = Math.floor(x - r); fx <= Math.floor(x + r); fx++) {
+        if (tileAt(this.tiles, fx, fy) !== Tile.Keg) continue;
+        hit = true;
+        this.lightKeg(fy * W + fx, by, KEG_FUSE, 1);
+      }
+    }
+    return hit;
+  }
+
+  /** A blast at (x, y) of radius R lights the kegs around it; they go off a moment later (a chain, one after the other). */
+  blastKegs(x: number, y: number, R: number, by: number, n = 1) {
+    for (let cy = Math.floor(y - R - 1); cy <= Math.floor(y + R + 1); cy++) {
+      for (let cx = Math.floor(x - R - 1); cx <= Math.floor(x + R + 1); cx++) {
+        if (tileAt(this.tiles, cx, cy) !== Tile.Keg || Math.hypot(cx + 0.5 - x, cy + 0.5 - y) >= R + KEG_REACH) continue;
+        this.lightKeg(cy * W + cx, by, KEG_CHAIN, n);
+      }
+    }
+  }
+
+  /** The keg of that cell is lit: it bursts fuse seconds later (a keg already lit keeps the shorter fuse). */
+  lightKeg(cell: number, by: number, fuse: number, n: number) {
+    if (this.tiles[cell] !== Tile.Keg) return;
+    const lit = this.kegFuses.find((k) => k.cell === cell);
+    if (lit) { if (fuse < lit.fuse) lit.fuse = fuse; return; }
+    this.kegFuses.push({ cell, fuse, by, n });
+    this.events.push(['keg', cell % W, Math.floor(cell / W), 0, by, n]);
+  }
+
+  /** The lit kegs burn down their fuses; those at the end burst. */
+  stepKegs(dt: number) {
+    const due = this.kegFuses.filter((k) => (k.fuse -= dt) <= 0);
+    if (!due.length) return;
+    this.kegFuses = this.kegFuses.filter((k) => k.fuse > 0);
+    for (const k of due) this.burstKeg(k);
+  }
+
+  /**
+   * « Badaboum ! »: the keg bursts like a big mine (KEG_BLAST) at the middle of its cell, the cell is floor for good, and
+   * the blast lights the kegs around (through explodeMine). The blast is whoever lit the chain's.
+   */
+  private burstKeg(k: { cell: number; by: number; n: number }) {
+    if (this.tiles[k.cell] !== Tile.Keg) return;
+    const cx = k.cell % W, cy = Math.floor(k.cell / W);
+    this.tiles[k.cell] = Tile.Empty;
+    this.kegBursts++;
+    this.events.push(['block', cx, cy]); // (tabs older than iteration 118 drew it as a wall: it simply goes)
+    this.events.push(['keg', cx, cy, 1, k.by, k.n]);
+    const by = this.tankById(k.by) ? k.by : undefined;
+    const m: Mine = { id: -1, owner: -1, team: -1, x: cx + 0.5, y: cy + 0.5, t: 99, fuse: 0, dead: false, blast: KEG_BLAST, by, keg: k.n };
+    this.explodeMine(m);
+  }
+
   // -------------------------------------------------------------- « Les dominos » (iteration 79)
 
   /** A shell (or a bowling ball) at (x, y) runs into dominoes: each one it touches falls dir (away from it). */
@@ -1745,6 +1811,7 @@ export class Game {
     const nx = cx + dx, ny = cy + dy;
     const next = tileAt(this.tiles, nx, ny);
     if (next === Tile.Domino) { this.toppleDomino(ny * W + nx, f.dir, f.owner, f.n + 1); return; }
+    if (next === Tile.Keg) { this.lightKeg(ny * W + nx, f.owner, KEG_CHAIN, 1); return; } // « Les tonneaux » (iteration 118): the last domino knocks into a keg and lights it
     this.events.push(['domino', nx, ny, 5, f.n, f.owner]);
     if (isFragile(next)) { this.tiles[ny * W + nx] = Tile.Empty; this.events.push(['block', nx, ny]); } // a cork block (or a snowman) is flattened
     const box = crushBox(cx, cy, f.dir);
@@ -3206,6 +3273,7 @@ export class Game {
     this.flash = BOLT_FLASH;
     if (this.dominos) this.blastDominos(bo.x, bo.y, BOLT_R, 0); // « Les dominos » (iteration 79)
     if (this.hedges) this.blastHedges(bo.x, bo.y, BOLT_R); // « Les haies » (iteration 85)
+    if (this.kegs) this.blastKegs(bo.x, bo.y, BOLT_R, 0); // « Les tonneaux » (iteration 118)
     if (this.clouds.length) this.blowFlour(bo.x, bo.y, BOLT_R); // the flour of the Meunier is blown away (iteration 64)
     for (const t of this.tanks) {
       // a tank hiding in a tunnel is under a roof (iteration 13); the Grondeur's lightning rod takes the hit for it (iteration 18)
@@ -3745,6 +3813,7 @@ export class Game {
       if (o !== t && o.alive && Math.hypot(o.x - t.x, o.y - t.y) < DRILL_BLAST + o.r * 0.4) this.killTank(o, t, KO_DRILL);
     }
     for (const b of this.bullets) if (!b.dead && Math.hypot(b.x - t.x, b.y - t.y) < DRILL_BLAST) b.dead = true;
+    if (this.kegs) this.blastKegs(t.x, t.y, DRILL_BLAST, t.id); // « Les tonneaux » (iteration 118)
     for (const m of this.mines) {
       if (!m.dead && Math.hypot(m.x - t.x, m.y - t.y) < DRILL_BLAST + 0.3 && (m.fuse < 0 || m.fuse > 0.12)) m.fuse = 0.12;
     }
@@ -6007,6 +6076,7 @@ export class Game {
     if (this.clouds.length) this.blowFlour(x, y, R);
     if (this.dominos) this.blastDominos(x, y, R, lb.owner); // « Les dominos » (iteration 79)
     if (this.hedges) this.blastHedges(x, y, R); // « Les haies » (iteration 85)
+    if (this.kegs) this.blastKegs(x, y, R, lb.owner); // « Les tonneaux » (iteration 118)
     for (let cy = Math.floor(y - 2); cy <= Math.floor(y + 2); cy++) {
       for (let cx = Math.floor(x - 2); cx <= Math.floor(x + 2); cx++) {
         if (!isFragile(tileAt(this.tiles, cx, cy))) continue; // cork, and snowmen (iteration 53)
@@ -7320,10 +7390,12 @@ export class Game {
           if (this.lamps.length) this.hitLamp(nx, b.y, b.owner);
           if (this.beacons.length) this.hitBeacon(nx, b.y, b.owner);
           if (this.dominos) this.hitDomino(nx, b.y, dominoDir(0, b.vx, b.vy), b.owner, BOWL_R);
+          if (this.kegs) this.hitKeg(nx, b.y, b.owner, BOWL_R); // « Les tonneaux » (iteration 118)
           b.vx = -b.vx; bounced = true;
         } else {
           if (b.mirage && this.mirageStops(nx, b.y)) { this.poofShell(b); continue; } // a mirage flips no switch, knocks down no snowman
           if (b.net) { b.dead = true; this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]); continue; } // « Le Pêcheur »: the net snags on the wall
+          if (this.kegs && b.bubble === undefined && this.hitKeg(nx, b.y, b.owner)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; } // « Les tonneaux » (iteration 118): swallowed, the fuse is lit
           if (this.gates) this.pressSwitch(nx, b.y, b.owner);
           if (this.lamps.length) this.hitLamp(nx, b.y, b.owner);
           if (this.beacons.length) this.hitBeacon(nx, b.y, b.owner);
@@ -7344,10 +7416,12 @@ export class Game {
           if (this.lamps.length) this.hitLamp(b.x, ny, b.owner);
           if (this.beacons.length) this.hitBeacon(b.x, ny, b.owner);
           if (this.dominos) this.hitDomino(b.x, ny, dominoDir(1, b.vx, b.vy), b.owner, BOWL_R);
+          if (this.kegs) this.hitKeg(b.x, ny, b.owner, BOWL_R); // « Les tonneaux » (iteration 118)
           b.vy = -b.vy; bounced = true;
         } else {
           if (b.mirage && this.mirageStops(b.x, ny)) { this.poofShell(b); continue; }
           if (b.net) { b.dead = true; this.events.push(['snag', r2(b.x), r2(b.y), r2(Math.atan2(b.vy, b.vx))]); continue; }
+          if (this.kegs && b.bubble === undefined && this.hitKeg(b.x, ny, b.owner)) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); continue; }
           if (this.gates) this.pressSwitch(b.x, ny, b.owner);
           if (this.lamps.length) this.hitLamp(b.x, ny, b.owner);
           if (this.beacons.length) this.hitBeacon(b.x, ny, b.owner);
@@ -7743,12 +7817,12 @@ export class Game {
     this.events.push(ev);
     const owner = this.tankById(m.owner);
     const killer = m.by !== undefined ? this.tankById(m.by) ?? owner : owner;
-    if (this.paint) { this.paintDisc(m.x, m.y, R, m.owner); this.events.push(['splat', r2(m.x), r2(m.y), m.owner, 1]); } // « La peinture » (iteration 67): a big splash of its owner's colour
-    const cause = m.box !== undefined ? KO_BOX : m.seed !== undefined ? KO_MINE : this.sand && onSand(this.belts, m.x, m.y) ? KO_SAND : this.snowy && onSnow(this.belts, m.x, m.y) ? KO_SNOW : KO_MINE; // a buried mine (iterations 36 and 42)
+    if (this.paint && m.keg === undefined) { this.paintDisc(m.x, m.y, R, m.owner); this.events.push(['splat', r2(m.x), r2(m.y), m.owner, 1]); } // « La peinture » (iteration 67): a big splash of its owner's colour
+    const cause = m.keg !== undefined ? KO_KEG : m.box !== undefined ? KO_BOX : m.seed !== undefined ? KO_MINE : this.sand && onSand(this.belts, m.x, m.y) ? KO_SAND : this.snowy && onSnow(this.belts, m.x, m.y) ? KO_SNOW : KO_MINE; // a buried mine (iterations 36 and 42)
     for (const t of this.tanks) {
       if (t === owner && t.ranks && t.ranks[1] >= 3) continue; // « Sang-froid »: one's own mines spare one
       if (t === owner && m.seed !== undefined && m.by === undefined) continue; // a ripe seed spares the Semeur: only a shot one hurts it
-      if (t.alive && Math.hypot(t.x - m.x, t.y - m.y) < R + t.r * 0.4) this.killTank(t, killer, cause);
+      if (t.alive && Math.hypot(t.x - m.x, t.y - m.y) < R + t.r * 0.4) this.killTank(t, killer, cause, m.keg); // (a keg's rank in its chain, for the replay's words)
     }
     for (const b of this.bullets) {
       if (!b.dead && Math.hypot(b.x - m.x, b.y - m.y) < R) b.dead = true;
@@ -7780,6 +7854,7 @@ export class Game {
     this.collapseBridges(m.x, m.y, R, killer);
     if (this.dominos) this.blastDominos(m.x, m.y, R, m.by ?? m.owner); // « Les dominos » (iteration 79): knocked over, away from the blast
     if (this.hedges) this.blastHedges(m.x, m.y, R); // « Les haies » (iteration 85): trimmed by the blast
+    if (this.kegs) this.blastKegs(m.x, m.y, R, m.by ?? m.owner, (m.keg ?? 0) + 1); // « Les tonneaux » (iteration 118): the kegs around are lit
     // « Les réverbères » (iteration 62): the blast shatters the globes of the lamps around
     for (const i of this.lamps) if (Math.hypot((i % W) + 0.5 - m.x, ((i / W) | 0) + 0.5 - m.y) < R + 0.35) this.breakLamp(i, m.by ?? m.owner);
   }
@@ -8448,6 +8523,13 @@ export class Game {
       const off = Math.random() * ((Math.PI * 2) / n);
       for (let i = 0; i < n; i++) tryAng(off + (i * Math.PI * 2) / n, 0);
     }
+    // « Les tonneaux » (iteration 118): a keg in a clear line with a foe beside it (and no friend) is worth a shell, more than a long ricochet
+    const keg = this.kegs ? this.kegShot(t) : undefined;
+    if (keg !== undefined && (bestScore === -Infinity || bestScore < -1.2 || Math.random() < 0.4)) {
+      ai.aim = keg + (spec.skill >= 3 ? 0 : (Math.random() - 0.5) * 0.03);
+      ai.aimValid = ai.snow = true;
+      return;
+    }
     if (bestScore > -Infinity) {
       // fine-tune around the best angle so ricochets graze less
       if (spec.skill >= 3) for (const d of [-0.03, 0.03]) tryAng(bestAng + d, 0);
@@ -8460,6 +8542,38 @@ export class Game {
       ai.aimValid = false;
       ai.aim = Math.atan2(foe.y - t.y, foe.x - t.x) + (Math.random() - 0.5) * 0.6;
     }
+  }
+
+  /**
+   * « Les tonneaux » (iteration 118): the angle of a straight shot at a powder keg whose burst would catch a foe (seen, not
+   * hiding under the table) and neither this tank nor a friend; the keg with the most foes around it, then the nearest.
+   */
+  kegShot(t: Tank): number | undefined {
+    if (t.spec.skill === 0) return undefined;
+    let best: number | undefined, bestScore = -Infinity;
+    const reach = KEG_BLAST + 0.25;
+    for (let i = 0; i < this.tiles.length; i++) {
+      if (this.tiles[i] !== Tile.Keg) continue;
+      const kx = (i % W) + 0.5, ky = Math.floor(i / W) + 0.5;
+      const d = Math.hypot(kx - t.x, ky - t.y);
+      if (d < reach + t.r + 0.6 || d > 13) continue;
+      let foes = 0, friend = false;
+      for (const o of this.tanks) {
+        if (!o.alive || under(o) || Math.hypot(o.x - kx, o.y - ky) > reach + o.r * 0.4) continue;
+        if (o.team === t.team) { friend = true; break; }
+        if (this.canSee(t, o) || Math.hypot(o.x - t.x, o.y - t.y) < 9) foes++;
+      }
+      if (friend || !foes) continue;
+      const ang = Math.atan2(ky - t.y, kx - t.x);
+      if (this.traceShot(t, ang, 0).hit) continue; // a tank in the way
+      const tip = t.r + 0.22, sx = t.x + Math.cos(ang) * tip, sy = t.y + Math.sin(ang) * tip;
+      if (bulletBlocked(this.tiles, sx, sy, BULLET_R)) continue;
+      const seg = castRicochet(this.tiles, sx, sy, ang, 0, 14)[0];
+      if (!seg || Math.abs(seg.x1 - kx) > 0.72 || Math.abs(seg.y1 - ky) > 0.72) continue; // a wall or another block in the way
+      const score = foes * 10 - d;
+      if (score > bestScore) { bestScore = score; best = ang; }
+    }
+    return best;
   }
 
   /**
@@ -8516,6 +8630,12 @@ export class Game {
         const a = ai.escape ?? t.body;
         ax += Math.cos(a) * 1.5; ay += Math.sin(a) * 1.5;
       } else { ax += dx / (d + 0.01) * 1.5; ay += dy / (d + 0.01) * 1.5; }
+    }
+    // « Les tonneaux » (iteration 118): a keg whose fuse burns (everyone hears the hiss): get away from it
+    for (const k of this.kegFuses) {
+      const dx = t.x - (k.cell % W) - 0.5, dy = t.y - Math.floor(k.cell / W) - 0.5;
+      const d = Math.hypot(dx, dy);
+      if (d < KEG_BLAST + t.r + 0.5) { threat = true; ax += dx / (d + 0.01) * 2; ay += dy / (d + 0.01) * 2; }
     }
     // announced lightning strikes: get out of the ring (everyone notices the crackling, even simple tanks)
     for (const bo of this.bolts) {

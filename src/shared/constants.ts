@@ -90,6 +90,9 @@ export const enum Tile {
   // over it, nobody hides in it) until it grows back (see haie.ts). A blast trims every hedge around it
   Hedge = 30,
   HedgeCut = 31,
+  // iteration 118, « Les tonneaux »: a powder keg, stops tanks and shells like a wall; a shell (or a blast) lights its
+  // fuse and it bursts like a big mine, lighting the kegs around it (see tonneau.ts); burst, the cell is floor
+  Keg = 32,
 }
 
 export type TankKind =
@@ -668,7 +671,7 @@ export function isPortal(t: number) {
   return t === Tile.PortalA || t === Tile.PortalB;
 }
 export function isSolidBullet(t: number) {
-  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff || t === Tile.Mill || t === Tile.Rod || t === Tile.Beacon || t === Tile.Domino;
+  return t === Tile.Wall || t === Tile.Tall || t === Tile.Cork || t === Tile.Tunnel || t === Tile.Switch || t === Tile.RedUp || t === Tile.BlueUp || t === Tile.Snowman || t === Tile.SnowLow || t === Tile.Lamp || t === Tile.LampOff || t === Tile.Mill || t === Tile.Rod || t === Tile.Beacon || t === Tile.Domino || t === Tile.Keg;
 }
 /** « Les réverbères » (iteration 62): a street lamp, lit or broken. */
 export function isLamp(t: number) {
@@ -869,6 +872,7 @@ export const KO_DOMINO = 16; // « Les dominos » (iteration 79): crushed by the
 export const KO_CHAIR = 20; // « Les chaises musicales » (iteration 117): no stool when the music stopped (older tabs read a plain shell)
 export const KO_BOX = 19; // « Le Farceur » (iteration 108): a surprise box went off under it (older tabs read a mine)
 export const KO_PLOW = 18; // « Le Chasse-neige » (iteration 84): knocked over by its charge (older tabs read a plain shell)
+export const KO_KEG = 21; // « Les tonneaux » (iteration 118): caught in a powder keg’s burst (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)
 
 // ------------------------------------------------------------------ bridges (iteration 33)
