@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 124, seconds: 22, hud: true, shields: [0.4, 8, 15.5], kegShots: [2, 5.5, 9, 12.5, 16, 19.5], caption: 'Itération 118 : les tonneaux de poudre', sub: 'Une nouvelle case : tire dans un tonneau… « Pschhh… », et il saute comme une grosse mine' },
-  { mission: 124, seconds: 15, shields: [0.4, 7.5], kegShots: [1.5, 4.5], kegTraps: [8, 11], caption: 'Badaboum, en chaîne !', sub: 'Chaque tonneau allume ses voisins… et les ennemis savent viser celui qui est à côté de toi' },
-  { mission: 124, seconds: 12, shields: [0.4, 6], kegShots: [3, 7.5], caption: 'La poudrière, 124ᵉ mission', sub: 'Ensuite, une mission générée sur quatre cache ses tonneaux, et l’atelier a son pinceau' },
-  { manual: [7, ['terrain']], seconds: 7, caption: 'Au manuel', sub: 'Le tonneau de poudre a sa place à la page « Terrain »' },
+  { mission: 125, seconds: 21, hud: true, shields: [0.4, 7.5, 14.5], parrotShots: [1.6, 4.6, 7.8, 11, 14.2, 17.4], caption: 'Itération 119 : le Perroquet', sub: 'Un nouvel ennemi émeraude, un perroquet de bois sur la tourelle : il répète tous tes tirs' },
+  { mission: 125, seconds: 16, shields: [0.4, 5.5, 10.5], parrotBacks: [1.6, 5.8, 10.8], caption: '« Coco ! »', sub: 'Même direction, depuis là où il est : dans son axe, ton propre tir te revient dans le dos' },
+  { mission: 125, seconds: 13, shields: [0.4, 6.5], parrotShots: [2, 5.5, 9], caption: 'La volière, 125ᵉ mission', sub: 'Le pointillé rouge montre son écho : prends-le de côté. Tes coéquipiers le savent aussi' },
+  { manual: [7, ['bestiaire'], 'parrot'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Perroquet a sa fiche, son pinceau dans l’atelier, et se cache dans les missions générées' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -139,6 +139,8 @@ try {
       for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar
       for (const s of shot.chairStops ?? []) setTimeout(() => d.chairStop?.(), s * 1000); // « Les chaises musicales » (iteration 117): the music stops now
       for (const s of shot.chairKnocks ?? []) setTimeout(() => d.chairKnock?.(), s * 1000); // and a tank fires at a seated rival: off the cushion!
+      for (const s of shot.parrotShots ?? []) setTimeout(() => d.parrotShot?.(), s * 1000); // « Le Perroquet » (iteration 119): every hero within earshot of a Perroquet fires a shot whose echo hits an enemy
+      for (const s of shot.parrotBacks ?? []) setTimeout(() => d.parrotShot?.(true), s * 1000); // or whose echo comes back at the hero itself (shielded)
       for (const s of shot.glazierPanes ?? []) setTimeout(() => d.glazierPane?.(), s * 1000); // « Le Vitrier » (iteration 116): every Vitrier plants a pane now if it finds a shot to set up, and fires at the glass
       for (const s of shot.glazierDowns ?? []) setTimeout(() => d.glazierDown?.(), s * 1000); // and a hero knocks out a Vitrier with panes standing: they all shatter
       for (const s of shot.blowerFills ?? []) setTimeout(() => d.blowerFill?.(), s * 1000); // « Le Souffleur » (iteration 114): every Souffleur with a hero in sight fills its bellows, the gust follows

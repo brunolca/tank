@@ -41,6 +41,7 @@ import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
 import { BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
 import { GLAZIER_GLASS, GLAZIER_WOOD, PANE_BLINK, PANE_LIFE } from '../shared/vitrier';
+import { PARROT_BLUE, PARROT_DELAY, PARROT_PERCH, PARROT_RED, PARROT_YELLOW } from '../shared/perroquet';
 import { BLOWER_BRASS, BLOWER_LEATHER, BLOW_HALF, BLOW_REACH, FLAG_BLOW } from '../shared/souffleur';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
@@ -266,6 +267,8 @@ interface TankView {
   bugler?: { horn: THREE.Group; plume: THREE.Object3D; up: number }; // « Le Clairon » (iteration 111): its bugle (raised while FLAG_CHARGING), the plume of its shako, how far the bugle is up
   /** « Le Clairon » (iteration 111): the note that bobs over a tank under the charge, and how much it shows. */
   charge?: { note: THREE.Sprite; k: number };
+  /** « Le Perroquet » (iteration 119): the bird on its perch, its head, its two wings, how much it still flaps (a squawk). */
+  parrot?: { bird: THREE.Group; head: THREE.Group; wings: THREE.Group[]; flap: number };
   jester?: { horns: THREE.Object3D[] }; // « Le Farceur » (iteration 108): the two horns of its cap, which jingle as it drives
   snowguy?: { disguise: THREE.Group; head: THREE.Group; hidden: boolean; build: number; puff: number; twig: THREE.Object3D[] }; // « Le Bonhomme » (iteration 105): its snowman disguise, its head
   hog?: { spines: THREE.Group; ball: THREE.Group; curled: boolean; lx: number; ly: number; bare: boolean }; // « Le Hérisson » (iteration 99): its spines, its rolled-up ball
@@ -876,6 +879,25 @@ const blowBrassMat = new THREE.MeshStandardMaterial({ color: BLOWER_BRASS, rough
 const blowLeatherMat = new THREE.MeshStandardMaterial({ color: BLOWER_LEATHER, roughness: 0.75 });
 const blowLeatherDark = new THREE.MeshStandardMaterial({ color: 0x7e2a1e, roughness: 0.8 });
 const blowWoodMat = new THREE.MeshStandardMaterial({ color: 0xc89a62, roughness: 0.7 });
+// « Le Perroquet » (iteration 119): a wooden perch on the back of its turret and a big parrot of painted wood on it
+const parrotGeo = {
+  post: new THREE.CylinderGeometry(0.018, 0.022, 0.16, 6),
+  bar: new THREE.CylinderGeometry(0.016, 0.016, 0.26, 6),
+  body: new THREE.SphereGeometry(0.085, 12, 10),
+  head: new THREE.SphereGeometry(0.062, 12, 10),
+  beak: new THREE.ConeGeometry(0.03, 0.08, 8),
+  eye: new THREE.SphereGeometry(0.013, 6, 5),
+  patch: new THREE.SphereGeometry(0.03, 8, 6),
+  wing: new THREE.BoxGeometry(0.15, 0.025, 0.07),
+  tail: new THREE.BoxGeometry(0.2, 0.02, 0.05),
+};
+const parrotRedMat = new THREE.MeshStandardMaterial({ color: PARROT_RED, roughness: 0.5 });
+const parrotYellowMat = new THREE.MeshStandardMaterial({ color: PARROT_YELLOW, roughness: 0.5 });
+const parrotBlueMat = new THREE.MeshStandardMaterial({ color: PARROT_BLUE, roughness: 0.5 });
+const parrotPerchMat = new THREE.MeshStandardMaterial({ color: PARROT_PERCH, roughness: 0.75 });
+const parrotBeakMat = new THREE.MeshStandardMaterial({ color: 0xf3ead6, roughness: 0.4 });
+const parrotEyeMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.3 });
+const parrotFaceMat = new THREE.MeshStandardMaterial({ color: 0xfbf7ee, roughness: 0.6 });
 // « Le Vitrier » (iteration 116): a wooden rack on its back deck holding three tall glass panes, a putty knife by its gun
 const glazGeo = {
   base: new THREE.BoxGeometry(0.3, 0.05, 0.46),
@@ -3415,6 +3437,73 @@ function buildTank(info: TankInfo): TankView {
       hull.add(d);
     }
     view.jester = { horns };
+  }
+  if (info.kind === 'parrot') {
+    // « Le Perroquet » (iteration 119): a perch on the back of its turret, a scarlet parrot on it looking where the gun points
+    const perch = new THREE.Group();
+    for (const pz of [-0.11, 0.11]) {
+      const post = new THREE.Mesh(parrotGeo.post, parrotPerchMat);
+      post.position.set(0, 0.08, pz);
+      perch.add(post);
+    }
+    const bar = new THREE.Mesh(parrotGeo.bar, parrotPerchMat);
+    bar.rotation.x = Math.PI / 2;
+    bar.position.y = 0.16;
+    perch.add(bar);
+    const bird = new THREE.Group();
+    const body = new THREE.Mesh(parrotGeo.body, parrotRedMat);
+    body.scale.set(1.05, 1.3, 0.9);
+    body.position.y = 0.1;
+    bird.add(body);
+    const tail = new THREE.Group();
+    const t1 = new THREE.Mesh(parrotGeo.tail, parrotRedMat);
+    t1.position.x = -0.1;
+    const t2 = new THREE.Mesh(parrotGeo.tail, parrotBlueMat);
+    t2.position.set(-0.09, -0.012, 0);
+    t2.scale.set(0.9, 1, 0.8);
+    tail.add(t1, t2);
+    tail.position.set(-0.05, 0.05, 0);
+    tail.rotation.z = 0.75;
+    bird.add(tail);
+    const wings: THREE.Group[] = [];
+    for (const side of [-1, 1]) {
+      const w = new THREE.Group();
+      const blue = new THREE.Mesh(parrotGeo.wing, parrotBlueMat);
+      blue.position.x = -0.05;
+      const yellow = new THREE.Mesh(parrotGeo.wing, parrotYellowMat);
+      yellow.scale.set(0.55, 1.1, 1.05);
+      yellow.position.set(0.0, 0.004, 0);
+      w.add(blue, yellow);
+      w.position.set(0.0, 0.12, side * 0.075);
+      w.rotation.z = 0.5;
+      w.userData.side = side;
+      bird.add(w);
+      wings.push(w);
+    }
+    const head = new THREE.Group();
+    head.add(new THREE.Mesh(parrotGeo.head, parrotRedMat));
+    const beak = new THREE.Mesh(parrotGeo.beak, parrotBeakMat);
+    beak.rotation.z = -Math.PI / 2 - 0.5;
+    beak.position.set(0.065, -0.012, 0);
+    head.add(beak);
+    for (const side of [-1, 1]) {
+      const face = new THREE.Mesh(parrotGeo.patch, parrotFaceMat);
+      face.position.set(0.03, 0.005, side * 0.042);
+      face.scale.set(1, 0.8, 0.4);
+      const eye = new THREE.Mesh(parrotGeo.eye, parrotEyeMat);
+      eye.position.set(0.035, 0.012, side * 0.055);
+      head.add(face, eye);
+    }
+    head.position.set(0.05, 0.23, 0);
+    bird.add(head);
+    bird.position.y = 0.17;
+    perch.add(bird);
+    bird.scale.setScalar(1.2);
+    perch.scale.setScalar(1.5);
+    perch.position.set(-0.16, 0.1, 0);
+    perch.traverse((o) => { o.castShadow = true; });
+    turret.add(perch);
+    view.parrot = { bird, head, wings, flap: 0 };
   }
   if (info.kind === 'glazier') {
     // « Le Vitrier » (iteration 116): its rack of panes on the back deck (they catch the light), a putty knife on the turret
@@ -8323,6 +8412,7 @@ export class Renderer {
     if (this.gnaws.size) this.animateGnaws(dt);
     if (this.mirrors.size) this.animateMirrors(dt);
     if (this.panes.size) this.animatePanes(dt);
+    if (this.echoes.length) this.animateEchoes(dt); // « Le Perroquet » (iteration 119)
     if (this.bumpers.size) this.animateBumpers(dt);
     if (this.rods.size) this.animateRods(dt);
     if (this.dominoes.size) this.animateDominoes(dt);
@@ -8386,6 +8476,7 @@ export class Renderer {
       if (v.blower) this.tankBlower(v, t, dt, visible);
       if (v.bugler) this.tankBugler(v, t, dt, visible);
       if (this.charges.size || v.charge) this.tankCharge(v, t, dt, visible);
+      if (v.parrot) this.tankParrot(v, t, dt);
       if (v.jester) for (const h of v.jester.horns) h.rotation.x = h.userData.side * (1.05 + Math.sin(this.time * 7 + h.userData.side) * 0.12); // « Le Farceur » (iteration 108): its cap jingles
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
@@ -11427,6 +11518,73 @@ export class Renderer {
       this.charges.delete(id);
       for (let k = 0; k < 10; k++) this.smoke.emit({ x: x + (Math.random() - 0.5) * 0.3, y: 0.6, z: y + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 0.5, vy: 0.5 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.5, life: 0.9, s0: 0.08, s1: 0.28, c0: 0x8a7a5a, c1: 0xb8b0a0, drag: 2 });
     }
+  }
+
+  /** « Le Perroquet » (iteration 119): its head bobs as it drives; after a squawk, it flaps its wings and bows. */
+  private tankParrot(v: TankView, t: RTank, dt: number) {
+    const p = v.parrot!;
+    p.flap = Math.max(0, p.flap - dt);
+    const f = p.flap > 0 && t.alive ? Math.min(1, p.flap * 3) : 0;
+    p.head.rotation.z = Math.sin(this.time * 4 + t.id) * 0.12 - f * 0.35 * (0.5 + 0.5 * Math.sin(this.time * 30));
+    p.head.position.x = 0.05 + Math.sin(this.time * 2.5 + t.id) * 0.012;
+    for (const w of p.wings) w.rotation.x = w.userData.side * (f * (0.6 + 0.6 * Math.sin(this.time * 34)));
+    p.bird.position.y = 0.17 + f * 0.04 * Math.abs(Math.sin(this.time * 17));
+  }
+
+  /** « Le Perroquet » (iteration 119): dotted paths on the floor of the echoes a Perroquet is about to fire, until it fires. */
+  private echoes: { line: THREE.Group; mat: THREE.MeshBasicMaterial; t: number; id: number }[] = [];
+  private static echoDot = new THREE.CircleGeometry(0.09, 10).rotateX(-Math.PI / 2);
+
+  /**
+   * « Le Perroquet » (iteration 119): it heard a shot. It squawks and flaps, and the path its echo will take (pts, cast by
+   * the caller from where it stands) shows on the floor as a line of red dots until it fires.
+   */
+  parrotHeard(id: number, pts: { x: number; y: number }[]) {
+    const v = this.tanks.get(id);
+    if (v?.parrot) v.parrot.flap = 0.7;
+    if (pts.length < 2) return;
+    const mat = new THREE.MeshBasicMaterial({ color: PARROT_RED, transparent: true, opacity: 0.95, depthWrite: false });
+    const line = new THREE.Group();
+    let carry = 0.45, n = 0; // the first dot clears its hull
+    for (let i = 1; i < pts.length && n < 80; i++) {
+      const a = pts[i - 1], b = pts[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+      let d = carry;
+      for (; d < len && n < 80; d += 0.32, n++) {
+        const dot = new THREE.Mesh(Renderer.echoDot, mat);
+        dot.position.set(a.x + ((b.x - a.x) * d) / len, 0.05, a.y + ((b.y - a.y) * d) / len);
+        dot.renderOrder = 3;
+        line.add(dot);
+      }
+      carry = d - len;
+    }
+    this.scene.add(line);
+    this.echoes.push({ line, mat, t: PARROT_DELAY + 0.15, id });
+  }
+
+  /** « Le Perroquet » (iteration 119): it fires its echo (its dotted path goes, a puff of red and yellow feathers). */
+  parrotEcho(id: number, x: number, y: number) {
+    const v = this.tanks.get(id);
+    if (v?.parrot) v.parrot.flap = Math.max(v.parrot.flap, 0.4);
+    const i = this.echoes.findIndex((e) => e.id === id);
+    if (i >= 0) { this.dropEcho(this.echoes[i]); this.echoes.splice(i, 1); }
+    for (let k = 0; k < 6; k++) {
+      const a = Math.random() * Math.PI * 2;
+      this.debris.emit({ x: x + Math.cos(a) * 0.1, y: 0.75, z: y + Math.sin(a) * 0.1, vx: Math.cos(a) * 0.7, vy: 0.9 + Math.random(), vz: Math.sin(a) * 0.7, life: 0.8, s0: 0.05, s1: 0.03, c0: k % 3 === 0 ? PARROT_YELLOW : k % 3 === 1 ? PARROT_RED : PARROT_BLUE, c1: 0xffffff, grav: 2.5, drag: 2.5 });
+    }
+  }
+
+  private dropEcho(e: { line: THREE.Group; mat: THREE.Material }) {
+    this.scene.remove(e.line);
+    e.mat.dispose();
+  }
+
+  private animateEchoes(dt: number) {
+    this.echoes = this.echoes.filter((e) => {
+      e.t -= dt;
+      if (e.t <= 0) { this.dropEcho(e); return false; }
+      e.mat.opacity = 0.95 * Math.min(1, e.t * 4) * (0.65 + 0.35 * Math.sin(this.time * 24));
+      return true;
+    });
   }
 
   /** « Le Clairon » (iteration 111): its bugle swings up to its mouth while it calls (FLAG_CHARGING), its plume nods. */

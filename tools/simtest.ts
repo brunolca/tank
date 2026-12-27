@@ -18,6 +18,7 @@ import { BH_AMBUSH, BH_BUILD, BH_OUT, BH_WAKE } from '../src/shared/bonhomme';
 import { BOX_ARM, BOX_LIFE, BOX_MAX, BOX_SPRING } from '../src/shared/farceur';
 import { BUGLE_RALLY, BUGLE_WARN, RALLY_SPEED } from '../src/shared/clairon';
 import { PANE_LIFE, PANE_MAX } from '../src/shared/vitrier';
+import { PARROT_DELAY, PARROT_EAR, PARROT_QUEUE } from '../src/shared/perroquet';
 import { KEG_FUSE } from '../src/shared/tonneau';
 import { KO_KEG } from '../src/shared/constants';
 import { BLOW_PUSH, BLOW_REACH, BLOW_TIME, BLOW_WARN, FLAG_BLOW, blowAt, blowVel } from '../src/shared/souffleur';
@@ -1849,8 +1850,9 @@ console.log('total', Date.now() - t0, 'ms');
   g.fog = undefined; g.step(new Map());
   if (!g.canSee(far, e)) fail('sans brouillard, tout le monde se voit');
   // the missions: 35 and 36 by hand, some generated ones from the 37th, by day and without wind; never in the daily challenge nor the mole
+  // (counted up to the 180th since iteration 119: the handmade 125th took the place of a foggy generated one)
   const fm: number[] = [];
-  for (let mission = 1; mission <= 160; mission++) { const l = getMission(mission); if (l.fog !== undefined) { fm.push(mission); if (l.night || (l.wind !== undefined && !l.belts?.includes(SAND))) fail(`mission ${mission} : brouillard de nuit, ou dans le vent hors des dunes`); } }
+  for (let mission = 1; mission <= 180; mission++) { const l = getMission(mission); if (l.fog !== undefined) { fm.push(mission); if (l.night || (l.wind !== undefined && !l.belts?.includes(SAND))) fail(`mission ${mission} : brouillard de nuit, ou dans le vent hors des dunes`); } }
   if (!fm.includes(35) || !fm.includes(36)) fail('missions 35 et 36 sans brouillard');
   if (fm.some((m) => m < 35)) fail('du brouillard avant la 35ᵉ mission');
   if (fm.length < 10) fail(`trop peu de missions dans la brume (${fm.length})`);
@@ -10835,6 +10837,124 @@ console.log('total', Date.now() - t0, 'ms');
   if (!runs || !parcels) fail('le Traîneau ne fait jamais sa tournée pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Traîneau OK (${cleared + cleared130} partie(s) gagnée(s) par l’IA, ${runs} tournée(s), ${parcels} paquet(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Perroquet » (iteration 119): when a foe fires within earshot, it repeats the very same shot (same angle) from where
+// it stands PARROT_DELAY later; lined up with it, your own shot comes back at you from behind; out of earshot it hears
+// nothing; it keeps at most PARROT_QUEUE shots in mind; it forgets them when it falls; the 125th mission has three,
+// generated ones some from the 126th (never the daily), the workshop knows it; the AI beats « La volière », cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('PERROQUET :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = (px: number, py: number) => {
+    const g = new Game(box());
+    g.frozen = false;
+    const q = g.addTank('parrot', 99, 4.5, 4.5, 0);
+    q.spec = { ...q.spec, speed: 0, fireCd: 999 }; // only its echoes
+    q.fireCd = 999;
+    const p = g.addTank('player', 0, px, py, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    return { g, q, p };
+  };
+  const fire = (g: Game, p: ReturnType<typeof setup>['p'], ang: number) => { p.turret = ang; p.fireCd = 0; return g.tryFire(p); };
+  {
+    // straight down from below it: the echo flies down too, parallel, and the player standing on its row to the right is hit from behind
+    const { g, q, p } = setup(10.5, 4.5);
+    fire(g, p, 0);
+    let heard = false, echoAt = -1, ko = -1, killer = -1;
+    for (let tick = 0; tick < 30 * 4 && ko < 0; tick++) {
+      g.step(new Map());
+      for (const e of g.events) {
+        if (e[0] === 'parrot' && e[3] === q.id && e[4] === 0) heard = true;
+        if (e[0] === 'parrot' && e[3] === q.id && e[4] === 1 && echoAt < 0) echoAt = tick;
+        if (e[0] === 'ko' && e[1] === p.id) { ko = tick; killer = e[2] as number; }
+      }
+      g.events = [];
+    }
+    if (!heard) fail('le Perroquet n’entend pas le tir');
+    if (echoAt < 0) fail('le Perroquet ne répète jamais le tir');
+    else if (Math.abs(echoAt / 30 - PARROT_DELAY) > 0.15) fail(`l’écho part au bout de ${(echoAt / 30).toFixed(2)} s`);
+    if (ko < 0) fail('l’écho, dans l’axe, ne revient pas sur le joueur');
+    else if (killer !== q.id) fail(`le joueur tombe sous un autre obus que l’écho (${killer})`);
+  }
+  {
+    // the echo is the same shot: same direction
+    const { g, q, p } = setup(12.5, 11.5);
+    fire(g, p, Math.PI / 2 + 0.3);
+    let ang: number | undefined;
+    for (let tick = 0; tick < 30 && ang === undefined; tick++) {
+      g.step(new Map());
+      const b = g.bullets.find((x) => x.owner === q.id);
+      if (b) ang = Math.atan2(b.vy, b.vx);
+      g.events = [];
+    }
+    if (ang === undefined) fail('pas d’écho pour un tir en biais');
+    else if (Math.abs(ang - (Math.PI / 2 + 0.3)) > 0.01) fail(`l’écho part à ${ang.toFixed(2)} rad au lieu de ${(Math.PI / 2 + 0.3).toFixed(2)}`);
+    if (q.parrot!.fired !== 1) fail(`${q.parrot!.fired} écho(s) pour un tir`);
+  }
+  {
+    // a burst: at most PARROT_QUEUE in mind; out of earshot, nothing
+    const { g, q, p } = setup(12.5, 11.5);
+    for (let k = 0; k < 5; k++) fire(g, p, Math.PI / 2);
+    if (q.parrot!.echoes.length > PARROT_QUEUE) fail(`${q.parrot!.echoes.length} tirs en mémoire`);
+    if (q.parrot!.heard < 1) fail('une rafale passe inaperçue');
+    const far = setup(4.5 + PARROT_EAR + 2 > 20 ? 20.5 : 4.5 + PARROT_EAR + 2, 15.5);
+    if (Math.hypot(far.p.x - far.q.x, far.p.y - far.q.y) > PARROT_EAR) {
+      fire(far.g, far.p, Math.PI);
+      if (far.q.parrot!.heard) fail('le Perroquet entend un tir hors de portée');
+    }
+    // it falls: what it heard is forgotten, no echo flies
+    const k = setup(12.5, 11.5);
+    fire(k.g, k.p, Math.PI / 2);
+    k.g.killTank(k.q, k.p);
+    for (let tick = 0; tick < 30; tick++) { k.g.step(new Map()); k.g.events = []; }
+    if (k.g.bullets.some((b) => b.owner === k.q.id)) fail('un Perroquet abattu répète encore');
+  }
+  // the missions: the 125th, the generated ones, the daily challenge, the workshop, the experience
+  const m125 = getMission(125);
+  if (m125.name !== 'La volière' || m125.enemies.filter((e) => e.kind === 'parrot').length !== 3) fail('la 125ᵉ mission n’a pas ses trois Perroquets');
+  let gen = 0;
+  for (let m = 126; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'parrot')) gen++;
+  if (gen < 5 || gen > 150) fail(`${gen} mission(s) générée(s) avec un Perroquet entre la 126ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 125; m++) if (getMission(m).enemies.some((e) => e.kind === 'parrot')) { fail(`un Perroquet dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'parrot')) { fail(`jour ${day} : un Perroquet dans le défi du jour`); break; }
+  const am = { name: 'Perroquet', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + '5' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== '5') fail('le Perroquet se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'parrot') fail('l’atelier ne pose pas le Perroquet');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Perroquet (${checkAtelier(am.map)})`);
+  if (killXp('parrot') !== 2) fail('le Perroquet ne rapporte pas deux galons');
+  // the AI beats « La volière »
+  let cleared = 0, spent = 0, steps = 0, heard = 0, echoes = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(125);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    heard += s2.parrotHeard; echoes += s2.parrotEchoes;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La volière »');
+  if (!echoes) fail('le Perroquet ne répète jamais rien pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Perroquet OK (${cleared} partie(s) gagnée(s) par l’IA, ${heard} tir(s) entendu(s), ${echoes} écho(s), ${gen} mission(s) générée(s) avec un Perroquet, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
 
 // « Le Vitrier » (iteration 116): it plants a pane (a mirror) near it and fires at the glass at once, the shell turns and

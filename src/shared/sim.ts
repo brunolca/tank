@@ -43,6 +43,7 @@ import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, mar
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { FLAG_SLED, SL_DASH, SL_DROP, SL_EVERY, SL_FIRST, SL_GAP, SL_MAX, SL_RUN, SL_SHY, SL_TURN, SL_WARN, sleighHeading, type SleighState } from './traineau';
 import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
+import { PARROT_DELAY, PARROT_EAR, PARROT_ECHO, PARROT_HEARD, PARROT_QUEUE, PARROT_REST, PARROT_STALE, newParrot, type ParrotState } from './perroquet';
 import { PANE_AIM, PANE_BROKEN, PANE_EVERY, PANE_FIRST, PANE_LIFE, PANE_MAX, PANE_NEAR, PANE_OLD, PANE_REACH, PANE_RETRY, PANE_SET, PANE_SIGHT, newGlazier, type GlazierState } from './vitrier';
 import { BLOW_ACC, BLOW_CRATE, BLOW_EVERY, BLOW_FIRST, BLOW_MINE, BLOW_PUSH, BLOW_SIGHT, BLOW_TIME, BLOW_TRACK, BLOW_WARN, FLAG_BLOW, blowAt, blowShell, type BlowState } from './souffleur';
 import { BUGLE_EVERY, BUGLE_FIRST, BUGLE_RALLY, BUGLE_SIGHT, BUGLE_WARN, RALLY_FIRE, RALLY_REACT, RALLY_SPEED, type BugleState, type ChargeState } from './clairon';
@@ -133,6 +134,7 @@ export interface Tank {
   jest?: JesterState; // « Le Farceur » (iteration 108): its next surprise box
   bugle?: BugleState; // « Le Clairon » (iteration 111): its next call, or the bugle raised
   rally?: ChargeState; // « Le Clairon » (iteration 111): this tank is under the charge (faster everything)
+  parrot?: ParrotState; // « Le Perroquet » (iteration 119): the shots it is about to repeat
   glaze?: GlazierState; // « Le Vitrier » (iteration 116): its panes on the table, its next one, the shot it lines up
   blow?: BlowState; // « Le Souffleur » (iteration 114): its next gust, its bellows filling, or the gust on
   gsnow?: GrandSnowState; // « Le Grand Bonhomme » (iteration 107): its balls of snow still stacked up
@@ -415,7 +417,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
+  parrot: 5, glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -744,6 +746,7 @@ export class Game {
     if (kind === 'sleigh') t.sled = { run: 0, drop: 0, dir: t.body, prizes: 0 }; // « Le Traîneau » (iteration 115)
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
     if (kind === 'glazier') t.glaze = newGlazier(); // « Le Vitrier » (iteration 116)
+    if (kind === 'parrot') t.parrot = newParrot(); // « Le Perroquet » (iteration 119)
     if (kind === 'blower') t.blow = { t: BLOW_FIRST + Math.random(), warn: 0, blow: 0, dir: 0, foe: 0 }; // « Le Souffleur » (iteration 114)
     if (kind === 'bugler') t.bugle = { t: BUGLE_FIRST + Math.random(), warn: 0, foe: 0 }; // « Le Clairon » (iteration 111)
     if (kind === 'bonhomme') t.snowy = { phase: 0, t: 0 }; // « Le Bonhomme » (iteration 105): it starts disguised
@@ -885,6 +888,11 @@ export class Game {
       if (t.jest) this.updateJester(t);
       if (t.sled && t.sled.run > 0) { this.sleighRun(t); this.rideBelt(t); continue; } // « Le Traîneau » (iteration 115): on its round, it drives itself
       if (t.bugle && this.updateBugler(t)) { // « Le Clairon » (iteration 111): the bugle raised, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
+      if (t.parrot && this.updateParrot(t)) { // « Le Perroquet » (iteration 119): about to repeat a shot, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
         continue;
@@ -6514,6 +6522,68 @@ export class Game {
   }
 
   tryFire(t: Tank): boolean {
+    const ok = this.fireNow(t);
+    if (ok && t.kind === 'player') this.parrotsHear(t); // « Le Perroquet » (iteration 119): a copycat may be listening
+    return ok;
+  }
+
+  // -------------------------------------------------------------- « Le Perroquet » (iteration 119)
+
+  /** Shots the Perroquets heard, and the echoes they fired: the tests read them. */
+  parrotHeard = 0;
+  parrotEchoes = 0;
+
+  /** Tank t just fired: every Perroquet of the other side within earshot keeps the shot in mind, to repeat it. */
+  parrotsHear(t: Tank) {
+    for (const p of this.tanks) {
+      const q = p.parrot;
+      if (!q || !p.alive || p.team === t.team || under(p) || p.chill !== undefined) continue;
+      if (q.rest > 0 || q.echoes.length >= PARROT_QUEUE) continue;
+      if (Math.hypot(p.x - t.x, p.y - t.y) > PARROT_EAR) continue;
+      q.echoes.push({ t: PARROT_DELAY, ang: t.turret });
+      q.heard++;
+      this.parrotHeard++;
+      if (p.ai) { p.ai.path = []; p.ai.pathT = 0; }
+      this.events.push(['parrot', r2(p.x), r2(p.y), p.id, PARROT_HEARD, r2(t.turret)]);
+    }
+  }
+
+  /**
+   * The Perroquet, once a tick. With a shot to repeat, it holds still and swings its gun round to the shot's direction,
+   * then fires the very same shot from where it stands (returns true meanwhile, the AI waits).
+   */
+  updateParrot(t: Tank): boolean {
+    const q = t.parrot!;
+    if (q.rest > 0) q.rest -= DT;
+    if (!q.echoes.length) return false;
+    const e = q.echoes[0];
+    e.t -= DT;
+    if (e.t < -PARROT_STALE) { q.echoes.shift(); return q.echoes.length > 0; }
+    t.vx = t.vy = 0;
+    if (e.t > 0) {
+      t.turret = rotateToward(t.turret, e.ang, Math.max(8, t.spec.turretSpeed) * DT);
+      return true;
+    }
+    t.turret = e.ang;
+    if (this.ownBullets(t) >= t.spec.maxBullets) return true; // it waits for a shell to come home (until the echo goes stale)
+    q.echoes.shift();
+    t.fireCd = 0;
+    if (this.fireNow(t)) {
+      q.fired++;
+      this.parrotEchoes++;
+      this.events.push(['parrot', r2(t.x), r2(t.y), t.id, PARROT_ECHO, r2(e.ang)]);
+    }
+    q.rest = PARROT_REST;
+    t.fireCd = Math.max(t.fireCd, 0.8); // its own aim waits a little after an echo
+    return q.echoes.length > 0;
+  }
+
+  /** The Perroquet is out: it forgets what it heard. */
+  hushParrot(t: Tank) {
+    t.parrot!.echoes = [];
+  }
+
+  fireNow(t: Tank): boolean {
     if (t.fireCd > 0 || this.ownBullets(t) >= t.spec.maxBullets) return false;
     if (t.fish && t.fish.cd <= 0 && this.netLine(t)) return this.castNet(t); // « Le Pêcheur » (iteration 74): a net this time
     if (t.bowl && t.bowl.cd <= 0 && this.rollBall(t)) return true; // « Le Quilleur » (iteration 77): a bowling ball this time
@@ -8005,6 +8075,7 @@ export class Game {
     if (t.bugle) this.silenceBugler(t); // « Le Clairon » (iteration 111): the charge stops with it
     if (t.blow) this.hushBlower(t); // « Le Souffleur » (iteration 114): the gust stops with it
     if (t.glaze) this.shatterPanes(t); // « Le Vitrier » (iteration 116): its panes fall apart with it
+    if (t.parrot) this.hushParrot(t); // « Le Perroquet » (iteration 119)
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
       t.diedAt = this.tick;
@@ -8236,8 +8307,24 @@ export class Game {
 
   // -------------------------------------------------------------- AI
 
-  /** First tank a shot fired at `ang` from tank t would hit (or undefined). */
+  /**
+   * First tank a shot fired at `ang` from tank t would hit (or undefined). « Le Perroquet » (iteration 119): a player
+   * driven by the computer also checks the echo of its shot, fired from every Perroquet within earshot; a shot whose
+   * echo would hit one of its own side first is no use.
+   */
   traceShot(t: Tank, ang: number, bounces: number): { hit?: Tank; len: number } {
+    const r = this.traceShotRaw(t, ang, bounces);
+    if (!r.hit || t.kind !== 'player') return r;
+    for (const p of this.tanks) {
+      if (!p.parrot || !p.alive || p.team === t.team || p === r.hit || p.chill !== undefined) continue;
+      if (Math.hypot(p.x - t.x, p.y - t.y) > PARROT_EAR) continue;
+      const echo = this.traceShotRaw(p, ang, p.spec.bounces);
+      if (echo.hit && echo.hit.team === t.team) return { len: r.len };
+    }
+    return r;
+  }
+
+  traceShotRaw(t: Tank, ang: number, bounces: number): { hit?: Tank; len: number } {
     const tip = t.r + 0.22;
     const sx = t.x + Math.cos(ang) * tip, sy = t.y + Math.sin(ang) * tip;
     if (bulletBlocked(this.tiles, sx, sy, BULLET_R)) return { len: 0 };

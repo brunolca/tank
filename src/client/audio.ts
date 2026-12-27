@@ -525,6 +525,22 @@ export const sfx = {
   /** « Le Hérisson » (iteration 99): 0 it rolls up (a bristly rustle and a « boing » that drops), 1 it unrolls (a little puff and a squeak), 2 it pricks a foe (a sharp « ouch » blip), 3 a thud on a wall, 4 its spines grow back (a quick rising rustle). */
   /** « Le Souffleur » (iteration 114): 0 it fills its bellows (a rising intake of air and a leathery creak), 1 it blows (a long whoosh that swells, wavers and dies away), 2 the gust dies down (a soft sigh), 3 a shell turns round in it (a little rising « fwip »), 4 it is shot (a sad, sagging « pfffut »). */
   /** « Le Vitrier » (iteration 116): 0 a pane is planted (a wooden knock, a clear ring), 1 a pane cracks, 2 a pane shatters (a cascade of tinkles). */
+  /** « Le Perroquet » (iteration 119): 0 it heard a shot (a two-note squawk, « Co-co ! »), 1 it repeats it (a short screech). */
+  parrot(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const p = 0.92 + Math.random() * 0.16;
+    if (what === 0) {
+      for (const [d, f] of [[0, 1350], [0.16, 1050]] as const) {
+        tone(t + d, 0.11, f * p, f * p * 1.25, 0.035, 'sawtooth');
+        tone(t + d, 0.11, f * p * 1.5, f * p * 1.9, 0.02, 'square');
+        noise(t + d, 0.08, 2600, 2, 0.025, 'bandpass', 1800);
+      }
+    } else {
+      tone(t, 0.09, 1700 * p, 1100 * p, 0.03, 'sawtooth');
+      noise(t, 0.06, 3200, 2.5, 0.02, 'bandpass', 2000);
+    }
+  },
   pane(what: number) {
     if (!ctx) return;
     const t = ctx.currentTime;
