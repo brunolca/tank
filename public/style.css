@@ -287,6 +287,26 @@ kbd {
   animation: buff-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 @keyframes buff-in { from { transform: scale(0.4); opacity: 0; } }
+/* « Le Photographe » (iteration 120): its pictures, as polaroids pinned at the right of the screen, and the white of its flash */
+#polaroids { position: fixed; top: 96px; right: 18px; width: 170px; pointer-events: none; z-index: 5; }
+.polaroid {
+  position: absolute; top: 0; right: 0;
+  width: 150px; padding: 8px 8px 30px; background: #fbf8f0; border-radius: 2px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(0, 0, 0, 0.2);
+  transform: rotate(var(--r, 4deg)); animation: polaroid-in 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.polaroid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #2a2622; animation: polaroid-develop 1.6s ease-out both; }
+.polaroid span { position: absolute; left: 0; right: 0; bottom: 7px; text-align: center; white-space: nowrap; font-weight: 800; font-size: 13px; color: #3a2f28; transform: rotate(-2deg); }
+.polaroid::before { content: ''; position: absolute; top: -8px; left: 50%; width: 52px; height: 16px; margin-left: -26px; background: rgba(240, 220, 150, 0.75); transform: rotate(-4deg); }
+.polaroid.out { animation: polaroid-out 0.45s ease-in both; }
+@keyframes polaroid-in { from { transform: translate(60px, -40px) rotate(18deg) scale(0.6); opacity: 0; } }
+@keyframes polaroid-out { to { transform: translate(90px, 30px) rotate(24deg); opacity: 0; } }
+@keyframes polaroid-develop { from { filter: brightness(2.4) saturate(0) contrast(0.6); } }
+#dazzle { position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), #fff 0%, #fff8e6 40%, rgba(255, 248, 230, 0.6) 100%); }
+#dazzle.on { animation: dazzle 1.2s ease-out both; }
+@keyframes dazzle { from { opacity: 0.8; } to { opacity: 0; } }
+@media (max-width: 700px) { #polaroids { top: 70px; right: 8px; transform: scale(0.75); transform-origin: top right; } }
+@media (prefers-reduced-motion: reduce) { #dazzle.on { animation-duration: 0.6s; } @keyframes dazzle { from { opacity: 0.4; } to { opacity: 0; } } }
 #floaters { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
 .floater {
   position: absolute;

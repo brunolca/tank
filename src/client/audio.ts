@@ -525,6 +525,24 @@ export const sfx = {
   /** « Le Hérisson » (iteration 99): 0 it rolls up (a bristly rustle and a « boing » that drops), 1 it unrolls (a little puff and a squeak), 2 it pricks a foe (a sharp « ouch » blip), 3 a thud on a wall, 4 its spines grow back (a quick rising rustle). */
   /** « Le Souffleur » (iteration 114): 0 it fills its bellows (a rising intake of air and a leathery creak), 1 it blows (a long whoosh that swells, wavers and dies away), 2 the gust dies down (a soft sigh), 3 a shell turns round in it (a little rising « fwip »), 4 it is shot (a sad, sagging « pfffut »). */
   /** « Le Vitrier » (iteration 116): 0 a pane is planted (a wooden knock, a clear ring), 1 a pane cracks, 2 a pane shatters (a cascade of tinkles). */
+  /** « Le Photographe » (iteration 120): 0 it poses (three clockwork ticks and the rising whine of the flash charging), 1 the flash (a shutter « clic-clac » and a bright pop), 2 shot while posing (the whine drops away). */
+  photo(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      for (let k = 0; k < 3; k++) noise(t + k * 0.3, 0.025, 4200, 3, 0.05, 'bandpass', 3000);
+      tone(t + 0.05, 1, 900, 5200, 0.012, 'sine');
+    } else if (what === 1) {
+      noise(t, 0.03, 3800, 4, 0.08, 'bandpass', 2600);
+      tone(t, 0.03, 420, 260, 0.05, 'square');
+      noise(t + 0.09, 0.04, 2600, 3, 0.07, 'bandpass', 1800);
+      tone(t + 0.09, 0.035, 320, 200, 0.045, 'square');
+      noise(t + 0.01, 0.22, 7000, 1, 0.04, 'highpass', 5000);
+    } else {
+      tone(t, 0.45, 3200, 300, 0.02, 'sine');
+      noise(t + 0.05, 0.25, 800, 1, 0.025, 'lowpass', 500);
+    }
+  },
   /** « Le Perroquet » (iteration 119): 0 it heard a shot (a two-note squawk, « Co-co ! »), 1 it repeats it (a short screech). */
   parrot(what: number) {
     if (!ctx) return;

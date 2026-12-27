@@ -36,9 +36,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)  q bigsnowman (the Grand Bonhomme, a boss, iteration 107)  z jester (the Farceur, iteration 108)  $ bugler (the Clairon, iteration 111)  ) blower (the Souffleur, iteration 114)  7 sleigh (the Traîneau, a boss, iteration 115)  9 glazier (the Vitrier, iteration 116)  5 parrot (the Perroquet, iteration 119)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)  q bigsnowman (the Grand Bonhomme, a boss, iteration 107)  z jester (the Farceur, iteration 108)  $ bugler (the Clairon, iteration 111)  ) blower (the Souffleur, iteration 114)  7 sleigh (the Traîneau, a boss, iteration 115)  9 glazier (the Vitrier, iteration 116)  5 parrot (the Perroquet, iteration 119)  ( photographer (the Photographe, iteration 120)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  '5': 'parrot', '9': 'glazier', '7': 'sleigh', ')': 'blower', b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme', q: 'bigsnowman', z: 'jester', $: 'bugler',
+  '(': 'photographer', '5': 'parrot', '9': 'glazier', '7': 'sleigh', ')': 'blower', b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme', q: 'bigsnowman', z: 'jester', $: 'bugler',
 };
 
 export interface LevelDef {
@@ -483,6 +483,31 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 120: « Le Photographe ». The photo studio: tall screens (high walls) to step behind, three Photographes
+  // posing in the open with an ash, a marine and a yellow tank to take advantage of their flashes. When one raises its
+  // camera, its cone shows on the floor: get out of it, or behind a screen, before « Clic-clac ! »… or shoot it first
+  126: {
+    name: 'Le studio photo',
+    map: [
+      '......................',
+      '..1.........H.......(.',
+      '............H.........',
+      '..2....HH...H....m....',
+      '......................',
+      '.........o.......HH...',
+      '...H.....o............',
+      '...H.....o.....(......',
+      '...H..........H.......',
+      '..............H...a...',
+      '......HH......H.......',
+      '..............o.......',
+      '...........y..o...H...',
+      '..H...............H...',
+      '..H.......(.......H...',
+      '..H.......H...........',
+      '......................',
+    ],
+  },
   // iteration 119: « Le Perroquet ». The aviary: rows of wooden perches (short walls) and three Perroquets among them,
   // with an ash and a yellow tank. Every shot you fire, a Perroquet within earshot repeats a moment later, from where it
   // stands: never shoot along the line that joins you to a Perroquet, take them from the side, or let your shells hit
@@ -3221,6 +3246,11 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
     if (opt.seed === undefined && mission > 116 && enemies.length >= 3) {
       const rj = rng(mission * 6997 + 108);
       for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black' || e.kind === 'thief') && rj() < 0.12) { e.kind = 'jester'; break; }
+    }
+    // the Photographe (iteration 120) takes its pictures from the 127th: at most one, in place of a plain tank (never on the daily, which must stay stable)
+    if (opt.seed === undefined && mission > 126 && enemies.length >= 3) {
+      const rf = rng(mission * 8167 + 120);
+      for (const e of enemies) if ((e.kind === 'ash' || e.kind === 'pink' || e.kind === 'yellow' || e.kind === 'marine' || e.kind === 'brown' || e.kind === 'violet' || e.kind === 'white' || e.kind === 'black') && rf() < 0.1) { e.kind = 'photographer'; break; }
     }
     // the Perroquet (iteration 119) repeats your shots from the 126th: at most one, in place of a plain tank (never on the daily, which must stay stable)
     if (opt.seed === undefined && mission > 125 && enemies.length >= 3) {

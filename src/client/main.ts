@@ -34,6 +34,7 @@ import { BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
 import { BUGLE_RALLY, BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
 import { GLAZIER_GLASS, GLAZIER_SALMON, PANE_BROKEN, PANE_OLD, PANE_SET } from '../shared/vitrier';
+import { PHOTO_CUT, PHOTO_FLASH, PHOTO_POSE, PHOTO_BELLOWS, PHOTO_BRASS, inFlash } from '../shared/photographe';
 import { PARROT_ECHO, PARROT_EAR, PARROT_GREEN, PARROT_HEARD, PARROT_YELLOW } from '../shared/perroquet';
 import { BLOWER_LEATHER, BLOWER_SKY, BLOW_PUSH, BLOW_TIME, FLAG_BLOW, blowVel } from '../shared/souffleur';
 import { PIN_PINK, SHELL_CANDY } from '../shared/pinata';
@@ -709,6 +710,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (msg.mode === 'coop' && msg.mission === 113) setTimeout(() => toast('Le champ magnétique : ici ne tombent que des caisses « Aimant de poche ». Attrape-en une, et pendant 10 secondes les obus ennemis se détournent de toi, et les caisses viennent toutes seules ! Mais un obus tiré à bout portant passe quand même.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
   else if (tiles.includes(Tile.Keg) && msg.mission === 124) setTimeout(() => toast('Les tonneaux de poudre : tire dans un tonneau, « Pschhh… », et il saute comme une grosse mine, en allumant ses voisins ! Vise le tonneau à côté d’un ennemi plutôt que l’ennemi… mais eux aussi savent le faire : ne t’arrête jamais près d’un tonneau.', 7000), 2200); // « Les tonneaux » (iteration 118)
+  else if (enemies.some((e) => e.kind === 'photographer')) setTimeout(() => toast('Le Photographe : quand il te voit, il s’arrête et lève son appareil… « Souriez ! » Son flash éblouit tous ceux qui sont dans le cône dessiné au sol : plus de déplacement, plus de tir, le temps de voir trente-six chandelles. Sors du cône ou cache-toi derrière un mur avant le « Clic-clac ! », ou abats-le pendant qu’il pose.', 7000), 2200); // « Le Photographe » (iteration 120)
   else if (enemies.some((e) => e.kind === 'parrot')) setTimeout(() => toast('Le Perroquet : chaque fois que tu tires près de lui, « Coco ! », il répète ton tir, dans la même direction, depuis là où il est ! Ne tire jamais dans l’axe qui te relie à lui : prends-le de côté, et regarde le pointillé rouge.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'glazier')) setTimeout(() => toast('Le Vitrier : il plante une vitre à côté de lui et tire aussitôt dessus ! Son obus tourne à angle droit sur le verre et t’arrive par le côté. Ses vitres renvoient aussi tes obus : sers-t’en. Abats-le, et toutes ses vitres volent en éclats.', 6400), 2200); // « Le Vitrier » (iteration 116)
   else if (enemies.some((e) => e.kind === 'blower')) setTimeout(() => toast('Le Souffleur : quand tu passes à sa portée, il remplit son soufflet… et souffle ! Sa rafale te repousse, fait glisser les mines et les caisses, et un obus tiré droit dans son cor fait demi-tour vers toi. Prends-le de côté, ou tire pendant qu’il gonfle son soufflet.', 6400), 2200); // « Le Souffleur » (iteration 114)
@@ -1672,6 +1674,34 @@ const crateTips = new Set<BonusKind>();
 /** « Le Souffleur » (iteration 114): what you hear as it blows, as a shell turns round in its gust, and as it is shot. */
 /** « Le Vitrier » (iteration 116): what you hear as it plants a pane, and as its panes shatter. */
 /** « Le Perroquet » (iteration 119): what you hear as it hears your shot, and as it repeats it. */
+/** « Le Photographe » (iteration 120): what you hear as it poses, as the flash goes, as it is shot while posing, and the captions of its polaroids. */
+const PHOTO_POSE_WORDS = ['Souriez !', 'Ne bougez plus !', 'Ouistiti !', 'Le petit oiseau !'];
+const PHOTO_FLASH_WORDS = ['Clic-clac !', 'Flash !', 'Clic !'];
+const PHOTO_CUT_WORDS = ['Raté, la photo !', 'Floue !', 'Pfft…'];
+const PHOTO_CAPTIONS = ['Souvenir de la table', 'Pris sur le vif\u202f!', 'Ne bougez plus\u202f!', 'Trente-six chandelles', 'Tout sourire\u202f!', 'Clic-clac, merci\u202f!'];
+/** The foe each Photographe frames (from its pose), to centre its picture. */
+const photoFoes = new Map<number, number>();
+let polaroidN = 0;
+
+/** « Le Photographe » (iteration 120): its picture slides in at the right of the screen, as a polaroid that develops, then goes. */
+function showPolaroid(x: number, y: number) {
+  const shot = renderer.snapshot(x, y, 6);
+  if (!shot) return;
+  const box = $('#polaroids');
+  for (const old of box.querySelectorAll('.polaroid:not(.out)')) { old.classList.add('out'); setTimeout(() => old.remove(), 500); }
+  const el = document.createElement('div');
+  el.className = 'polaroid';
+  el.style.setProperty('--r', `${(polaroidN++ % 2 ? -1 : 1) * (3 + Math.random() * 4)}deg`);
+  const img = document.createElement('img');
+  img.alt = '';
+  img.src = shot.toDataURL('image/jpeg', 0.85);
+  const cap = document.createElement('span');
+  cap.textContent = PHOTO_CAPTIONS[Math.floor(Math.random() * PHOTO_CAPTIONS.length)];
+  el.append(img, cap);
+  box.appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 500); }, 3400);
+}
+
 const PARROT_WORDS = ['Coco !', 'Coco ! Coco !', 'Bang, coco !', 'Répète !'];
 const PARROT_ECHO_WORDS = ['Pan !', 'Et pan !', 'Pareil !'];
 const PANE_WORDS = ['Clic, une vitre !', 'Et hop, une vitre !', 'Vitrier !'];
@@ -2228,6 +2258,42 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.glint(e[1], e[2], e[3], e[4]);
       if (audible) sfx.glint();
       break;
+    case 'photo': { // « Le Photographe » (iteration 120): 0 it poses (its cone on the floor), 1 the flash (a polaroid when it caught someone), 2 shot while posing
+      const [, fx, fy, fid, what, ang, n] = e;
+      renderer.photoBurst(fid, fx, fy, what, ang);
+      if (what === PHOTO_POSE) {
+        photoFoes.set(fid, n);
+        floater(fx, fy, PHOTO_POSE_WORDS[Math.floor(Math.random() * PHOTO_POSE_WORDS.length)], PHOTO_BRASS);
+      } else if (what === PHOTO_FLASH) {
+        floater(fx, fy, PHOTO_FLASH_WORDS[Math.floor(Math.random() * PHOTO_FLASH_WORDS.length)], 0xffffff);
+        // the white of the flash on the screen of whoever stands in its cone in a clear line
+        const me = myTankId >= 0 ? renderer.tankAt(myTankId) : undefined;
+        if (me && inFlash(fx, fy, ang, me.x, me.y, 0.2)) {
+          const d = Math.hypot(me.x - fx, me.y - fy), a = Math.atan2(me.y - fy, me.x - fx);
+          const segs = castRicochet(tiles, fx, fy, a, 0, d);
+          if (segs.length === 1 && Math.hypot(segs[0].x1 - segs[0].x0, segs[0].y1 - segs[0].y0) >= d - 0.35) {
+            const dz = $('#dazzle'), sp = renderer.arenaToScreen(fx, fy, 0.8);
+            dz.style.setProperty('--x', `${sp.x}px`);
+            dz.style.setProperty('--y', `${sp.y}px`);
+            dz.classList.remove('on');
+            void dz.offsetWidth;
+            dz.classList.add('on');
+          }
+        }
+        if (n > 0) {
+          const foe = renderer.tankAt(photoFoes.get(fid) ?? -1);
+          const cx = foe && Math.hypot(foe.x - fx, foe.y - fy) < 10 ? (foe.x + fx) / 2 : fx + Math.cos(ang) * 2.5;
+          const cy = foe && Math.hypot(foe.x - fx, foe.y - fy) < 10 ? (foe.y + fy) / 2 : fy + Math.sin(ang) * 2.5;
+          setTimeout(() => showPolaroid(cx, cy), 60); // a frame later: the flash is in the picture
+        }
+        photoFoes.delete(fid);
+      } else if (what === PHOTO_CUT) {
+        photoFoes.delete(fid);
+        floater(fx, fy, PHOTO_CUT_WORDS[Math.floor(Math.random() * PHOTO_CUT_WORDS.length)], PHOTO_BELLOWS);
+      }
+      if (audible) sfx.photo(what);
+      break;
+    }
     case 'parrot': { // « Le Perroquet » (iteration 119): 0 it heard a shot and will repeat it (the dotted path of the echo), 1 it repeats it
       const [, px, py, pid, what, ang] = e;
       if (what === PARROT_HEARD) {
@@ -4882,6 +4948,7 @@ function enemyName(kind: string) {
   if (kind === 'bugler') return 'le Clairon';
   if (kind === 'glazier') return 'le Vitrier';
   if (kind === 'parrot') return 'le Perroquet';
+  if (kind === 'photographer') return 'le Photographe';
   if (kind === 'blower') return 'le Souffleur';
   if (kind === 'pinata') return 'la Piñata';
   if (kind === 'bigpinata') return 'la Grande Piñata';
@@ -5188,6 +5255,7 @@ const BESTIARY: [TankKind, string][] = [
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
   ['pinata', 'elle tient trois coups. À chaque coup, une gerbe de bonbons jaillit tout autour d’elle : tire de loin ! Plus légère, elle roule plus vite. Au troisième, elle éclate en confettis et lâche la caisse bonus cachée dedans'],
   ['glazier', 'toutes les cinq secondes environ, il plante une vitre sur une case libre à côté de lui et tire aussitôt dessus : l’obus tourne à angle droit sur le verre et t’arrive par le côté. Faute de tir à préparer, il plante sa vitre entre vous deux, en bouclier. Ses vitres renvoient aussi tes obus, durent quatorze secondes (elles clignotent avant de tomber) et volent toutes en éclats quand il est abattu'],
+  ['photographer', 'piètre tireur, mais il adore les photos : dès qu’il te voit, il s’arrête et lève son appareil (« Souriez ! »). Un cône pâle se dessine au sol et se resserre vers lui ; une seconde plus tard, « Clic-clac ! » : son flash éblouit tous ceux qui sont dans le cône, sans mur entre vous, et ils voient trente-six chandelles : ni déplacement ni tir pendant plus d’une seconde. Sors du cône, cache-toi derrière un mur, ou abats-le pendant qu’il pose'],
   ['parrot', 'un copieur : chaque fois qu’un de vous tire près de lui, il crie « Coco ! », s’arrête, tourne son canon dans la même direction et, un instant plus tard, répète le même tir depuis là où il est. Un pointillé rouge montre le chemin de son écho. Ne tire jamais dans l’axe qui te relie à lui : prends-le de côté. Il tire aussi tout seul, mais mal'],
   ['blower', 'quand tu passes à sa portée, il s’arrête et remplit son soufflet, puis souffle deux bonnes secondes : sa rafale te repousse, fait glisser les mines et les caisses, et ralentit tes obus jusqu’à les renvoyer d’où ils viennent. Les murs coupent le vent, les tunnels t’en abritent, une roquette passe. Prends-le de côté !'],
   ['bugler', 'piètre tireur, mais il a l’œil : dès qu’il te voit, il s’arrête, lève son clairon et sonne la charge. Pendant six secondes, tous les ennemis de la table foncent sur toi, rechargent plus vite et tirent sans hésiter. Abats-le pendant la charge et la fanfare s’arrête net ; clairon levé, il ne bouge plus : c’est le moment !'],
@@ -5313,6 +5381,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'pinata' ? '<g stroke-width="2.2" stroke-linecap="round"><path d="M6 10 V14 M10 10 V14 M14 10 V14 M18 10 V14 M22 10 V14 M26 10 V14 M30 10 V14 M34 10 V14 M38 10 V14 M6 34 V38 M10 34 V38 M14 34 V38 M18 34 V38 M22 34 V38 M26 34 V38 M30 34 V38 M34 34 V38 M38 34 V38" stroke="#2ec4b6"/><path d="M8 7 V11 M12 7 V11 M16 7 V11 M20 7 V11 M24 7 V11 M28 7 V11 M32 7 V11 M36 7 V11 M8 37 V41 M12 37 V41 M16 37 V41 M20 37 V41 M24 37 V41 M28 37 V41 M32 37 V41 M36 37 V41" stroke="#ffd23f"/></g><path d="M17 17 L31 24 L17 31 Z" fill="#8e6cef" stroke="#2a1d12" stroke-width="1"/><path d="M21 19 V29 M26 21.5 V26.5" stroke="#ffd23f" stroke-width="1.6"/><circle cx="32" cy="24" r="2.4" fill="#ffd23f"/><circle cx="43" cy="14" r="2" fill="#2ec4b6"/><circle cx="45" cy="33" r="2" fill="#ffd23f"/><circle cx="41" cy="40" r="1.6" fill="#8e6cef"/>'
+    : kind === 'photographer' ? '<path d="M27 15 L46 7 V41 L27 33 Z" fill="#fff3b8" opacity=".55"/><g stroke="#1d1b1f" stroke-width=".8"><rect x="9" y="15" width="11" height="18" rx="1.5" fill="#1d1b1f"/><rect x="20" y="17" width="3" height="14" fill="#a8322c"/><rect x="23" y="18" width="3" height="12" fill="#6e1f1b"/><rect x="26" y="16" width="3" height="16" fill="#1d1b1f"/><circle cx="31" cy="24" r="3.6" fill="#d6a540"/><circle cx="31" cy="24" r="2" fill="#223344"/></g><path d="M12 15 V9" stroke="#1d1b1f" stroke-width="1.4"/><path d="M6 4 Q12 12 18 4 Z" fill="#d9dde3" stroke="#6a6e74" stroke-width=".8"/><circle cx="12" cy="7" r="1.8" fill="#fffbe0"/>'
     : kind === 'parrot' ? '<g stroke="#2a1d12" stroke-width=".8"><path d="M9 33 H23" stroke="#8a5a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M12 31 L5 40 L9 41 L14 32 Z" fill="#2a6fe0"/><ellipse cx="16" cy="24" rx="6.5" ry="8.5" fill="#e2332b"/><path d="M12 21 Q9 28 14 32 L18 30 Z" fill="#2a6fe0"/><path d="M12.5 21 Q11 25 13.5 27 L16 25 Z" fill="#ffcf2e"/><circle cx="20" cy="14" r="5" fill="#e2332b"/><path d="M24 12 Q29 14 25 19 L23.5 16 Z" fill="#f3ead6"/><ellipse cx="20.5" cy="13.5" rx="2.2" ry="1.6" fill="#fbf7ee" stroke-width=".4"/><circle cx="21" cy="13.4" r=".8" fill="#141414" stroke="none"/></g><g fill="none" stroke="#ffcf2e" stroke-width="1.6" stroke-dasharray="2.5 2"><path d="M29 22 H44"/><path d="M29 28 H44"/></g>'
     : kind === 'glazier' ? '<g fill="#d9b98a" stroke="#6e4628" stroke-width=".8"><rect x="5" y="13" width="14" height="22" rx="1"/></g><g fill="#cfeaf6" stroke="#6e4628" stroke-width=".6"><rect x="7" y="15" width="3" height="18"/><rect x="11" y="15" width="3" height="18"/><rect x="15" y="15" width="2.5" height="18"/></g><path d="M27 36 L41 12" stroke="#9fd8f0" stroke-width="3" stroke-linecap="round"/><path d="M28 33 L38 16" stroke="#ffffff" stroke-width="1" opacity=".8"/>'
     : kind === 'blower' ? '<g fill="#b8402e" stroke="#2a1d12" stroke-width=".8"><rect x="6" y="15" width="4" height="18" rx="1"/><rect x="11" y="14" width="4" height="20" rx="1"/><rect x="16" y="15" width="4" height="18" rx="1"/></g><path d="M24 21 L36 15 V33 L24 27 Z" fill="#d9a93a" stroke="#2a1d12" stroke-width=".8"/><path d="M39 17 Q43 24 39 31 M42 14 Q47 24 42 34" fill="none" stroke="#eaf6ff" stroke-width="1.6" stroke-linecap="round"/>'
@@ -5367,6 +5436,7 @@ function enemySheet(kind: string) {
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
   if (kind === 'pinata') tags.push('Trois coups', 'Gerbes de bonbons', 'Lâche une caisse');
+  if (kind === 'photographer') tags.push('Flash qui éblouit', 'Un cône au sol', 'Les murs font de l’ombre');
   if (kind === 'parrot') tags.push('Répète tes tirs', 'Même direction', 'Prends-le de côté');
   if (kind === 'glazier') tags.push('Plante des vitres', 'Tire à angle droit', 'Ses vitres cassent avec lui');
   if (kind === 'blower') tags.push('Rafale qui repousse', 'Renvoie les obus de face', 'Fait glisser les mines');
@@ -7634,6 +7704,38 @@ if (params.has('demo')) {
      * Perroquet's echo (the same shot from where it stands) hits another enemy first, or, with back true, comes back at
      * the hero itself (give it a shield first). Failing that, any shot that does not hit a friend. Returns how many fired.
      */
+    /**
+     * « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows a
+     * moment later, as in a game). Returns how many posed.
+     */
+    photoPose() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.photo || t.photo.warn > 0 || t.photo.wind > 0) continue;
+        t.photo.t = 0;
+        if (g.updatePhoto(t)) n++;
+      }
+      return n;
+    },
+    /** « Le Photographe » (iteration 120): every hero with a posing Photographe in a clear line shoots it (the picture never comes). Returns how many fired. */
+    photoShot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player' || h.chill !== undefined) continue;
+        const c = g.tanks.find((t) => t.alive && t.photo && t.photo.warn > 0 && g.lineClear(h.x, h.y, t.x, t.y));
+        if (!c) continue;
+        const ang = Math.atan2(c.y - h.y, c.x - h.x);
+        h.turret = ang;
+        if (h.ai) h.ai.aim = ang;
+        h.fireCd = 0;
+        if (g.tryFire(h)) n++;
+      }
+      return n;
+    },
     parrotShot(back = false) {
       const g = attract;
       if (!g) return 0;

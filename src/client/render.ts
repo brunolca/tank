@@ -41,6 +41,7 @@ import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
 import { BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
 import { GLAZIER_GLASS, GLAZIER_WOOD, PANE_BLINK, PANE_LIFE } from '../shared/vitrier';
+import { PHOTO_BELLOWS, PHOTO_BLACK, PHOTO_BRASS, PHOTO_HALF, PHOTO_REACH, PHOTO_SILVER, PHOTO_WARN } from '../shared/photographe';
 import { PARROT_BLUE, PARROT_DELAY, PARROT_PERCH, PARROT_RED, PARROT_YELLOW } from '../shared/perroquet';
 import { BLOWER_BRASS, BLOWER_LEATHER, BLOW_HALF, BLOW_REACH, FLAG_BLOW } from '../shared/souffleur';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
@@ -269,6 +270,8 @@ interface TankView {
   charge?: { note: THREE.Sprite; k: number };
   /** « Le Perroquet » (iteration 119): the bird on its perch, its head, its two wings, how much it still flaps (a squawk). */
   parrot?: { bird: THREE.Group; head: THREE.Group; wings: THREE.Group[]; flap: number };
+  /** « Le Photographe » (iteration 120): its camera, the bellows (they stretch as it poses), the flash bulb, the cone of its flash on the floor, how much the cone shows, how long it has posed. */
+  photo?: { cam: THREE.Group; bellows: THREE.Group; bulb: THREE.Mesh; cone: THREE.Group; fan: THREE.Mesh; rim: THREE.Mesh; k: number; pose: number };
   jester?: { horns: THREE.Object3D[] }; // « Le Farceur » (iteration 108): the two horns of its cap, which jingle as it drives
   snowguy?: { disguise: THREE.Group; head: THREE.Group; hidden: boolean; build: number; puff: number; twig: THREE.Object3D[] }; // « Le Bonhomme » (iteration 105): its snowman disguise, its head
   hog?: { spines: THREE.Group; ball: THREE.Group; curled: boolean; lx: number; ly: number; bare: boolean }; // « Le Hérisson » (iteration 99): its spines, its rolled-up ball
@@ -898,6 +901,28 @@ const parrotPerchMat = new THREE.MeshStandardMaterial({ color: PARROT_PERCH, rou
 const parrotBeakMat = new THREE.MeshStandardMaterial({ color: 0xf3ead6, roughness: 0.4 });
 const parrotEyeMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.3 });
 const parrotFaceMat = new THREE.MeshStandardMaterial({ color: 0xfbf7ee, roughness: 0.6 });
+// « Le Photographe » (iteration 120): an old box camera on its turret (black body, red leather bellows, a brass lens), a
+// silver flash dish on a stick above it, and on the floor while it poses the cone of its flash
+const photoGeo = {
+  body: new THREE.BoxGeometry(0.17, 0.2, 0.24),
+  fold: new THREE.BoxGeometry(0.035, 1, 1),
+  plate: new THREE.BoxGeometry(0.035, 0.2, 0.22),
+  lens: new THREE.CylinderGeometry(0.055, 0.065, 0.08, 16),
+  glass: new THREE.CircleGeometry(0.045, 16),
+  knob: new THREE.CylinderGeometry(0.025, 0.025, 0.03, 10),
+  stick: new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6),
+  dish: new THREE.CylinderGeometry(0.11, 0.025, 0.06, 18, 1, true),
+  bulb: new THREE.SphereGeometry(0.034, 10, 8),
+  fan: new THREE.CircleGeometry(PHOTO_REACH, 32, -PHOTO_HALF, PHOTO_HALF * 2).rotateX(-Math.PI / 2),
+  rim: new THREE.RingGeometry(0.95, 1, 32, 1, -PHOTO_HALF, PHOTO_HALF * 2).rotateX(-Math.PI / 2),
+  edge: new THREE.PlaneGeometry(PHOTO_REACH - 0.5, 0.07).rotateX(-Math.PI / 2).translate(PHOTO_REACH / 2 + 0.25, 0, 0),
+};
+const photoBlackMat = new THREE.MeshStandardMaterial({ color: PHOTO_BLACK, roughness: 0.45 });
+const photoBellowsMat = new THREE.MeshStandardMaterial({ color: PHOTO_BELLOWS, roughness: 0.7 });
+const photoBellowsDark = new THREE.MeshStandardMaterial({ color: 0x6e1f1b, roughness: 0.75 });
+const photoBrassMat = new THREE.MeshStandardMaterial({ color: PHOTO_BRASS, roughness: 0.25, metalness: 0.8 });
+const photoSilverMat = new THREE.MeshStandardMaterial({ color: PHOTO_SILVER, roughness: 0.15, metalness: 0.9, side: THREE.DoubleSide });
+const photoGlassMat = new THREE.MeshStandardMaterial({ color: 0x223344, roughness: 0.05, metalness: 0.4, emissive: 0x4a6f9a, emissiveIntensity: 0.35 });
 // « Le Vitrier » (iteration 116): a wooden rack on its back deck holding three tall glass panes, a putty knife by its gun
 const glazGeo = {
   base: new THREE.BoxGeometry(0.3, 0.05, 0.46),
@@ -3504,6 +3529,71 @@ function buildTank(info: TankInfo): TankView {
     perch.traverse((o) => { o.castShadow = true; });
     turret.add(perch);
     view.parrot = { bird, head, wings, flap: 0 };
+  }
+  if (info.kind === 'photographer') {
+    // « Le Photographe » (iteration 120): a box camera sits on its turret, lens forward over the gun: the black body at the
+    // back, red leather bellows (they stretch out as it poses), the front plate with its brass lens; a silver flash dish
+    // on a stick above the body, its bulb lit while it poses
+    const cam = new THREE.Group();
+    const body = new THREE.Mesh(photoGeo.body, photoBlackMat);
+    cam.add(body);
+    const knob = new THREE.Mesh(photoGeo.knob, photoBrassMat);
+    knob.position.set(-0.03, 0.115, 0.07);
+    cam.add(knob);
+    const bellows = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const f = new THREE.Mesh(photoGeo.fold, i % 2 ? photoBellowsDark : photoBellowsMat);
+      const k = 1 - i * 0.07;
+      f.scale.set(1, 0.19 * k, 0.21 * k);
+      f.position.x = 0.018 + i * 0.033;
+      bellows.add(f);
+    }
+    bellows.position.x = 0.085;
+    cam.add(bellows);
+    const front = new THREE.Group();
+    front.add(new THREE.Mesh(photoGeo.plate, photoBlackMat));
+    const lens = new THREE.Mesh(photoGeo.lens, photoBrassMat);
+    lens.rotation.z = -Math.PI / 2;
+    lens.position.x = 0.05;
+    const glass = new THREE.Mesh(photoGeo.glass, photoGlassMat);
+    glass.rotation.y = Math.PI / 2;
+    glass.position.x = 0.091;
+    front.add(lens, glass);
+    front.position.x = 0.23;
+    front.userData.base = 0.23;
+    bellows.userData.front = front;
+    cam.add(front);
+    const stick = new THREE.Mesh(photoGeo.stick, photoBlackMat);
+    stick.position.set(-0.02, 0.2, 0);
+    const dish = new THREE.Mesh(photoGeo.dish, photoSilverMat);
+    dish.rotation.z = -Math.PI / 2 + 0.35;
+    dish.position.set(0.01, 0.31, 0);
+    const bulb = new THREE.Mesh(photoGeo.bulb, new THREE.MeshStandardMaterial({ color: 0xf4f6ff, roughness: 0.2, emissive: 0xfff6c8, emissiveIntensity: 0.1 }));
+    bulb.position.set(-0.005, 0.305, 0);
+    cam.add(stick, dish, bulb);
+    cam.position.set(-0.02, 0.22, 0);
+    cam.scale.setScalar(1.35);
+    cam.traverse((o) => { o.castShadow = true; });
+    turret.add(cam);
+    const cone = new THREE.Group();
+    const fan = new THREE.Mesh(photoGeo.fan, new THREE.MeshBasicMaterial({ color: 0xffc63a, transparent: true, opacity: 0, depthWrite: false }));
+    fan.position.y = 0.03;
+    fan.renderOrder = 2;
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xe8742a, transparent: true, opacity: 0, depthWrite: false });
+    const rim = new THREE.Mesh(photoGeo.rim, edgeMat);
+    rim.position.y = 0.04;
+    rim.renderOrder = 3;
+    cone.add(fan, rim);
+    for (const side of [-1, 1]) { // the two sides of the cone, so its shape reads on a pale floor
+      const edge = new THREE.Mesh(photoGeo.edge, edgeMat);
+      edge.rotation.y = side * PHOTO_HALF;
+      edge.position.y = 0.04;
+      edge.renderOrder = 3;
+      cone.add(edge);
+    }
+    cone.visible = false;
+    root.add(cone);
+    view.photo = { cam, bellows, bulb, cone, fan, rim, k: 0, pose: 0 };
   }
   if (info.kind === 'glazier') {
     // « Le Vitrier » (iteration 116): its rack of panes on the back deck (they catch the light), a putty knife on the turret
@@ -8477,6 +8567,7 @@ export class Renderer {
       if (v.bugler) this.tankBugler(v, t, dt, visible);
       if (this.charges.size || v.charge) this.tankCharge(v, t, dt, visible);
       if (v.parrot) this.tankParrot(v, t, dt);
+      if (v.photo) this.tankPhoto(v, t, dt, visible);
       if (v.jester) for (const h of v.jester.horns) h.rotation.x = h.userData.side * (1.05 + Math.sin(this.time * 7 + h.userData.side) * 0.12); // « Le Farceur » (iteration 108): its cap jingles
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
@@ -11517,6 +11608,102 @@ export class Renderer {
     } else {
       this.charges.delete(id);
       for (let k = 0; k < 10; k++) this.smoke.emit({ x: x + (Math.random() - 0.5) * 0.3, y: 0.6, z: y + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 0.5, vy: 0.5 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.5, life: 0.9, s0: 0.08, s1: 0.28, c0: 0x8a7a5a, c1: 0xb8b0a0, drag: 2 });
+    }
+  }
+
+  /**
+   * « Le Photographe » (iteration 120): while it poses (FLAG_CHARGING), the bellows stretch, the bulb glows brighter and
+   * brighter and the cone of its flash shows on the floor, a pale fan with a rim that closes in toward the camera as the
+   * flash nears. The cone follows the camera (the snapshot's turret angle, which the flash takes).
+   */
+  private tankPhoto(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const p = v.photo!;
+    const posing = t.alive && !!((t.fx ?? 0) & FLAG_CHARGING);
+    p.pose = posing ? p.pose + dt : 0;
+    const u = Math.min(1, p.pose / PHOTO_WARN);
+    const front = p.bellows.userData.front as THREE.Object3D;
+    const stretch = posing ? 0.25 + u * 0.55 : 0;
+    p.bellows.scale.x += (1 + stretch - p.bellows.scale.x) * Math.min(1, dt * 10);
+    front.position.x = (front.userData.base as number) + (p.bellows.scale.x - 1) * 0.13;
+    const bm = p.bulb.material as THREE.MeshStandardMaterial;
+    bm.emissiveIntensity = posing ? 0.4 + u * 2.4 * (0.75 + 0.25 * Math.sin(this.time * (10 + u * 30))) : Math.max(0.1, bm.emissiveIntensity - dt * 4);
+    p.k += ((posing && visible ? 1 : 0) - p.k) * Math.min(1, dt * 9);
+    p.cone.visible = p.k > 0.02;
+    if (!p.cone.visible) return;
+    p.cone.rotation.y = -t.turret;
+    (p.fan.material as THREE.MeshBasicMaterial).opacity = (0.2 + 0.22 * u) * p.k * (0.8 + 0.2 * Math.sin(this.time * 18));
+    const r = PHOTO_REACH * (1 - 0.85 * u) + 0.6;
+    p.rim.scale.set(r, 1, r);
+    (p.rim.material as THREE.MeshBasicMaterial).opacity = 0.9 * p.k; // the sides share its material
+  }
+
+  /**
+   * « Le Photographe » (iteration 120): 0 it raises its camera (a little puff of sparks round the bulb), 1 the flash (a
+   * blinding white light over its cone, sparks out of the dish, a puff of smoke from the bulb), 2 shot while posing (the
+   * bulb fizzles out in a grey puff).
+   */
+  photoBurst(id: number, x: number, y: number, what: number, ang: number) {
+    const v = this.tanks.get(id);
+    const hx = x - Math.cos(ang) * 0.05, hz = y - Math.sin(ang) * 0.05;
+    if (what === 1) {
+      this.flash.color.setHex(0xffffff);
+      this.flash.position.set(x + Math.cos(ang) * 2.5, 1.6, y + Math.sin(ang) * 2.5);
+      this.flash.intensity = 60;
+      this.flashT = 0.22;
+      this.lightning = Math.max(this.lightning, 0.35);
+      for (let i = 0; i < 26; i++) {
+        const a = ang + (Math.random() - 0.5) * PHOTO_HALF * 2, sp = 2 + Math.random() * 5;
+        this.glow.emit({ x: hx, y: 0.85, z: hz, vx: Math.cos(a) * sp, vy: (Math.random() - 0.3) * 1.2, vz: Math.sin(a) * sp, life: 0.25 + Math.random() * 0.25, s0: 0.12, s1: 0.02, c0: 0xffffff, c1: 0xfff1a8, drag: 2.5 });
+      }
+      for (let k = 0; k < 5; k++) this.smoke.emit({ x: hx, y: 0.9, z: hz, vx: (Math.random() - 0.5) * 0.3, vy: 0.5 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.3, life: 1.1, s0: 0.06, s1: 0.22, c0: 0xf2f0ea, c1: 0xc8c4bc, drag: 2 });
+      if (v?.photo) (v.photo.bulb.material as THREE.MeshStandardMaterial).emissiveIntensity = 4;
+    } else if (what === 0) {
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        this.glow.emit({ x: hx + Math.cos(a) * 0.2, y: 0.85, z: hz + Math.sin(a) * 0.2, vx: Math.cos(a) * 0.3, vy: 0.6, vz: Math.sin(a) * 0.3, life: 0.45, s0: 0.05, s1: 0.015, c0: 0xfff6c8, c1: PHOTO_BRASS, drag: 1.5 });
+      }
+    } else {
+      for (let k = 0; k < 8; k++) this.smoke.emit({ x: hx + (Math.random() - 0.5) * 0.2, y: 0.85, z: hz + (Math.random() - 0.5) * 0.2, vx: (Math.random() - 0.5) * 0.5, vy: 0.4 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.5, life: 0.9, s0: 0.06, s1: 0.24, c0: 0x8a8580, c1: 0xb8b4ae, drag: 2 });
+    }
+  }
+
+  /** Where tank `id` is drawn now (undefined when it is not on the table). */
+  tankAt(id: number): { x: number; y: number } | undefined {
+    const v = this.tanks.get(id);
+    return v ? { x: v.root.position.x, y: v.root.position.z } : undefined;
+  }
+
+  /**
+   * « Le Photographe » (iteration 120): the picture it just took, a square of the current frame around (x, y) on the
+   * table (about `size` tiles across), drawn into a small canvas (the drawing buffer is only valid right after a render).
+   */
+  snapshot(x: number, y: number, size = 6, px = 220): HTMLCanvasElement | undefined {
+    try {
+      this.renderer.render(this.scene, this.camera);
+      const c = this.renderer.domElement;
+      const ctr = new THREE.Vector3(x, 0.3, y).project(this.camera);
+      const edge = new THREE.Vector3(x + size / 2, 0.3, y).project(this.camera);
+      const cx = ((ctr.x + 1) / 2) * c.width, cy = ((1 - ctr.y) / 2) * c.height;
+      const half = Math.max(40, Math.abs(((edge.x - ctr.x) / 2) * c.width));
+      const sx = Math.max(0, Math.min(c.width - half * 2, cx - half)), sy = Math.max(0, Math.min(c.height - half * 2, cy - half));
+      const out = document.createElement('canvas');
+      out.width = out.height = px;
+      const g = out.getContext('2d');
+      if (!g) return;
+      g.drawImage(c, sx, sy, half * 2, half * 2, 0, 0, px, px);
+      // a warm old-photo tint and a soft vignette
+      g.globalCompositeOperation = 'multiply';
+      g.fillStyle = 'rgba(255, 226, 180, 0.35)';
+      g.fillRect(0, 0, px, px);
+      g.globalCompositeOperation = 'source-over';
+      const vg = g.createRadialGradient(px / 2, px / 2, px * 0.3, px / 2, px / 2, px * 0.72);
+      vg.addColorStop(0, 'rgba(255,255,255,0.18)');
+      vg.addColorStop(1, 'rgba(40,24,10,0.45)');
+      g.fillStyle = vg;
+      g.fillRect(0, 0, px, px);
+      return out;
+    } catch {
+      return undefined;
     }
   }
 

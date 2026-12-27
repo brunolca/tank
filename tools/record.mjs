@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 125, seconds: 21, hud: true, shields: [0.4, 7.5, 14.5], parrotShots: [1.6, 4.6, 7.8, 11, 14.2, 17.4], caption: 'Itération 119 : le Perroquet', sub: 'Un nouvel ennemi émeraude, un perroquet de bois sur la tourelle : il répète tous tes tirs' },
-  { mission: 125, seconds: 16, shields: [0.4, 5.5, 10.5], parrotBacks: [1.6, 5.8, 10.8], caption: '« Coco ! »', sub: 'Même direction, depuis là où il est : dans son axe, ton propre tir te revient dans le dos' },
-  { mission: 125, seconds: 13, shields: [0.4, 6.5], parrotShots: [2, 5.5, 9], caption: 'La volière, 125ᵉ mission', sub: 'Le pointillé rouge montre son écho : prends-le de côté. Tes coéquipiers le savent aussi' },
-  { manual: [7, ['bestiaire'], 'parrot'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Perroquet a sa fiche, son pinceau dans l’atelier, et se cache dans les missions générées' },
+  { mission: 126, seconds: 21, hud: true, shields: [0.4, 7.5, 14.5], photoPoses: [1.4, 5.4, 9.4, 13.4, 17.4], caption: 'Itération 120 : le Photographe', sub: 'Un nouvel ennemi crème et noir, un vieil appareil photo sur la tourelle : « Souriez ! »' },
+  { mission: 126, seconds: 15, shields: [0.4, 5.5, 10.5], photoPoses: [1.2, 5.6, 10.2], photoShots: [1.3, 5.7], caption: '« Clic-clac ! »', sub: 'Son flash éblouit tout son cône, sauf derrière un mur. Abattu pendant la pose : pas de photo !' },
+  { mission: 126, seconds: 12, shields: [0.4, 6.5], photoPoses: [1.8, 6.4], caption: 'Le studio photo, 126ᵉ mission', sub: 'Chaque photo réussie s’affiche en polaroïd, à droite de l’écran' },
+  { manual: [7, ['bestiaire'], 'photographer'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Photographe a sa fiche, son pinceau dans l’atelier, et se cache dans les missions générées' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -139,6 +139,8 @@ try {
       for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar
       for (const s of shot.chairStops ?? []) setTimeout(() => d.chairStop?.(), s * 1000); // « Les chaises musicales » (iteration 117): the music stops now
       for (const s of shot.chairKnocks ?? []) setTimeout(() => d.chairKnock?.(), s * 1000); // and a tank fires at a seated rival: off the cushion!
+      for (const s of shot.photoPoses ?? []) setTimeout(() => d.photoPose?.(), s * 1000); // « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows)
+      for (const s of shot.photoShots ?? []) setTimeout(() => d.photoShot?.(), s * 1000); // and every hero with a posing Photographe in sight shoots it
       for (const s of shot.parrotShots ?? []) setTimeout(() => d.parrotShot?.(), s * 1000); // « Le Perroquet » (iteration 119): every hero within earshot of a Perroquet fires a shot whose echo hits an enemy
       for (const s of shot.parrotBacks ?? []) setTimeout(() => d.parrotShot?.(true), s * 1000); // or whose echo comes back at the hero itself (shielded)
       for (const s of shot.glazierPanes ?? []) setTimeout(() => d.glazierPane?.(), s * 1000); // « Le Vitrier » (iteration 116): every Vitrier plants a pane now if it finds a shot to set up, and fires at the glass

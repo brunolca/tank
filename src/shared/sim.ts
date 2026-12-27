@@ -43,6 +43,7 @@ import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, mar
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
 import { FLAG_SLED, SL_DASH, SL_DROP, SL_EVERY, SL_FIRST, SL_GAP, SL_MAX, SL_RUN, SL_SHY, SL_TURN, SL_WARN, sleighHeading, type SleighState } from './traineau';
 import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
+import { PHOTO_CUT, PHOTO_DAZE, PHOTO_EVERY, PHOTO_FLASH, PHOTO_FIRST, PHOTO_POSE, PHOTO_REVEAL, PHOTO_SAFE, PHOTO_SIGHT, PHOTO_TRACK, PHOTO_WARN, PHOTO_WIND, inFlash, newPhoto, type PhotoState } from './photographe';
 import { PARROT_DELAY, PARROT_EAR, PARROT_ECHO, PARROT_HEARD, PARROT_QUEUE, PARROT_REST, PARROT_STALE, newParrot, type ParrotState } from './perroquet';
 import { PANE_AIM, PANE_BROKEN, PANE_EVERY, PANE_FIRST, PANE_LIFE, PANE_MAX, PANE_NEAR, PANE_OLD, PANE_REACH, PANE_RETRY, PANE_SET, PANE_SIGHT, newGlazier, type GlazierState } from './vitrier';
 import { BLOW_ACC, BLOW_CRATE, BLOW_EVERY, BLOW_FIRST, BLOW_MINE, BLOW_PUSH, BLOW_SIGHT, BLOW_TIME, BLOW_TRACK, BLOW_WARN, FLAG_BLOW, blowAt, blowShell, type BlowState } from './souffleur';
@@ -135,6 +136,8 @@ export interface Tank {
   bugle?: BugleState; // « Le Clairon » (iteration 111): its next call, or the bugle raised
   rally?: ChargeState; // « Le Clairon » (iteration 111): this tank is under the charge (faster everything)
   parrot?: ParrotState; // « Le Perroquet » (iteration 119): the shots it is about to repeat
+  photo?: PhotoState; // « Le Photographe » (iteration 120): its next picture, or the pose
+  flashSafe?: number; // « Le Photographe » (iteration 120): the tick until which no flash can dazzle this tank again
   glaze?: GlazierState; // « Le Vitrier » (iteration 116): its panes on the table, its next one, the shot it lines up
   blow?: BlowState; // « Le Souffleur » (iteration 114): its next gust, its bellows filling, or the gust on
   gsnow?: GrandSnowState; // « Le Grand Bonhomme » (iteration 107): its balls of snow still stacked up
@@ -417,7 +420,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  parrot: 5, glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
+  photographer: 5, parrot: 5, glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -747,6 +750,7 @@ export class Game {
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
     if (kind === 'glazier') t.glaze = newGlazier(); // « Le Vitrier » (iteration 116)
     if (kind === 'parrot') t.parrot = newParrot(); // « Le Perroquet » (iteration 119)
+    if (kind === 'photographer') t.photo = newPhoto(); // « Le Photographe » (iteration 120)
     if (kind === 'blower') t.blow = { t: BLOW_FIRST + Math.random(), warn: 0, blow: 0, dir: 0, foe: 0 }; // « Le Souffleur » (iteration 114)
     if (kind === 'bugler') t.bugle = { t: BUGLE_FIRST + Math.random(), warn: 0, foe: 0 }; // « Le Clairon » (iteration 111)
     if (kind === 'bonhomme') t.snowy = { phase: 0, t: 0 }; // « Le Bonhomme » (iteration 105): it starts disguised
@@ -888,6 +892,11 @@ export class Game {
       if (t.jest) this.updateJester(t);
       if (t.sled && t.sled.run > 0) { this.sleighRun(t); this.rideBelt(t); continue; } // « Le Traîneau » (iteration 115): on its round, it drives itself
       if (t.bugle && this.updateBugler(t)) { // « Le Clairon » (iteration 111): the bugle raised, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
+      if (t.photo && this.updatePhoto(t)) { // « Le Photographe » (iteration 120): posing for a picture, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
         continue;
@@ -6527,6 +6536,84 @@ export class Game {
     return ok;
   }
 
+  // -------------------------------------------------------------- « Le Photographe » (iteration 120)
+
+  /** Pictures taken, tanks dazzled by a flash, and poses cut short (shot with its camera up): the tests read them. */
+  photosTaken = 0;
+  photoDazes = 0;
+  photosCut = 0;
+
+  /**
+   * The Photographe, once a tick. Its timer runs down; once it is out, the nearest foe it can see in a clear line within
+   * PHOTO_SIGHT makes it pose (PHOTO_WARN seconds, holding still, following its foe for the first part: returns true),
+   * then the flash: every tank of the other side in its cone with nothing in between is dazzled (stars, PHOTO_DAZE
+   * seconds). It winds the film a moment after (still holding still), then drives and shoots as usual.
+   */
+  updatePhoto(t: Tank): boolean {
+    const p = t.photo!;
+    if (p.wind > 0) { p.wind -= DT; t.vx = t.vy = 0; return true; }
+    if (p.warn > 0) {
+      t.vx = t.vy = 0;
+      const foe = this.tankById(p.foe);
+      if (foe?.alive && p.warn > PHOTO_WARN - PHOTO_TRACK) p.ang = rotateToward(p.ang, Math.atan2(foe.y - t.y, foe.x - t.x), 3 * DT);
+      t.turret = rotateToward(t.turret, p.ang, Math.max(6, t.spec.turretSpeed) * DT);
+      p.warn -= DT;
+      if (p.warn > 0) return true;
+      p.warn = 0;
+      t.turret = p.ang;
+      this.takePhoto(t);
+      return true;
+    }
+    if (p.t > 0) { p.t -= DT; return false; }
+    if (this.inTunnel(t) || t.chill !== undefined) return false;
+    let best: Tank | undefined, bd = PHOTO_SIGHT;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || o.chill !== undefined || o.kind === 'fort' || o.kind === 'turret' || !this.canSee(t, o)) continue;
+      const d = Math.hypot(o.x - t.x, o.y - t.y);
+      if (d < bd && this.lineClear(t.x, t.y, o.x, o.y)) { bd = d; best = o; }
+    }
+    if (!best) { p.t = 0.3; return false; } // nobody to frame: look again in a moment
+    p.warn = PHOTO_WARN;
+    p.foe = best.id;
+    p.ang = Math.atan2(best.y - t.y, best.x - t.x);
+    t.vx = t.vy = 0;
+    if (t.ai) { t.ai.path = []; t.ai.pathT = 0; }
+    this.events.push(['photo', r2(t.x), r2(t.y), t.id, PHOTO_POSE, r2(p.ang), best.id]);
+    return true;
+  }
+
+  /** « Clic-clac ! »: the flash. Every foe in the cone, in a clear line, sees stars. Returns how many it dazzled. */
+  takePhoto(t: Tank): number {
+    const p = t.photo!;
+    p.t = PHOTO_EVERY * (0.85 + Math.random() * 0.3);
+    p.wind = PHOTO_WIND;
+    let n = 0;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || this.inTunnel(o) || (o.hop && o.hop.air >= 0)) continue;
+      if (o.boss || o.kind === 'fort' || o.kind === 'turret' || o.rail || o.car || o.r > 0.5) continue;
+      if (o.chill !== undefined || o.buffs.invuln > 0 || (o.flashSafe ?? 0) > this.tick) continue;
+      if (!inFlash(t.x, t.y, p.ang, o.x, o.y, o.r * 0.6) || !this.lineClear(t.x, t.y, o.x, o.y)) continue;
+      o.chill = PHOTO_DAZE; o.dizzy = true; o.vx = o.vy = 0;
+      o.flashSafe = this.tick + Math.round((PHOTO_DAZE + PHOTO_SAFE) / DT);
+      if (this.night) o.reveal = Math.max(o.reveal, PHOTO_REVEAL);
+      if (o.ai) o.ai.dodgeT = 0;
+      n++;
+      if (o.ai && o.kind === 'player' && Math.random() < 0.4) this.botSay(o, EMOTE_OUPS);
+    }
+    this.photosTaken++;
+    this.photoDazes += n;
+    this.events.push(['photo', r2(t.x), r2(t.y), t.id, PHOTO_FLASH, r2(p.ang), n]);
+    return n;
+  }
+
+  /** The Photographe is out: a picture it was posing for never comes. */
+  cutPhoto(t: Tank) {
+    const p = t.photo!;
+    if (p.warn > 0) { this.photosCut++; this.events.push(['photo', r2(t.x), r2(t.y), t.id, PHOTO_CUT, r2(p.ang), 0]); }
+    p.warn = p.wind = 0;
+    p.t = PHOTO_FIRST;
+  }
+
   // -------------------------------------------------------------- « Le Perroquet » (iteration 119)
 
   /** Shots the Perroquets heard, and the echoes they fired: the tests read them. */
@@ -8076,6 +8163,7 @@ export class Game {
     if (t.blow) this.hushBlower(t); // « Le Souffleur » (iteration 114): the gust stops with it
     if (t.glaze) this.shatterPanes(t); // « Le Vitrier » (iteration 116): its panes fall apart with it
     if (t.parrot) this.hushParrot(t); // « Le Perroquet » (iteration 119)
+    if (t.photo) this.cutPhoto(t); // « Le Photographe » (iteration 120): a picture it was posing for never comes
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
       t.diedAt = this.tick;
@@ -8258,7 +8346,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (b.umbrella ? BONUS_INFO.umbrella.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) | (t.bubbled && !t.netted && !t.dizzy ? FLAG_BUBBLE : 0) : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.bugle && t.bugle.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.bugle && t.bugle.warn > 0 ? FLAG_CHARGING : 0) | (t.photo && t.photo.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.blow ? (t.blow.warn > 0 ? FLAG_CHARGING : 0) | (t.blow.blow > 0 && t.chill === undefined ? FLAG_BLOW : 0) : 0) // « Le Souffleur » (iteration 114)
       | (t.sled && t.sled.run > 0 ? FLAG_SLED : 0) // « Le Traîneau » (iteration 115): on its round
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)

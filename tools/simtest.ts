@@ -19,6 +19,7 @@ import { BOX_ARM, BOX_LIFE, BOX_MAX, BOX_SPRING } from '../src/shared/farceur';
 import { BUGLE_RALLY, BUGLE_WARN, RALLY_SPEED } from '../src/shared/clairon';
 import { PANE_LIFE, PANE_MAX } from '../src/shared/vitrier';
 import { PARROT_DELAY, PARROT_EAR, PARROT_QUEUE } from '../src/shared/perroquet';
+import { PHOTO_DAZE, PHOTO_WARN } from '../src/shared/photographe';
 import { KEG_FUSE } from '../src/shared/tonneau';
 import { KO_KEG } from '../src/shared/constants';
 import { BLOW_PUSH, BLOW_REACH, BLOW_TIME, BLOW_WARN, FLAG_BLOW, blowAt, blowVel } from '../src/shared/souffleur';
@@ -11210,4 +11211,110 @@ console.log('total', Date.now() - t0, 'ms');
   if (!bursts) fail('aucun tonneau ne saute pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Tonneaux OK (${cleared} partie(s) gagnée(s) par l’IA, ${bursts} tonneau(x) sauté(s), ${gen} mission(s) générée(s) avec des tonneaux, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Photographe » (iteration 120): with a foe in a clear line it poses PHOTO_WARN seconds, then its flash dazzles the
+// foes in its cone (stars, PHOTO_DAZE seconds), not those behind a wall nor those out of the cone; shot while posing, the
+// flash never comes; the 126th mission has three, generated ones some from the 127th (never the daily), the workshop
+// knows it; the AI beats « Le studio photo », cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('PHOTOGRAPHE :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = (tiles = box()) => {
+    const g = new Game(tiles);
+    g.frozen = false;
+    const f = g.addTank('photographer', 99, 4.5, 8.5, 0);
+    f.spec = { ...f.spec, speed: 0, fireCd: 999 }; // only its pictures
+    f.fireCd = 999;
+    f.photo!.t = 0;
+    return { g, f };
+  };
+  const still = (g: Game, x: number, y: number) => { const p = g.addTank('player', 0, x, y, 0x3d7bff, 'p' + x + y, 'P'); p.spec = { ...p.spec, speed: 0 }; return p; };
+  {
+    // A in a clear line (framed), B in the cone but behind a wall, C in sight but out of the cone
+    const tiles = box();
+    for (let y = 9; y <= 11; y++) tiles[y * W + 8] = Tile.Wall;
+    const { g, f } = setup(tiles);
+    const a = still(g, 10.5, 8.5), b = still(g, 10.5, 10.5), c = still(g, 4.5, 15.5);
+    let pose = -1, flash = -1, n = -1, dazedA = false;
+    for (let tick = 0; tick < 30 * 3 && flash < 0; tick++) {
+      g.step(new Map());
+      for (const e of g.events) {
+        if (e[0] === 'photo' && e[3] === f.id && e[4] === 0 && pose < 0) pose = tick;
+        if (e[0] === 'photo' && e[3] === f.id && e[4] === 1) { flash = tick; n = e[6] as number; dazedA = a.chill !== undefined && !!a.dizzy; }
+      }
+      g.events = [];
+    }
+    if (pose < 0) fail('le Photographe ne prend jamais la pose');
+    if (flash < 0) fail('le flash ne part jamais');
+    else if (Math.abs((flash - pose) / 30 - PHOTO_WARN) > 0.15) fail(`le flash part ${((flash - pose) / 30).toFixed(2)} s après la pose`);
+    if (!dazedA) fail('le tank cadré n’est pas ébloui');
+    if (b.chill !== undefined) fail('le flash traverse un mur');
+    if (c.chill !== undefined) fail('le flash éblouit hors de son cône');
+    if (n !== 1) fail(`${n} tank(s) ébloui(s) au lieu d’un`);
+    // the stars fade after PHOTO_DAZE
+    let free = -1;
+    for (let tick = 0; tick < 30 * 3 && free < 0; tick++) { g.step(new Map()); g.events = []; if (a.chill === undefined) free = tick; }
+    if (free < 0 || Math.abs(free / 30 - PHOTO_DAZE) > 0.15) fail(`l’éblouissement dure ${(free / 30).toFixed(2)} s`);
+  }
+  {
+    // shot while posing: no flash
+    const { g, f } = setup();
+    const a = still(g, 10.5, 8.5);
+    let flashed = false;
+    for (let tick = 0; tick < 30 * 3; tick++) {
+      g.step(new Map());
+      if (f.alive && f.photo!.warn > 0 && f.photo!.warn < PHOTO_WARN / 2) g.killTank(f, a);
+      for (const e of g.events) if (e[0] === 'photo' && e[4] === 1) flashed = true;
+      g.events = [];
+    }
+    if (flashed) fail('un Photographe abattu pendant la pose prend quand même sa photo');
+    if (g.photosCut !== 1) fail(`${g.photosCut} pose(s) interrompue(s) au lieu d’une`);
+    if (a.chill !== undefined) fail('le joueur est ébloui par un Photographe abattu');
+  }
+  // the missions: the 126th, the generated ones, the daily challenge, the workshop, the experience
+  const m126 = getMission(126);
+  if (m126.name !== 'Le studio photo' || m126.enemies.filter((e) => e.kind === 'photographer').length !== 3) fail('la 126ᵉ mission n’a pas ses trois Photographes');
+  let gen = 0;
+  for (let m = 127; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'photographer')) gen++;
+  if (gen < 5 || gen > 150) fail(`${gen} mission(s) générée(s) avec un Photographe entre la 127ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 126; m++) if (getMission(m).enemies.some((e) => e.kind === 'photographer')) { fail(`un Photographe dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'photographer')) { fail(`jour ${day} : un Photographe dans le défi du jour`); break; }
+  const am = { name: 'Photographe', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + '(' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== '(') fail('le Photographe se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'photographer') fail('l’atelier ne pose pas le Photographe');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Photographe (${checkAtelier(am.map)})`);
+  if (killXp('photographer') !== 2) fail('le Photographe ne rapporte pas deux galons');
+  // the AI beats « Le studio photo »
+  let cleared = 0, spent = 0, steps = 0, photos = 0, dazes = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(126);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    photos += s2.photosTaken; dazes += s2.photoDazes;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Studio photo »');
+  if (!photos) fail(`le Photographe ne prend jamais de photo pendant les parties`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Photographe OK (${cleared} partie(s) gagnée(s) par l’IA, ${photos} photo(s), ${dazes} éblouissement(s), ${gen} mission(s) générée(s) avec un Photographe, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

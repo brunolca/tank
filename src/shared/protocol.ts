@@ -129,6 +129,7 @@ export type GameEvent =
   | ['dig', number, number, number] // x y tankId: the Foreur goes under the table (iteration 11)
   | ['quake', number, number, number, number] // x y seconds tankId: the ground shakes where the Foreur is about to burst out
   | ['erupt', number, number, number] // x y tankId: it bursts out (older clients ignore all three and just see the damage)
+  | ['photo', number, number, number, number, number, number] // x y tankId what angle n: « Le Photographe » (iteration 120): 0 it raises its camera (angle: its cone), 1 the flash (n: tanks dazzled), 2 shot while posing; older clients ignore it
   | ['parrot', number, number, number, number, number] // x y tankId what angle: « Le Perroquet » (iteration 119): 0 it heard a shot (« Coco ! ») and will repeat it that way, 1 it repeats it; older clients ignore it
   | ['pane', number, number, number, number, number] // cx cy tile tankId why: « Le Vitrier » (iteration 116), why 0 it plants a pane (tile: MirrorA or MirrorB), 1 a pane cracks at the end of its time, 2 it shatters with its Vitrier (tile 0: the cell is floor again); older clients ignore it
   | ['gust', number, number, number, number, number] // x y what tankId angle: « Le Souffleur » (iteration 114): 0 it fills its bellows (angle: toward its foe), 1 it blows (angle: its horn), 2 the gust dies down, 4 it is shot with its bellows full or blowing (the gust stops at once), 3 a shell turned round in the gust (at x y, angle: where it flies now; tankId: the Souffleur); older clients ignore it
