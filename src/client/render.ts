@@ -8,6 +8,7 @@ import { CRACKER_COLOR, CRACKER_FUSE, CRACKER_STICK, CRACKER_WARN } from '../sha
 import { FLAG_CRACKER } from '../shared/constants';
 import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
 import { BUBBLE_R, BUBBLE_TINT, FLAG_BUBBLE } from '../shared/bulles';
+import { PLANE_PAPER } from '../shared/avion';
 import { BOWL_COLOR, BOWL_R, PIN_RED } from '../shared/quille';
 import { YOYO_R, YOYO_RED, YOYO_STRING } from '../shared/yoyo';
 import { BEAVER_GNAW, BEAVER_TAIL, BEAVER_TOOTH, SHAVING } from '../shared/castor';
@@ -57,7 +58,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; owner?: number; color?: number } // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; owner?: number; color?: number } // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number } // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -994,6 +995,42 @@ function buildSoap(): THREE.Group {
   g.add(film, swirl, glint, rim);
   g.userData.swirl = swirl;
   g.userData.rim = rim;
+  return g;
+}
+// « L’Avion en papier » (iteration 121): folded paper planes, and a stack of sheets on the back deck of the launcher
+function planeGeometry(): THREE.BufferGeometry {
+  // a dart folded from one sheet: two wings with a slight dihedral and a keel under the fold, nose toward +x
+  const n = [0.24, 0, 0], tl = [-0.2, 0.035, -0.18], tr = [-0.2, 0.035, 0.18], tc = [-0.2, 0, 0], kb = [-0.2, -0.075, 0], km = [0.02, -0.03, 0];
+  const v = [...n, ...tl, ...tc, ...n, ...tc, ...tr, ...n, ...tc, ...kb, ...n, ...kb, ...km];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function planeTipGeometry(): THREE.BufferGeometry {
+  // the two wing tips, a narrow band along each trailing corner (painted in the pilot's colour)
+  const v = [-0.11, 0.037, -0.1, -0.2, 0.037, -0.18, -0.2, 0.037, -0.12, -0.11, 0.037, 0.1, -0.2, 0.037, 0.12, -0.2, 0.037, 0.18];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const planeGeo = { body: planeGeometry(), tips: planeTipGeometry(), sheet: new THREE.BoxGeometry(0.2, 0.012, 0.15), slot: new THREE.BoxGeometry(0.22, 0.05, 0.12), crumple: new THREE.IcosahedronGeometry(0.07, 0) };
+const planePaper = new THREE.MeshStandardMaterial({ color: PLANE_PAPER, roughness: 0.85, side: THREE.DoubleSide });
+const planeTips = new Map<number, THREE.MeshStandardMaterial>();
+function planeTipMat(color: number) {
+  let m = planeTips.get(color);
+  if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: 0.7, side: THREE.DoubleSide }); planeTips.set(color, m); }
+  return m;
+}
+/** A paper plane (nose toward +x), its wing tips in `color`. */
+function buildPlane(color: number, k = 1): THREE.Group {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(planeGeo.body, planePaper);
+  body.castShadow = true;
+  const tips = new THREE.Mesh(planeGeo.tips, planeTipMat(color));
+  g.add(body, tips);
+  g.scale.setScalar(k);
   return g;
 }
 const mortarGeo = {
@@ -2332,6 +2369,25 @@ function buildTank(info: TankInfo): TankView {
     tiny.scale.setScalar(0.07);
     tiny.position.set(-0.25, 0.62, 0.05);
     hull.add(tiny);
+  } else if (w === 'avion') {
+    // « L’Avion en papier » (iteration 121): a short flat launcher (a slot ringed in the player's colour), a stack of sheets on the back deck and a plane ready on top
+    barrel.scale.set(1, 0.75, 1);
+    barrel.position.x = 0.27;
+    muzzle.visible = false;
+    const slot = new THREE.Mesh(planeGeo.slot, new THREE.MeshStandardMaterial({ color: info.color, roughness: 0.5 }));
+    slot.position.set(0.46, 0.09, 0);
+    turret.add(slot);
+    for (let i = 0; i < 5; i++) {
+      const sh = new THREE.Mesh(planeGeo.sheet, planePaper);
+      sh.position.set(-0.27, 0.41 + i * 0.014, 0);
+      sh.rotation.y = (i % 2 ? 1 : -1) * 0.08 * (i % 3);
+      sh.castShadow = i === 0;
+      hull.add(sh);
+    }
+    const ready = buildPlane(info.color, 0.55);
+    ready.position.set(-0.26, 0.5, 0);
+    ready.rotation.y = 0.3;
+    hull.add(ready);
   } else if (w === 'obusier') {
     // « L’Obusier » (iteration 95): no straight barrel, a fat tube raised toward the sky (brass hoops, the player's colour on its lip) and two cannonballs on the back deck
     barrel.visible = false;
@@ -10948,7 +11004,62 @@ export class Renderer {
     }
   }
 
+  // « L’Avion en papier » (iteration 121): paper planes gliding over the table, banking in their turns
+  private planes = new Map<number, THREE.Group>();
+  /** How many paper planes are drawn right now (the tools read it). */
+  planesDrawn() { return this.planes.size; }
+  private syncPlanes(list: RBullet[], dt: number) {
+    const seen = new Set<number>();
+    for (const b of list) {
+      if (!b.plane) continue;
+      seen.add(b.id);
+      let g = this.planes.get(b.id);
+      const head = Math.atan2(b.vy, b.vx);
+      if (!g) {
+        g = new THREE.Group();
+        const p = buildPlane(b.color ?? 0x9a8a6a, b.heavy ? 2 : 1.5);
+        p.rotation.order = 'YXZ';
+        g.add(p);
+        g.userData.p = p;
+        g.userData.head = head;
+        g.userData.bank = 0;
+        this.scene.add(g);
+        this.planes.set(b.id, g);
+      }
+      const p = g.userData.p as THREE.Group;
+      let turn = head - (g.userData.head as number);
+      while (turn > Math.PI) turn -= Math.PI * 2;
+      while (turn < -Math.PI) turn += Math.PI * 2;
+      g.userData.head = head;
+      const rate = dt > 0 ? turn / dt : 0;
+      const bank = (g.userData.bank as number) + (Math.max(-0.9, Math.min(0.9, rate * 0.3)) - (g.userData.bank as number)) * Math.min(1, dt * 8);
+      g.userData.bank = bank;
+      g.position.set(b.x, 0.5 + Math.sin(this.time * 4 + b.id) * 0.04, b.y);
+      p.rotation.y = -head;
+      p.rotation.x = bank; // it leans into its turns
+      p.rotation.z = Math.sin(this.time * 6 + b.id) * 0.05;
+      p.visible = !b.ghost || Math.floor(this.time * 20) % 2 === 0;
+      if (Math.random() < 30 * dt) this.smoke.emit({ x: b.x - Math.cos(head) * 0.2, y: 0.5, z: b.y - Math.sin(head) * 0.2, life: 0.45, s0: 0.035, s1: 0.01, c0: 0xffffff, c1: b.color ?? 0xe8dcc0 }); // a faint trail of air behind it
+    }
+    for (const [id, g] of this.planes) if (!seen.has(id)) { this.scene.remove(g); this.planes.delete(id); }
+  }
+  /** A plane lands by itself: it glides down to the paper and a little puff of dust rises. */
+  planeLand(x: number, y: number, color: number) {
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.4 + Math.random() * 0.6;
+      this.smoke.emit({ x, y: 0.08, z: y, vx: Math.cos(a) * sp, vy: 0.2 + Math.random() * 0.3, vz: Math.sin(a) * sp, life: 0.5, s0: 0.06, s1: 0.16, c0: 0xf6efe0, c1: i % 3 ? 0xe8dcc0 : color, drag: 3 });
+    }
+  }
+  /** A plane crumples on a wall: scraps of paper flutter down. */
+  planeCrumple(x: number, y: number, color: number) {
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 1.6;
+      this.glow.emit({ x, y: 0.5, z: y, vx: Math.cos(a) * sp, vy: 0.6 + Math.random() * 1.2, vz: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.3, s0: 0.07, s1: 0.03, c0: 0xffffff, c1: i % 4 ? PLANE_PAPER : color, grav: 4, drag: 2 });
+    }
+  }
+
   syncBullets(list: RBullet[], dt: number) {
+    this.syncPlanes(list, dt);
     this.syncNets(list, dt);
     this.syncBalls(list);
     this.syncYoyos(list, dt);
@@ -10957,7 +11068,7 @@ export class Renderer {
     this.syncSoaps(list, dt);
     const seen = new Set<number>();
     for (const b of list) {
-      if (b.net || b.bowl || b.yoyo || b.boom || b.marble || b.bubble) continue;
+      if (b.net || b.bowl || b.yoyo || b.boom || b.marble || b.bubble || b.plane) continue;
       seen.add(b.id);
       let m = this.bullets.get(b.id);
       if (!m && b.candy) {
@@ -11357,7 +11468,7 @@ export class Renderer {
   // « L’Obusier » (iteration 95): where my cannonball would fall, a dashed ring at my colour that follows the mouse
   private obusRing?: THREE.Group;
   private obusSeen = false;
-  obusAim(x: number, y: number, color: number, clamped: boolean) {
+  obusAim(x: number, y: number, color: number, clamped: boolean, scale = 1) { // scale: « L’Avion en papier » (iteration 121) borrows a smaller one, where its planes fly
     if (!this.obusRing) {
       const g = new THREE.Group();
       const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide });
@@ -11377,6 +11488,7 @@ export class Renderer {
     const g = this.obusRing;
     g.visible = true;
     g.position.set(x, 0.05, y);
+    g.scale.setScalar(scale);
     g.rotation.z = this.time * 0.8;
     const mat = (g.children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
     mat.color.setHex(color);

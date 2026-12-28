@@ -26,6 +26,7 @@ import { BOOM_MAX, BOOM_TIP, SHELL_BOOM } from '../shared/boomerang';
 import { LOB_GUN, OBUS_MAX, OBUS_MIN, OBUS_REACH, obusSpot } from '../shared/obusier';
 import { MARBLE_REACH, SHELL_MARBLE } from '../shared/tromblon';
 import { BUBBLE_TRAP, SHELL_BUBBLE } from '../shared/bulles';
+import { PLANE_NEAR, SHELL_PLANE } from '../shared/avion';
 import { ROO_RED } from '../shared/kangourou';
 import { SCARAB_OCHRE } from '../shared/scarabee';
 import { SKATE_PINK } from '../shared/patineuse';
@@ -480,6 +481,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   myObus = myInfo?.w === 'obusier'; // « L’Obusier » (iteration 95)
   myTromb = myInfo?.w === 'tromblon'; // « Le Tromblon » (iteration 103)
   myBulles = myInfo?.w === 'bulles'; // « Le Lance-bulles » (iteration 112)
+  myAvion = myInfo?.w === 'avion'; // « L’Avion en papier » (iteration 121)
   myBoom = myInfo?.w === 'boomerang'; // « Le Boomerang » (iteration 89): the cannon of this mission (the lobby's pick may differ until the next one)
   enemiesLeft = -1;
   if (msg.mode === 'coop' && msg.mission > bestMission) {
@@ -1312,7 +1314,7 @@ function clientTick() {
   const inp: Input = { s: ++seq, mx: +s.mx.toFixed(3), my: +s.my.toFixed(3), a: +aimAng.toFixed(3), f: s.fire && playing ? 1 : 0, m: s.mine && playing ? 1 : 0 };
   // « Le Boomerang » (iteration 89): with the mouse, the boomerang turns where it points
   lastAimAt = s.aimAng === null && s.aimX !== null && s.aimY !== null ? { x: s.aimX, y: s.aimY } : null; // « L’Obusier » (iteration 95): its ring follows the mouse
-  if ((myBoom || myObus) && s.aimAng === null && s.aimX !== null && s.aimY !== null) inp.d = +Math.hypot(s.aimX - px, s.aimY - py).toFixed(2);
+  if ((myBoom || myObus || myAvion) && s.aimAng === null && s.aimX !== null && s.aimY !== null) inp.d = +Math.hypot(s.aimX - px, s.aimY - py).toFixed(2);
   send({ t: 'in', i: [inp] });
   pending.push(inp);
   if (pending.length > 90) pending.shift();
@@ -1332,6 +1334,10 @@ function clientTick() {
         if (myObus && !yoyoOn) { sfx.lob(); controls.rumble(0.25, 80); } // « L’Obusier » (iteration 95): the thump of the barrel
         else if (myTromb && !yoyoOn) { sfx.marbles(0); controls.rumble(0.3, 70); } // « Le Tromblon » (iteration 103): pof, and the marbles clink
         else if (myBulles && !yoyoOn) { sfx.bubble(0); controls.rumble(0.12, 50); } // « Le Lance-bulles » (iteration 112): bloup
+        else if (myAvion && !yoyoOn) { // « L’Avion en papier » (iteration 121): fiouuu
+          sfx.plane(0); controls.rumble(0.1, 40);
+          if (!planeHinted) { planeHinted = true; setTimeout(() => toast(lastAimAt ? 'Ton avion en papier vole vers ta souris : promène-la pour le piloter, contourner les murs et prendre l’ennemi à revers ! Un mur le froisse, et il se pose tout seul au bout de quelques secondes.' : 'Ton avion en papier suit ton canon : tourne-le pendant le vol pour piloter l’avion, contourner les murs et prendre l’ennemi à revers ! Un mur le froisse, et il se pose tout seul au bout de quelques secondes.', 6400), 250); }
+        }
         else if (yoyoOn) sfx.yoyo(0); else if (myBoom) sfx.boomerang(0); else if (meNet[5] & BONUS_INFO.heavy.flag) sfx.heavyShot(); else sfx.shot(mySpec.rocket);
         if (meNet[5] & BONUS_INFO.ghost.flag) sfx.ghostShot(); // « Passe-muraille » (iteration 52)
         const tip = TANK_R + 0.22;
@@ -1425,6 +1431,11 @@ function updateReticleOnline(latest: Snap) {
     const d = p ? Math.hypot(p.x - ox, p.y - oy) : undefined;
     const at = obusSpot(ox, oy, aimAng, d);
     renderer.obusAim(at.x, at.y, info.color, d !== undefined && (d < OBUS_MIN || d > OBUS_MAX));
+  }
+  if (myAvion && lastAimAt && Math.hypot(lastAimAt.x - pred.x - offset.x, lastAimAt.y - pred.y - offset.y) > PLANE_NEAR) { // « L’Avion en papier » (iteration 121): while my planes fly, a little ring where they head (the mouse)
+    let flying = false;
+    for (const b of latest.B.values()) if (b[6] === myTankId && b[5] & SHELL_PLANE) { flying = true; break; }
+    if (flying) renderer.obusAim(lastAimAt.x, lastAimAt.y, info.color, true, 0.45);
   }
   let friend = false;
   if (coopLike(currentMode) && phase === 'playing') {
@@ -1580,14 +1591,14 @@ function onlineFrame(dt: number) {
   const ahead = Math.min(0.15, (performance.now() - latest.at) / 1000 + ping / 2000);
   for (const bl of latest.B.values()) {
     if (bl[6] !== myTankId) continue;
-    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), snow: !!(bl[5] & SHELL_SNOW), owner: bl[6], color: shellColor(bl[6]) });
+    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), snow: !!(bl[5] & SHELL_SNOW), owner: bl[6], color: shellColor(bl[6]) });
   }
   for (const ba of a.B.values()) {
     if (ba[6] === myTankId) continue;
     const bb = b.B.get(ba[0]);
-    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) }); continue; }
+    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) }); continue; }
     const bw = jumped(ba[1], ba[2], bb[1], bb[2], u);
-    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) });
+    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) });
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
@@ -1743,6 +1754,11 @@ const TROMB_SHOUTS = ['Pof !', 'Gerbe !', 'Billes !', 'Tac-tac-tac !'];
 let myTromb = false; // « Le Tromblon » (iteration 103): my tank sprays marbles this mission
 let trombHinted = false; // and the first spray explains it
 let myBulles = false; // « Le Lance-bulles » (iteration 112): my tank blows soap bubbles this mission
+let myAvion = false; // « L’Avion en papier » (iteration 121): my tank launches paper planes this mission
+let planeHinted = false; // and the first one explains how to fly it
+const PLANE_SHOUTS = ['Fiouuu !', 'Décollage !', 'En vol !', 'Zou !'];
+const CRUMPLE_SHOUTS = ['Froissé !', 'Crac !', 'Chiffonné !', 'Aïe, le mur !'];
+const PLANE_COLOR = 0xf4ecd6;
 let bubbleHinted = false; // and the first one that swallows a foe explains it
 let bubbledHinted = false; // and the first time I am swallowed myself
 const BLOW_SHOUTS = ['Bloup !', 'Plop !', 'Bulle !', 'Fiou !'];
@@ -1761,8 +1777,9 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'shot':
       if (e[5] === myTankId && online) break;
       renderer.muzzle(e[1], e[2], e[3], !!(e[4] & 1), e[5]);
-      if (audible) { if (e[4] & SHELL_BUBBLE) sfx.bubble(0); else if (e[4] & SHELL_MARBLE) sfx.marbles(0); else if (e[4] & SHELL_BOOM) sfx.boomerang(0); else if (e[4] & SHELL_YOYO) sfx.yoyo(0); else if (e[4] & SHELL_BOWL) sfx.bowl(); else if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
+      if (audible) { if (e[4] & SHELL_PLANE) sfx.plane(0); else if (e[4] & SHELL_BUBBLE) sfx.bubble(0); else if (e[4] & SHELL_MARBLE) sfx.marbles(0); else if (e[4] & SHELL_BOOM) sfx.boomerang(0); else if (e[4] & SHELL_YOYO) sfx.yoyo(0); else if (e[4] & SHELL_BOWL) sfx.bowl(); else if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
       if (e[4] & SHELL_BOWL) floater(e[1], e[2], 'Et une boule !', enemyColor('bowler')); // « Le Quilleur » (iteration 77)
+      if (e[4] & SHELL_PLANE && Math.random() < 0.3) floater(e[1], e[2], PLANE_SHOUTS[Math.floor(Math.random() * PLANE_SHOUTS.length)], infos.get(e[5])?.color ?? PLANE_COLOR); // « L’Avion en papier » (iteration 121)
       if (e[4] & SHELL_BUBBLE) { renderer.bubbleBlow(e[1], e[2], e[3], infos.get(e[5])?.color ?? 0xffffff); if (Math.random() < 0.3) floater(e[1], e[2], BLOW_SHOUTS[Math.floor(Math.random() * BLOW_SHOUTS.length)], BUBBLE_COLOR); } // « Le Lance-bulles » (iteration 112)
       if (e[4] & SHELL_MARBLE) { renderer.marbleSpray(e[1], e[2], e[3], infos.get(e[5])?.color ?? 0xffffff); if (Math.random() < 0.4) floater(e[1], e[2], TROMB_SHOUTS[Math.floor(Math.random() * TROMB_SHOUTS.length)], infos.get(e[5])?.color ?? FLOAT_COLOR); } // « Le Tromblon » (iteration 103): a puff from the flared barrel, and its written sound
       if (e[4] & SHELL_BOOM && renderer.tankKind(e[5]) === 'kangaroo') { renderer.rooThrow(e[5]); if (audible) sfx.roo(); if (Math.random() < 0.45) floater(e[1], e[2], ROO_SHOUTS[Math.floor(Math.random() * ROO_SHOUTS.length)], ROO_RED); } // « Le Kangourou » (iteration 90)
@@ -1886,6 +1903,13 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (Math.random() < 0.55) floater(e[1], e[2], REPEL_SHOUTS[Math.floor(Math.random() * REPEL_SHOUTS.length)], BONUS_INFO.magnet.color);
       if (online && e[3] === myTankId) controls.rumble(0.25, 60);
       break;
+    case 'plane': { // « L’Avion en papier » (iteration 121): [x, y, tankId, what]
+      const [, x, y, who, what] = e;
+      const col = infos.get(who)?.color ?? PLANE_COLOR;
+      if (what === 0) { renderer.planeLand(x, y, col); if (audible) sfx.plane(2); if (Math.random() < 0.4) floater(x, y - 0.3, 'Atterrissage…', PLANE_COLOR); }
+      else { renderer.planeCrumple(x, y, col); if (audible) sfx.plane(1); if (Math.random() < 0.5) floater(x, y - 0.3, CRUMPLE_SHOUTS[Math.floor(Math.random() * CRUMPLE_SHOUTS.length)], PLANE_COLOR); }
+      break;
+    }
     case 'bubble': { // « Le Lance-bulles » (iteration 112): [x, y, tankId, what, blowerId?]
       const [, x, y, who, what] = e;
       const me = online && who === myTankId;
@@ -3619,6 +3643,7 @@ function weaponIcon(w: Weapon, color: number) {
     fusee: `<rect x="17" y="11.5" width="17" height="7" rx="3" fill="${dark}"/><path d="M34 11.5 l6 3.5 -6 3.5z" fill="#ff7a1a"/>`,
     sapeur: `<rect x="18" y="13" width="13" height="4" rx="1.5" fill="${dark}"/><circle cx="5" cy="9.5" r="2.6" fill="#f4c542"/><circle cx="5" cy="15" r="2.6" fill="#f4c542"/><circle cx="5" cy="20.5" r="2.6" fill="#f4c542"/>`,
     tromblon: `<path d="M18 13.2 h10 l9 -5 v14 l-9 -5 h-10z" fill="${dark}"/><circle cx="40" cy="9" r="1.9" fill="#7ec8e3"/><circle cx="41.5" cy="15" r="1.9" fill="#f4c542"/><circle cx="40" cy="21" r="1.9" fill="#e86a8a"/>`,
+    avion: `<rect x="18" y="13" width="12" height="4" rx="1.5" fill="${dark}"/><path d="M29 15 q5 -7 9 -6" fill="none" stroke="${dark}" stroke-width="1" stroke-dasharray="1.6 1.6"/><path d="M35 5 l8 3.6 -8 2.2 1.2 -2.2z" fill="#fbf7ec" stroke="#8a7a5a" stroke-width=".8" stroke-linejoin="round"/><path d="M35 5 l1.2 3.6" stroke="#8a7a5a" stroke-width=".6"/><rect x="2" y="10" width="8" height="10" rx="1" fill="#fbf7ec" stroke="#b9a988" stroke-width=".8"/><path d="M3 13 h6 M3 15.5 h6 M3 18 h6" stroke="#d8cbb0" stroke-width=".7"/>`,
     bulles: `<path d="M18 12.6 h9 l4 -2.6 v10 l-4 -2.6 h-9z" fill="${dark}"/><circle cx="38.5" cy="10" r="4.4" fill="#bfeaff" fill-opacity=".55" stroke="#7fc8ef" stroke-width="1"/><circle cx="37" cy="8.6" r="1.1" fill="#fff"/><circle cx="40.5" cy="21" r="2.6" fill="#ffd6f2" fill-opacity=".6" stroke="#e8a0d8" stroke-width=".8"/><rect x="2" y="9.5" width="7" height="11" rx="2" fill="#7fc8ef"/><rect x="2" y="9.5" width="7" height="3" rx="1.2" fill="#e8f7ff"/>`,
     obusier: `<circle cx="27" cy="15" r="7" fill="${dark}"/><circle cx="27" cy="15" r="4.6" fill="#11121a"/><circle cx="27" cy="15" r="7" fill="none" stroke="#d9a441" stroke-width="1.4"/><circle cx="38" cy="7" r="2.6" fill="#3a3b44"/><circle cx="41" cy="12" r="1.6" fill="#3a3b44" opacity=".6"/>`,
     boomerang: `<rect x="18" y="13.5" width="12" height="3" rx="1.2" fill="${dark}"/><path d="M31 4.5 Q41 7 40 15 Q39 23 31 25.5" fill="none" stroke="#7a4a22" stroke-width="5" stroke-linecap="round"/><path d="M31 4.5 Q41 7 40 15 Q39 23 31 25.5" fill="none" stroke="#c98a4b" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="4.5" r="1.6" fill="#ffb43d"/><circle cx="31" cy="25.5" r="1.6" fill="#ffb43d"/>`,
@@ -4082,7 +4107,7 @@ function stopAttract() {
   attractCrown = undefined;
 }
 
-const VS_ARMS: Weapon[] = ['ricochet', 'canon', 'fusee', 'sapeur', 'obusier', 'tromblon', 'bulles']; // « L’Obusier » (iteration 95) joins the videos and the home screen's matches, « Le Tromblon » (iteration 103) too
+const VS_ARMS: Weapon[] = ['ricochet', 'canon', 'fusee', 'sapeur', 'obusier', 'tromblon', 'bulles', 'avion']; // « L’Obusier » (iteration 95) joins the videos and the home screen's matches, « Le Tromblon » (iteration 103) too
 let attractVs: (AttractVersus & { scores: number[]; names: string[] }) | undefined;
 /** « Le pétard » in the videos: the fuse the first firecracker gets once it is lit (0: a normal one). */
 let petardFirstFuse = 0;
@@ -4777,7 +4802,7 @@ function attractFrame(dt: number) {
   updateBoss(tanks, (id) => g.tankById(id)?.hp ?? 0, (id) => g.tankById(id)?.maxHp ?? 0);
   const bullets: RBullet[] = g.bullets.map((b) => {
     const o = g.tankById(b.owner);
-    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, marble: b.roll !== undefined, bubble: b.bubble !== undefined, snow: !!b.snow, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined };
+    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, marble: b.roll !== undefined, bubble: b.bubble !== undefined, plane: b.plane !== undefined, snow: !!b.snow, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined };
   });
   renderer.syncBullets(bullets, dt);
   const mines: RMine[] = g.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, blink: m.fuse >= 0 || (m.seed !== undefined && m.t > m.seed - SEED_BLINK), seed: m.seed !== undefined ? m.t : undefined, remote: !!m.remote, box: m.box }));
@@ -5494,6 +5519,7 @@ const ARSENAL_LINES: Record<Weapon, string> = {
   boomerang: 'Deux boomerangs en bois : ils partent un peu sur le côté, passent pile sous ton viseur et reviennent vers toi. Ils ne te touchent jamais, et un boomerang rattrapé repart aussitôt.',
   obusier: 'Un gros tube levé vers le ciel : ses boulets volent en cloche par-dessus les murs et tombent là où pointe ta souris, dans un cercle à ta couleur. Deux boulets à la fois, une seule mine… et gare à ne pas rouler dessous !',
   tromblon: 'Un canon court évasé comme une trompette : chaque tir crache une gerbe de cinq billes de verre qui roulent vite, ralentissent et s’arrêtent à quelques cases. Redoutable de près, inutile de loin. Tes billes ne te touchent jamais, une seule gerbe à la fois, et un boss ne prend qu’un coup par gerbe.',
+  avion: 'Un lance-avions et une pile de feuilles sur le dos du tank : chaque tir lance un avion en papier que l’on pilote en plein vol ! À la souris, il vole vers le pointeur (et tourne autour) ; à la manette ou au clavier, il suit ton canon. Il plane moins vite qu’un obus, passe au-dessus de ton propre tank et contourne les murs si tu le guides bien… mais un mur le froisse, et il se pose tout seul au bout de quelques secondes. Deux avions en vol à la fois.',
   bulles: 'Une large buse et un bac d’eau savonneuse : chaque tir souffle une grosse bulle qui flotte lentement, ondule et rebondit deux fois en douceur. Elle ne détruit pas : elle emprisonne ! Le tank pris flotte sans bouger ni tirer, et une deuxième bulle (ou n’importe quel obus) le fait éclater. Les bulles survolent les mines, un obus les crève, et sur un boss, trop lourd pour s’envoler, la bulle éclate et le touche comme un obus.',
 };
 const KEYS: [string, [string, string][]][] = [
@@ -5563,7 +5589,7 @@ const WEATHER: [string, string, string, boolean?][] = [
 function manualPage(tab: ManualTab) {
   if (tab === 'commandes') return `<div class="keys">${KEYS.map(([h, rows]) => `<section><h3>${escapeHtml(h)}</h3><ul>${rows.map(([k, v]) => `<li><span>${k}</span><b>${escapeHtml(v)}</b></li>`).join('')}</ul></section>`).join('')}</div>
     <h3 class="weather-h">L’arsenal</h3>
-    <ul class="terrain arsenal-list">${WEAPONS.map((w) => `<li class="${w === 'bulles' ? 'new' : ''}"><i>${weaponIcon(w, PLAYER_COLORS[0])}</i><div><b>${escapeHtml(WEAPON_INFO[w].label)}</b><span>${escapeHtml(ARSENAL_LINES[w])}</span></div></li>`).join('')}</ul>
+    <ul class="terrain arsenal-list">${WEAPONS.map((w) => `<li class="${w === 'avion' ? 'new' : ''}"><i>${weaponIcon(w, PLAYER_COLORS[0])}</i><div><b>${escapeHtml(WEAPON_INFO[w].label)}</b><span>${escapeHtml(ARSENAL_LINES[w])}</span></div></li>`).join('')}</ul>
     <p class="tip">Les obus rebondissent une fois sur les murs : attention à tes propres ricochets ! Ton canon se choisit dans le salon, avant chaque partie.</p>`;
   if (tab === 'modes') return `<ul class="modes">${MODES.map(([i, n, p, d]) => `<li><i>${icon(i)}</i><div><b>${escapeHtml(n)}</b><small>${escapeHtml(p)} joueurs</small><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <p class="tip">Crée une salle, choisis le mode dans le salon et partage le code : tes amis n’ont qu’à le taper.</p>`;
@@ -5933,7 +5959,7 @@ function debugMoved() {
 }
 (window as unknown as { __debug: unknown }).__debug = {
   get state() {
-    return { marbles: renderer.marblesDrawn(), soap: renderer.soapDrawn(), screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, flip: currentMode === 'flipper' || (attract && attractVs?.flip) ? { on: !!(attract?.flip ?? currentMode === 'flipper'), gold: attract?.flip?.gold ?? flipGold, total: [...(attract?.flip?.pts ?? flipPts).values()].reduce((a, b) => a + b, 0), jackpots: attract?.flip?.jackpots, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, paint: currentMode === 'peinture' || (attract && attractVs?.paint) ? { on: !!(attract?.paint ?? paintGrid), cells: attract?.paint ? paintCounts(attract.paint.grid).size ? [...paintCounts(attract.paint.grid).values()].reduce((a, b) => a + b, 0) : 0 : [...paintCnt.values()].reduce((a, b) => a + b, 0), colours: attract?.paint ? paintCounts(attract.paint.grid).size : paintCnt.size, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, chairs: currentMode === 'chaises' || (attract && attractVs?.chairs) ? { on: renderer.chairsOn, phase: attract?.chairs ? attract.chairs.phase : chairView?.phase ?? -1, stools: attract?.chairs ? attract.chairs.chairs.length : chairView?.chairs.length ?? 0, sat: attract?.chairs ? attract.chairs.chairs.filter((c) => c.by).length : chairView?.chairs.filter((c) => c.by).length ?? 0, seats: [...(attract?.chairs ? attract.chairs.seats : chairView?.seats ?? new Map<number, number>()).values()].reduce((a, b) => a + b, 0), drawn: renderer.chairsDrawn(), alive: attract ? attract.tanks.filter((t) => t.kind === 'player' && t.alive).length : [...(snaps[snaps.length - 1]?.T.values() ?? [])].filter((t) => (t[5] ?? 0) & 1).length, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, siege: currentMode === 'siege' ? { pile: plankPile, sites: [...infos.values()].filter((t) => t.kind === 'turret').length, fort: [...infos.values()].some((t) => t.kind === 'fort'), bar: $('#boss-name').textContent ?? '' } : undefined, race: currentMode === 'rallye' || (attract && attractVs?.race) ? { gates: (attract?.race?.gates ?? raceGates)?.length ?? 0, done: Object.fromEntries(attract?.race ? attract.race.done : [...raceProg].map(([k, v]) => [k, v.done])), winner: attract?.race?.winner, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, balloons: currentMode === 'baudruche' || (attract && attractVs?.balloons) ? { on: balloonsOn || !!attract?.balloons, loose: attract?.balloons ? attract.balloons.loose.length : Math.floor((snaps[snaps.length - 1]?.X?.length ?? 0) / 5), held: attract?.balloons ? attract.tanks.filter((t) => t.kind === 'player').map((t) => (t.alive ? t.hp : 0)) : [snaps[snaps.length - 1]?.T.get(myTankId)?.[6] ?? 0], drawn: renderer.balloonsDrawn(), hud: $('#hud-enemies').textContent ?? '' } : undefined, curling: currentMode === 'curling' || (attract && attractVs?.curling) ? { on: curlOn && billardOn, stones: attract?.billard ? attract.billard.balls.length : decodeBillard(snaps[snaps.length - 1]?.A)?.balls.length ?? 0, pts: Object.fromEntries(attract?.billard ? attract.billard.pts : bilPts), drawn: renderer.stonesDrawn(), board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, billard: currentMode === 'billard' || (attract && attractVs?.billard) ? { on: billardOn || !!attract?.billard, balls: attract?.billard ? attract.billard.balls.length : decodeBillard(snaps[snaps.length - 1]?.A)?.balls.length ?? 0, pts: Object.fromEntries(attract?.billard ? attract.billard.pts : bilPts), potted: attract?.billard?.potted, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, puzzle: currentMode === 'puzzle' || (attract && attractVs?.puzzle) ? { on: !!(attract?.puzzle ?? puzzleOn), left: attract?.puzzle ? piecesLeft(attract.tiles) : puzzleLeft, holes: (attract?.tiles ?? tiles).filter((t) => t === Tile.Hole).length, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
+    return { marbles: renderer.marblesDrawn(), soap: renderer.soapDrawn(), planes: renderer.planesDrawn(), screen, phase, online, replays, replaying: !!reel, snaps: snaps.length, latestK, myTankId, room: roomCode, iteration: META.iteration, attract: attractState, mole: myRole, lives, mission: currentMission, council, belts: belts.filter(Boolean).length, ice: belts.filter((b) => b === ICE).length, slide: Math.hypot(pred.vx, pred.vy), pred: { x: pred.x + offset.x, y: pred.y + offset.y }, tanks: infos.size, moved: debugMoved(), galons: prog[pid], tree: treeOpen, rallies, bubbles: bubblesShown, emoteBtn: !$('#hud-emote').hidden, rallyBtn: !$('#hud-rally').hidden, reticle: reticleFrame || $('#reticle').classList.contains('on') ? { out: shellsOut(), max: mySpec.maxBullets, pips: document.querySelectorAll('#reticle .shells rect.full').length, mines: document.querySelectorAll('#reticle .mines circle.full').length } : undefined, ctf: currentMode === 'drapeau' ? { bases: !!ctfBases, team: myTeam, flags: snaps[snaps.length - 1]?.F.length ?? 0, teams: teamScores, board: $('#scoreboard').children.length } : undefined, crown: currentMode === 'couronne' || attractCrown ? { home: !!crownHome || !!attract?.crown, holder: attract?.crown ? attract.crown.holder : crownHolder, state: attract?.crown ? attract.crown.state : snaps[snaps.length - 1]?.C?.[3], held: Object.fromEntries(attract?.crown ? [...attract.crown.held].map(([k, v]) => [k, Math.floor(v * 10)]) : crownHeld), board: $('#scoreboard').children.length } : undefined, hunt: currentMode === 'caisses' || attractHunt ? { got: Object.fromEntries(attractHunt && attract?.hunt ? attract.hunt.got : huntGot), board: $('#scoreboard').children.length, gold: (attract?.bonuses ?? []).some((c) => c.gold) || (snaps[snaps.length - 1]?.P ?? []).some((c) => c[5] === 1) } : undefined, ball: currentMode === 'ballon' || attractBall ? { on: ballOn || !!attract?.ball, team: myTeam, teams: attractBall ? attractBall.teams : teamScores, pos: attract?.ball ? [attract.ball.x, attract.ball.y] : snaps[snaps.length - 1]?.O?.slice(0, 2), board: $('#scoreboard').children.length } : undefined, flip: currentMode === 'flipper' || (attract && attractVs?.flip) ? { on: !!(attract?.flip ?? currentMode === 'flipper'), gold: attract?.flip?.gold ?? flipGold, total: [...(attract?.flip?.pts ?? flipPts).values()].reduce((a, b) => a + b, 0), jackpots: attract?.flip?.jackpots, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, paint: currentMode === 'peinture' || (attract && attractVs?.paint) ? { on: !!(attract?.paint ?? paintGrid), cells: attract?.paint ? paintCounts(attract.paint.grid).size ? [...paintCounts(attract.paint.grid).values()].reduce((a, b) => a + b, 0) : 0 : [...paintCnt.values()].reduce((a, b) => a + b, 0), colours: attract?.paint ? paintCounts(attract.paint.grid).size : paintCnt.size, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, petard: currentMode === 'petard' || (attract && attractVs?.petard) ? { on: renderer.petardOn, holder: attract?.petard ? attract.petard.holder : petardHolder, fuse: attract?.petard ? attract.petard.fuse : petardFuse / 10, passes: Object.fromEntries(attract?.petard ? attract.petard.passes : petardPasses), bangs: attract?.petard?.bangs, board: $('#scoreboard').children.length, hud: $('#hud-enemies').innerText } : undefined, chairs: currentMode === 'chaises' || (attract && attractVs?.chairs) ? { on: renderer.chairsOn, phase: attract?.chairs ? attract.chairs.phase : chairView?.phase ?? -1, stools: attract?.chairs ? attract.chairs.chairs.length : chairView?.chairs.length ?? 0, sat: attract?.chairs ? attract.chairs.chairs.filter((c) => c.by).length : chairView?.chairs.filter((c) => c.by).length ?? 0, seats: [...(attract?.chairs ? attract.chairs.seats : chairView?.seats ?? new Map<number, number>()).values()].reduce((a, b) => a + b, 0), drawn: renderer.chairsDrawn(), alive: attract ? attract.tanks.filter((t) => t.kind === 'player' && t.alive).length : [...(snaps[snaps.length - 1]?.T.values() ?? [])].filter((t) => (t[5] ?? 0) & 1).length, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, siege: currentMode === 'siege' ? { pile: plankPile, sites: [...infos.values()].filter((t) => t.kind === 'turret').length, fort: [...infos.values()].some((t) => t.kind === 'fort'), bar: $('#boss-name').textContent ?? '' } : undefined, race: currentMode === 'rallye' || (attract && attractVs?.race) ? { gates: (attract?.race?.gates ?? raceGates)?.length ?? 0, done: Object.fromEntries(attract?.race ? attract.race.done : [...raceProg].map(([k, v]) => [k, v.done])), winner: attract?.race?.winner, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, balloons: currentMode === 'baudruche' || (attract && attractVs?.balloons) ? { on: balloonsOn || !!attract?.balloons, loose: attract?.balloons ? attract.balloons.loose.length : Math.floor((snaps[snaps.length - 1]?.X?.length ?? 0) / 5), held: attract?.balloons ? attract.tanks.filter((t) => t.kind === 'player').map((t) => (t.alive ? t.hp : 0)) : [snaps[snaps.length - 1]?.T.get(myTankId)?.[6] ?? 0], drawn: renderer.balloonsDrawn(), hud: $('#hud-enemies').textContent ?? '' } : undefined, curling: currentMode === 'curling' || (attract && attractVs?.curling) ? { on: curlOn && billardOn, stones: attract?.billard ? attract.billard.balls.length : decodeBillard(snaps[snaps.length - 1]?.A)?.balls.length ?? 0, pts: Object.fromEntries(attract?.billard ? attract.billard.pts : bilPts), drawn: renderer.stonesDrawn(), board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, billard: currentMode === 'billard' || (attract && attractVs?.billard) ? { on: billardOn || !!attract?.billard, balls: attract?.billard ? attract.billard.balls.length : decodeBillard(snaps[snaps.length - 1]?.A)?.balls.length ?? 0, pts: Object.fromEntries(attract?.billard ? attract.billard.pts : bilPts), potted: attract?.billard?.potted, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, puzzle: currentMode === 'puzzle' || (attract && attractVs?.puzzle) ? { on: !!(attract?.puzzle ?? puzzleOn), left: attract?.puzzle ? piecesLeft(attract.tiles) : puzzleLeft, holes: (attract?.tiles ?? tiles).filter((t) => t === Tile.Hole).length, board: $('#scoreboard').children.length, hud: $('#hud-enemies').textContent ?? '' } : undefined, rush: currentMode === 'rush' && rushState ? { stage: rushState.stage, bosses: rushState.bosses, clock: !$('#hud-clock').hidden, bar: !$('#boss-bar').hidden } : undefined };
   },
 };
 if (params.has('demo')) {
@@ -7391,6 +7417,35 @@ if (params.has('demo')) {
         if (g.tryFire(h)) n++;
         h.weapon = keepW; h.spec = keepSpec;
         if (keepW !== 'bulles') { h.fireCd = keepCd; h.turret = keepT; }
+      }
+      return n;
+    },
+    /**
+     * « L’Avion en papier » (iteration 121): every hero launches a paper plane at its nearest foe now, whatever its cannon
+     * (one in sight within `reach` tiles first, else the nearest anywhere: the plane chases it round the walls). Returns how many.
+     */
+    plane(reach = 9) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        let best: Tank | undefined, bd = Infinity;
+        for (const f of g.tanks) {
+          if (!f.alive || f.team === h.team || f.kind === 'fort') continue;
+          const dist = Math.hypot(f.x - h.x, f.y - h.y);
+          const d = dist + (dist < reach && g.lineClear(h.x, h.y, f.x, f.y) ? 0 : 50);
+          if (d < bd) { best = f; bd = d; }
+        }
+        if (!best) continue;
+        const keepW = h.weapon, keepCd = h.fireCd, keepSpec = h.spec, keepT = h.turret;
+        h.weapon = 'avion'; h.fireCd = 0; h.spec = { ...h.spec, maxBullets: 99, bounces: 0 };
+        h.turret = Math.atan2(best.y - h.y, best.x - h.x);
+        const before = g.bullets.length;
+        if (g.tryFire(h)) n++;
+        for (let i = before; i < g.bullets.length; i++) if (g.bullets[i].plane !== undefined) g.bullets[i].prey = best.id;
+        h.weapon = keepW; h.spec = keepSpec;
+        if (keepW !== 'avion') { h.fireCd = keepCd; h.turret = keepT; }
       }
       return n;
     },

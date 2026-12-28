@@ -38,6 +38,7 @@ import { LOB_GUN, OBUS_FAN, OBUS_FLIGHT, OBUS_MAX, OBUS_MIN, obusSpot } from './
 import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type BoomState } from './boomerang';
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
 import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATES, GP_MAX_SWEETS, GP_PERIOD, GP_RING, GP_SWING, GP_TURN, GP_WARN, freeReach, swingAt } from './grandepinata';
+import { PLANE_LIFE, PLANE_SPEED, SHELL_PLANE, planeTurn, planeWant } from './avion';
 import { BUBBLE_BOUNCES, BUBBLE_LIFE, BUBBLE_R, BUBBLE_SPEED, BUBBLE_TRAP, FLAG_BUBBLE, SHELL_BUBBLE, bubbleSway } from './bulles';
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
@@ -342,6 +343,8 @@ export interface Bullet {
   candy?: boolean; // « La Piñata » (iteration 100): a wrapped sweet out of a Piñata (a plain slow shell, drawn as a sweet)
   repelled?: boolean; // « L’Aimant de poche » (iteration 104): a field bent it (announced once, counted once)
   bubble?: number; // « Le Lance-bulles » (iteration 112): a soap bubble, seconds since it was blown (it bursts at BUBBLE_LIFE)
+  plane?: number; // « L’Avion en papier » (iteration 121): a paper plane, seconds since it was launched (it lands at PLANE_LIFE)
+  prey?: number; // and the foe a plane launched by the computer chases (tank id)
   gust?: number; // « Le Souffleur » (iteration 114): its speed when a gust first caught it (the gust never makes it faster)
   roll?: number; // « Le Tromblon » (iteration 103): a marble, seconds since it left the barrel (it slows down, then stops and pops); its volley shares `struck`
 }
@@ -6053,7 +6056,7 @@ export class Game {
    * first), with nothing in the way (undefined: none to shoot, or a weapon that cannot: cannonballs, yo-yo, boomerang).
    */
   flakShot(t: Tank): { aim: number; ready: boolean } | undefined {
-    if (t.weapon === 'obusier' || t.weapon === 'boomerang' || t.weapon === 'tromblon' || t.weapon === 'bulles' || t.roo || yoyoGun(t) || t.spec.skill === 0) return undefined;
+    if (t.weapon === 'obusier' || t.weapon === 'boomerang' || t.weapon === 'tromblon' || t.weapon === 'bulles' || t.weapon === 'avion' || t.roo || yoyoGun(t) || t.spec.skill === 0) return undefined;
     const tip = t.r + 0.22, sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
     let best: { aim: number; ready: boolean } | undefined, bt = Infinity;
     for (const lb of this.lobs) {
@@ -6683,6 +6686,7 @@ export class Game {
     if (t.weapon === 'obusier') return this.lobGun(t); // « L’Obusier » (iteration 95): a cannonball over the walls
     if (t.weapon === 'tromblon') return this.spray(t); // « Le Tromblon » (iteration 103): a fan of marbles
     if (t.weapon === 'bulles') return this.blow(t); // « Le Lance-bulles » (iteration 112): a soap bubble
+    if (t.weapon === 'avion') return this.launchPlane(t); // « L’Avion en papier » (iteration 121): a paper plane to fly
     t.fireCd = t.spec.fireCd;
     t.reveal = NIGHT_REVEAL;
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
@@ -6716,6 +6720,85 @@ export class Game {
     }
     if (t.conj) this.decoysFire(t, bounces);
     return true;
+  }
+
+  // -------------------------------------------------------------- « L’Avion en papier » (iteration 121)
+
+  /** Paper planes launched by players so far, the tanks they blew up and the ones that landed by themselves (the tests read them). */
+  planesLaunched = 0;
+  planeKills = 0;
+  planesLanded = 0;
+
+  /**
+   * Tank t launches a paper plane: it glides at PLANE_SPEED and turns toward where t aims as long as it flies (see
+   * planeStep). The crates still count: a « Super-ricochet » lends it a bounce, a « Tir en éventail » launches two more on
+   * the sides, a « Gros calibre » makes it a heavy one (cork and snow give way).
+   */
+  launchPlane(t: Tank): boolean {
+    t.fireCd = t.spec.fireCd;
+    t.reveal = NIGHT_REVEAL;
+    const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
+    const tip = t.r + 0.22;
+    const x = t.x + dx * tip, y = t.y + dy * tip;
+    this.planesLaunched++;
+    this.events.push(['shot', r2(x), r2(y), r2(t.turret), SHELL_PLANE | (t.buffs.heavy ? SHELL_HEAVY : 0), t.id]);
+    if (bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R) || bulletBlocked(this.tiles, x, y, BULLET_R)) {
+      this.events.push(['plane', r2(x), r2(y), t.id, 1]);
+      return true;
+    }
+    const bounces = t.spec.bounces + (t.buffs.bounce > 0 ? 1 : 0) + (t.kind === 'player' ? this.playerBounces : 0);
+    const heavy = t.buffs.heavy ? true : undefined;
+    const cork = heavy || (t.ranks && t.ranks[0] >= 3) ? true : undefined;
+    const angles = t.buffs.fan > 0 ? [t.turret - FAN_SPREAD * 1.5, t.turret, t.turret + FAN_SPREAD * 1.5] : [t.turret];
+    let volley: number | undefined;
+    const prey = t.ai ? this.planePrey(t) : undefined;
+    for (const a of angles) {
+      const ex = Math.cos(a), ey = Math.sin(a);
+      const fx = t.x + ex * tip, fy = t.y + ey * tip;
+      if (bulletBlocked(this.tiles, fx, fy, BULLET_R)) continue;
+      const id = this.nextId++;
+      if (angles.length > 1) volley ??= id;
+      this.bullets.push({ id, owner: t.id, x: fx, y: fy, vx: ex * PLANE_SPEED, vy: ey * PLANE_SPEED, bounces, rocket: false, dead: false, plane: 0, heavy, cork, volley, prey });
+    }
+    return true;
+  }
+
+  /** The foe a computer-driven tank launches its plane at: the nearest one ahead of its cannon (within 60°), if any. */
+  planePrey(t: Tank): number | undefined {
+    let best: number | undefined, bd = Infinity;
+    for (const f of this.tanks) {
+      if (!f.alive || f.team === t.team || under(f) || f.kind === 'fort') continue;
+      const d = Math.hypot(f.x - t.x, f.y - t.y);
+      if (d < bd && Math.abs(angDiff(t.turret, Math.atan2(f.y - t.y, f.x - t.x))) < Math.PI / 3) { best = f.id; bd = d; }
+    }
+    return best;
+  }
+
+  /** A plane flies one step: it turns toward where its pilot aims (straight on once its pilot is gone). True: it landed. */
+  planeStep(b: Bullet, dt: number): boolean {
+    b.plane! += dt;
+    if (b.plane! >= PLANE_LIFE) {
+      b.dead = true;
+      this.planesLanded++;
+      this.events.push(['plane', r2(b.x), r2(b.y), b.owner, 0]);
+      return true;
+    }
+    const prey = b.prey ? this.tankById(b.prey) : undefined;
+    const o = this.tankById(b.owner);
+    let want: number;
+    if (prey && prey.alive && !under(prey)) { // launched by the computer: it chases its foe as soon as it sees it (straight on meanwhile)
+      if (!this.lineClear(b.x, b.y, prey.x, prey.y)) return false;
+      want = Math.atan2(prey.y - b.y, prey.x - b.x);
+    } else if (o && o.alive && !o.ai) want = planeWant(b.x, b.y, o.x, o.y, o.turret, o.aimD); // its pilot flies it
+    else return false; // nobody at the controls: straight on
+    const rot = planeTurn(Math.atan2(b.vy, b.vx), want, dt);
+    if (rot) {
+      const c = Math.cos(rot), s = Math.sin(rot);
+      const vx = b.vx * c - b.vy * s;
+      b.vy = b.vx * s + b.vy * c;
+      b.vx = vx;
+    }
+    return false;
   }
 
   // -------------------------------------------------------------- « Le Lance-bulles » (iteration 112)
@@ -7535,6 +7618,7 @@ export class Game {
         if (!bulletBlocked(this.tiles, b.x + sx, b.y + sy, BULLET_R)) { b.x += sx; b.y += sy; }
       }
       if (b.boom && this.boomSteer(b, dt)) continue; // « Le Boomerang » (iteration 89): it swings round and comes home
+      if (b.plane !== undefined && this.planeStep(b, dt)) continue; // « L’Avion en papier » (iteration 121): it flies where its pilot aims
       if (windy && !b.bowl) [b.vx, b.vy] = bend(b.vx, b.vy, gx, gy, dt); // the wind bends it, never speeds it up (not the heavy bowling ball)
       let bounced = false;
       const ox = b.x, oy = b.y;
@@ -7597,6 +7681,7 @@ export class Game {
         b.hits = (b.hits ?? 0) + 1;
         if (this.paint) this.paintShell(b); // « La peinture » (iteration 67): a blot of its colour on the wall's foot
         if (b.bounces < 0 && b.bubble !== undefined) { this.burstBubble(b); continue; } // « Le Lance-bulles » (iteration 112)
+        if (b.bounces < 0 && b.plane !== undefined) { b.dead = true; this.events.push(['plane', r2(b.x), r2(b.y), b.owner, 1]); continue; } // « L’Avion en papier » (iteration 121): crumpled on the wall
         if (b.bounces < 0) { if (b.bowl) this.splitBall(b); else { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); } continue; }
         this.events.push(['bounce', r2(b.x), r2(b.y)]);
       }
@@ -7624,6 +7709,7 @@ export class Game {
           }
           if (b.yoyo) { this.yoyoTank(t, b); if (b.dead) break; continue; } // « Le Yo-yo » (iteration 80): struck, and back it comes
           if (b.roll !== undefined && t.id === b.owner) continue; // « Le Tromblon » (iteration 103): its own marbles roll past it (it would drive into them)
+          if (b.plane !== undefined && t.id === b.owner) continue; // « L’Avion en papier » (iteration 121): it flies over its pilot's head
           if (b.bowl) { this.bowlTank(t, b); continue; } // « Le Quilleur » (iteration 77): strike! and it rolls on
           if (b.mirage) { this.poofShell(b); break; } // « L’Illusionniste » (iteration 58): only stars
           if (b.candy && t.swing && b.owner === t.id) continue; // « La Grande Piñata » (iteration 102): it swings through its own sweets
@@ -7641,6 +7727,7 @@ export class Game {
             b.struck.push(t.id);
             if (t.kind !== 'player' || t.team !== this.tankById(b.owner)?.team) this.marbleHits++;
           }
+          if (b.plane !== undefined && t.team !== this.tankById(b.owner)?.team) this.planeKills++; // « L’Avion en papier » (iteration 121)
           b.dead = true;
           this.killTank(t, this.tankById(b.owner), b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
           break;
@@ -7655,6 +7742,7 @@ export class Game {
       for (let j = i + 1; j < this.bullets.length; j++) {
         const b = this.bullets[j];
         if (b.dead || (a.volley && a.volley === b.volley)) continue;
+        if (a.plane !== undefined && b.plane !== undefined && a.owner === b.owner) continue; // « L’Avion en papier » (iteration 121): one pilot's planes fly in formation
         const rr = (a.bowl ? BOWL_R : a.yoyo ? YOYO_R : a.bubble !== undefined ? BUBBLE_R : BULLET_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : b.bubble !== undefined ? BUBBLE_R : BULLET_R) + 0.06;
         if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < rr * rr) {
           if (a.bubble !== undefined || b.bubble !== undefined) { // « Le Lance-bulles » (iteration 112): a shell bursts the bubble and flies on; two bubbles of one blower drift past each other
@@ -8378,7 +8466,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {

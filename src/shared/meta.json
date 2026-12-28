@@ -1,7 +1,7 @@
 {
-  "iteration": 120,
-  "date": "2026-12-27",
-  "title": "Le Photographe",
+  "iteration": 121,
+  "date": "2026-12-28",
+  "title": "L’Avion en papier",
   "journal": [
     {
       "iteration": 1,
@@ -1459,6 +1459,18 @@
         "Les murs font de l’ombre : cache-toi derrière, sors du cône à temps, ou abats-le pendant qu’il pose, et la photo ne part jamais. La nuit, son flash trahit aussi ceux qu’il éblouit.",
         "Chaque photo réussie s’affiche en polaroïd à droite de l’écran, qui se développe sous tes yeux.",
         "Une nouvelle mission faite main, « Le studio photo » (126ᵉ), puis le Photographe se cache dans les missions générées ; il a sa fiche au bestiaire et son pinceau dans l’atelier."
+      ]
+    },
+    {
+      "iteration": 121,
+      "date": "2026-12-28",
+      "title": "L’Avion en papier",
+      "notes": [
+        "Un neuvième canon rejoint l’arsenal : l’Avion en papier. Chaque tir lance un avion plié qui plane au-dessus de la table, et c’est toi qui le pilotes en plein vol !",
+        "À la souris, l’avion vole vers le pointeur et tourne autour : promène-la pour contourner les murs et prendre l’ennemi à revers. À la manette, au clavier ou au tactile, il suit ton canon.",
+        "Il plane moins vite qu’un obus, passe au-dessus de ton propre tank et penche dans ses virages. Un mur le froisse, et il se pose tout seul au bout de quelques secondes. Deux avions en vol à la fois.",
+        "Pendant le vol, un petit cercle à ta couleur montre où file ton escadrille, et chaque avion porte ta couleur au bout des ailes.",
+        "Sur l’accueil, les matchs de démonstration prêtent aussi l’avion aux tanks : ceux de l’ordinateur prennent leur cible en chasse dès qu’ils la voient."
       ]
     }
   ]

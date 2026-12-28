@@ -71,6 +71,7 @@ import { LOB_LOW, lobFloor } from '../src/shared/balltrap';
 import { BOT_WEAPONS } from '../src/shared/constants';
 import { MARBLES, MARBLES_FAN, MARBLE_LIFE, MARBLE_REACH, SHELL_MARBLE, marbleAngles } from '../src/shared/tromblon';
 import { randomWeapon } from '../src/shared/rivals';
+import { PLANE_LIFE as PLANE_LIFE_, PLANE_SPEED as PLANE_SPEED_, SHELL_PLANE as PLANE_SHELL } from '../src/shared/avion';
 import { BUBBLE_LIFE as BUBBLE_LIFE_, BUBBLE_SPEED as BUBBLE_SPEED_, BUBBLE_TRAP as BUBBLE_TRAP_, FLAG_BUBBLE as FLAG_BUBBLE_, SHELL_BUBBLE as BUBBLE_SHELL } from '../src/shared/bulles';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
 
@@ -10485,6 +10486,137 @@ console.log('total', Date.now() - t0, 'ms');
   if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`Lance-bulles OK (${settled}/8 manches terminées, ${traps} prise(s), ${pops} éclatement(s), ${per.toFixed(3)} ms/tick)`);
+}
+
+// « L’Avion en papier » (iteration 121): a ninth cannon; a paper plane, slower than a shell, turns toward where its pilot
+// aims (along the cannon, or toward the mouse pointer), flies over its own tank, crumples on a wall and lands by itself;
+// a computer-launched plane chases its foe; one pilot's planes never collide; the AI wins with it, cheaply
+{
+  const fail = (m: string) => { console.error('AVION:', m); process.exitCode = 1; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const evs = (g: Game, what: number) => g.events.filter((e) => e[0] === 'plane' && e[4] === what).length;
+  if (WEAPONS.indexOf('avion') !== 8) fail('l’avion en papier n’est pas le neuvième canon');
+  if (BOT_WEAPONS.includes('avion' as never)) fail('les rivaux ne doivent pas tirer l’avion au sort (pas encore)');
+  // a plane: flagged, a glide, it lands by itself (no bounce in a big box, aimed along it)
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 2.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'avion');
+    if (p.spec.maxBullets !== 2 || p.spec.bounces !== 0) fail('la fiche de l’avion a changé sans le test');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0, d: 8.5 }); // the pointer in the middle of the box: it loops round it
+    if (g.bullets.length !== 1 || g.bullets[0].plane === undefined) fail('le tir ne lance pas un avion');
+    const shot = g.events.find((e) => e[0] === 'shot');
+    if (!shot || !((shot[4] as number) & PLANE_SHELL)) fail('l’événement du tir ne dit pas « avion »');
+    if (!g.netBullets().every((b) => b[5] & PLANE_SHELL)) fail('l’instantané ne signale pas l’avion');
+    const sp = Math.hypot(g.bullets[0].vx, g.bullets[0].vy);
+    if (Math.abs(sp - PLANE_SPEED_) > 1e-6 || sp >= BULLET_SPEED) fail(`un avion vole à ${sp.toFixed(2)} cases/s`);
+    let ticks = 0, landed = 0;
+    g.events = [];
+    while (g.bullets.length && ticks < 300) { g.step(new Map()); ticks++; landed += evs(g, 0); g.events = []; }
+    if (g.bullets.length) fail('l’avion ne se pose jamais');
+    if (landed !== 1 || g.planesLanded !== 1) fail(`l’avion se pose ${landed} fois (et ${ticks} ticks)`);
+    if (ticks > Math.ceil(PLANE_LIFE_ / DT) + 2) fail(`l’avion vole ${ticks} ticks`);
+    if (Math.abs(p.x - 2.5) > 1e-6) fail('le test a bougé le tank');
+  }
+  // its pilot flies it: along the cannon (no pointer), toward the pointer with the mouse
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'avion');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    for (let i = 0; i < 18; i++) { g.applyInput(p, { s: 2 + i, mx: 0, my: 0, a: Math.PI / 2, f: 0, m: 0 }); g.step(new Map()); g.events = []; }
+    const b = g.bullets[0];
+    if (!b || b.vy < PLANE_SPEED_ * 0.8) fail(`l’avion ne suit pas le canon (vitesse ${b ? `${b.vx.toFixed(2)}, ${b.vy.toFixed(2)}` : 'aucun avion'})`);
+    const g2 = new Game(box());
+    g2.frozen = false;
+    const q = g2.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g2.arm(q, 'avion');
+    const tx = 6.5, ty = 3.5, aim = Math.atan2(ty - 8.5, tx - 4.5), d = Math.hypot(tx - 4.5, ty - 8.5);
+    g2.applyInput(q, { s: 1, mx: 0, my: 0, a: Math.PI / 2, f: 1, m: 0 }); // launched straight down…
+    let closest = Infinity;
+    for (let i = 0; i < 100 && g2.bullets.length; i++) { // …it turns back up toward the pointer, above the tank
+      g2.applyInput(q, { s: 2 + i, mx: 0, my: 0, a: aim, f: 0, m: 0, d });
+      g2.step(new Map()); g2.events = [];
+      const pl = g2.bullets[0];
+      if (pl) closest = Math.min(closest, Math.hypot(pl.x - tx, pl.y - ty));
+    }
+    if (closest > 0.6) fail(`l’avion ne rejoint pas le pointeur de la souris (au plus près : ${closest.toFixed(2)} case)`);
+    if (!q.alive) fail('l’avion abat son propre pilote');
+  }
+  // it flies over its pilot, crumples on a wall, blows a foe up; one pilot's planes never collide
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'avion');
+    g.applyInput(p, { s: 1, mx: 0, my: 0, a: Math.PI, f: 1, m: 0 });
+    const pl = g.bullets[0];
+    if (pl) { pl.x = p.x + 1.2; pl.vx = -PLANE_SPEED_; pl.vy = 0; } // heading straight back over its pilot
+    let crumpled = 0;
+    for (let i = 0; i < 120 && g.bullets.length; i++) { g.applyInput(p, { s: 2 + i, mx: 0, my: 0, a: Math.PI, f: 0, m: 0 }); g.step(new Map()); crumpled += evs(g, 1); g.events = []; }
+    if (!p.alive) fail('l’avion fait demi-tour et abat son pilote');
+    if (crumpled !== 1) fail('l’avion ne se froisse pas sur le mur derrière son pilote');
+    const g2 = new Game(box());
+    g2.frozen = false;
+    const a = g2.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g2.addTank('brown', 99, 9.5, 8.5, 0);
+    f.ai = undefined;
+    g2.arm(a, 'avion');
+    g2.applyInput(a, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+    a.fireCd = 0;
+    g2.applyInput(a, { s: 2, mx: 0, my: 0, a: 0.05, f: 1, m: 0 });
+    if (g2.bullets.length !== 2) fail('deux avions ne partent pas l’un après l’autre');
+    for (let i = 0; i < 60 && f.alive; i++) { g2.applyInput(a, { s: 3 + i, mx: 0, my: 0, a: 0, f: 0, m: 0 }); g2.step(new Map()); g2.events = []; }
+    if (f.alive || g2.planeKills < 1) fail('l’avion n’abat pas l’ennemi droit devant');
+  }
+  // a plane launched by the computer chases its foe, even when it drives off
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const r = g.addTank('player', 1, 6.5, 8.5, 0x3d7bff, 'ia:1', 'R');
+    g.arm(r, 'avion');
+    makeRival(g, r, 2);
+    const f = g.addTank('player', 2, 12.5, 8.5, 0xff3d3d, 'p2', 'F');
+    r.turret = Math.atan2(f.y - r.y, f.x - r.x); r.fireCd = 0;
+    if (!g.launchPlane(r) || g.bullets[0]?.prey !== f.id) fail('l’avion lancé par l’ordinateur ne prend pas l’ennemi en chasse');
+    r.ai = undefined; // nobody steers the cannon now: only the chase counts
+    f.x = 12.5; f.y = 4.5; // the foe slips away up the table
+    for (let i = 0; i < 120 && f.alive; i++) { g.step(new Map()); g.events = []; }
+    if (f.alive) fail('l’avion de l’ordinateur ne rattrape pas sa proie');
+  }
+  // the AI wins versus rounds with it, and the tick stays cheap
+  let settled = 0, spent = 0, steps = 0, kills = 0;
+  for (let round = 0; round < 8; round++) {
+    const lvl = versusArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    lvl.spawns.forEach(([x, y], i) => {
+      const t = g.addTank('player', i + 1, x, y, 0x3d7bff, `ia:${i + 1}`, `R${i}`);
+      g.arm(t, i % 2 ? 'avion' : WEAPONS[(round + i) % 4]);
+      makeRival(g, t, 2);
+    });
+    g.frozen = false;
+    for (let i = 0; i < 30 * 120 && g.tanks.filter((t) => t.alive).length > 1; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netBullets(); g.netTanks();
+      spent += performance.now() - t1; steps++;
+      g.events = [];
+    }
+    kills += g.planeKills;
+    if (g.tanks.filter((t) => t.alive).length <= 1) settled++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!kills) fail('les rivaux armés d’un avion en papier n’abattent jamais personne');
+  if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`Avion en papier OK (${settled}/8 manches terminées, ${kills} tank(s) abattu(s) en vol, ${per.toFixed(3)} ms/tick)`);
 }
 
 // « Le Cadeau » (iteration 113): a gift crate holds two different bonuses (never another gift), both given at once to the

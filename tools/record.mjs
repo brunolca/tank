@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 126, seconds: 21, hud: true, shields: [0.4, 7.5, 14.5], photoPoses: [1.4, 5.4, 9.4, 13.4, 17.4], caption: 'Itération 120 : le Photographe', sub: 'Un nouvel ennemi crème et noir, un vieil appareil photo sur la tourelle : « Souriez ! »' },
-  { mission: 126, seconds: 15, shields: [0.4, 5.5, 10.5], photoPoses: [1.2, 5.6, 10.2], photoShots: [1.3, 5.7], caption: '« Clic-clac ! »', sub: 'Son flash éblouit tout son cône, sauf derrière un mur. Abattu pendant la pose : pas de photo !' },
-  { mission: 126, seconds: 12, shields: [0.4, 6.5], photoPoses: [1.8, 6.4], caption: 'Le studio photo, 126ᵉ mission', sub: 'Chaque photo réussie s’affiche en polaroïd, à droite de l’écran' },
-  { manual: [7, ['bestiaire'], 'photographer'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Photographe a sa fiche, son pinceau dans l’atelier, et se cache dans les missions générées' },
+  { playAtelier: { name: 'Le meeting aérien', map: ["......................", "......................", "..........b.......b...", ".........###..........", "...............a......", ".....##.......###.....", "..................b...", "...1.....b..##........", ".........#####....a...", "...2.....b..##........", "..................b...", ".....##.......###.....", "...............a......", ".........###..........", "..........b.......b...", "......................", "......................"] }, arms: ['avion', 'avion'], seconds: 22, hud: true, shields: [0.5, 7.5, 14.5], planes: [1.5, 4.5, 7.5, 10.5, 13.5, 16.5, 19.5], caption: 'Itération 121 : l’Avion en papier', sub: 'Un neuvième canon pour l’arsenal : des avions en papier que l’on pilote en plein vol' },
+  { versus: [2, [1, 2, 2, 1]], arms: ['avion', 'canon', 'avion', 'fusee'], seconds: 15, planes: [2, 5.5, 9, 12.5], caption: 'Pilote-le !', sub: 'Il vole vers ta souris (ou suit ton canon) : contourne les murs et prends l’ennemi à revers' },
+  { mission: 109, seconds: 11, arms: ['avion', 'avion'], shields: [0.5, 6], planes: [1.5, 4, 6.5, 9], caption: 'Escadrille contre un boss', sub: 'Un mur le froisse, et il se pose tout seul au bout de quelques secondes' },
+  { arsenal: 7, seconds: 7, caption: 'Dans le salon', sub: 'Choisis l’Avion en papier parmi les neuf canons : deux avions en vol à la fois' },
+  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les neuf canons' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -124,6 +125,7 @@ try {
       if (shot.festive !== undefined) d.festive?.(shot.festive); // « La veillée » (iteration 113): the table dressed for the holidays, whatever the date
       for (const s of shot.gifts ?? []) setTimeout(() => d.gifts?.(), s * 1000); // « Le Cadeau » (iteration 113): a gift drops in front of each hero
       for (const s of shot.giftGrabs ?? []) setTimeout(() => d.giftGrab?.(), s * 1000); // and the nearest hero drives over it: the paper tears
+      for (const s of shot.planes ?? []) setTimeout(() => d.plane?.(), s * 1000); // « L’Avion en papier » (iteration 121): every hero launches a paper plane at its nearest foe (one in sight first), which chases it
       for (const s of shot.bubbles ?? []) setTimeout(() => d.bubble?.(), s * 1000); // « Le Lance-bulles » (iteration 112): every hero with a foe in sight blows a soap bubble at it (one already floating first)
       for (const s of shot.sprays ?? []) setTimeout(() => d.spray?.(), s * 1000); // « Le Tromblon » (iteration 103): every hero with a foe close enough in sight sprays a fan of marbles at it
       for (const s of shot.obusShots ?? []) setTimeout(() => d.obus?.(), s * 1000); // « L’Obusier » (iteration 95): every hero lobs a cannonball onto its best target (a hidden one first)

@@ -472,6 +472,21 @@ export const sfx = {
       tone(t + 0.04, 0.18, 180, 70, 0.18, 'triangle');
     }
   },
+  /** « L’Avion en papier » (iteration 121): 0 a sheet whooshes off the launcher, 1 it crumples on a wall, 2 it lands softly. */
+  plane(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.22, 1200, 0.9, 0.11, 'bandpass', 3800);
+      tone(t, 0.16, 420, 880, 0.04, 'triangle');
+    } else if (what === 1) {
+      for (let k = 0; k < 5; k++) noise(t + k * 0.025 + Math.random() * 0.01, 0.03, 2200 + Math.random() * 2400, 1.2, 0.09, 'bandpass', 1500);
+      tone(t, 0.05, 260, 140, 0.05, 'triangle');
+    } else {
+      noise(t, 0.28, 2600, 0.7, 0.06, 'bandpass', 700);
+      tone(t + 0.2, 0.06, 300, 220, 0.04, 'sine');
+    }
+  },
   /** « Le Cadeau » (iteration 113): paper torn open (two rips), then a little music box arpeggio and a sleigh bell. */
   gift() {
     if (!ctx) return;
