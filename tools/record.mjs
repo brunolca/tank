@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { playAtelier: { name: 'Le meeting aérien', map: ["......................", "......................", "..........b.......b...", ".........###..........", "...............a......", ".....##.......###.....", "..................b...", "...1.....b..##........", ".........#####....a...", "...2.....b..##........", "..................b...", ".....##.......###.....", "...............a......", ".........###..........", "..........b.......b...", "......................", "......................"] }, arms: ['avion', 'avion'], seconds: 22, hud: true, shields: [0.5, 7.5, 14.5], planes: [1.5, 4.5, 7.5, 10.5, 13.5, 16.5, 19.5], caption: 'Itération 121 : l’Avion en papier', sub: 'Un neuvième canon pour l’arsenal : des avions en papier que l’on pilote en plein vol' },
-  { versus: [2, [1, 2, 2, 1]], arms: ['avion', 'canon', 'avion', 'fusee'], seconds: 15, planes: [2, 5.5, 9, 12.5], caption: 'Pilote-le !', sub: 'Il vole vers ta souris (ou suit ton canon) : contourne les murs et prends l’ennemi à revers' },
-  { mission: 109, seconds: 11, arms: ['avion', 'avion'], shields: [0.5, 6], planes: [1.5, 4, 6.5, 9], caption: 'Escadrille contre un boss', sub: 'Un mur le froisse, et il se pose tout seul au bout de quelques secondes' },
-  { arsenal: 7, seconds: 7, caption: 'Dans le salon', sub: 'Choisis l’Avion en papier parmi les neuf canons : deux avions en vol à la fois' },
-  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les neuf canons' },
+  { mission: 127, seconds: 21, hud: true, shields: [0.4, 7.5, 14.5], foldNows: [1.2, 5.2, 9.2, 13.2, 17.2], caption: 'Itération 122 : le Plieur', sub: 'Un nouvel ennemi orange qui ne tire jamais : il plie des avions en papier' },
+  { mission: 127, seconds: 16, shields: [0.4, 5.5, 10.5], foldNows: [1, 4.5, 8, 11.5], caption: 'Pris en chasse !', sub: 'Son avion te suit partout, même derrière les murs : un anneau rouge sous ta cible' },
+  { mission: 127, seconds: 13, shields: [0.4, 6.5], foldNows: [1.5, 6], caption: 'La papeterie, 127ᵉ mission', sub: 'Cache-toi juste derrière un mur pour qu’il s’y froisse, ou abats-le en vol' },
+  { manual: [7, ['bestiaire'], 'folder'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Plieur a sa fiche, son pinceau dans l’atelier, et se cache dans les missions générées' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -141,6 +140,7 @@ try {
       for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar
       for (const s of shot.chairStops ?? []) setTimeout(() => d.chairStop?.(), s * 1000); // « Les chaises musicales » (iteration 117): the music stops now
       for (const s of shot.chairKnocks ?? []) setTimeout(() => d.chairKnock?.(), s * 1000); // and a tank fires at a seated rival: off the cushion!
+      for (const s of shot.foldNows ?? []) setTimeout(() => d.foldNow?.(), s * 1000); // « Le Plieur » (iteration 122): every Plieur with a hero in reach folds a plane now
       for (const s of shot.photoPoses ?? []) setTimeout(() => d.photoPose?.(), s * 1000); // « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows)
       for (const s of shot.photoShots ?? []) setTimeout(() => d.photoShot?.(), s * 1000); // and every hero with a posing Photographe in sight shoots it
       for (const s of shot.parrotShots ?? []) setTimeout(() => d.parrotShot?.(), s * 1000); // « Le Perroquet » (iteration 119): every hero within earshot of a Perroquet fires a shot whose echo hits an enemy

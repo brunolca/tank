@@ -143,6 +143,7 @@ export type TankKind =
   | 'glazier'
   | 'parrot'
   | 'photographer'
+  | 'folder'
   | 'pinata'
   | 'magus'
   | 'windmill'
@@ -277,6 +278,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // within earshot, it squawks, swings its gun round and fires the very same shot a moment later (see perroquet.ts)
   // iteration 120: « Le Photographe », a cream tank with an old box camera for a turret and a flash dish above it: when
   // a foe stands in a clear line, it poses and takes a picture whose flash dazzles everyone in its cone (see photographe.ts)
+  // iteration 122: « Le Plieur », an origami-orange tank with a stack of coloured sheets on its back deck: it never fires a
+  // shell, it folds paper planes that chase their prey round corners (see plieur.ts)
+  folder: { speed: 1.6, maxBullets: 0, bounces: 0, rocket: false, fireCd: 9, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.6, aimError: 0.1, label: 'Plieur' },
   photographer: { speed: 1.6, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.4, turretSpeed: 2.4, mines: 0, skill: 1, reaction: 0.7, aimError: 0.1, label: 'Photographe' },
   parrot: { speed: 1.7, maxBullets: 3, bounces: 1, rocket: false, fireCd: 3.2, turretSpeed: 2.2, mines: 0, skill: 1, reaction: 0.7, aimError: 0.12, label: 'Perroquet' },
   glazier: { speed: 1.6, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2, turretSpeed: 2.4, mines: 0, skill: 1, reaction: 0.6, aimError: 0.09, label: 'Vitrier' },
@@ -384,6 +388,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   glazier: 0xf09a7e,
   parrot: 0x16a864,
   photographer: 0xeadfc4,
+  folder: 0xf26b1d,
   pinata: 0xf25c9a,
   magus: 0x6b46c1,
   windmill: 0xc0603a,

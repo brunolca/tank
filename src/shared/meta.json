@@ -1,7 +1,7 @@
 {
-  "iteration": 121,
+  "iteration": 122,
   "date": "2026-12-28",
-  "title": "L’Avion en papier",
+  "title": "Le Plieur",
   "journal": [
     {
       "iteration": 1,
@@ -1471,6 +1471,18 @@
         "Il plane moins vite qu’un obus, passe au-dessus de ton propre tank et penche dans ses virages. Un mur le froisse, et il se pose tout seul au bout de quelques secondes. Deux avions en vol à la fois.",
         "Pendant le vol, un petit cercle à ta couleur montre où file ton escadrille, et chaque avion porte ta couleur au bout des ailes.",
         "Sur l’accueil, les matchs de démonstration prêtent aussi l’avion aux tanks : ceux de l’ordinateur prennent leur cible en chasse dès qu’ils la voient."
+      ]
+    },
+    {
+      "iteration": 122,
+      "date": "2026-12-28",
+      "title": "Le Plieur",
+      "notes": [
+        "Un nouvel ennemi orange arrive sur la table : le Plieur, une pile de feuilles de couleur sur le dos et une petite rampe de bois sur la tourelle. Il ne tire jamais d’obus.",
+        "Dès que tu passes à sa portée, même derrière un mur, il s’arrête et plie une feuille… puis lance sur toi un avion en papier orange qui te prend en chasse pendant six secondes.",
+        "Son avion plane moins vite que les tiens et tourne moins sec : cache-toi juste derrière un mur pour qu’il s’y froisse, abats-le en vol d’un obus, ou fais-le tourner jusqu’à ce qu’il se pose. Un anneau rouge sous ton tank dit que tu es la cible.",
+        "Abattu pendant le pliage, le Plieur ne lance rien du tout. Nouvelle mission faite main, la 127ᵉ « La papeterie », avec trois Plieurs ; il se cache ensuite dans les missions générées, a sa fiche au bestiaire et son pinceau dans l’atelier.",
+        "Ton propre avion en papier ramasse maintenant les caisses bonus qu’il survole : « Livraison ! », le bonus est pour toi, où que tu sois."
       ]
     }
   ]

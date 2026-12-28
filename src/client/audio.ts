@@ -541,6 +541,20 @@ export const sfx = {
   /** « Le Souffleur » (iteration 114): 0 it fills its bellows (a rising intake of air and a leathery creak), 1 it blows (a long whoosh that swells, wavers and dies away), 2 the gust dies down (a soft sigh), 3 a shell turns round in it (a little rising « fwip »), 4 it is shot (a sad, sagging « pfffut »). */
   /** « Le Vitrier » (iteration 116): 0 a pane is planted (a wooden knock, a clear ring), 1 a pane cracks, 2 a pane shatters (a cascade of tinkles). */
   /** « Le Photographe » (iteration 120): 0 it poses (three clockwork ticks and the rising whine of the flash charging), 1 the flash (a shutter « clic-clac » and a bright pop), 2 shot while posing (the whine drops away). */
+  /** « Le Plieur » (iteration 122): 0 it folds (crisp paper creases, one after the other), 1 it launches (a light « fwoosh » and a rising whistle), 2 shot while folding (paper torn apart). */
+  fold(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      for (let k = 0; k < 4; k++) noise(t + k * 0.17, 0.05, 2600 + k * 500, 2, 0.05, 'bandpass', 4200);
+    } else if (what === 1) {
+      noise(t, 0.3, 1200, 1, 0.05, 'bandpass', 3400);
+      tone(t + 0.05, 0.35, 700, 1500, 0.018, 'sine');
+    } else {
+      noise(t, 0.18, 3000, 1.5, 0.08, 'bandpass', 900);
+      noise(t + 0.08, 0.14, 4200, 1, 0.05, 'highpass', 2000);
+    }
+  },
   photo(what: number) {
     if (!ctx) return;
     const t = ctx.currentTime;

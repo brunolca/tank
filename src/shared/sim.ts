@@ -39,6 +39,7 @@ import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type 
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
 import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATES, GP_MAX_SWEETS, GP_PERIOD, GP_RING, GP_SWING, GP_TURN, GP_WARN, freeReach, swingAt } from './grandepinata';
 import { PLANE_LIFE, PLANE_SPEED, SHELL_PLANE, planeTurn, planeWant } from './avion';
+import { FOLD_CUT, FOLD_EVERY, FOLD_FIRST, FOLD_LAUNCH, FOLD_LIFE, FOLD_MAX, FOLD_SIGHT, FOLD_SPEED, FOLD_START, FOLD_TURN, FOLD_WARN, SHELL_FOLD, newFold, type FoldState } from './plieur';
 import { BUBBLE_BOUNCES, BUBBLE_LIFE, BUBBLE_R, BUBBLE_SPEED, BUBBLE_TRAP, FLAG_BUBBLE, SHELL_BUBBLE, bubbleSway } from './bulles';
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
@@ -137,6 +138,7 @@ export interface Tank {
   bugle?: BugleState; // « Le Clairon » (iteration 111): its next call, or the bugle raised
   rally?: ChargeState; // « Le Clairon » (iteration 111): this tank is under the charge (faster everything)
   parrot?: ParrotState; // « Le Perroquet » (iteration 119): the shots it is about to repeat
+  fold?: FoldState; // « Le Plieur » (iteration 122): its next paper plane, or the one it is folding
   photo?: PhotoState; // « Le Photographe » (iteration 120): its next picture, or the pose
   flashSafe?: number; // « Le Photographe » (iteration 120): the tick until which no flash can dazzle this tank again
   glaze?: GlazierState; // « Le Vitrier » (iteration 116): its panes on the table, its next one, the shot it lines up
@@ -345,6 +347,7 @@ export interface Bullet {
   bubble?: number; // « Le Lance-bulles » (iteration 112): a soap bubble, seconds since it was blown (it bursts at BUBBLE_LIFE)
   plane?: number; // « L’Avion en papier » (iteration 121): a paper plane, seconds since it was launched (it lands at PLANE_LIFE)
   prey?: number; // and the foe a plane launched by the computer chases (tank id)
+  fold?: boolean; // « Le Plieur » (iteration 122): one of its orange planes (slower, turns less, chases its prey round corners, lands at FOLD_LIFE)
   gust?: number; // « Le Souffleur » (iteration 114): its speed when a gust first caught it (the gust never makes it faster)
   roll?: number; // « Le Tromblon » (iteration 103): a marble, seconds since it left the barrel (it slows down, then stops and pops); its volley shares `struck`
 }
@@ -423,7 +426,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  photographer: 5, parrot: 5, glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
+  folder: 6, photographer: 5, parrot: 5, glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -754,6 +757,7 @@ export class Game {
     if (kind === 'glazier') t.glaze = newGlazier(); // « Le Vitrier » (iteration 116)
     if (kind === 'parrot') t.parrot = newParrot(); // « Le Perroquet » (iteration 119)
     if (kind === 'photographer') t.photo = newPhoto(); // « Le Photographe » (iteration 120)
+    if (kind === 'folder') t.fold = newFold(); // « Le Plieur » (iteration 122)
     if (kind === 'blower') t.blow = { t: BLOW_FIRST + Math.random(), warn: 0, blow: 0, dir: 0, foe: 0 }; // « Le Souffleur » (iteration 114)
     if (kind === 'bugler') t.bugle = { t: BUGLE_FIRST + Math.random(), warn: 0, foe: 0 }; // « Le Clairon » (iteration 111)
     if (kind === 'bonhomme') t.snowy = { phase: 0, t: 0 }; // « Le Bonhomme » (iteration 105): it starts disguised
@@ -895,6 +899,11 @@ export class Game {
       if (t.jest) this.updateJester(t);
       if (t.sled && t.sled.run > 0) { this.sleighRun(t); this.rideBelt(t); continue; } // « Le Traîneau » (iteration 115): on its round, it drives itself
       if (t.bugle && this.updateBugler(t)) { // « Le Clairon » (iteration 111): the bugle raised, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
+      if (t.fold && this.updateFold(t)) { // « Le Plieur » (iteration 122): folding a paper plane, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
         continue;
@@ -3362,6 +3371,7 @@ export class Game {
           break;
         }
       }
+      if (!c.dead) this.planeCrate(c); // « L’Avion en papier » (iteration 122): a player's plane brings it back
     }
     this.bonuses = this.bonuses.filter((c) => !c.dead);
   }
@@ -6539,6 +6549,120 @@ export class Game {
     return ok;
   }
 
+  // -------------------------------------------------------------- « Le Plieur » (iteration 122)
+
+  /** Planes folded by Plieurs, the tanks they blew up, the ones shot down, crumpled on a wall or landed, folds cut short: the tests read them. */
+  foldsLaunched = 0;
+  foldKills = 0;
+  foldsDown = 0;
+  foldsCrumpled = 0;
+  foldsLanded = 0;
+  foldsCut = 0;
+
+  /** Its orange planes still in the air. */
+  foldsInFlight(t: Tank) {
+    let n = 0;
+    for (const b of this.bullets) if (b.fold && b.owner === t.id && !b.dead) n++;
+    return n;
+  }
+
+  /** The nearest foe a Plieur at (x, y) may fold a plane for (within FOLD_SIGHT, seen at night; no clear line needed). */
+  foldPrey(t: Tank, x = t.x, y = t.y, reach = FOLD_SIGHT): Tank | undefined {
+    let best: Tank | undefined, bd = reach;
+    for (const o of this.tanks) {
+      if (!o.alive || o.team === t.team || under(o) || o.kind === 'fort' || o.kind === 'turret' || this.inTunnel(o)) continue;
+      if (this.night && !this.canSee(t, o)) continue;
+      const d = Math.hypot(o.x - x, o.y - y);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+
+  /**
+   * The Plieur, once a tick. Its timer runs down; once it is out and fewer than FOLD_MAX of its planes fly, the nearest
+   * foe within FOLD_SIGHT makes it fold one (FOLD_WARN seconds holding still, its cannon swinging toward that foe:
+   * returns true), then it launches it at that foe (see launchFold).
+   */
+  updateFold(t: Tank): boolean {
+    const f = t.fold!;
+    if (f.warn > 0) {
+      t.vx = t.vy = 0;
+      const foe = this.tankById(f.foe);
+      if (foe?.alive) f.ang = Math.atan2(foe.y - t.y, foe.x - t.x);
+      t.turret = rotateToward(t.turret, f.ang, Math.max(5, t.spec.turretSpeed) * DT);
+      f.warn -= DT;
+      if (f.warn > 0) return true;
+      f.warn = 0;
+      this.launchFold(t, foe?.alive ? foe : this.foldPrey(t));
+      return true;
+    }
+    if (f.t > 0) { f.t -= DT; return false; }
+    if (this.inTunnel(t) || t.chill !== undefined || this.foldsInFlight(t) >= FOLD_MAX) { f.t = 0.3; return false; }
+    const best = this.foldPrey(t);
+    if (!best) { f.t = 0.3; return false; } // nobody within reach: look again in a moment
+    f.warn = FOLD_WARN;
+    f.foe = best.id;
+    f.ang = Math.atan2(best.y - t.y, best.x - t.x);
+    t.vx = t.vy = 0;
+    if (t.ai) { t.ai.path = []; t.ai.pathT = 0; }
+    this.events.push(['fold', r2(t.x), r2(t.y), t.id, FOLD_START, r2(f.ang), best.id]);
+    return true;
+  }
+
+  /** The Plieur launches the plane it folded, off its ramp, at its prey (straight on, when nobody is left to chase). */
+  launchFold(t: Tank, prey: Tank | undefined): boolean {
+    const f = t.fold!;
+    f.t = FOLD_EVERY * (0.85 + Math.random() * 0.3);
+    const ang = t.turret;
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    const tip = t.r + 0.22;
+    const x = t.x + dx * tip, y = t.y + dy * tip;
+    t.reveal = NIGHT_REVEAL;
+    this.events.push(['shot', r2(x), r2(y), r2(ang), SHELL_PLANE, t.id]);
+    if (bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R) || bulletBlocked(this.tiles, x, y, BULLET_R)) {
+      this.foldsCrumpled++;
+      this.events.push(['plane', r2(x), r2(y), t.id, 1]);
+      return false;
+    }
+    this.foldsLaunched++;
+    this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * FOLD_SPEED, vy: dy * FOLD_SPEED, bounces: 0, rocket: false, dead: false, plane: 0, fold: true, prey: prey?.id });
+    this.events.push(['fold', r2(t.x), r2(t.y), t.id, FOLD_LAUNCH, r2(ang), prey?.id ?? 0]);
+    return true;
+  }
+
+  /** One step of an orange plane: it turns toward its prey wherever it is (walls or not), a new one if its prey is gone. True: it landed. */
+  foldStep(b: Bullet, dt: number): boolean {
+    if (b.plane! >= FOLD_LIFE) {
+      b.dead = true;
+      this.foldsLanded++;
+      this.events.push(['plane', r2(b.x), r2(b.y), b.owner, 0]);
+      return true;
+    }
+    let prey = b.prey ? this.tankById(b.prey) : undefined;
+    if (!prey || !prey.alive || under(prey) || this.inTunnel(prey)) {
+      const o = this.tankById(b.owner);
+      prey = o ? this.foldPrey(o, b.x, b.y, FOLD_SIGHT) : undefined;
+      b.prey = prey?.id;
+      if (!prey) return false; // nobody to chase: straight on
+    }
+    const rot = Math.max(-FOLD_TURN * dt, Math.min(FOLD_TURN * dt, angDiff(Math.atan2(b.vy, b.vx), Math.atan2(prey.y - b.y, prey.x - b.x))));
+    if (rot) {
+      const c = Math.cos(rot), s = Math.sin(rot);
+      const vx = b.vx * c - b.vy * s;
+      b.vy = b.vx * s + b.vy * c;
+      b.vx = vx;
+    }
+    return false;
+  }
+
+  /** The Plieur is out: a plane it was folding never flies (the ones in the air fly on). */
+  cutFold(t: Tank) {
+    const f = t.fold!;
+    if (f.warn > 0) { this.foldsCut++; this.events.push(['fold', r2(t.x), r2(t.y), t.id, FOLD_CUT, r2(f.ang), 0]); }
+    f.warn = 0;
+    f.t = FOLD_FIRST;
+  }
+
   // -------------------------------------------------------------- « Le Photographe » (iteration 120)
 
   /** Pictures taken, tanks dazzled by a flash, and poses cut short (shot with its camera up): the tests read them. */
@@ -6763,6 +6887,25 @@ export class Game {
     return true;
   }
 
+  /** Crates picked up by a player's plane on its way (the tests read it). */
+  planeCrates = 0;
+  /** « L’Avion en papier » (iteration 122): a plane of a player that flies over a crate picks it up for its pilot, wherever the pilot is. */
+  planeCrate(c: Bonus) {
+    const rr = BULLET_R + BONUS_R + 0.08;
+    for (const b of this.bullets) {
+      if (b.dead || b.plane === undefined || b.fold || (b.x - c.x) ** 2 + (b.y - c.y) ** 2 >= rr * rr) continue;
+      const o = this.tankById(b.owner);
+      if (!o || !o.alive || o.kind !== 'player') continue;
+      c.dead = true;
+      this.giveBonus(o, c.kind);
+      if (this.hunt) this.huntScore(o, c);
+      this.planeCrates++;
+      this.events.push(['bonus', r2(c.x), r2(c.y), BONUS_KINDS.indexOf(c.kind), o.id]);
+      this.events.push(['plane', r2(c.x), r2(c.y), o.id, 2]);
+      return;
+    }
+  }
+
   /** The foe a computer-driven tank launches its plane at: the nearest one ahead of its cannon (within 60°), if any. */
   planePrey(t: Tank): number | undefined {
     let best: number | undefined, bd = Infinity;
@@ -6777,6 +6920,7 @@ export class Game {
   /** A plane flies one step: it turns toward where its pilot aims (straight on once its pilot is gone). True: it landed. */
   planeStep(b: Bullet, dt: number): boolean {
     b.plane! += dt;
+    if (b.fold) return this.foldStep(b, dt); // « Le Plieur » (iteration 122): its planes chase their prey round corners
     if (b.plane! >= PLANE_LIFE) {
       b.dead = true;
       this.planesLanded++;
@@ -7681,7 +7825,7 @@ export class Game {
         b.hits = (b.hits ?? 0) + 1;
         if (this.paint) this.paintShell(b); // « La peinture » (iteration 67): a blot of its colour on the wall's foot
         if (b.bounces < 0 && b.bubble !== undefined) { this.burstBubble(b); continue; } // « Le Lance-bulles » (iteration 112)
-        if (b.bounces < 0 && b.plane !== undefined) { b.dead = true; this.events.push(['plane', r2(b.x), r2(b.y), b.owner, 1]); continue; } // « L’Avion en papier » (iteration 121): crumpled on the wall
+        if (b.bounces < 0 && b.plane !== undefined) { b.dead = true; if (b.fold) this.foldsCrumpled++; this.events.push(['plane', r2(b.x), r2(b.y), b.owner, 1]); continue; } // « L’Avion en papier » (iteration 121): crumpled on the wall
         if (b.bounces < 0) { if (b.bowl) this.splitBall(b); else { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); } continue; }
         this.events.push(['bounce', r2(b.x), r2(b.y)]);
       }
@@ -7727,7 +7871,7 @@ export class Game {
             b.struck.push(t.id);
             if (t.kind !== 'player' || t.team !== this.tankById(b.owner)?.team) this.marbleHits++;
           }
-          if (b.plane !== undefined && t.team !== this.tankById(b.owner)?.team) this.planeKills++; // « L’Avion en papier » (iteration 121)
+          if (b.plane !== undefined && t.team !== this.tankById(b.owner)?.team) { if (b.fold) this.foldKills++; else this.planeKills++; } // « L’Avion en papier » (iteration 121), « Le Plieur » (iteration 122)
           b.dead = true;
           this.killTank(t, this.tankById(b.owner), b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
           break;
@@ -7742,7 +7886,7 @@ export class Game {
       for (let j = i + 1; j < this.bullets.length; j++) {
         const b = this.bullets[j];
         if (b.dead || (a.volley && a.volley === b.volley)) continue;
-        if (a.plane !== undefined && b.plane !== undefined && a.owner === b.owner) continue; // « L’Avion en papier » (iteration 121): one pilot's planes fly in formation
+        if (a.plane !== undefined && b.plane !== undefined && (a.owner === b.owner || (a.fold && b.fold))) continue; // « L’Avion en papier » (iteration 121): one pilot's planes fly in formation (« Le Plieur », iteration 122: and all the orange ones)
         const rr = (a.bowl ? BOWL_R : a.yoyo ? YOYO_R : a.bubble !== undefined ? BUBBLE_R : BULLET_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : b.bubble !== undefined ? BUBBLE_R : BULLET_R) + 0.06;
         if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < rr * rr) {
           if (a.bubble !== undefined || b.bubble !== undefined) { // « Le Lance-bulles » (iteration 112): a shell bursts the bubble and flies on; two bubbles of one blower drift past each other
@@ -7770,6 +7914,7 @@ export class Game {
           }
           if (a.heavy !== b.heavy) (a.heavy ? b : a).dead = true;
           else a.dead = b.dead = true;
+          if ((a.fold && a.dead) || (b.fold && b.dead)) this.foldsDown++; // « Le Plieur » (iteration 122): shot down
           this.events.push(['pop', r2((a.x + b.x) / 2), r2((a.y + b.y) / 2)]);
           if (a.dead) break;
         }
@@ -8252,6 +8397,7 @@ export class Game {
     if (t.glaze) this.shatterPanes(t); // « Le Vitrier » (iteration 116): its panes fall apart with it
     if (t.parrot) this.hushParrot(t); // « Le Perroquet » (iteration 119)
     if (t.photo) this.cutPhoto(t); // « Le Photographe » (iteration 120): a picture it was posing for never comes
+    if (t.fold) this.cutFold(t); // « Le Plieur » (iteration 122): a plane it was folding never flies
     if (t.kind !== 'player') {
       // « Le Mécano » (iteration 51): an enemy's wreck it can put back together, unless it fell into a pit or was patched already
       t.diedAt = this.tick;
@@ -8434,7 +8580,7 @@ export class Game {
     return (b.shield ? BONUS_INFO.shield.flag : 0) | (b.turbo > 0 ? BONUS_INFO.turbo.flag : 0)
       | (b.bounce > 0 ? BONUS_INFO.bounce.flag : 0) | (b.fan > 0 ? BONUS_INFO.fan.flag : 0)
       | (b.heavy ? BONUS_INFO.heavy.flag : 0) | (b.ghost ? BONUS_INFO.ghost.flag : 0) | (b.remote ? BONUS_INFO.remote.flag : 0) | (b.yoyo ? BONUS_INFO.yoyo.flag : 0) | (b.magnet ? BONUS_INFO.magnet.flag : 0) | (b.umbrella ? BONUS_INFO.umbrella.flag : 0) | (t.chill !== undefined ? FLAG_FROZEN | (t.netted ? FLAG_NETTED : 0) | (t.dizzy ? FLAG_DIZZY : 0) | (t.bubbled && !t.netted && !t.dizzy ? FLAG_BUBBLE : 0) : 0)
-      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.bugle && t.bugle.warn > 0 ? FLAG_CHARGING : 0) | (t.photo && t.photo.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
+      | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.bugle && t.bugle.warn > 0 ? FLAG_CHARGING : 0) | (t.photo && t.photo.warn > 0 ? FLAG_CHARGING : 0) | (t.fold && t.fold.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.blow ? (t.blow.warn > 0 ? FLAG_CHARGING : 0) | (t.blow.blow > 0 && t.chill === undefined ? FLAG_BLOW : 0) : 0) // « Le Souffleur » (iteration 114)
       | (t.sled && t.sled.run > 0 ? FLAG_SLED : 0) // « Le Traîneau » (iteration 115): on its round
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
@@ -8466,7 +8612,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0) | (b.fold ? SHELL_FOLD : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {

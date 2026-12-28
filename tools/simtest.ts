@@ -20,6 +20,7 @@ import { BUGLE_RALLY, BUGLE_WARN, RALLY_SPEED } from '../src/shared/clairon';
 import { PANE_LIFE, PANE_MAX } from '../src/shared/vitrier';
 import { PARROT_DELAY, PARROT_EAR, PARROT_QUEUE } from '../src/shared/perroquet';
 import { PHOTO_DAZE, PHOTO_WARN } from '../src/shared/photographe';
+import { FOLD_LAUNCH as FOLD_LAUNCH_, FOLD_LIFE as FOLD_LIFE_, FOLD_MAX as FOLD_MAX_, FOLD_SIGHT as FOLD_SIGHT_, FOLD_SPEED as FOLD_SPEED_, FOLD_START as FOLD_START_, FOLD_WARN as FOLD_WARN_, SHELL_FOLD as SHELL_FOLD_ } from '../src/shared/plieur';
 import { KEG_FUSE } from '../src/shared/tonneau';
 import { KO_KEG } from '../src/shared/constants';
 import { BLOW_PUSH, BLOW_REACH, BLOW_TIME, BLOW_WARN, FLAG_BLOW, blowAt, blowVel } from '../src/shared/souffleur';
@@ -577,7 +578,7 @@ console.log('total', Date.now() - t0, 'ms');
   const fail = (m: string) => { console.error('ORAGE:', m); process.exitCode = 1; };
   if (!getMission(16).storm) fail('« Tempête » (16) devrait se jouer sous l’orage');
   const storms: number[] = [];
-  for (let mission = 1; mission <= 130; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 130th since iteration 108 (« La boîte à surprises » took the stormy 116th), up to the 100th since iteration 59: the handmade missions fill the 50s and 60s (the 110th since iteration 77: « Le bowling » took the stormy 92nd; the 120th since iteration 79: the dominoes took the 93rd and 94th)
+  for (let mission = 1; mission <= 140; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 140th since iteration 122 (« La papeterie » took the stormy 127th), up to the 130th since iteration 108 (« La boîte à surprises » took the stormy 116th), up to the 100th since iteration 59: the handmade missions fill the 50s and 60s (the 110th since iteration 77: « Le bowling » took the stormy 92nd; the 120th since iteration 79: the dominoes took the 93rd and 94th)
   if (storms.length < 8) fail(`trop peu de missions d’orage (${storms.length})`);
   if (storms.some((m) => m < 21 && m !== 16)) fail('orage avant la 21ᵉ mission');
   if (![0, 1, 2, 3, 4, 5, 6, 7].some((r) => versusArena(r).storm)) fail('aucune manche versus sous l’orage');
@@ -662,7 +663,7 @@ console.log('total', Date.now() - t0, 'ms');
   const fail = (m: string) => { console.error('ACIER:', m); process.exitCode = 1; };
   if (!getMission(12).enemies.some((e) => e.kind === 'steel')) fail('« Forteresse » (12) devrait avoir un tank d’acier');
   const steelMissions: number[] = [];
-  for (let mission = 1; mission <= 130; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'steel')) steelMissions.push(mission); // up to the 130th since iteration 85 (the hedges of the 98th);  up to the 100th since iteration 59: the handmade missions fill the 50s and 60s
+  for (let mission = 1; mission <= 140; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'steel')) steelMissions.push(mission); // up to the 140th since iteration 122 (« La papeterie » took the 127th), up to the 130th since iteration 85 (the hedges of the 98th);  up to the 100th since iteration 59: the handmade missions fill the 50s and 60s
   if (steelMissions.some((m) => m !== 12 && m < 21)) fail('tank d’acier avant la 21ᵉ mission (hors Forteresse)');
   if (steelMissions.length < 15) fail(`trop peu de missions avec des tanks d’acier (${steelMissions.length})`);
   // the days already played keep their twist and their stages
@@ -802,7 +803,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 127; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 127th since iteration 118 (« La poudrière » took the 124th), up to the 124th since iteration 115 (« La tournée » took the 122nd), up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 132; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 132nd since iteration 122 (« La papeterie » took the 127th), up to the 127th since iteration 118 (« La poudrière » took the 124th), up to the 124th since iteration 115 (« La tournée » took the 122nd), up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -1011,7 +1012,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, '?'))], // ('$' since iteration 111: the Clairon, 'z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
+    ['caractère inconnu', edit((m) => set(m, 0, 0, '"'))], // ('?' since iteration 122: the Plieur, '$' since iteration 111: the Clairon, 'z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -1852,9 +1853,9 @@ console.log('total', Date.now() - t0, 'ms');
   g.fog = undefined; g.step(new Map());
   if (!g.canSee(far, e)) fail('sans brouillard, tout le monde se voit');
   // the missions: 35 and 36 by hand, some generated ones from the 37th, by day and without wind; never in the daily challenge nor the mole
-  // (counted up to the 180th since iteration 119: the handmade 125th took the place of a foggy generated one)
+  // (counted up to the 200th since iteration 122: the handmade 127th took the place of a foggy generated one; up to the 180th since iteration 119: the handmade 125th)
   const fm: number[] = [];
-  for (let mission = 1; mission <= 180; mission++) { const l = getMission(mission); if (l.fog !== undefined) { fm.push(mission); if (l.night || (l.wind !== undefined && !l.belts?.includes(SAND))) fail(`mission ${mission} : brouillard de nuit, ou dans le vent hors des dunes`); } }
+  for (let mission = 1; mission <= 200; mission++) { const l = getMission(mission); if (l.fog !== undefined) { fm.push(mission); if (l.night || (l.wind !== undefined && !l.belts?.includes(SAND))) fail(`mission ${mission} : brouillard de nuit, ou dans le vent hors des dunes`); } }
   if (!fm.includes(35) || !fm.includes(36)) fail('missions 35 et 36 sans brouillard');
   if (fm.some((m) => m < 35)) fail('du brouillard avant la 35ᵉ mission');
   if (fm.length < 10) fail(`trop peu de missions dans la brume (${fm.length})`);
@@ -11449,4 +11450,183 @@ console.log('total', Date.now() - t0, 'ms');
   if (!photos) fail(`le Photographe ne prend jamais de photo pendant les parties`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Photographe OK (${cleared} partie(s) gagnée(s) par l’IA, ${photos} photo(s), ${dazes} éblouissement(s), ${gen} mission(s) générée(s) avec un Photographe, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Plieur » (iteration 122): with a foe within reach (no clear line needed) it folds FOLD_WARN seconds, then launches
+// an orange plane that chases its prey round corners; a wall crumples it, a shell shoots it down, it lands by itself
+// after FOLD_LIFE; never more than FOLD_MAX in the air; shot while folding, the plane never flies; the 127th mission has
+// three, generated ones some from the 128th (never the daily), the workshop knows it; the AI beats « La papeterie », cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('PLIEUR :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = (tiles = box()) => {
+    const g = new Game(tiles);
+    g.frozen = false;
+    const f = g.addTank('folder', 99, 4.5, 8.5, 0);
+    f.spec = { ...f.spec, speed: 0 };
+    f.fold!.t = 0;
+    return { g, f };
+  };
+  const still = (g: Game, x: number, y: number) => { const p = g.addTank('player', 0, x, y, 0x3d7bff, 'p' + x + y, 'P'); p.spec = { ...p.spec, speed: 0 }; return p; };
+  if (SPECS.folder.maxBullets !== 0) fail('le Plieur ne doit jamais tirer d’obus');
+  {
+    // folds, launches at its prey, the plane is flagged and slower than a player's
+    const { g, f } = setup();
+    const a = still(g, 14.5, 8.5);
+    let start = -1, launch = -1, prey = -1;
+    for (let tick = 0; tick < 30 * 3 && launch < 0; tick++) {
+      g.step(new Map());
+      for (const e of g.events) {
+        if (e[0] === 'fold' && e[3] === f.id && e[4] === FOLD_START_ && start < 0) start = tick;
+        if (e[0] === 'fold' && e[3] === f.id && e[4] === FOLD_LAUNCH_) { launch = tick; prey = e[6] as number; }
+      }
+      g.events = [];
+    }
+    if (start < 0) fail('le Plieur ne plie jamais d’avion');
+    if (launch < 0) fail('le Plieur ne lance jamais son avion');
+    else if (Math.abs((launch - start) / 30 - FOLD_WARN_) > 0.15) fail(`l’avion part ${((launch - start) / 30).toFixed(2)} s après le pliage`);
+    if (prey !== a.id) fail('l’avion ne prend pas le joueur en chasse');
+    const b = g.bullets.find((x) => x.fold);
+    if (!b || b.plane === undefined) fail('aucun avion orange en vol');
+    else {
+      if (Math.abs(Math.hypot(b.vx, b.vy) - FOLD_SPEED_) > 1e-6 || FOLD_SPEED_ >= PLANE_SPEED_) fail('l’avion orange ne plane pas plus lentement');
+      const nb = g.netBullets().find((x) => x[0] === b.id);
+      if (!nb || !(nb[5] & PLANE_SHELL) || !(nb[5] & SHELL_FOLD_)) fail('l’instantané ne signale pas l’avion orange');
+    }
+    // the player slips up the table: it chases him and gets him
+    a.x = 14.5; a.y = 3.5;
+    for (let i = 0; i < 30 * 5 && a.alive; i++) { g.step(new Map()); g.events = []; }
+    if (a.alive || g.foldKills < 1) fail('l’avion orange ne rattrape pas sa proie');
+  }
+  {
+    // round a wall: the prey is hidden behind one, the plane flies on, and crumples on the wall when the prey hides right behind it
+    const tiles = box();
+    for (let y = 4; y <= 12; y++) tiles[y * W + 10] = Tile.Wall;
+    const { g, f } = setup(tiles);
+    const a = still(g, 11.5, 8.5);
+    for (let i = 0; i < 30 * 8 && a.alive; i++) { g.step(new Map()); g.events = []; if (g.foldsLaunched >= 1 && f.fold!.warn <= 0) { f.fold!.t = 99; } }
+    if (g.foldsLaunched < 1) fail('le Plieur ne lance pas d’avion vers un joueur caché derrière un mur');
+    if (!a.alive) fail('l’avion orange traverse le mur');
+    if (g.foldsCrumpled < 1) fail('l’avion orange ne se froisse pas sur le mur');
+  }
+  {
+    // never more than FOLD_MAX in the air (a shielded target: the planes keep coming); with nobody left to chase, a plane flies straight on and goes
+    const { g, f } = setup();
+    const a = still(g, 12.5, 8.5);
+    let most = 0;
+    for (let i = 0; i < 30 * 12; i++) {
+      a.buffs.invuln = 1;
+      g.step(new Map());
+      most = Math.max(most, g.foldsInFlight(f));
+      g.events = [];
+    }
+    if (g.foldsLaunched < FOLD_MAX_) fail(`${g.foldsLaunched} avion(s) orange en 12 s`);
+    if (most > FOLD_MAX_) fail(`${most} avions orange en vol à la fois`);
+    a.alive = false;
+    g.bullets = [];
+    f.fold!.t = 99;
+    g.bullets.push({ id: 9999, owner: f.id, x: 6, y: 8.5, vx: 0, vy: -FOLD_SPEED_ * 0.2, bounces: 0, rocket: false, dead: false, plane: 0, fold: true });
+    let gone = -1;
+    for (let i = 0; i < 30 * 9 && gone < 0; i++) { g.step(new Map()); if (!g.bullets.some((b) => b.id === 9999)) gone = i; g.events = []; }
+    if (gone < 0) fail('l’avion orange ne se pose jamais');
+    else if (gone > Math.ceil(FOLD_LIFE_ / DT) + 2) fail(`l’avion orange vole ${gone} ticks`);
+    if (g.foldsLanded !== 1) fail(`${g.foldsLanded} avion(s) orange posé(s) au lieu d’un`);
+    void FOLD_SIGHT_;
+  }
+  {
+    // shot down by a shell; shot while folding, the plane never flies
+    const { g, f } = setup();
+    const a = still(g, 14.5, 8.5);
+    for (let i = 0; i < 30 * 4 && !g.bullets.some((b) => b.fold); i++) { g.step(new Map()); g.events = []; }
+    f.fold!.t = 99;
+    a.turret = Math.PI; a.fireCd = 0;
+    g.tryFire(a);
+    for (let i = 0; i < 30 * 3 && g.foldsDown < 1 && a.alive; i++) { g.step(new Map()); g.events = []; }
+    if (g.foldsDown < 1) fail('un obus n’abat pas l’avion orange');
+    if (!a.alive) fail('le joueur meurt alors qu’il a abattu l’avion');
+    const s2 = setup();
+    const b2 = still(s2.g, 14.5, 8.5);
+    let launched = false;
+    for (let i = 0; i < 30 * 3; i++) {
+      s2.g.step(new Map());
+      if (s2.f.alive && s2.f.fold!.warn > 0 && s2.f.fold!.warn < FOLD_WARN_ / 2) s2.g.killTank(s2.f, b2);
+      for (const e of s2.g.events) if (e[0] === 'fold' && e[4] === FOLD_LAUNCH_) launched = true;
+      s2.g.events = [];
+    }
+    if (launched) fail('un Plieur abattu pendant le pliage lance quand même son avion');
+    if (s2.g.foldsCut !== 1) fail(`${s2.g.foldsCut} pliage(s) interrompu(s) au lieu d’un`);
+  }
+  // the missions: the 127th, the generated ones, the daily challenge, the workshop, the experience
+  const m127 = getMission(127);
+  if (m127.name !== 'La papeterie' || m127.enemies.filter((e) => e.kind === 'folder').length !== 3) fail('la 127ᵉ mission n’a pas ses trois Plieurs');
+  let gen = 0;
+  for (let m = 128; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'folder')) gen++;
+  if (gen < 5 || gen > 150) fail(`${gen} mission(s) générée(s) avec un Plieur entre la 128ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 127; m++) if (getMission(m).enemies.some((e) => e.kind === 'folder')) { fail(`un Plieur dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'folder')) { fail(`jour ${day} : un Plieur dans le défi du jour`); break; }
+  const am = { name: 'Plieur', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + '?' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== '?') fail('le Plieur se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'folder') fail('l’atelier ne pose pas le Plieur');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Plieur (${checkAtelier(am.map)})`);
+  if (killXp('folder') !== 2) fail('le Plieur ne rapporte pas deux galons');
+  // the AI beats « La papeterie »
+  let cleared = 0, spent = 0, steps = 0, launched = 0, kills = 0, down = 0, crumpled = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(127);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    launched += s2.foldsLaunched; kills += s2.foldKills; down += s2.foldsDown; crumpled += s2.foldsCrumpled;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La papeterie »');
+  if (!launched) fail('le Plieur ne lance jamais d’avion pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Plieur OK (${cleared} partie(s) gagnée(s) par l’IA, ${launched} avion(s) lancé(s), ${kills} tank(s) abattu(s), ${down} abattu(s) en vol, ${crumpled} froissé(s), ${gen} mission(s) générée(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « L’Avion en papier » (iteration 122): a player's plane that flies over a crate picks it up for its pilot; an orange one never does
+{
+  const fail = (m: string) => { console.error('AVION-CAISSE :', m); process.exitCode = 1; };
+  const tiles = new Array(W * H).fill(Tile.Empty);
+  for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+  for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+  const g = new Game(tiles);
+  g.frozen = false;
+  g.bonusOn = true; g.bonusNext = 999;
+  const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+  g.arm(p, 'avion');
+  g.bonuses.push({ id: 7777, kind: 'turbo', x: 8.5, y: 8.5, t: 1, dead: false });
+  g.applyInput(p, { s: 1, mx: 0, my: 0, a: 0, f: 1, m: 0 });
+  for (let i = 0; i < 60 && g.bonuses.length; i++) { g.applyInput(p, { s: 2 + i, mx: 0, my: 0, a: 0, f: 0, m: 0 }); g.step(new Map()); g.events = []; }
+  if (g.bonuses.length || g.planeCrates !== 1) fail('l’avion ne ramasse pas la caisse');
+  if (!(p.buffs.turbo > 0)) fail('le pilote ne reçoit pas la caisse ramassée par son avion');
+  const g2 = new Game(tiles.slice());
+  g2.frozen = false;
+  g2.bonusOn = true; g2.bonusNext = 999;
+  const f = g2.addTank('folder', 99, 3.5, 8.5, 0);
+  void f;
+  g2.bonuses.push({ id: 7778, kind: 'turbo', x: 8.5, y: 8.5, t: 1, dead: false });
+  g2.bullets.push({ id: 9998, owner: f.id, x: 4.5, y: 8.5, vx: 3.4, vy: 0, bounces: 0, rocket: false, dead: false, plane: 0, fold: true });
+  for (let i = 0; i < 60; i++) { g2.step(new Map()); g2.events = []; }
+  if (!g2.bonuses.length || g2.planeCrates) fail('un avion orange ramasse une caisse');
+  if (process.exitCode !== 1) console.log('Avion et caisses OK');
 }

@@ -9,6 +9,7 @@ import { FLAG_CRACKER } from '../shared/constants';
 import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
 import { BUBBLE_R, BUBBLE_TINT, FLAG_BUBBLE } from '../shared/bulles';
 import { PLANE_PAPER } from '../shared/avion';
+import { FOLD_PAPER, FOLD_SHEETS, FOLD_TIP, FOLD_WARN } from '../shared/plieur';
 import { BOWL_COLOR, BOWL_R, PIN_RED } from '../shared/quille';
 import { YOYO_R, YOYO_RED, YOYO_STRING } from '../shared/yoyo';
 import { BEAVER_GNAW, BEAVER_TAIL, BEAVER_TOOTH, SHAVING } from '../shared/castor';
@@ -58,7 +59,7 @@ import type { TankInfo } from '../shared/protocol';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; owner?: number; color?: number } // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number } // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -272,6 +273,8 @@ interface TankView {
   /** « Le Perroquet » (iteration 119): the bird on its perch, its head, its two wings, how much it still flaps (a squawk). */
   parrot?: { bird: THREE.Group; head: THREE.Group; wings: THREE.Group[]; flap: number };
   /** « Le Photographe » (iteration 120): its camera, the bellows (they stretch as it poses), the flash bulb, the cone of its flash on the floor, how much the cone shows, how long it has posed. */
+  /** « Le Plieur » (iteration 122): its stack of sheets, its launching ramp, the plane it folds on it, how long it has folded. */
+  fold?: { stack: THREE.Group; ramp: THREE.Group; plane: THREE.Group; k: number };
   photo?: { cam: THREE.Group; bellows: THREE.Group; bulb: THREE.Mesh; cone: THREE.Group; fan: THREE.Mesh; rim: THREE.Mesh; k: number; pose: number };
   jester?: { horns: THREE.Object3D[] }; // « Le Farceur » (iteration 108): the two horns of its cap, which jingle as it drives
   snowguy?: { disguise: THREE.Group; head: THREE.Group; hidden: boolean; build: number; puff: number; twig: THREE.Object3D[] }; // « Le Bonhomme » (iteration 105): its snowman disguise, its head
@@ -1018,15 +1021,19 @@ function planeTipGeometry(): THREE.BufferGeometry {
 const planeGeo = { body: planeGeometry(), tips: planeTipGeometry(), sheet: new THREE.BoxGeometry(0.2, 0.012, 0.15), slot: new THREE.BoxGeometry(0.22, 0.05, 0.12), crumple: new THREE.IcosahedronGeometry(0.07, 0) };
 const planePaper = new THREE.MeshStandardMaterial({ color: PLANE_PAPER, roughness: 0.85, side: THREE.DoubleSide });
 const planeTips = new Map<number, THREE.MeshStandardMaterial>();
+/** « Le Plieur » (iteration 122): the orange paper of its planes, and the coloured sheets of its stack. */
+const foldPaper = new THREE.MeshStandardMaterial({ color: FOLD_PAPER, roughness: 0.8, side: THREE.DoubleSide, emissive: FOLD_PAPER, emissiveIntensity: 0.12 });
+const foldSheetMats = FOLD_SHEETS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }));
+const foldRampMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.7 });
 function planeTipMat(color: number) {
   let m = planeTips.get(color);
   if (!m) { m = new THREE.MeshStandardMaterial({ color, roughness: 0.7, side: THREE.DoubleSide }); planeTips.set(color, m); }
   return m;
 }
 /** A paper plane (nose toward +x), its wing tips in `color`. */
-function buildPlane(color: number, k = 1): THREE.Group {
+function buildPlane(color: number, k = 1, paper: THREE.Material = planePaper): THREE.Group {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(planeGeo.body, planePaper);
+  const body = new THREE.Mesh(planeGeo.body, paper);
   body.castShadow = true;
   const tips = new THREE.Mesh(planeGeo.tips, planeTipMat(color));
   g.add(body, tips);
@@ -3585,6 +3592,36 @@ function buildTank(info: TankInfo): TankView {
     perch.traverse((o) => { o.castShadow = true; });
     turret.add(perch);
     view.parrot = { bird, head, wings, flap: 0 };
+  }
+  if (info.kind === 'folder') {
+    // « Le Plieur » (iteration 122): a stack of coloured sheets on the back deck, a little wooden ramp on the turret, and
+    // the plane it folds on the ramp (it shows, spins and takes shape while it folds, then flies off)
+    const stack = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const sh = new THREE.Mesh(planeGeo.sheet, foldSheetMats[i % foldSheetMats.length]);
+      sh.position.y = i * 0.018;
+      sh.rotation.y = (i % 3 - 1) * 0.18;
+      stack.add(sh);
+    }
+    stack.position.set(-0.32, 0.4, 0);
+    stack.scale.setScalar(1.25);
+    hull.add(stack);
+    const ramp = new THREE.Group();
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(planeGeo.slot, foldRampMat);
+      rail.scale.set(1.5, 0.5, 0.18);
+      rail.position.set(0.12, 0.05, side * 0.07);
+      rail.rotation.z = 0.18;
+      ramp.add(rail);
+    }
+    const plane = buildPlane(FOLD_TIP, 1.25, foldPaper);
+    plane.position.set(0.12, 0.13, 0);
+    plane.visible = false;
+    ramp.add(plane);
+    ramp.position.set(0, 0.2, 0);
+    ramp.traverse((o) => { o.castShadow = true; });
+    turret.add(ramp);
+    view.fold = { stack, ramp, plane, k: 0 };
   }
   if (info.kind === 'photographer') {
     // « Le Photographe » (iteration 120): a box camera sits on its turret, lens forward over the gun: the black body at the
@@ -8624,6 +8661,7 @@ export class Renderer {
       if (this.charges.size || v.charge) this.tankCharge(v, t, dt, visible);
       if (v.parrot) this.tankParrot(v, t, dt);
       if (v.photo) this.tankPhoto(v, t, dt, visible);
+      if (v.fold) this.tankFold(v, t, dt);
       if (v.jester) for (const h of v.jester.horns) h.rotation.x = h.userData.side * (1.05 + Math.sin(this.time * 7 + h.userData.side) * 0.12); // « Le Farceur » (iteration 108): its cap jingles
       v.hull.rotation.y = -t.body;
       v.turret.rotation.y = -t.turret;
@@ -11017,7 +11055,7 @@ export class Renderer {
       const head = Math.atan2(b.vy, b.vx);
       if (!g) {
         g = new THREE.Group();
-        const p = buildPlane(b.color ?? 0x9a8a6a, b.heavy ? 2 : 1.5);
+        const p = b.fold ? buildPlane(FOLD_TIP, 1.6, foldPaper) : buildPlane(b.color ?? 0x9a8a6a, b.heavy ? 2 : 1.5); // « Le Plieur » (iteration 122): orange paper, red tips
         p.rotation.order = 'YXZ';
         g.add(p);
         g.userData.p = p;
@@ -11039,7 +11077,11 @@ export class Renderer {
       p.rotation.x = bank; // it leans into its turns
       p.rotation.z = Math.sin(this.time * 6 + b.id) * 0.05;
       p.visible = !b.ghost || Math.floor(this.time * 20) % 2 === 0;
-      if (Math.random() < 30 * dt) this.smoke.emit({ x: b.x - Math.cos(head) * 0.2, y: 0.5, z: b.y - Math.sin(head) * 0.2, life: 0.45, s0: 0.035, s1: 0.01, c0: 0xffffff, c1: b.color ?? 0xe8dcc0 }); // a faint trail of air behind it
+      if (Math.random() < 30 * dt) this.smoke.emit({ x: b.x - Math.cos(head) * 0.2, y: 0.5, z: b.y - Math.sin(head) * 0.2, life: b.fold ? 0.7 : 0.45, s0: b.fold ? 0.05 : 0.035, s1: 0.01, c0: 0xffffff, c1: b.fold ? FOLD_PAPER : b.color ?? 0xe8dcc0 }); // a faint trail of air behind it
+    }
+    if (this.foldMarks.size) {
+      if (!list.some((b) => b.fold)) for (const m of this.foldMarks.values()) m.t = Math.min(m.t, 0.3); // no orange plane left in the air: the rings fade
+      this.animateFoldMarks(dt);
     }
     for (const [id, g] of this.planes) if (!seen.has(id)) { this.scene.remove(g); this.planes.delete(id); }
   }
@@ -11728,6 +11770,59 @@ export class Renderer {
    * brighter and the cone of its flash shows on the floor, a pale fan with a rim that closes in toward the camera as the
    * flash nears. The cone follows the camera (the snapshot's turret angle, which the flash takes).
    */
+  /** « Le Plieur » (iteration 122): while it folds, the plane on its ramp grows out of a flat sheet, spinning, and nods; then it is gone (it flew). */
+  private tankFold(v: TankView, t: RTank, dt: number) {
+    const f = v.fold!;
+    const folding = t.alive && !!((t.fx ?? 0) & FLAG_CHARGING);
+    f.k = folding ? f.k + dt : 0;
+    f.plane.visible = folding;
+    if (!folding) return;
+    const u = Math.min(1, f.k / FOLD_WARN);
+    // a sheet (wide and flat) that folds into a dart (narrow, with its dihedral)
+    f.plane.scale.set(1.25 * (0.6 + 0.4 * u), 1.25 * (0.3 + 0.7 * u), 1.25 * (1.9 - 0.9 * u));
+    f.plane.rotation.x = (1 - u) * Math.sin(this.time * 14) * 0.8;
+    f.plane.rotation.z = 0.18 + Math.sin(this.time * 9) * 0.05 * u;
+    f.ramp.position.y = 0.2 + Math.sin(this.time * 20) * 0.01;
+  }
+
+  /** « Le Plieur » (iteration 122): the red rings under the tanks its planes chase, and how long each still shows. */
+  private foldMarks = new Map<number, { ring: THREE.Mesh; t: number }>();
+  /** Its plane is after tank `id`: a red ring shows under that tank for `seconds`. */
+  foldMark(id: number, seconds: number) {
+    let m = this.foldMarks.get(id);
+    if (!m) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 32), new THREE.MeshBasicMaterial({ color: FOLD_TIP, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.renderOrder = 3;
+      this.scene.add(ring);
+      m = { ring, t: 0 };
+      this.foldMarks.set(id, m);
+    }
+    m.t = Math.max(m.t, seconds);
+  }
+  /** How many tanks show a red ring right now (the tools read it). */
+  foldMarksShown() { return this.foldMarks.size; }
+  private animateFoldMarks(dt: number) {
+    for (const [id, m] of this.foldMarks) {
+      m.t -= dt;
+      const v = this.tanks.get(id);
+      if (m.t <= 0 || !v) { this.scene.remove(m.ring); m.ring.geometry.dispose(); (m.ring.material as THREE.Material).dispose(); this.foldMarks.delete(id); continue; }
+      m.ring.visible = v.root.visible;
+      m.ring.position.set(v.root.position.x, 0.04, v.root.position.z);
+      const pulse = 1 + 0.18 * Math.sin(this.time * 10);
+      m.ring.scale.setScalar(pulse * (v.scale ?? 1));
+      (m.ring.material as THREE.MeshBasicMaterial).opacity = Math.min(1, m.t * 2) * (0.55 + 0.35 * Math.sin(this.time * 10));
+    }
+  }
+  /** « Le Plieur » (iteration 122): 0 it starts folding (a flutter of coloured scraps off its stack), 2 shot while folding (the sheet torn to confetti). */
+  foldBurst(x: number, y: number, what: number) {
+    const n = what === 2 ? 22 : 8;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = (what === 2 ? 1.2 : 0.5) + Math.random() * 1.2;
+      this.glow.emit({ x, y: 0.55, z: y, vx: Math.cos(a) * sp, vy: 0.8 + Math.random() * 1.4, vz: Math.sin(a) * sp, life: 0.6 + Math.random() * 0.4, s0: 0.07, s1: 0.04, c0: 0xffffff, c1: FOLD_SHEETS[i % FOLD_SHEETS.length], grav: 4, drag: 2 });
+    }
+  }
+
   private tankPhoto(v: TankView, t: RTank, dt: number, visible: boolean) {
     const p = v.photo!;
     const posing = t.alive && !!((t.fx ?? 0) & FLAG_CHARGING);

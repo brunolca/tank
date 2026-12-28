@@ -27,6 +27,7 @@ import { LOB_GUN, OBUS_MAX, OBUS_MIN, OBUS_REACH, obusSpot } from '../shared/obu
 import { MARBLE_REACH, SHELL_MARBLE } from '../shared/tromblon';
 import { BUBBLE_TRAP, SHELL_BUBBLE } from '../shared/bulles';
 import { PLANE_NEAR, SHELL_PLANE } from '../shared/avion';
+import { FOLD_CUT, FOLD_LAUNCH, FOLD_LIFE, FOLD_ORANGE, FOLD_START, SHELL_FOLD } from '../shared/plieur';
 import { ROO_RED } from '../shared/kangourou';
 import { SCARAB_OCHRE } from '../shared/scarabee';
 import { SKATE_PINK } from '../shared/patineuse';
@@ -712,6 +713,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (msg.mode === 'coop' && msg.mission === 113) setTimeout(() => toast('Le champ magnétique : ici ne tombent que des caisses « Aimant de poche ». Attrape-en une, et pendant 10 secondes les obus ennemis se détournent de toi, et les caisses viennent toutes seules ! Mais un obus tiré à bout portant passe quand même.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
   else if (tiles.includes(Tile.Keg) && msg.mission === 124) setTimeout(() => toast('Les tonneaux de poudre : tire dans un tonneau, « Pschhh… », et il saute comme une grosse mine, en allumant ses voisins ! Vise le tonneau à côté d’un ennemi plutôt que l’ennemi… mais eux aussi savent le faire : ne t’arrête jamais près d’un tonneau.', 7000), 2200); // « Les tonneaux » (iteration 118)
+  else if (enemies.some((e) => e.kind === 'folder')) setTimeout(() => toast('Le Plieur : il ne tire jamais, il plie des avions en papier orange qui te prennent en chasse, même derrière les murs ! Un anneau rouge sous ton tank dit que tu es la cible. Cache-toi juste derrière un mur pour que l’avion s’y froisse, ou abats-le en vol d’un obus.', 6400), 2200); // « Le Plieur » (iteration 122)
   else if (enemies.some((e) => e.kind === 'photographer')) setTimeout(() => toast('Le Photographe : quand il te voit, il s’arrête et lève son appareil… « Souriez ! » Son flash éblouit tous ceux qui sont dans le cône dessiné au sol : plus de déplacement, plus de tir, le temps de voir trente-six chandelles. Sors du cône ou cache-toi derrière un mur avant le « Clic-clac ! », ou abats-le pendant qu’il pose.', 7000), 2200); // « Le Photographe » (iteration 120)
   else if (enemies.some((e) => e.kind === 'parrot')) setTimeout(() => toast('Le Perroquet : chaque fois que tu tires près de lui, « Coco ! », il répète ton tir, dans la même direction, depuis là où il est ! Ne tire jamais dans l’axe qui te relie à lui : prends-le de côté, et regarde le pointillé rouge.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'glazier')) setTimeout(() => toast('Le Vitrier : il plante une vitre à côté de lui et tire aussitôt dessus ! Son obus tourne à angle droit sur le verre et t’arrive par le côté. Ses vitres renvoient aussi tes obus : sers-t’en. Abats-le, et toutes ses vitres volent en éclats.', 6400), 2200); // « Le Vitrier » (iteration 116)
@@ -1591,14 +1593,14 @@ function onlineFrame(dt: number) {
   const ahead = Math.min(0.15, (performance.now() - latest.at) / 1000 + ping / 2000);
   for (const bl of latest.B.values()) {
     if (bl[6] !== myTankId) continue;
-    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), snow: !!(bl[5] & SHELL_SNOW), owner: bl[6], color: shellColor(bl[6]) });
+    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), fold: !!(bl[5] & SHELL_FOLD), snow: !!(bl[5] & SHELL_SNOW), owner: bl[6], color: shellColor(bl[6]) });
   }
   for (const ba of a.B.values()) {
     if (ba[6] === myTankId) continue;
     const bb = b.B.get(ba[0]);
-    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) }); continue; }
+    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) }); continue; }
     const bw = jumped(ba[1], ba[2], bb[1], bb[2], u);
-    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) });
+    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) });
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
@@ -1686,6 +1688,10 @@ const crateTips = new Set<BonusKind>();
 /** « Le Vitrier » (iteration 116): what you hear as it plants a pane, and as its panes shatter. */
 /** « Le Perroquet » (iteration 119): what you hear as it hears your shot, and as it repeats it. */
 /** « Le Photographe » (iteration 120): what you hear as it poses, as the flash goes, as it is shot while posing, and the captions of its polaroids. */
+/** « Le Plieur » (iteration 122): what you read as it folds, as its plane takes a tank as its prey, and as it is shot while folding. */
+const FOLD_WORDS = ['Pli, repli…', 'Et je plie…', 'Un coin, un pli…'];
+const FOLD_CHASE_WORDS = ['En chasse !', 'Cible !', 'Vroum…'];
+const FOLD_CUT_WORDS = ['Froissé !', 'Pliage raté !', 'Déchiré !'];
 const PHOTO_POSE_WORDS = ['Souriez !', 'Ne bougez plus !', 'Ouistiti !', 'Le petit oiseau !'];
 const PHOTO_FLASH_WORDS = ['Clic-clac !', 'Flash !', 'Clic !'];
 const PHOTO_CUT_WORDS = ['Raté, la photo !', 'Floue !', 'Pfft…'];
@@ -1907,6 +1913,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
       const [, x, y, who, what] = e;
       const col = infos.get(who)?.color ?? PLANE_COLOR;
       if (what === 0) { renderer.planeLand(x, y, col); if (audible) sfx.plane(2); if (Math.random() < 0.4) floater(x, y - 0.3, 'Atterrissage…', PLANE_COLOR); }
+      else if (what === 2) { renderer.planeLand(x, y, col); floater(x, y - 0.3, 'Livraison !', col); } // (iteration 122) it picked up a crate for its pilot
       else { renderer.planeCrumple(x, y, col); if (audible) sfx.plane(1); if (Math.random() < 0.5) floater(x, y - 0.3, CRUMPLE_SHOUTS[Math.floor(Math.random() * CRUMPLE_SHOUTS.length)], PLANE_COLOR); }
       break;
     }
@@ -2282,6 +2289,23 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.glint(e[1], e[2], e[3], e[4]);
       if (audible) sfx.glint();
       break;
+    case 'fold': { // « Le Plieur » (iteration 122): 0 it starts folding a plane, 1 it launches it at its prey (a red ring under that tank), 2 shot while folding
+      const [, fx, fy, , what, , prey] = e;
+      if (what === FOLD_START) {
+        renderer.foldBurst(fx, fy, 0);
+        if (Math.random() < 0.6) floater(fx, fy, FOLD_WORDS[Math.floor(Math.random() * FOLD_WORDS.length)], FOLD_ORANGE);
+      } else if (what === FOLD_LAUNCH && prey) {
+        renderer.foldMark(prey, FOLD_LIFE);
+        const pt = renderer.tankAt(prey);
+        if (pt) floater(pt.x, pt.y - 0.4, prey === myTankId ? 'Pris en chasse !' : FOLD_CHASE_WORDS[Math.floor(Math.random() * FOLD_CHASE_WORDS.length)], FOLD_ORANGE);
+        if (prey === myTankId) controls.rumble(0.15, 60);
+      } else if (what === FOLD_CUT) {
+        renderer.foldBurst(fx, fy, 2);
+        floater(fx, fy, FOLD_CUT_WORDS[Math.floor(Math.random() * FOLD_CUT_WORDS.length)], FOLD_ORANGE);
+      }
+      if (audible) sfx.fold(what);
+      break;
+    }
     case 'photo': { // « Le Photographe » (iteration 120): 0 it poses (its cone on the floor), 1 the flash (a polaroid when it caught someone), 2 shot while posing
       const [, fx, fy, fid, what, ang, n] = e;
       renderer.photoBurst(fid, fx, fy, what, ang);
@@ -4802,7 +4826,7 @@ function attractFrame(dt: number) {
   updateBoss(tanks, (id) => g.tankById(id)?.hp ?? 0, (id) => g.tankById(id)?.maxHp ?? 0);
   const bullets: RBullet[] = g.bullets.map((b) => {
     const o = g.tankById(b.owner);
-    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, marble: b.roll !== undefined, bubble: b.bubble !== undefined, plane: b.plane !== undefined, snow: !!b.snow, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined };
+    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, marble: b.roll !== undefined, bubble: b.bubble !== undefined, plane: b.plane !== undefined, fold: !!b.fold, snow: !!b.snow, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined };
   });
   renderer.syncBullets(bullets, dt);
   const mines: RMine[] = g.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, blink: m.fuse >= 0 || (m.seed !== undefined && m.t > m.seed - SEED_BLINK), seed: m.seed !== undefined ? m.t : undefined, remote: !!m.remote, box: m.box }));
@@ -4974,6 +4998,7 @@ function enemyName(kind: string) {
   if (kind === 'glazier') return 'le Vitrier';
   if (kind === 'parrot') return 'le Perroquet';
   if (kind === 'photographer') return 'le Photographe';
+  if (kind === 'folder') return 'le Plieur';
   if (kind === 'blower') return 'le Souffleur';
   if (kind === 'pinata') return 'la Piñata';
   if (kind === 'bigpinata') return 'la Grande Piñata';
@@ -5280,6 +5305,7 @@ const BESTIARY: [TankKind, string][] = [
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
   ['pinata', 'elle tient trois coups. À chaque coup, une gerbe de bonbons jaillit tout autour d’elle : tire de loin ! Plus légère, elle roule plus vite. Au troisième, elle éclate en confettis et lâche la caisse bonus cachée dedans'],
   ['glazier', 'toutes les cinq secondes environ, il plante une vitre sur une case libre à côté de lui et tire aussitôt dessus : l’obus tourne à angle droit sur le verre et t’arrive par le côté. Faute de tir à préparer, il plante sa vitre entre vous deux, en bouclier. Ses vitres renvoient aussi tes obus, durent quatorze secondes (elles clignotent avant de tomber) et volent toutes en éclats quand il est abattu'],
+  ['folder', 'il ne tire jamais d’obus : il plie des avions en papier. Dès que tu passes à sa portée, même derrière un mur, il s’arrête et plie une feuille orange, puis la lance sur toi. Son avion plane moins vite que les tiens et tourne moins sec, mais il te suit partout pendant six secondes, en contournant les coins. Cache-toi juste derrière un mur pour qu’il s’y froisse, abats-le en vol d’un obus, ou fais-le tourner jusqu’à ce qu’il se pose. Deux de ses avions au plus volent à la fois, et un anneau rouge sous ton tank dit que tu es la cible'],
   ['photographer', 'piètre tireur, mais il adore les photos : dès qu’il te voit, il s’arrête et lève son appareil (« Souriez ! »). Un cône pâle se dessine au sol et se resserre vers lui ; une seconde plus tard, « Clic-clac ! » : son flash éblouit tous ceux qui sont dans le cône, sans mur entre vous, et ils voient trente-six chandelles : ni déplacement ni tir pendant plus d’une seconde. Sors du cône, cache-toi derrière un mur, ou abats-le pendant qu’il pose'],
   ['parrot', 'un copieur : chaque fois qu’un de vous tire près de lui, il crie « Coco ! », s’arrête, tourne son canon dans la même direction et, un instant plus tard, répète le même tir depuis là où il est. Un pointillé rouge montre le chemin de son écho. Ne tire jamais dans l’axe qui te relie à lui : prends-le de côté. Il tire aussi tout seul, mais mal'],
   ['blower', 'quand tu passes à sa portée, il s’arrête et remplit son soufflet, puis souffle deux bonnes secondes : sa rafale te repousse, fait glisser les mines et les caisses, et ralentit tes obus jusqu’à les renvoyer d’où ils viennent. Les murs coupent le vent, les tunnels t’en abritent, une roquette passe. Prends-le de côté !'],
@@ -5406,6 +5432,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'pinata' ? '<g stroke-width="2.2" stroke-linecap="round"><path d="M6 10 V14 M10 10 V14 M14 10 V14 M18 10 V14 M22 10 V14 M26 10 V14 M30 10 V14 M34 10 V14 M38 10 V14 M6 34 V38 M10 34 V38 M14 34 V38 M18 34 V38 M22 34 V38 M26 34 V38 M30 34 V38 M34 34 V38 M38 34 V38" stroke="#2ec4b6"/><path d="M8 7 V11 M12 7 V11 M16 7 V11 M20 7 V11 M24 7 V11 M28 7 V11 M32 7 V11 M36 7 V11 M8 37 V41 M12 37 V41 M16 37 V41 M20 37 V41 M24 37 V41 M28 37 V41 M32 37 V41 M36 37 V41" stroke="#ffd23f"/></g><path d="M17 17 L31 24 L17 31 Z" fill="#8e6cef" stroke="#2a1d12" stroke-width="1"/><path d="M21 19 V29 M26 21.5 V26.5" stroke="#ffd23f" stroke-width="1.6"/><circle cx="32" cy="24" r="2.4" fill="#ffd23f"/><circle cx="43" cy="14" r="2" fill="#2ec4b6"/><circle cx="45" cy="33" r="2" fill="#ffd23f"/><circle cx="41" cy="40" r="1.6" fill="#8e6cef"/>'
+    : kind === 'folder' ? '<g stroke="#2a1d12" stroke-width=".7"><rect x="5" y="15" width="12" height="18" rx="1" fill="#7ed957" transform="rotate(-8 11 24)"/><rect x="5" y="15" width="12" height="18" rx="1" fill="#3fb6e8" transform="rotate(5 11 24)"/><rect x="5" y="15" width="12" height="18" rx="1" fill="#ffd23f"/></g><path d="M18 24 L44 24" stroke="#8a5a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M44 24 L20 13 L25 24 L20 35 Z" fill="#ff9a3c" stroke="#2a1d12" stroke-width=".9" stroke-linejoin="round"/><path d="M44 24 L25 24" stroke="#c8281e" stroke-width="1.1"/><path d="M20 13 L22.5 18.5 M20 35 L22.5 29.5" stroke="#c8281e" stroke-width="1.6"/>'
     : kind === 'photographer' ? '<path d="M27 15 L46 7 V41 L27 33 Z" fill="#fff3b8" opacity=".55"/><g stroke="#1d1b1f" stroke-width=".8"><rect x="9" y="15" width="11" height="18" rx="1.5" fill="#1d1b1f"/><rect x="20" y="17" width="3" height="14" fill="#a8322c"/><rect x="23" y="18" width="3" height="12" fill="#6e1f1b"/><rect x="26" y="16" width="3" height="16" fill="#1d1b1f"/><circle cx="31" cy="24" r="3.6" fill="#d6a540"/><circle cx="31" cy="24" r="2" fill="#223344"/></g><path d="M12 15 V9" stroke="#1d1b1f" stroke-width="1.4"/><path d="M6 4 Q12 12 18 4 Z" fill="#d9dde3" stroke="#6a6e74" stroke-width=".8"/><circle cx="12" cy="7" r="1.8" fill="#fffbe0"/>'
     : kind === 'parrot' ? '<g stroke="#2a1d12" stroke-width=".8"><path d="M9 33 H23" stroke="#8a5a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M12 31 L5 40 L9 41 L14 32 Z" fill="#2a6fe0"/><ellipse cx="16" cy="24" rx="6.5" ry="8.5" fill="#e2332b"/><path d="M12 21 Q9 28 14 32 L18 30 Z" fill="#2a6fe0"/><path d="M12.5 21 Q11 25 13.5 27 L16 25 Z" fill="#ffcf2e"/><circle cx="20" cy="14" r="5" fill="#e2332b"/><path d="M24 12 Q29 14 25 19 L23.5 16 Z" fill="#f3ead6"/><ellipse cx="20.5" cy="13.5" rx="2.2" ry="1.6" fill="#fbf7ee" stroke-width=".4"/><circle cx="21" cy="13.4" r=".8" fill="#141414" stroke="none"/></g><g fill="none" stroke="#ffcf2e" stroke-width="1.6" stroke-dasharray="2.5 2"><path d="M29 22 H44"/><path d="M29 28 H44"/></g>'
     : kind === 'glazier' ? '<g fill="#d9b98a" stroke="#6e4628" stroke-width=".8"><rect x="5" y="13" width="14" height="22" rx="1"/></g><g fill="#cfeaf6" stroke="#6e4628" stroke-width=".6"><rect x="7" y="15" width="3" height="18"/><rect x="11" y="15" width="3" height="18"/><rect x="15" y="15" width="2.5" height="18"/></g><path d="M27 36 L41 12" stroke="#9fd8f0" stroke-width="3" stroke-linecap="round"/><path d="M28 33 L38 16" stroke="#ffffff" stroke-width="1" opacity=".8"/>'
@@ -5444,7 +5471,7 @@ function enemySheet(kind: string) {
   const rate = Math.max(1, Math.min(5, Math.round(5 - (s.fireCd - 0.65) / 0.6)));
   const tags: string[] = [];
   if (kind === 'train' || kind === 'bigpinata') tags.push('Pas de canon');
-  else if (s.maxBullets === 0) tags.push('Tirs en cloche');
+  else if (s.maxBullets === 0 && kind !== 'folder') tags.push('Tirs en cloche'); // (« Le Plieur », iteration 122, throws planes, not lobs)
   else tags.push(`${s.maxBullets} obus à la fois`, s.rocket ? `Fusées${s.bounces ? ` · ${s.bounces} rebond${s.bounces > 1 ? 's' : ''}` : ' sans rebond'}` : `${s.bounces} rebond${s.bounces > 1 ? 's' : ''}`);
   if (s.mines) tags.push(`${s.mines} mine${s.mines > 1 ? 's' : ''}`);
   if (isBossKind(kind)) tags.push(`Boss : ${s.hp ?? 1} coups`);
@@ -5461,6 +5488,7 @@ function enemySheet(kind: string) {
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
   if (kind === 'pinata') tags.push('Trois coups', 'Gerbes de bonbons', 'Lâche une caisse');
+  if (kind === 'folder') tags.push('Avions qui te suivent', 'Contournent les coins', 'Se froissent sur les murs');
   if (kind === 'photographer') tags.push('Flash qui éblouit', 'Un cône au sol', 'Les murs font de l’ombre');
   if (kind === 'parrot') tags.push('Répète tes tirs', 'Même direction', 'Prends-le de côté');
   if (kind === 'glazier') tags.push('Plante des vitres', 'Tire à angle droit', 'Ses vitres cassent avec lui');
@@ -7763,6 +7791,18 @@ if (params.has('demo')) {
      * « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows a
      * moment later, as in a game). Returns how many posed.
      */
+    /** « Le Plieur » (iteration 122): every Plieur with a hero in reach folds a plane now (it flies off a moment later, as in a game). Returns how many fold. */
+    foldNow() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.fold || t.fold.warn > 0) continue;
+        t.fold.t = 0;
+        if (g.updateFold(t)) n++;
+      }
+      return n;
+    },
     photoPose() {
       const g = attract;
       if (!g) return 0;
