@@ -467,8 +467,11 @@ try {
   await kk.click('#btn-rival');
   await sleep(1000);
   await kk.click('#btn-start');
+  await sleep(2500);
+  // (the home-screen background may be a game of hide and seek too: only the online game counts)
+  const live = (s) => s.online && s.screen === 'game' && s.myTankId >= 0;
   let kks = await state(kk);
-  for (let i = 0; i < 30 && kks.hide?.phase !== 0; i++) { await sleep(300); kks = await state(kk); }
+  for (let i = 0; i < 80 && !(live(kks) && kks.hide?.phase === 0); i++) { await sleep(250); kks = await state(kk); }
   if (!kks.online || kks.myTankId < 0) fail(`cache-cache : pas en partie (écran ${kks.screen}, phase ${kks.phase})`);
   if (!kks.hide?.on) fail('cache-cache : le mode n’est pas reconnu par le client');
   if (kks.hide?.phase === 0) {
@@ -478,7 +481,7 @@ try {
     if (kks.hide?.phase === 0 && kks.hide.drawn !== 1) fail(`cache-cache : les cachés se voient pendant que je compte (${kks.hide.drawn} tanks dessinés)`);
     if (kks.hide?.phase === 0 && !/compte/.test(kks.hide.hud)) fail(`cache-cache : le HUD n’annonce pas le compte (${kks.hide.hud})`);
   }
-  for (let i = 0; i < 30 && kks.hide?.phase !== 1; i++) { await sleep(300); kks = await state(kk); }
+  for (let i = 0; i < 60 && !(live(kks) && kks.hide?.phase === 1); i++) { await sleep(300); kks = await state(kk); }
   if (kks.hide?.phase !== 1) fail(`cache-cache : la chasse ne commence jamais (${JSON.stringify(kks.hide)})`);
   else {
     await sleep(600);
