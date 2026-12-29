@@ -44,6 +44,7 @@ import { FOLD_CUT, FOLD_EVERY, FOLD_FIRST, FOLD_LAUNCH, FOLD_LIFE, FOLD_MAX, FOL
 import { BUBBLE_BOUNCES, BUBBLE_LIFE, BUBBLE_R, BUBBLE_SPEED, BUBBLE_TRAP, FLAG_BUBBLE, SHELL_BUBBLE, bubbleSway } from './bulles';
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
 import { PIN_BURST, PIN_CANDY, PIN_CANDY_SPEED, PIN_FRIEND, PIN_FRIEND_RANGE, PIN_LIGHTER, SHELL_CANDY, sprayAngles } from './pinata';
+import { CK_FAN, CK_HOUR, CK_RING, CK_WARN, CK_WARN_MIDNIGHT, newClock, nextHour, rewind, strikes, type ClockState } from './coucou';
 import { FLAG_SLED, SL_DASH, SL_DROP, SL_EVERY, SL_FIRST, SL_GAP, SL_MAX, SL_RUN, SL_SHY, SL_TURN, SL_WARN, sleighHeading, type SleighState } from './traineau';
 import { GB_EVERY, GB_FAN, GB_FIRST, GB_LIGHTER, GB_MAX_SNOW, GB_ROLL_SPEED, GB_SNOW_SPEED, GB_WARN, SHELL_SNOW, ballsFor, snowFanAngles, type GrandSnowState } from './grandbonhomme';
 import { PHOTO_CUT, PHOTO_DAZE, PHOTO_EVERY, PHOTO_FLASH, PHOTO_FIRST, PHOTO_POSE, PHOTO_REVEAL, PHOTO_SAFE, PHOTO_SIGHT, PHOTO_TRACK, PHOTO_WARN, PHOTO_WIND, inFlash, newPhoto, type PhotoState } from './photographe';
@@ -145,6 +146,7 @@ export interface Tank {
   glaze?: GlazierState; // « Le Vitrier » (iteration 116): its panes on the table, its next one, the shot it lines up
   blow?: BlowState; // « Le Souffleur » (iteration 114): its next gust, its bellows filling, or the gust on
   gsnow?: GrandSnowState; // « Le Grand Bonhomme » (iteration 107): its balls of snow still stacked up
+  clock?: ClockState; // « Le Coucou » (iteration 124): the hour its clock shows, the next tick
   sled?: SleighState; // « Le Traîneau » (iteration 115): its round, and the presents already out of its sack
   swing?: SwingState; // « La Grande Piñata » (iteration 102): hung from a rope, it swings like a pendulum
   aimD?: number; // « Le Boomerang » (iteration 89): how far its player aims (tiles, from the mouse), where its boomerang turns
@@ -756,6 +758,7 @@ export class Game {
     if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
     if (kind === 'bigsnowman') t.gsnow = { balls: 3 }; // « Le Grand Bonhomme » (iteration 107)
     if (kind === 'sleigh') t.sled = { run: 0, drop: 0, dir: t.body, prizes: 0 }; // « Le Traîneau » (iteration 115)
+    if (kind === 'cuckoo') t.clock = newClock(); // « Le Coucou » (iteration 124)
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
     if (kind === 'glazier') t.glaze = newGlazier(); // « Le Vitrier » (iteration 116)
     if (kind === 'parrot') t.parrot = newParrot(); // « Le Perroquet » (iteration 119)
@@ -3735,10 +3738,11 @@ export class Game {
         if (f) { bs.tx = f.x; bs.ty = f.y; }
         t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 4 * DT);
       }
-      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else if (t.swing) this.sweetRing(t); else if (t.gsnow) this.snowFan(t); else if (t.sled) this.sleighSetOff(t); else this.bossVolley(t); }
+      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else if (t.swing) this.sweetRing(t); else if (t.gsnow) this.snowFan(t); else if (t.sled) this.sleighSetOff(t); else if (t.clock) this.cuckooSing(t); else this.bossVolley(t); }
       return;
     }
     if (trawler) this.trawlSweep(t);
+    if (t.clock) { this.clockTick(t); return; } // « Le Coucou » (iteration 124): its clock, not a volley timer
     bs.volleyT -= DT;
     if (bs.volleyT <= 0) {
       // the Grondeur only raises its rod when someone is out there to strike
@@ -4848,6 +4852,74 @@ export class Game {
       if (this.bonuses.length > before) this.sleighGifts++;
     }
     this.events.push(['sleigh', r2(t.x), r2(t.y), 5, t.id, n]); // 5: the sack bursts (n parcels fizzled)
+  }
+
+  // -------------------------------------------------------------- « Le Coucou » (iteration 124)
+
+  /** Ticks of its hour hand, songs of its bird, midnights struck, hits that set its clock back: the tests read them. */
+  clockTicks = 0;
+  cuckooSongs = 0;
+  midnights = 0;
+  clockRewinds = 0;
+
+  /** One tick of its clock: the hour hand moves on now and then, and at three, six, nine and midnight the bird comes out. */
+  clockTick(t: Tank) {
+    const ck = t.clock!, bs = t.boss!;
+    ck.t -= DT;
+    if (ck.t > 0) return;
+    ck.t = CK_HOUR[bs.rage ? 1 : 0];
+    ck.hour = nextHour(ck.hour);
+    this.clockTicks++;
+    this.events.push(['cuckoo', r2(t.x), r2(t.y), 0, t.id, ck.hour]); // 0: the hour hand ticks on
+    if (!strikes(ck.hour)) return;
+    // the bird sings only with a foe in sight (midnight always strikes: the whole table hears it)
+    if (ck.hour !== 12 && !this.nearestFoe(t)) return;
+    bs.warn = ck.hour === 12 ? CK_WARN_MIDNIGHT : CK_WARN;
+    t.reveal = NIGHT_REVEAL;
+    this.events.push(['cuckoo', r2(t.x), r2(t.y), 1, t.id, ck.hour]); // 1: the little door opens, the bird comes out
+  }
+
+  /** The bird sings: a fan of shells at the nearest foe at three, six and nine; a ring of twelve all round at midnight. */
+  cuckooSing(t: Tank): number {
+    const ck = t.clock!, rage = t.boss!.rage ? 1 : 0;
+    const midnight = ck.hour === 12;
+    const f = this.nearestFoe(t);
+    const aim = f ? Math.atan2(f.y - t.y, f.x - t.x) : t.turret;
+    if (f) t.turret = aim;
+    const angles: number[] = [];
+    if (midnight) for (let i = 0; i < CK_RING; i++) angles.push(aim + (i * Math.PI * 2) / CK_RING);
+    else angles.push(...fanAngles(aim, CK_FAN[rage]));
+    const tip = t.r + 0.2, sp = BULLET_SPEED * (midnight ? 0.75 : 0.85);
+    let n = 0;
+    for (const a of angles) {
+      const dx = Math.cos(a), dy = Math.sin(a), x = t.x + dx * tip, y = t.y + dy * tip;
+      if (bulletBlocked(this.tiles, x, y, BULLET_R)) continue;
+      this.bullets.push({ id: this.nextId++, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces: 0, rocket: false, dead: false });
+      n++;
+    }
+    ck.strikes++;
+    this.cuckooSongs++;
+    if (midnight) this.midnights++;
+    t.reveal = NIGHT_REVEAL;
+    this.events.push(['cuckoo', r2(t.x), r2(t.y), midnight ? 3 : 2, t.id, ck.hour]); // 2: a fan flies, 3: the twelve strokes
+    return n;
+  }
+
+  /** A hit sets its clock back CK_BACK hours, and shuts the bird back in if it was about to sing. */
+  clockBack(t: Tank) {
+    const ck = t.clock!, bs = t.boss!;
+    ck.hour = rewind(ck.hour);
+    ck.t = CK_HOUR[bs.rage ? 1 : 0];
+    bs.warn = 0;
+    this.clockRewinds++;
+    this.events.push(['cuckoo', r2(t.x), r2(t.y), 4, t.id, ck.hour]); // 4: the hands spin back
+  }
+
+  /** It falls: its clock strikes one last time (fireworks on the client), and a crate drops out of its case. */
+  cuckooFall(t: Tank) {
+    if (t.boss) t.boss.warn = 0;
+    this.dropPrize(t);
+    this.events.push(['cuckoo', r2(t.x), r2(t.y), 5, t.id, t.clock?.hour ?? 12]); // 5: it falls, « Bonne année ! »
   }
 
   // -------------------------------------------------------------- « Le Bonhomme » (iteration 105)
@@ -8668,6 +8740,7 @@ export class Game {
       if (t.swing) this.bigPinataHit(t); // « La Grande Piñata » (iteration 102): sweets, and now and then a crate
       if (t.gsnow) this.grandSnowHit(t); // « Le Grand Bonhomme » (iteration 107): its top ball may tumble off and roll
       if (t.sled) this.sleighHit(t); // « Le Traîneau » (iteration 115): a real present may tumble out of its sack
+      if (t.clock) this.clockBack(t); // « Le Coucou » (iteration 124): the hit sets its clock back
       return;
     }
     if (t.buffs.shield) {
@@ -8710,6 +8783,7 @@ export class Game {
     if (t.swing) this.bigPinataBurst(t); // « La Grande Piñata » (iteration 102): confetti, sweets and two crates
     if (t.gsnow) this.grandSnowMelt(t); // « Le Grand Bonhomme » (iteration 107): a heap of snow and a last crate
     if (t.sled) this.sleighBurst(t); // « Le Traîneau » (iteration 115): its sack bursts, its parcels fizzle out
+    if (t.clock) this.cuckooFall(t); // « Le Coucou » (iteration 124): the clock strikes its last, a crate drops
     if (this.siege) this.dropPlanks(t); // « Les renforts » (iteration 78)
     if (t.crane) this.scrapFall(t, killer);
     if (t.cracker) { this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 7, 0, 0]); t.cracker = undefined; } // « L’Artificier »: gone with its carrier

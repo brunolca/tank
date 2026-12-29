@@ -40,6 +40,7 @@ import { PIN_FRINGES, PIN_HAT, PIN_PINK, PIN_SWEETS } from '../shared/pinata';
 import { GP_CONES, GP_GOLD, GP_HANG, GP_PINK, GP_ROPE_TOP } from '../shared/grandepinata';
 import { GB_CARROT, GB_SCARF, ballsFor } from '../shared/grandbonhomme';
 import { FLAG_SLED, SL_DEER, SL_GOLD, SL_RED, SL_SACK } from '../shared/traineau';
+import { CK_BIRD, CK_FACE, CK_GOLD, CK_START, CK_WOOD } from '../shared/coucou';
 import { BH_CARROT, BH_SCARF } from '../shared/bonhomme';
 import { JESTER_GOLD, JESTER_RED } from '../shared/farceur';
 import { BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
@@ -228,6 +229,7 @@ interface FlagView {
 interface TankView {
   info: TankInfo;
   /** « Le Grand Bonhomme » (iteration 107): its stack of balls (bottom up), the face and hat that sit on the top one, its arms, the balls shown, how far its arms are raised, a shake after a hit. */
+  ck?: { clock: THREE.Group; hourHand: THREE.Object3D; minHand: THREE.Object3D; bird: THREE.Object3D; door: THREE.Object3D; pend: THREE.Object3D; dial: THREE.MeshStandardMaterial; hour: number; shown: number; min: number; out: number; hold: number; shake: number; spin: number }; // « Le Coucou » (iteration 124)
   sled?: { deer: THREE.Group[]; legs: THREE.Object3D[][]; heads: THREE.Object3D[]; bells: THREE.Object3D[]; sack: THREE.Object3D; ring: number; ph: number; puff: number; lx: number; ly: number }; // « Le Traîneau » (iteration 115)
   gb?: { stack: THREE.Group; balls: THREE.Object3D[]; face: THREE.Group; arms: THREE.Object3D[]; scarf: THREE.Object3D; shown: number; arms01: number; shake: number; look: number };
   /** « Le siège » (iteration 76): the fort's four tower roofs (they fall off as it takes hits), its flag, the last hit points shown. */
@@ -1632,6 +1634,42 @@ const slSackMat = new THREE.MeshStandardMaterial({ color: SL_SACK, roughness: 0.
 const slDarkMat = new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 0.85 });
 const slTailMat = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 });
 const slPresentMats = [0x2ec4b6, 0xffd23f, 0xff6fae, 0x7bd389].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
+// « Le Coucou » (iteration 124): an upright cuckoo clock of dark walnut that always faces the camera, a gable roof, a round
+// white dial with gold hands, a little door over the dial for the bird, a pendulum and two pine-cone weights below, on a
+// low walnut plinth that walks with the tank (in hull units, before the boss scale)
+const ckGeo = {
+  plinth: new THREE.BoxGeometry(0.5, 0.1, 0.38),
+  foot: new THREE.BoxGeometry(0.1, 0.06, 0.1),
+  case: new THREE.BoxGeometry(0.46, 0.62, 0.24),
+  gable: new THREE.CylinderGeometry(0.3, 0.3, 0.26, 3).rotateX(-Math.PI / 2),
+  roof: new THREE.BoxGeometry(0.36, 0.04, 0.32),
+  ridge: new THREE.SphereGeometry(0.035, 10, 8),
+  dial: new THREE.CylinderGeometry(0.17, 0.17, 0.02, 32).rotateX(Math.PI / 2),
+  rim: new THREE.TorusGeometry(0.175, 0.014, 8, 32),
+  mark: new THREE.BoxGeometry(0.014, 0.035, 0.012).translate(0, 0.14, 0),
+  hourHand: new THREE.BoxGeometry(0.026, 0.1, 0.01).translate(0, 0.045, 0),
+  minHand: new THREE.BoxGeometry(0.016, 0.145, 0.01).translate(0, 0.065, 0),
+  hub: new THREE.CylinderGeometry(0.018, 0.018, 0.02, 10).rotateX(Math.PI / 2),
+  door: new THREE.BoxGeometry(0.1, 0.1, 0.015).translate(0.05, 0, 0),
+  hole: new THREE.BoxGeometry(0.1, 0.1, 0.01),
+  birdBody: new THREE.SphereGeometry(0.045, 12, 9),
+  birdHead: new THREE.SphereGeometry(0.03, 10, 8),
+  beak: new THREE.ConeGeometry(0.012, 0.035, 6).rotateX(Math.PI / 2),
+  wing: new THREE.BoxGeometry(0.05, 0.012, 0.035),
+  leaf: new THREE.ConeGeometry(0.04, 0.11, 5),
+  rod: new THREE.CylinderGeometry(0.008, 0.008, 0.17, 6).translate(0, -0.085, 0),
+  bob: new THREE.CylinderGeometry(0.045, 0.045, 0.012, 16).rotateX(Math.PI / 2),
+  chain: new THREE.CylinderGeometry(0.004, 0.004, 0.14, 4).translate(0, -0.07, 0),
+  cone: new THREE.ConeGeometry(0.035, 0.1, 8).rotateX(Math.PI),
+  barrel: new THREE.CylinderGeometry(0.035, 0.045, 0.32, 10).rotateZ(Math.PI / 2),
+};
+const ckWoodMat = new THREE.MeshStandardMaterial({ color: CK_WOOD, roughness: 0.7 });
+const ckDarkMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.8 });
+const ckGoldMat = new THREE.MeshStandardMaterial({ color: CK_GOLD, roughness: 0.3, metalness: 0.6, emissive: 0x3a2a05, emissiveIntensity: 0.3 });
+const ckBirdMat = new THREE.MeshStandardMaterial({ color: CK_BIRD, roughness: 0.5 });
+const ckBeakMat = new THREE.MeshStandardMaterial({ color: 0xffa531, roughness: 0.5 });
+const ckLeafMat = new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 0.8 });
+const ckRedMat = new THREE.MeshStandardMaterial({ color: 0xe2453c, roughness: 0.5 });
 const gbCarrotMat = new THREE.MeshStandardMaterial({ color: GB_CARROT, roughness: 0.55 });
 const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
 const pupilMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1f, roughness: 0.2 });
@@ -3398,6 +3436,86 @@ function buildTank(info: TankInfo): TankView {
     stack.scale.setScalar(GB_LOOK); // its bottom ball then fills its hit circle
     root.add(stack);
     view.gb = { stack, balls, face, arms, scarf, shown: -1, arms01: 0, shake: 0, look: NaN }; // shown -1: placed on the first frame
+  }
+  if (info.kind === 'cuckoo') {
+    // « Le Coucou » (iteration 124): no tank to see, a walnut plinth that walks, and the clock standing on it, facing the camera
+    for (const c of [...hull.children, ...turret.children]) c.visible = false;
+    const plinth = new THREE.Mesh(ckGeo.plinth, ckWoodMat);
+    plinth.position.y = 0.09;
+    hull.add(plinth);
+    for (const [fx, fz] of [[0.18, 0.13], [0.18, -0.13], [-0.18, 0.13], [-0.18, -0.13]]) { const f = new THREE.Mesh(ckGeo.foot, ckDarkMat); f.position.set(fx, 0.03, fz); hull.add(f); }
+    const gun = new THREE.Mesh(ckGeo.barrel, ckGoldMat);
+    gun.position.set(0.16, -0.12, 0);
+    turret.add(gun);
+    const clock = new THREE.Group();
+    const box = new THREE.Mesh(ckGeo.case, ckWoodMat);
+    box.position.y = 0.48;
+    const gable = new THREE.Mesh(ckGeo.gable, ckWoodMat);
+    gable.scale.set(0.95, 0.62, 1);
+    gable.position.y = 0.79 + 0.09;
+    clock.add(box, gable);
+    for (const side of [-1, 1]) {
+      const r = new THREE.Mesh(ckGeo.roof, ckDarkMat);
+      r.position.set(side * 0.135, 0.9, 0.01);
+      r.rotation.z = -side * 0.62;
+      clock.add(r);
+      for (let k = 0; k < 3; k++) { const l = new THREE.Mesh(ckGeo.leaf, ckLeafMat); l.position.set(side * (0.12 + k * 0.035), 0.3 + k * 0.03, 0.13); l.rotation.z = side * (1.1 + k * 0.35); clock.add(l); } // carved leaves at the bottom corners
+    }
+    const ridge = new THREE.Mesh(ckGeo.ridge, ckGoldMat);
+    ridge.position.set(0, 1.03, 0.02);
+    clock.add(ridge);
+    const dialMat = new THREE.MeshStandardMaterial({ color: CK_FACE, roughness: 0.5, emissive: 0x000000 });
+    const dial = new THREE.Mesh(ckGeo.dial, dialMat);
+    dial.position.set(0, 0.49, 0.125);
+    const rim = new THREE.Mesh(ckGeo.rim, ckGoldMat);
+    rim.position.copy(dial.position);
+    clock.add(dial, rim);
+    for (let h = 0; h < 12; h++) { const m = new THREE.Mesh(ckGeo.mark, h === 0 ? ckRedMat : ckDarkMat); m.position.set(0, 0.49, 0.137); m.rotation.z = (-h * Math.PI) / 6; clock.add(m); }
+    const hourHand = new THREE.Mesh(ckGeo.hourHand, ckDarkMat);
+    hourHand.position.set(0, 0.49, 0.142);
+    const minHand = new THREE.Mesh(ckGeo.minHand, ckGoldMat);
+    minHand.position.set(0, 0.49, 0.149);
+    const hub = new THREE.Mesh(ckGeo.hub, ckGoldMat);
+    hub.position.set(0, 0.49, 0.152);
+    clock.add(hourHand, minHand, hub);
+    const hole = new THREE.Mesh(ckGeo.hole, ckDarkMat);
+    hole.position.set(0, 0.8, 0.118);
+    const door = new THREE.Mesh(ckGeo.door, ckWoodMat);
+    door.position.set(-0.05, 0.8, 0.127);
+    clock.add(hole, door);
+    const bird = new THREE.Group();
+    const bb = new THREE.Mesh(ckGeo.birdBody, ckBirdMat);
+    bb.scale.set(1, 0.85, 1.2);
+    const bh = new THREE.Mesh(ckGeo.birdHead, ckBirdMat);
+    bh.position.set(0, 0.04, 0.04);
+    const beak = new THREE.Mesh(ckGeo.beak, ckBeakMat);
+    beak.position.set(0, 0.035, 0.08);
+    bird.add(bb, bh, beak);
+    for (const side of [-1, 1]) { const w = new THREE.Mesh(ckGeo.wing, ckBirdMat); w.position.set(side * 0.045, 0.005, -0.005); w.rotation.z = side * 0.4; w.name = 'wing'; bird.add(w); }
+    bird.position.set(0, 0.8, 0.04);
+    bird.scale.setScalar(1.5); // big enough to read from above
+    bird.visible = false;
+    clock.add(bird);
+    const pend = new THREE.Group();
+    const rod = new THREE.Mesh(ckGeo.rod, ckGoldMat);
+    const bob = new THREE.Mesh(ckGeo.bob, ckGoldMat);
+    bob.position.y = -0.17;
+    pend.add(rod, bob);
+    pend.position.set(0, 0.24, 0.16);
+    clock.add(pend);
+    for (const side of [-1, 1]) {
+      const ch = new THREE.Mesh(ckGeo.chain, ckGoldMat);
+      ch.position.set(side * 0.13, 0.18, 0.08);
+      const cone = new THREE.Mesh(ckGeo.cone, ckDarkMat);
+      cone.position.set(side * 0.13, 0.03 + (side > 0 ? 0.04 : 0), 0.08);
+      ch.position.y += side > 0 ? 0.04 : 0;
+      clock.add(ch, cone);
+    }
+    clock.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
+    clock.scale.setScalar(scale * 1.2);
+    clock.position.y = 0.2; // standing on its plinth
+    root.add(clock);
+    view.ck = { clock, hourHand, minHand, bird, door, pend, dial: dialMat, hour: CK_START, shown: CK_START, min: 0, out: 0, hold: 0, shake: 0, spin: 0 };
   }
   if (info.kind === 'sleigh') {
     // « Le Traîneau » (iteration 115): no tank to see, a sleigh in harness; its little gold cannon peeps out of the sack
@@ -5595,6 +5713,21 @@ export class Renderer {
     this.flakes(this.iceCells.size > 0 || this.snowCells.size > 0);
   }
   get festiveShown() { return this.festiveOn; }
+  /** « Le Coucou » (iteration 124): on New Year's Eve and New Year's Day, fireworks burst high over the table now and then. */
+  private newYearOn = false;
+  private newYearT = 0;
+  setNewYear(on: boolean, now = false) {
+    this.newYearOn = on;
+    this.newYearT = now ? 0.3 : 2 + Math.random() * 3;
+  }
+  private animateNewYear(dt: number) {
+    this.newYearT -= dt;
+    if (this.newYearT > 0) return;
+    this.newYearT = 5 + Math.random() * 5;
+    // over the far half of the table, high up: the rockets never hide the fight
+    const x = 2 + Math.random() * (W - 4), z = 1 + Math.random() * 4;
+    this.fireworks(x, z);
+  }
 
   private buildFestive() {
     const g = (this.festiveGroup = new THREE.Group());
@@ -8657,6 +8790,7 @@ export class Renderer {
       if (v.gp) this.tankGrandPinata(v, t, dt);
       if (v.gb) this.tankGrandSnow(v, t, dt, visible);
       if (v.sled) this.tankSleigh(v, t, dt, visible);
+      if (v.ck) this.tankCuckoo(v, t, dt, visible);
       if (v.blower) this.tankBlower(v, t, dt, visible);
       if (v.bugler) this.tankBugler(v, t, dt, visible);
       if (this.charges.size || v.charge) this.tankCharge(v, t, dt, visible);
@@ -9118,6 +9252,86 @@ export class Renderer {
       v.lastMarkX = t.x; v.lastMarkY = t.y;
     } else if (d >= 2) { v.lastMarkX = t.x; v.lastMarkY = t.y; }
     g.lx = t.x; g.ly = t.y;
+  }
+
+  private tankCuckoo(v: TankView, t: RTank, dt: number, visible: boolean) {
+    const g = v.ck!;
+    const fx = t.fx ?? 0, singing = !!(fx & FLAG_CHARGING), rage = !!(fx & FLAG_RAGE);
+    g.clock.visible = v.hull.visible;
+    // the hour hand: it jumps to the new hour with a little bounce, or spins back after a hit
+    let d = g.hour - g.shown;
+    if (Math.abs(d) > 6) d -= Math.sign(d) * 12; // 12 → 1 goes forward one hour, not back eleven
+    g.shown += d * Math.min(1, dt * (g.spin > 0 ? 6 : 14));
+    if (Math.abs(g.hour - g.shown) < 1e-3) g.shown = g.hour;
+    g.hourHand.rotation.z = (-g.shown * Math.PI) / 6;
+    // the minute hand goes round once an hour (spinning backward while the clock is set back)
+    g.spin = Math.max(0, g.spin - dt);
+    g.min += dt * (g.spin > 0 ? -14 : (Math.PI * 2) / (rage ? 1.7 : 2.3));
+    g.minHand.rotation.z = -g.min;
+    // the bird: out while it sings, a moment after
+    g.hold = Math.max(0, g.hold - dt);
+    const want = t.alive && (singing || g.hold > 0) ? 1 : 0;
+    g.out += (want - g.out) * Math.min(1, dt * 12);
+    g.bird.visible = g.out > 0.05;
+    g.bird.position.z = 0.04 + g.out * 0.11;
+    g.bird.rotation.x = singing ? Math.sin(this.time * 22) * 0.25 : 0;
+    g.bird.children.forEach((c) => { if (c.name === 'wing') c.rotation.y = Math.sin(this.time * 30) * 0.6 * g.out; });
+    g.door.rotation.y = -g.out * 1.9;
+    // the pendulum swings, faster when enraged; the dial glows red as midnight draws near
+    g.pend.rotation.z = Math.sin(this.time * (rage ? 4.2 : 3.1) + t.id) * 0.38;
+    const late = g.hour >= 11 ? 0.35 + 0.25 * Math.sin(this.time * 10) : g.hour >= 10 ? 0.12 : 0;
+    g.dial.emissive.setRGB(late, late * 0.12, late * 0.05);
+    g.shake = Math.max(0, g.shake - dt * 3);
+    g.clock.rotation.z = Math.sin(this.time * 40) * 0.05 * g.shake + (t.alive ? Math.sin(this.time * 6 + t.id) * 0.02 : 0);
+    if (visible && t.alive && singing && Math.random() < 10 * dt) {
+      this.glow.emit({ x: t.x + (Math.random() - 0.5) * 0.4, y: 1.5, z: t.y + 0.25, vx: (Math.random() - 0.5) * 0.6, vy: 0.9, vz: 0.2, life: 0.7, s0: 0.07, s1: 0.02, c0: 0xffffff, c1: CK_GOLD, drag: 1 });
+    }
+  }
+
+  /** « Le Coucou » (iteration 124): the hour its clock shows (undefined: not a Coucou). */
+  cuckooHour(id: number): number | undefined { return this.tanks.get(id)?.ck?.hour; }
+
+  /** « Le Coucou » (iteration 124): 0 the hour hand ticks on, 1 the bird comes out, 2 a fan flies, 3 midnight, 4 a hit sets the clock back, 5 it falls. */
+  cuckooFx(x: number, y: number, what: number, id: number, hour: number) {
+    const v = this.tanks.get(id), g = v?.ck;
+    if (g && hour >= 1 && hour <= 12) {
+      if (what === 0 && g.hour === 12 && hour === 1) g.shown -= 12; // past midnight: carry on round the dial
+      g.hour = hour;
+      if (what === 0) g.min = 0;
+    }
+    if (what === 0) { if (g) g.shake = Math.max(g.shake, 0.25); return; }
+    if (what === 1) { if (g) { g.hold = 0.4; g.shake = 0.6; } return; }
+    if (what === 2 || what === 3) {
+      if (g) { g.hold = 0.7; g.shake = 1; }
+      const n = what === 3 ? 30 : 12;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 1.2;
+        this.glow.emit({ x, y: 1.35, z: y + 0.2, vx: Math.cos(a) * sp, vy: 0.8 + Math.random(), vz: Math.sin(a) * sp, life: 0.7, s0: 0.08, s1: 0.02, c0: 0xffffff, c1: what === 3 ? 0xff6fae : CK_GOLD, drag: 1.4 });
+      }
+      if (what === 3) { this.fireworks(x, y); this.shake = Math.max(this.shake, 0.25); }
+      return;
+    }
+    if (what === 4) {
+      if (g) { g.spin = 0.45; g.shake = 0.8; }
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        this.glow.emit({ x: x + Math.cos(a) * 0.45, y: 0.9, z: y + 0.2 + Math.sin(a) * 0.45, vx: -Math.sin(a) * 1.2, vy: 0.3, vz: Math.cos(a) * 1.2, life: 0.5, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: CK_BIRD, drag: 1.5 });
+      }
+    }
+  }
+
+  /** « Le Coucou » (iteration 124) falls: walnut splinters, gold cogs, its bird flies off, and fireworks for the New Year. */
+  cuckooFall(x: number, y: number) {
+    for (let i = 0; i < 22; i++) this.debris.emit({ x, y: 0.8, z: y, vx: (Math.random() - 0.5) * 4, vy: 2.5 + Math.random() * 2.5, vz: (Math.random() - 0.5) * 4, life: 1.2, s0: 0.08, s1: 0.06, c0: i % 3 ? CK_WOOD : CK_GOLD, c1: i % 3 ? CK_WOOD : CK_GOLD, grav: 8, drag: 0.4 });
+    this.fireworks(x, y);
+    setTimeout(() => this.fireworks(x + 1.5, y - 1), 700);
+    setTimeout(() => this.fireworks(x - 1.5, y - 0.5), 1300);
+    const bird = new THREE.Mesh(ckGeo.birdBody, ckBirdMat);
+    bird.scale.setScalar(2);
+    bird.position.set(x, 1.2, y);
+    this.levelGroup.add(bird);
+    this.falling.push({ obj: bird, vy: 4.5, vx: 1.2, vz: -1.6, spin: new THREE.Vector3(0, 6, 0), t: 0, life: 1.6 });
+    this.shake = Math.max(this.shake, 0.3);
   }
 
   /** « Le Traîneau » (iteration 115): 0 its bells ring, 1 it sets off, 2 a present tumbles out of its sack, 4 a parcel drops, 5 its sack bursts. */
@@ -12270,6 +12484,7 @@ export class Renderer {
     this.animateTunnels(dt);
     this.animateSnow(dt);
     if (this.festiveGroup?.visible) this.animateFestive(dt);
+    if (this.newYearOn) this.animateNewYear(dt);
     this.animateWind(dt);
     this.animateFog(dt);
     this.animateBlizzard();

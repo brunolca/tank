@@ -672,6 +672,33 @@ export const sfx = {
       noise(t, 0.2, 800, 0.8, 0.02, 'lowpass', 300);
     }
   },
+  /** « Le Coucou » (iteration 124): 0 the hour hand ticks on (« tic-tac »), 1 the little door creaks open, 2 the bird sings « cou-cou » (as many times as the hour says, three at most), 3 midnight: twelve strokes of a bell, quick, then the cuckoo, 4 a hit sets the clock back (a ratchet running backward), 5 it falls (a broken chime and a last « coucou »). */
+  cuckoo(what: number, hour = 12) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const cou = (at: number, g = 0.06) => { tone(at, 0.14, 784, 760, g, 'sine'); tone(at + 0.17, 0.22, 622, 600, g, 'sine'); tone(at, 0.14, 1568, 1520, g * 0.15, 'triangle'); };
+    if (what === 0) {
+      const late = hour >= 11;
+      noise(t, 0.025, 4200, 6, late ? 0.05 : 0.03, 'bandpass', 3000);
+      tone(t, 0.03, late ? 2400 : 1800, late ? 2200 : 1600, 0.02, 'square');
+    } else if (what === 1) {
+      noise(t, 0.18, 700, 4, 0.03, 'bandpass', 900);
+      tone(t, 0.16, 300, 420, 0.015, 'sawtooth');
+    } else if (what === 2) {
+      const n = Math.min(3, Math.max(1, Math.round(hour / 3)));
+      for (let i = 0; i < n; i++) cou(t + i * 0.45);
+    } else if (what === 3) {
+      for (let i = 0; i < 12; i++) { const at = t + i * 0.13; tone(at, 0.5, 523, 523, 0.04, 'triangle'); tone(at, 0.35, 1046 * 1.003, 1046, 0.015, 'sine'); }
+      cou(t + 1.7, 0.07); cou(t + 2.15, 0.07);
+    } else if (what === 4) {
+      for (let i = 0; i < 9; i++) noise(t + i * 0.035, 0.02, 3000 - i * 180, 6, 0.035, 'bandpass', 2500);
+      tone(t, 0.32, 900, 300, 0.025, 'triangle');
+    } else {
+      [1046, 988, 880, 784, 698, 587].forEach((f, i) => tone(t + i * 0.09, 0.4, f, f * 0.98, 0.035, 'triangle'));
+      cou(t + 0.7, 0.06);
+      noise(t, 0.35, 900, 0.8, 0.06, 'lowpass', 500);
+    }
+  },
   /** « Le Traîneau » (iteration 115): 0 its bells ring (« ding ding ding »), 1 it sets off (sleigh bells shaken all along its round, hooves), 2 a present tumbles out (a music-box run), 3 the round is over (a last shake), 4 a parcel drops (a soft paper thump), 5 its sack bursts (a cascade of bells). */
   sleigh(what: number) {
     if (!ctx) return;

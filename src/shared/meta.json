@@ -1,7 +1,7 @@
 {
-  "iteration": 123,
+  "iteration": 124,
   "date": "2026-12-29",
-  "title": "Le cache-cache",
+  "title": "Le Coucou",
   "journal": [
     {
       "iteration": 1,
@@ -1495,6 +1495,19 @@
         "Sur l’écran de celui qui cherche, les tanks cachés disparaissent dans le noir. Les murs, les haies et les tunnels arrêtent la lumière, mais tirer, c’est se trahir : ton coup de feu te montre un instant.",
         "Les obus ne détruisent personne : ils sonnent, et éteignent une lanterne le temps de filer. Chaque tank trouvé rapporte un point à celui qui l’a trouvé ; encore caché au bout de 40 secondes, tu marques 2 points. Chacun compte à son tour, premier à 6 points.",
         "Les rivaux pilotés par l’ordinateur savent se cacher dans les coins sombres et chercher sur un pressentiment, le mode a sa page dans le manuel, et il s’invite de temps en temps dans le fond d’écran de l’accueil."
+      ]
+    },
+    {
+      "iteration": 124,
+      "date": "2026-12-29",
+      "title": "Le Coucou",
+      "notes": [
+        "Pour le Nouvel An, un quinzième boss arrive sur la table : le Coucou, une grande pendule à coucou en noyer, toit à pignon sculpté de feuilles, cadran blanc aux aiguilles dorées, balancier et poids en pommes de pin.",
+        "Son horloge ne s’arrête jamais : l’aiguille avance d’une heure toutes les deux secondes. À trois, six et neuf heures, la petite porte s’ouvre, « Coucou ! », et un éventail d’obus part vers toi.",
+        "À minuit, les douze coups : une couronne de douze obus jaillit dans tous les sens, avec des feux d’artifice. Le cadran rougit dès onze heures, et l’heure s’affiche sur sa barre de vie.",
+        "Chaque coup que tu lui portes recule son horloge de deux heures, et fait rentrer l’oiseau s’il allait chanter : tire sans relâche, et minuit ne sonne jamais !",
+        "Une nouvelle mission faite main, la 128ᵉ « Les douze coups », dans la boutique de l’horloger, et le Coucou revient aux 440ᵉ, 640ᵉ, 840ᵉ missions. Il a sa fiche au bestiaire et son pinceau dans l’atelier.",
+        "Le 31 décembre et le 1ᵉʳ janvier, des feux d’artifice éclatent de temps en temps au-dessus de la table. Bonne année !"
       ]
     }
   ]

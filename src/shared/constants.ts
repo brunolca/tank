@@ -153,6 +153,7 @@ export type TankKind =
   | 'bigpinata'
   | 'bigsnowman'
   | 'sleigh'
+  | 'cuckoo'
   | 'train'
   | 'wagon'
   | 'fort'
@@ -315,6 +316,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // it swings over the table and throws rings of sweets; every hit shakes sweets out of it (see grandepinata.ts)
   // iteration 115: « Le Traîneau », the fourteenth boss: a red sleigh pulled by two wooden reindeer; on its rounds it dashes
   // across the table and drops parcels dressed up as Cadeaux, traps that spring like the Farceur's boxes (see traineau.ts)
+  // iteration 124: « Le Coucou », the fifteenth boss: a walnut cuckoo clock; its hour hand ticks on, the bird sings a fan
+  // of shells at three, six and nine, a ring of twelve at midnight, and every hit sets the clock back (see coucou.ts)
+  cuckoo: { speed: 1.2, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.7, turretSpeed: 2.4, mines: 0, skill: 1, reaction: 0.45, aimError: 0.07, hp: 9, size: 0.6, label: 'Coucou' },
   sleigh: { speed: 1.45, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.5, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.45, aimError: 0.07, hp: 9, size: 0.6, label: 'Traîneau' },
   bigsnowman: { speed: 1.25, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.6, turretSpeed: 2.4, mines: 0, skill: 1, reaction: 0.45, aimError: 0.07, hp: 9, size: 0.6, label: 'Grand Bonhomme' },
   bigpinata: { speed: 0, maxBullets: 0, bounces: 0, rocket: false, fireCd: 9, turretSpeed: 0, mines: 0, skill: 0, reaction: 0.5, aimError: 0.1, hp: 9, size: 0.66, label: 'Grande Piñata' },
@@ -398,6 +402,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   bigpinata: 0xff6fae,
   bigsnowman: 0xf4f8fd,
   sleigh: 0xc8322f,
+  cuckoo: 0x5b3a24,
   train: 0x2f7a4d,
   wagon: 0xd9a63a,
   fort: 0xc99a5b,
@@ -441,7 +446,7 @@ export const DRILL_RING_SHOTS = 8;
 /** Flags bit: the Foreur is under the table (nothing can touch it, it touches nothing). */
 export const FLAG_BURROW = 512;
 /** The five bosses that take turns every ten missions (the Bombardier since iteration 35). */
-export const isBossKind = (k: string) => k === 'boss' || k === 'drill' || k === 'thunder' || k === 'sower' || k === 'bombard' || k === 'train' || k === 'magus' || k === 'windmill' || k === 'trawler' || k === 'plow' || k === 'spinner' || k === 'bigpinata' || k === 'bigsnowman' || k === 'sleigh';
+export const isBossKind = (k: string) => k === 'boss' || k === 'drill' || k === 'thunder' || k === 'sower' || k === 'bombard' || k === 'train' || k === 'magus' || k === 'windmill' || k === 'trawler' || k === 'plow' || k === 'spinner' || k === 'bigpinata' || k === 'bigsnowman' || k === 'sleigh' || k === 'cuckoo';
 
 // ------------------------------------------------------------------ « Le Tortillard » (iteration 49): the boss on rails
 /** Cruising speed along the rails, tiles per second (calm, then enraged), and how fast it speeds up or brakes. */

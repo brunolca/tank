@@ -28,3 +28,9 @@ export function festive(d: Date = new Date()): boolean {
   const m = d.getMonth(), day = d.getDate();
   return (m === 11 && day >= 18) || (m === 0 && day <= 6);
 }
+
+/** « Le Coucou » (iteration 124): New Year's Eve and New Year's Day (local time), when fireworks burst over the table. */
+export function newYear(d: Date = new Date()): boolean {
+  const m = d.getMonth(), day = d.getDate();
+  return (m === 11 && day === 31) || (m === 0 && day === 1);
+}

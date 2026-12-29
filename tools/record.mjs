@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { cachecache: [2, [1, 2, 1, 2], 3], seconds: 22, hideFinds: [9, 13, 17, 20], caption: 'Itération 123 : le cache-cache', sub: 'Un nouveau mode versus, de nuit : un tank compte, les autres filent se cacher dans le noir' },
-  { still: true, seconds: 17, hideFinds: [2, 6, 10, 14], caption: 'Pris dans la lanterne !', sub: 'Qui reste un instant dans sa lumière est trouvé… et cherche à son tour' },
-  { cachecache: [5, [1, 2, 1, 2], 3], seconds: 17, hideFinds: [10, 14], caption: 'Tirer, c’est se trahir', sub: 'Les obus ne font que sonner et éteignent une lanterne ; encore caché à la fin ? 2 points !' },
-  { manual: [7, ['modes'], 'folder'], seconds: 7, caption: 'Au manuel', sub: 'Le cache-cache a sa page, de 2 à 4 tanks, rivaux pilotés par l’ordinateur compris' },
+  { mission: 128, toughen: 30, toughenKind: 'cuckoo', seconds: 22, hud: true, festive: true, newYear: true, shields: [0.4, 8, 15.5], ckHours: [[1.5, 3], [6.5, 6], [11.5, 9], [16, 12]], caption: 'Itération 124 : le Coucou', sub: 'Un boss pour le Nouvel An : une pendule à coucou dont l’aiguille avance vers minuit' },
+  { mission: 128, toughen: 30, toughenKind: 'cuckoo', seconds: 15, festive: true, newYear: true, shields: [0.4, 7.5], ckHours: [[1, 11], [3.2, 12]], ckHits: [8, 9.5, 11], caption: 'Les douze coups de minuit', sub: 'Une couronne de douze obus… et chaque coup que tu lui portes recule son horloge de deux heures' },
+  { mission: 128, seconds: 12, festive: true, newYear: true, shields: [0.4, 6], ckHours: [[1.2, 6]], ckPops: [6.5], caption: 'Les douze coups, 128ᵉ mission', sub: 'Abattu, le Coucou sonne une dernière fois : « Bonne année ! », et des feux d’artifice' },
+  { manual: [7, ['bestiaire'], 'cuckoo'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Coucou a sa fiche, son pinceau dans l’atelier, et l’heure s’affiche sur sa barre de vie' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -122,6 +122,7 @@ try {
       for (const s of shot.magnets ?? []) setTimeout(() => d.magnet?.(), s * 1000); // « L’Aimant de poche » (iteration 104): every hero gets the bonus (renewed)
       for (const s of shot.magnetVolleys ?? []) setTimeout(() => d.magnetVolley?.(), s * 1000); // and every foe in sight fires a plain shell straight at a magnet hero
       for (const s of shot.magnetCrates ?? []) setTimeout(() => d.magnetCrates?.(), s * 1000); // and crates drop near a magnet hero, which draws them in
+      if (shot.newYear !== undefined) d.newYear?.(shot.newYear); // « Le Coucou » (iteration 124): fireworks over the table, whatever the date
       if (shot.festive !== undefined) d.festive?.(shot.festive); // « La veillée » (iteration 113): the table dressed for the holidays, whatever the date
       for (const s of shot.gifts ?? []) setTimeout(() => d.gifts?.(), s * 1000); // « Le Cadeau » (iteration 113): a gift drops in front of each hero
       for (const s of shot.giftGrabs ?? []) setTimeout(() => d.giftGrab?.(), s * 1000); // and the nearest hero drives over it: the paper tears
@@ -153,6 +154,9 @@ try {
       for (const s of shot.blowerShots ?? []) setTimeout(() => d.blowerShot?.(), s * 1000); // and every hero with a blowing Souffleur in a clear line fires down its horn: the shell turns round
       for (const s of shot.bugleCalls ?? []) setTimeout(() => d.bugleCall?.(), s * 1000); // « Le Clairon » (iteration 111): every Clairon with a hero in sight raises its bugle, the charge follows
       for (const s of shot.bugleShots ?? []) setTimeout(() => d.bugleShot?.(), s * 1000); // and every hero with a Clairon in a clear line shoots it: « Couac ! »
+      for (const [s, h] of shot.ckHours ?? []) setTimeout(() => d.ckHour?.(h), s * 1000); // « Le Coucou » (iteration 124): its clock jumps to that hour (3, 6, 9: its bird sings a fan; 12: midnight, a ring)
+      for (const s of shot.ckHits ?? []) setTimeout(() => d.ckHit?.(), s * 1000); // a hero's hit sets its clock back two hours
+      for (const s of shot.ckPops ?? []) setTimeout(() => d.ckHit?.(true), s * 1000); // and it falls: « Bonne année ! », fireworks
       for (const s of shot.slRounds ?? []) setTimeout(() => d.slRound?.(), s * 1000); // « Le Traîneau » (iteration 115): its bells ring, then it dashes off on its round, dropping parcels
       for (const s of shot.slHits ?? []) setTimeout(() => d.slHit?.(), s * 1000); // a hero's hit costs it a third of its hit points: a real Cadeau tumbles out
       for (const s of shot.slPops ?? []) setTimeout(() => d.slHit?.(true), s * 1000); // and it falls: its sack bursts, its parcels fizzle out

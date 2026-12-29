@@ -1,4 +1,4 @@
-import { GIFT_PAPER, GIFT_SHOUTS, festive } from '../shared/cadeau';
+import { GIFT_PAPER, GIFT_SHOUTS, festive, newYear } from '../shared/cadeau';
 import { type TankKind, ROD_SHOCK, isLamp, isMirror, isSolidTank as isSolidTankTile, BULLET_SPEED, GATE_COLORS, gateUp, isDrawbridge, isSnowman, reverseBelts, isSolidBullet, MORTAR_MAX, MORTAR_MIN, MORTAR_WARN, EMOTES, EMOTE_GAP, EMOTE_TIME, SEED_BLINK, BONUS_INFO, BONUS_KINDS, ICE, SAND, SNOW, PACKED, QUICK, KO_QUICK, isBossKind, CHECKPOINT_EVERY, DT, ENEMY_COLORS, enemyColor, specOf, FLAG_ALERT, FLAG_CHARGING, FLAG_FROZEN, SHELL_HEAVY, SHELL_GHOST, PLAYER_COLORS, SPECS, TANK_R, TICK_RATE, TURBO_MULT, Tile, W, H, WEAPONS, WEAPON_INFO, isPortal, isTunnel, isWeapon, playerSpec, tankRadius, type BonusKind, type TankSpec, type Weapon } from '../shared/constants';
 import { DOMINO_DIRS } from '../shared/domino';
 import { ATELIER_LIVES, ATELIER_SAMPLE, atelierKinds, atelierLevel, decodeAtelier, encodeAtelier } from '../shared/atelier';
@@ -44,6 +44,7 @@ import { PIN_PINK, SHELL_CANDY } from '../shared/pinata';
 import { GP_PINK } from '../shared/grandepinata';
 import { GB_CARROT, GB_SCARF, SHELL_SNOW } from '../shared/grandbonhomme';
 import { SL_GOLD, SL_RED } from '../shared/traineau';
+import { CK_BIRD, CK_GOLD } from '../shared/coucou';
 import { BEAVER_REACH, BEAVER_TOOTH } from '../shared/castor';
 import { SHEAR_HANDLE, SHEAR_REACH, SHEAR_TIME } from '../shared/jardinier';
 import { PLOW_BEACON } from '../shared/chasse';
@@ -99,6 +100,9 @@ renderer.onBeamSpot = () => { if (screen === 'game') sfx.beamSpot(); }; // « Le
   const on = f === null ? festive() : f !== '0';
   renderer.setFestive(on);
   setMusicFestive(on);
+  // « Le Coucou » (iteration 124): fireworks over the table on New Year's Eve and New Year's Day (?nouvelan=1 or 0 forces it)
+  const ny = new URLSearchParams(location.search).get('nouvelan');
+  renderer.setNewYear(ny === null ? newYear() : ny !== '0');
 }
 const controls = new Controls(canvas, (x, y) => renderer.screenToArena(x, y), $('#mine-btn'));
 hydrateIcons(); // « Les finitions » (iteration 46): the SVG icons of the page
@@ -643,6 +647,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   const gpFight = enemies.some((e) => e.kind === 'bigpinata'); // « La Grande Piñata » (iteration 102)
   const gbFight = enemies.some((e) => e.kind === 'bigsnowman'); // « Le Grand Bonhomme » (iteration 107)
   const slFight = enemies.some((e) => e.kind === 'sleigh'); // « Le Traîneau » (iteration 115)
+  const ckFight = enemies.some((e) => e.kind === 'cuckoo'); // « Le Coucou » (iteration 124)
   if (online && coopLike(msg.mode)) meetEnemies(enemies.map((e) => e.kind));
   if (coopLike(msg.mode)) {
     // « Le bilan » (iteration 45): a full-screen briefing, as in the original, instead of the banner
@@ -651,11 +656,11 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
       ? { kicker: 'Défi du jour · étape', big: `${msg.daily.stage}/${msg.daily.stages}`, sub: TWIST_INFO[msg.daily.twist]?.label ?? '', cls: 'daily' }
       : msg.mode === 'rush'
       ? (rushSt >= RUSH_STAGES ? { kicker: 'Ronde des boss · le bouquet final', big: `${rushSt}/${RUSH_STAGES}`, sub: 'Deux boss à la fois : sépare-les, et garde un œil sur chacun !', cls: 'boss rush' }
-        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight), cls: 'boss rush' })
+        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight, ckFight), cls: 'boss rush' })
       : msg.mode === 'taupe' ? { kicker: 'La taupe · étape', big: `${msg.mission}/${TAUPE_STAGES}`, sub: '', cls: 'mole' }
       : msg.mode === 'atelier' ? { kicker: 'Atelier · mission maison', big: '', sub: `${ATELIER_LIVES} vies pour en venir à bout`, cls: 'atelier' }
-      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
-      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight), cls: 'boss' }
+      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight, ckFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
+      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight, ckFight), cls: 'boss' }
       : { kicker: 'Mission', big: String(msg.mission), sub: '', cls: '' };
     hideBanner();
     hideSheet();
@@ -708,6 +713,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   }
   if (myTankId < 0) toast('Partie en cours : tu rejoindras à la prochaine manche.', 4000);
   else if (msg.mode === 'siege' && msg.mission === 1) setTimeout(() => toast('Le siège : les ennemis arrivent par les bords de la table et foncent sur le fort. Chaque obus qui le touche lui coûte un point de vie, et s’il tombe, c’est fini ! Toi, tu reviens près du fort quelques secondes après avoir sauté. Tes obus ne lui font rien.', 6400), 2200);
+  else if (ckFight) setTimeout(() => toast('Le Coucou : son aiguille avance d’une heure toutes les deux secondes. À trois, six et neuf heures, la petite porte s’ouvre, « Coucou ! », et un éventail d’obus part vers toi. À minuit, les douze coups : une couronne de douze obus dans tous les sens ! Chaque coup que tu lui portes recule son horloge de deux heures : tire sans relâche, et minuit ne sonne jamais.', 6400), 2200);
   else if (slFight) setTimeout(() => toast('Le Traîneau : quand ses grelots sonnent, « Ding ding ding ! », il part faire sa tournée à toute allure et lâche des paquets derrière lui. Ils ressemblent à des cadeaux… mais ce sont des pièges : n’y roule pas, tire dessus de loin ! Un vrai cadeau scintille, un paquet piégé jamais. Tous les trois coups, un vrai cadeau tombe de sa hotte, et quand il tombe, tous ses paquets s’éteignent.', 6400), 2200);
   else if (gbFight) setTimeout(() => toast('Le Grand Bonhomme : quand il lève ses deux bras, « Boules de neige ! », un éventail de boules de neige part droit sur toi. Chaque fois que tu lui enlèves un tiers de ses forces, une boule tombe du haut du bonhomme et roule à travers la table : écarte-toi, tes obus s’y perdent ! Sans sa tête, puis sans son ventre, il file de plus en plus vite.', 5600), 2200);
   else if (gpFight) setTimeout(() => toast('La Grande Piñata : suspendue à sa corde, elle se balance au-dessus de la table et te bouscule au passage. Quand elle tourne sur elle-même, « Ça tourne ! », une couronne de bonbons part dans tous les sens : sors de leur chemin ! Chaque coup en secoue d’autres, tous les trois coups une caisse tombe… et une mine posée sous son passage lui saute dessus.', 5600), 2200);
@@ -890,8 +896,9 @@ function siegeFortLine(tanks: TankInfo[], hp: unknown): string {
 }
 
 /** One line on how to beat the boss of the table (the intro banner of a boss fight). */
-function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false, spin = false, gp = false, gb = false, sl = false) {
-  return sl ? 'Quand ses grelots sonnent, il file faire sa tournée et sème des paquets piégés : seuls les vrais cadeaux scintillent ! Tous les trois coups, un vrai cadeau tombe de sa hotte.'
+function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false, spin = false, gp = false, gb = false, sl = false, ck = false) {
+  return ck ? 'À trois, six et neuf heures, son oiseau lance un éventail d’obus ; à minuit, une couronne de douze. Chaque coup recule son horloge de deux heures !'
+    : sl ? 'Quand ses grelots sonnent, il file faire sa tournée et sème des paquets piégés : seuls les vrais cadeaux scintillent ! Tous les trois coups, un vrai cadeau tombe de sa hotte.'
     : gb ? 'Tous les trois coups, une boule de neige tombe de sa tête et roule droit sur toi : écarte-toi de sa ligne ! Plus léger, il file plus vite.'
     : gp ? 'Elle se balance au bout de sa corde et lance des couronnes de bonbons. Chaque coup en secoue d’autres… et tous les trois coups, une caisse tombe !'
     : spin ? 'Il lâche des gerbes de toupies. Tire sur une toupie pour la lui renvoyer : elle le blesse et l’étourdit !'
@@ -1760,6 +1767,9 @@ const BUGLE_WORDS = ['Taratata !', 'À la charge !', 'Tsoin-tsoin !', 'En avant 
 const BUGLE_CUT_WORDS = ['Couac !', 'Fin de la fanfare !', 'Couic !'];
 const BOX_SPRING_WORDS = ['Surprise !', 'Coucou !', 'Poisson d’avril !', 'Attrapé !'];
 /** « Le Traîneau » (iteration 115): what you hear as its bells ring, as it sets off, and as a present tumbles out of its sack. */
+/** « Le Coucou » (iteration 124): what you hear as its bird sings, at midnight, and as a hit sets its clock back. */
+const CK_SONG_WORDS = ['Coucou !', 'Cou-cou !', 'Coucou, c’est l’heure !'];
+const CK_BACK_WORDS = ['Tic… tac… recule !', 'Retour en arrière !', 'On remonte le temps !'];
 const SL_BELL_WORDS = ['Ding ding ding !', 'Dring dring !', 'Les grelots !'];
 const SL_GO_WORDS = ['En route !', 'C’est la tournée !', 'Hue, les rennes !', 'Place, place !'];
 const SL_GIFT_WORDS = ['Un vrai cadeau !', 'Oups, un paquet !', 'La hotte se vide !'];
@@ -2025,6 +2035,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
         const kind = renderer.tankKind(e[3])!;
         renderer.explosion(e[1], e[2], true, renderer.tankColor(e[3]));
         for (let i = 1; i <= 3; i++) setTimeout(() => renderer.explosion(e[1] + (Math.random() - 0.5) * 1.4, e[2] + (Math.random() - 0.5) * 1.4, false, kind === 'drill' ? 0x8a5a33 : kind === 'thunder' ? 0x8fc0ff : kind === 'sower' ? 0x7fd05a : kind === 'bombard' ? 0xc9a66b : kind === 'train' ? 0x8a8a8a : kind === 'magus' ? 0xc9a7f2 : kind === 'windmill' ? 0xf2e6c6 : kind === 'trawler' ? 0x9fd8e8 : kind === 'plow' ? 0xffffff : kind === 'spinner' ? 0x3d7bff : 0xf2c14e), i * 180);
+        if (kind === 'cuckoo') { renderer.cuckooFall(e[1], e[2]); floater(e[1], e[2] - 0.8, 'Bonne année !', CK_GOLD); if (audible) setTimeout(() => sfx.cuckoo(5), 200); } // « Le Coucou » (iteration 124): its bird flies off, fireworks
         if (kind === 'sleigh') { renderer.sleighFall(e[1], e[2]); if (audible) setTimeout(() => sfx.sleigh(5), 200); } // « Le Traîneau » (iteration 115): its runners fly off, the reindeer bolt
         if (kind === 'bigsnowman') { renderer.gbMelt(e[1], e[2]); if (audible) setTimeout(() => sfx.gsnow(1), 200); } // « Le Grand Bonhomme » (iteration 107): it melts into a heap of snow
         if (kind === 'bigpinata') { renderer.gpFall(e[1], e[2], e[3]); if (audible) setTimeout(() => sfx.pinata(1), 200); } // « La Grande Piñata » (iteration 102): the rope snaps, its cones scatter
@@ -2868,6 +2879,14 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (e[3] === 2 && online && e[4] === myTankId) controls.rumble(0.5, 220);
       if (audible) sfx.hog(e[3]);
       break;
+    case 'cuckoo': // « Le Coucou » (iteration 124): 0 the hour hand ticks on, 1 the bird comes out, 2 a fan flies, 3 midnight, 4 a hit sets the clock back, 5 it falls
+      renderer.cuckooFx(e[1], e[2], e[3], e[4], e[5]);
+      if (e[3] === 1) floater(e[1], e[2], e[5] === 12 ? 'Minuit !' : `${e[5]} heures…`, e[5] === 12 ? 0xff6fae : CK_GOLD); // the sounds, written: readable without them
+      else if (e[3] === 2) floater(e[1], e[2], CK_SONG_WORDS[Math.floor(Math.random() * CK_SONG_WORDS.length)], CK_BIRD);
+      else if (e[3] === 3) floater(e[1], e[2], 'Les douze coups !', 0xff6fae);
+      else if (e[3] === 4) floater(e[1], e[2], CK_BACK_WORDS[Math.floor(Math.random() * CK_BACK_WORDS.length)], CK_BIRD);
+      if (audible && e[3] !== 5) sfx.cuckoo(e[3], e[5]);
+      break;
     case 'sleigh': // « Le Traîneau » (iteration 115): 0 its bells ring, 1 it sets off, 2 a present tumbles out, 3 the round is over, 4 a parcel drops, 5 its sack bursts
       renderer.sleighFx(e[1], e[2], e[3], e[4]);
       if (e[3] === 0) floater(e[1], e[2], SL_BELL_WORDS[Math.floor(Math.random() * SL_BELL_WORDS.length)], SL_GOLD); // the sounds, written: readable without them
@@ -3048,13 +3067,15 @@ function updateBoss(tanks: RTank[], hpOf: (id: number) => number, maxOf: (id: nu
   bar.classList.remove('fort', 'fallen');
   let hp = 0, max = 0;
   for (const b of bosses) { hp += hpOf(b.id); max += maxOf(b.id); }
-  const key = `${bosses.map((b) => b.id).join('+')}:${hp}/${max}`;
+  const ckHour = renderer.cuckooHour(boss.id); // « Le Coucou » (iteration 124): the bar tells the time on its clock
+  const key = `${bosses.map((b) => b.id).join('+')}:${hp}/${max}:${ckHour ?? ''}`;
   if (key === bossKey) return;
   bossKey = key;
   bar.hidden = false;
   bar.classList.toggle('rage', bosses.some((b) => hpOf(b.id) <= maxOf(b.id) / 2));
   const bossKind = renderer.tankKind(boss.id) ?? 'boss';
-  $('#boss-name').textContent = bosses.map((b) => specOf(renderer.tankKind(b.id) ?? 'boss').label).join(' + ');
+  $('#boss-name').textContent = bosses.map((b) => specOf(renderer.tankKind(b.id) ?? 'boss').label).join(' + ') + (ckHour === undefined || bosses.length > 1 ? '' : ckHour === 12 ? ' · minuit !' : ` · ${ckHour} h`);
+  bar.classList.toggle('late', ckHour !== undefined && ckHour >= 11);
   bar.classList.toggle('duo', bosses.length > 1);
   bar.classList.toggle('drill', bossKind === 'drill');
   bar.classList.toggle('thunder', bossKind === 'thunder');
@@ -3069,6 +3090,7 @@ function updateBoss(tanks: RTank[], hpOf: (id: number) => number, maxOf: (id: nu
   bar.classList.toggle('bigpinata', bossKind === 'bigpinata');
   bar.classList.toggle('bigsnowman', bossKind === 'bigsnowman');
   bar.classList.toggle('sleigh', bossKind === 'sleigh');
+  bar.classList.toggle('cuckoo', bossKind === 'cuckoo');
   $('#boss-hp').textContent = `${hp} / ${max}`;
   $('#boss-fill').style.width = `${(100 * hp) / max}%`;
 }
@@ -5466,6 +5488,7 @@ const BESTIARY: [TankKind, string][] = [
   ['wagon', 'accroché derrière le Tortillard, son petit canon tire sur les côtés de la voie'],
   ['train', 'boss : fait le tour de la table sur ses rails et écrase tout ce qui est sur la voie ; de face, son chasse-pierres renvoie les obus'],
   ['magus', 'boss : devient quatre d’un coup de baguette, et chaque coup reçu l’échange avec un de ses mirages'],
+  ['cuckoo', 'boss : une grande pendule à coucou en noyer ; son aiguille avance d’une heure toutes les deux secondes ; à trois, six et neuf heures, son oiseau sort et lance un éventail d’obus ; à minuit, une couronne de douze obus ; chaque coup qu’on lui porte recule son horloge de deux heures'],
   ['sleigh', 'boss : un grand traîneau rouge tiré par deux rennes de bois ; quand ses grelots sonnent, il file faire sa tournée à toute allure et sème derrière lui des paquets qui ressemblent à des cadeaux, mais qui sautent quand on roule dessus ; un vrai cadeau scintille, un paquet piégé jamais ; tous les trois coups, un vrai cadeau tombe de sa hotte, et à sa chute, tous ses paquets s’éteignent'],
   ['bigsnowman', 'boss : un bonhomme de neige géant en trois boules ; il lève les bras et lance un éventail de boules de neige ; tous les trois coups, une boule tombe de son sommet et roule à travers la table en renversant tout, et il file plus vite sans elle'],
   ['bigpinata', 'boss : suspendue à une corde, elle se balance au-dessus de la table et bouscule qui elle croise ; elle tourne sur elle-même et lance une couronne de bonbons ; chaque coup en secoue d’autres, et tous les trois coups une caisse tombe ; une mine sous son passage lui saute dessus'],
@@ -5537,6 +5560,10 @@ function tankSvg(kind: string, known: boolean) {
   const barrel = s.maxBullets === 0
     ? `<circle cx="24" cy="24" r="5" fill="${dark}"/><circle cx="24" cy="24" r="3" fill="${c}" opacity=".6"/>` // a mortar: a wide round mouth
     : `<rect x="24" y="${s.rocket ? 21 : 22}" width="${s.rocket ? 19 : 17}" height="${s.rocket ? 6 : 4}" rx="2" fill="${dark}"/>`;
+  if (kind === 'cuckoo' && known) {
+    // « Le Coucou » (iteration 124): its walnut clock, gable roof, dial and gold hands, the bird at its door, the pendulum
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">${ring}<path d="M24 18 V40" stroke="#f2c14e" stroke-width="1.2"/><circle cx="24" cy="41" r="3" fill="#f2c14e" stroke="${dark}" stroke-width=".8"/><path d="M10 15 L24 5 L38 15 Z" fill="#3b2416" stroke="${dark}" stroke-width="1.2" stroke-linejoin="round"/><rect x="13" y="13" width="22" height="22" rx="2" fill="#5b3a24" stroke="${dark}" stroke-width="1.2"/><circle cx="24" cy="25" r="7.5" fill="#f7eedb" stroke="#f2c14e" stroke-width="1.4"/><path d="M24 25 V20 M24 25 L28 27" stroke="#3b2416" stroke-width="1.4" stroke-linecap="round"/><rect x="21.5" y="9.5" width="5" height="4.5" fill="#3b2416"/><circle cx="24" cy="11" r="2.4" fill="#6fa8dc"/><path d="M26 11 L28.5 10.6 L26 12" fill="#ffa531"/><circle cx="24" cy="5" r="1.4" fill="#f2c14e"/></svg>`;
+  }
   if (kind === 'sleigh' && known) {
     // « Le Traîneau » (iteration 115): seen from above, the red sleigh and its sack, two reindeer ahead with their antlers
     const deer = (y: number) => `<path d="M30 ${y} L35 ${y}" stroke="#6b4526" stroke-width="1"/><ellipse cx="38" cy="${y}" rx="4.2" ry="2.4" fill="#9a6a3e" stroke="${dark}" stroke-width="1"/><circle cx="42.6" cy="${y}" r="1.7" fill="#9a6a3e" stroke="${dark}" stroke-width=".8"/><path d="M42 ${y - 1.5} l-1 -2.6 m1 2.6 l1.6 -2.2 M42 ${y + 1.5} l-1 2.6 m1 -2.6 l1.6 2.2" stroke="#6b4526" stroke-width=".9" fill="none"/><circle cx="35" cy="${y}" r="1" fill="#f2c14e"/>`;
@@ -5642,6 +5669,7 @@ function enemySheet(kind: string) {
   if (kind === 'yoyo') tags.push('Yo-yo à ficelle', 'Aller et retour', 'Immobile au lancer');
   if (kind === 'artificer') tags.push('Pétards collants', 'Par-dessus les murs');
   if (kind === 'magus') tags.push('Trois mirages', 'Escamotage');
+  if (kind === 'cuckoo') tags.push('Tic-tac', 'Coucou à 3, 6 et 9 heures', 'Douze obus à minuit', 'Chaque coup recule l’horloge');
   if (kind === 'sleigh') tags.push('Tournée à toute allure', 'Paquets piégés', 'Un vrai cadeau tous les trois coups');
   if (kind === 'bigsnowman') tags.push('Trois boules de neige', 'Éventails de boules', 'Une boule qui roule tous les trois coups');
   if (kind === 'bigpinata') tags.push('Se balance au bout d’une corde', 'Couronnes de bonbons', 'Une caisse tous les trois coups');
@@ -7818,6 +7846,11 @@ if (params.has('demo')) {
       setMusicFestive(on);
       return renderer.festiveShown;
     },
+    /** « Le Coucou » (iteration 124): fireworks over the table, whatever the date (the first one bursts at once). */
+    newYear(on = true) {
+      renderer.setNewYear(on, true);
+      return on;
+    },
     /** « Le Cadeau » (iteration 113): a gift drops a couple of tiles in front of each hero, in a clear line (one per hero, `max` in all). */
     gifts(max = 4) {
       const g = attract;
@@ -8213,6 +8246,36 @@ if (params.has('demo')) {
       return n;
     },
     /** « Le Traîneau » (iteration 115): every Traîneau rings its bells now (it sets off on its round SL_WARN later). */
+    /** « Le Coucou » (iteration 124): every Coucou's clock jumps to `hour` − 1, so the next tick (now) shows `hour` (3, 6, 9: its bird sings; 12: midnight). */
+    ckHour(hour = 3) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.clock || !t.boss || t.boss.warn > 0) continue;
+        t.clock.hour = ((hour + 10) % 12) + 1;
+        t.clock.t = 0;
+        t.buffs.invuln = 2; // the video: no stray shell sets the clock back before the bird sings
+        n++;
+      }
+      return n;
+    },
+    /** And a hero's hit: one hit point off, its clock set back two hours (and its bird shut in); pop: it falls. */
+    ckHit(pop = false) {
+      const g = attract;
+      if (!g) return 0;
+      const hero = g.tanks.find((h) => h.alive && h.kind === 'player');
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.clock) continue;
+        if (pop) t.hp = 1;
+        t.buffs.invuln = 0;
+        t.buffs.shield = false;
+        g.killTank(t, hero);
+        n++;
+      }
+      return n;
+    },
     slRound() {
       const g = attract;
       if (!g) return 0;

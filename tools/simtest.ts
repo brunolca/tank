@@ -47,6 +47,7 @@ import { FLAG_NETTED, NET_SPEED, NET_TIME, SHELL_NET } from '../src/shared/peche
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_SPEED, SHELL_BOWL } from '../src/shared/quille';
 import { SHELL_SNOW, ballsFor } from '../src/shared/grandbonhomme';
 import { FLAG_SLED, SL_MAX } from '../src/shared/traineau';
+import { CK_FAN, CK_RING } from '../src/shared/coucou';
 import { TRAWL_LEN, TRAWL_NETS, trawlStern } from '../src/shared/chalut';
 import { DOMINO_RESET } from '../src/shared/domino';
 import { HEDGE_REGROW } from '../src/shared/haie';
@@ -396,7 +397,7 @@ console.log('total', Date.now() - t0, 'ms');
     }
   }
   const withPortals = [];
-  for (let mission = 19; mission <= 130; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 130th since iteration 85 (the hedges of the 98th took a generated portal mission);  up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
+  for (let mission = 19; mission <= 131; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 131st since iteration 124 (« Les douze coups » took the 128th), up to the 130th since iteration 85 (the hedges of the 98th took a generated portal mission);  up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
   if (withPortals.length < 5) fail(`trop peu de missions générées à portails (${withPortals.length})`);
   const tiles = new Array(W * H).fill(Tile.Empty);
   tiles[8 * W + 4] = Tile.PortalA;
@@ -804,7 +805,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 132; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 132nd since iteration 122 (« La papeterie » took the 127th), up to the 127th since iteration 118 (« La poudrière » took the 124th), up to the 124th since iteration 115 (« La tournée » took the 122nd), up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 133; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 133rd since iteration 124 (« Les douze coups » took the 128th), up to the 132nd since iteration 122 (« La papeterie » took the 127th), up to the 127th since iteration 118 (« La poudrière » took the 124th), up to the 124th since iteration 115 (« La tournée » took the 122nd), up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -11048,6 +11049,121 @@ console.log('total', Date.now() - t0, 'ms');
   if (!runs || !parcels) fail('le Traîneau ne fait jamais sa tournée pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Traîneau OK (${cleared + cleared130} partie(s) gagnée(s) par l’IA, ${runs} tournée(s), ${parcels} paquet(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Coucou » (iteration 124): the fifteenth boss; its clock ticks on, the bird sings a fan at three, six and nine, a
+// ring of twelve shells at midnight; every hit sets it back two hours (and shuts the bird in); the 128th mission holds it,
+// the 440th, 640th… too (the Semeur keeps the others); the workshop knows it; the AI beats « Les douze coups », cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('COUCOU :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (!isBossKind('cuckoo') || killXp('cuckoo') !== 8 || SPECS.cuckoo.hp !== 9) fail('le Coucou devrait être un boss à 9 PV');
+  {
+    // its clock: ticks, songs at three, six and nine (a fan), midnight (a ring of twelve), the bird out shows in the snapshots
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('cuckoo', 99, 15.5, 8.5, 0);
+    k.spec = { ...k.spec, maxBullets: 0 }; // only its bird fires
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    let ticks = 0, fans = 0, rings = 0, flagged = false, fanShells = 0, ringShells = 0, wrongHour = 0, last = k.clock!.hour;
+    for (let i = 0; i < 30 * 32; i++) {
+      p.buffs.invuln = 1;
+      const before = g.bullets.filter((b) => b.owner === k.id && !b.dead).length;
+      g.step(new Map());
+      const made = g.bullets.filter((b) => b.owner === k.id && !b.dead).length - before;
+      for (const e of g.events) {
+        if (e[0] !== 'cuckoo' || e[4] !== k.id) continue;
+        if (e[3] === 0) { ticks++; if (e[5] !== (last % 12) + 1) wrongHour++; last = e[5] as number; }
+        if (e[3] === 2) { fans++; fanShells = Math.max(fanShells, made); if (![3, 6, 9].includes(e[5] as number)) wrongHour++; }
+        if (e[3] === 3) { rings++; ringShells = Math.max(ringShells, made); }
+      }
+      const t = g.netTanks().find((n) => n[0] === k.id);
+      if (t && k.boss!.warn > 0 && ((t[5] as number) & FLAG_CHARGING)) flagged = true;
+      g.events = [];
+    }
+    if (!k.alive) fail('le Coucou saute tout seul');
+    if (ticks < 10) fail(`l’horloge du Coucou n’avance que de ${ticks} heure(s) en 32 s`);
+    if (wrongHour) fail(`${wrongHour} heure(s) fausse(s) sur l’horloge du Coucou`);
+    if (fans < 3 || rings < 1) fail(`le coucou ne chante pas (${fans} éventail(s), ${rings} minuit)`);
+    if (fanShells < CK_FAN[0]) fail(`un éventail du Coucou n’a que ${fanShells} obus`);
+    if (ringShells < CK_RING - 2) fail(`le minuit du Coucou n’a que ${ringShells} obus`);
+    if (!flagged) fail('la sortie du coucou ne se voit pas dans les instantanés');
+  }
+  {
+    // hits: two hours back, never before one; a hit while the bird is out shuts it in (no shells)
+    const g = new Game(box());
+    g.frozen = false;
+    const k = g.addTank('cuckoo', 99, 15.5, 8.5, 0);
+    k.spec = { ...k.spec, maxBullets: 0 };
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0, maxBullets: 0 };
+    k.clock!.hour = 11;
+    g.killTank(k, p, 0);
+    if (k.clock!.hour !== 9 || k.hp !== 8) fail(`un coup à 11 heures laisse l’horloge à ${k.clock!.hour} heures`);
+    k.buffs.invuln = 0;
+    k.clock!.hour = 2;
+    g.killTank(k, p, 0);
+    if (k.clock!.hour !== 1) fail(`un coup à 2 heures laisse l’horloge à ${k.clock!.hour} heures`);
+    k.buffs.invuln = 0;
+    k.clock!.hour = 2; k.clock!.t = 0;
+    let out = false;
+    for (let i = 0; i < 5 && !out; i++) { g.step(new Map()); out = k.boss!.warn > 0; g.events = []; }
+    if (!out) fail('le coucou ne sort pas à 3 heures');
+    g.killTank(k, p, 0);
+    let shells = 0;
+    for (let i = 0; i < 30; i++) { g.step(new Map()); shells += g.events.filter((e) => e[0] === 'cuckoo' && (e[3] === 2 || e[3] === 3)).length; g.events = []; }
+    if (shells || k.boss!.warn > 0) fail('un coup ne fait pas rentrer le coucou');
+    for (let i = 0; i < 9 && k.alive; i++) { k.buffs.invuln = 0; g.killTank(k, p, 0); }
+    if (k.alive) fail('neuf coups ne viennent pas à bout du Coucou');
+    if (!g.events.some((e) => e[0] === 'cuckoo' && e[3] === 5)) fail('le Coucou ne sonne pas sa chute');
+  }
+  // missions
+  const m128 = getMission(128);
+  if (m128.name !== 'Les douze coups' || m128.enemies.filter((e) => e.kind === 'cuckoo').length !== 1) fail('la 128ᵉ mission n’a pas son Coucou');
+  for (const m of [440, 640, 840]) if (getMission(m).enemies.filter((e) => e.kind === 'cuckoo').length !== 1) fail(`la ${m}ᵉ mission n’a pas son Coucou`);
+  for (const m of [40, 140, 240, 340, 540]) if (!getMission(m).enemies.some((e) => e.kind === 'sower')) fail(`le Semeur a perdu la ${m}ᵉ mission`);
+  for (let m = 1; m < 440; m++) if (m !== 128 && getMission(m).enemies.some((e) => e.kind === 'cuckoo')) { fail(`un Coucou dès la mission ${m}`); break; }
+  const am = { name: 'Coucou', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 12) + '-' + am.map[8].slice(13);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][12] !== '-') fail('le Coucou se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'cuckoo') fail('l’atelier ne pose pas le Coucou');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Coucou (${checkAtelier(am.map)})`);
+  // the AI beats the 128th mission (and the 440th), and the tick stays cheap
+  let cleared = 0, cleared440 = 0, spent = 0, steps = 0, songs = 0, rewinds = 0, worst = 0;
+  for (let r = 0; r < 24 && (cleared < 1 || cleared440 < 1); r++) {
+    const mission = r % 2 ? 440 : 128;
+    const l = getMission(mission);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      if (i % 450 === 0) s2.spawnBonus();
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    songs += s2.cuckooSongs; rewinds += s2.clockRewinds;
+    if (s2.aliveCount(99) === 0) { if (mission === 128) cleared++; else cleared440++; }
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout des « Douze coups »');
+  if (!cleared440) fail('l’IA ne vient jamais à bout du Coucou de la 440ᵉ mission');
+  if (!songs || !rewinds) fail(`le Coucou ne chante pas ou ne recule jamais pendant les parties (${songs} chant(s), ${rewinds} recul(s))`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Coucou OK (${cleared + cleared440} partie(s) gagnée(s) par l’IA, ${songs} chant(s), ${rewinds} recul(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
 
 // « Le Perroquet » (iteration 119): when a foe fires within earshot, it repeats the very same shot (same angle) from where
