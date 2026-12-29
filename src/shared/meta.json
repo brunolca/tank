@@ -1,7 +1,7 @@
 {
-  "iteration": 122,
-  "date": "2026-12-28",
-  "title": "Le Plieur",
+  "iteration": 123,
+  "date": "2026-12-29",
+  "title": "Le cache-cache",
   "journal": [
     {
       "iteration": 1,
@@ -1483,6 +1483,18 @@
         "Son avion plane moins vite que les tiens et tourne moins sec : cache-toi juste derrière un mur pour qu’il s’y froisse, abats-le en vol d’un obus, ou fais-le tourner jusqu’à ce qu’il se pose. Un anneau rouge sous ton tank dit que tu es la cible.",
         "Abattu pendant le pliage, le Plieur ne lance rien du tout. Nouvelle mission faite main, la 127ᵉ « La papeterie », avec trois Plieurs ; il se cache ensuite dans les missions générées, a sa fiche au bestiaire et son pinceau dans l’atelier.",
         "Ton propre avion en papier ramasse maintenant les caisses bonus qu’il survole : « Livraison ! », le bonus est pour toi, où que tu sois."
+      ]
+    },
+    {
+      "iteration": 123,
+      "date": "2026-12-29",
+      "title": "Le cache-cache",
+      "notes": [
+        "Un nouveau mode versus, « Le cache-cache », de 2 à 4 tanks, rivaux compris, sur une table plongée dans la nuit. À chaque manche, un tank compte jusqu’à cinq sans bouger pendant que les autres filent se cacher.",
+        "Puis il part chercher avec une lanterne de laiton sur sa tourelle. Qui reste un instant dans sa lumière, ou se fait frôler, est trouvé… et cherche à son tour avec sa propre lanterne. Un anneau rouge sous ton tank dit que la lumière te tient : file !",
+        "Sur l’écran de celui qui cherche, les tanks cachés disparaissent dans le noir. Les murs, les haies et les tunnels arrêtent la lumière, mais tirer, c’est se trahir : ton coup de feu te montre un instant.",
+        "Les obus ne détruisent personne : ils sonnent, et éteignent une lanterne le temps de filer. Chaque tank trouvé rapporte un point à celui qui l’a trouvé ; encore caché au bout de 40 secondes, tu marques 2 points. Chacun compte à son tour, premier à 6 points.",
+        "Les rivaux pilotés par l’ordinateur savent se cacher dans les coins sombres et chercher sur un pressentiment, le mode a sa page dans le manuel, et il s’invite de temps en temps dans le fond d’écran de l’accueil."
       ]
     }
   ]

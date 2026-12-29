@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PETARD_WARN } from '../shared/petard';
 import { CHAIR_COLOR, CHAIR_STOP, CHAIR_WOOD } from '../shared/chaises';
+import { HIDE_COLOR, HIDE_HALF, HIDE_RANGE } from '../shared/cachecache';
 import { CRACKER_COLOR, CRACKER_FUSE, CRACKER_STICK, CRACKER_WARN } from '../shared/artificier';
 import { FLAG_CRACKER } from '../shared/constants';
 import { FLAG_NETTED, FLOAT_COLOR, NET_COLOR } from '../shared/peche';
@@ -8613,7 +8614,7 @@ export class Renderer {
       if (beamLit) v.seenT = Math.max(v.seenT ?? 0, BEACON_REVEAL);
       if (t.id === myId) { if (beamLit && !this.meInBeam) this.onBeamSpot?.(); this.meInBeam = beamLit; }
       // « Le Veilleur » (iteration 47): its beam lights up the invisible tanks too
-      const visible = t.alive && !(t.invisible && t.id !== myId && this.lightning < 0.45 && !beamLit && !this.inLight(list, t)) && !this.lostInFog(t, v) && !this.hiddenInHedge(t, v, myId);
+      const visible = t.alive && !(t.invisible && t.id !== myId && this.lightning < 0.45 && !beamLit && !this.inLight(list, t)) && !this.lostInFog(t, v) && !this.hiddenInHedge(t, v, myId) && !this.hideHidden(t, myId); // « Le cache-cache » (iteration 123): not spotted, not drawn
       v.root.visible = visible;
       this.tankIce(v, t, dt);
       if (v.lantern) this.tankWatcher(v, t, dt);
@@ -8775,7 +8776,7 @@ export class Renderer {
       }
     }
     if (this.balloonsOn) this.syncTankBalloons(list, dt);
-    this.headlights(list);
+    if (this.hideOn) { this.animateHide(list, dt); this.hideLights(list); } else this.headlights(list); // « Le cache-cache » (iteration 123): the lanterns
     this.watchLights(list);
     this.syncCrackers(list);
   }
@@ -10489,7 +10490,7 @@ export class Renderer {
    */
   private tankIce(v: TankView, t: RTank, dt: number) {
     const frozen = t.alive && !!((t.fx ?? 0) & FLAG_FROZEN) && !v.under && !this.lostInFog(t, v);
-    if (this.petardOn || this.chairsOn || (frozen && !!((t.fx ?? 0) & FLAG_DIZZY))) {
+    if (this.petardOn || this.chairsOn || this.hideOn || (frozen && !!((t.fx ?? 0) & FLAG_DIZZY))) {
       // « Le pétard » (iteration 61), « Les toupies » (iteration 87): no ice cube, a dazed tank sees stars (a little ring of them spins round its turret)
       if (frozen && v.root.visible) {
         for (let k = 0; k < 2; k++) {
@@ -12688,6 +12689,230 @@ export class Renderer {
       this.scene.add(ring);
       this.shocks.push({ mesh: ring, t: 0, max: 0.35, size: 1.6 });
     }
+  }
+
+  // -------------------------------------------------------------- « Le cache-cache » (iteration 123)
+
+  /** The round of hide and seek is on (a dazed tank sees stars, no ice cube; the hiders vanish from a seeker's screen). */
+  hideOn = false;
+  private hideState?: { phase: number; first: number; seekers: Set<number>; seen: Set<number>; catch: Map<number, number> };
+  private hideMe = -1;
+  private hideFx?: {
+    group: THREE.Group; mats: THREE.Material[]; geos: THREE.BufferGeometry[];
+    /** Seeker id → its lantern (on the turret) and its beam on the floor. */
+    lamps: Map<number, { lamp: THREE.Group; beam: THREE.Mesh; pos: Float32Array; col: Float32Array; reach: number; on: number }>;
+    /** Hider id → the ring that fills up under it while a lantern holds it. */
+    rings: Map<number, { ring: THREE.Mesh; mat: THREE.MeshBasicMaterial }>;
+    glass: THREE.MeshStandardMaterial;
+  };
+
+  /** Build (or take away) the lanterns, their beams and the rings of the hiders. */
+  setHide(on: boolean) {
+    this.hideOn = on;
+    this.hideState = undefined;
+    const v = this.hideFx;
+    if (v) {
+      this.scene.remove(v.group);
+      for (const l of v.lamps.values()) { l.lamp.parent?.remove(l.lamp); l.beam.geometry.dispose(); }
+      for (const r of v.rings.values()) r.mat.dispose();
+      for (const m of v.mats) m.dispose();
+      for (const g of v.geos) g.dispose();
+      this.hideFx = undefined;
+    }
+    if (!on) return;
+    const brass = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.6, roughness: 0.35 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0xfff2b8, emissive: HIDE_COLOR, emissiveIntensity: 1.6, roughness: 0.15, transparent: true, opacity: 0.95 });
+    const beamMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    const geos: THREE.BufferGeometry[] = [
+      new THREE.CylinderGeometry(0.075, 0.085, 0.05, 12), // the base of the lantern
+      new THREE.CylinderGeometry(0.065, 0.065, 0.13, 12), // its glass
+      new THREE.ConeGeometry(0.085, 0.07, 12), // its little roof
+      new THREE.TorusGeometry(0.05, 0.008, 6, 14, Math.PI), // its handle
+      new THREE.CylinderGeometry(0.05, 0.075, 0.12, 12, 1, true).rotateZ(-Math.PI / 2), // the reflector, pointing down the barrel
+      new THREE.RingGeometry(0.46, 0.56, 36).rotateX(-Math.PI / 2), // the ring under a hider in the light
+    ];
+    const group = new THREE.Group();
+    this.scene.add(group);
+    this.hideFx = { group, mats: [brass, glass, beamMat], geos, lamps: new Map(), rings: new Map(), glass };
+  }
+
+  /** What the snapshots say of the round (who seeks, who is seen, who is being found), and whose screen this is. */
+  syncHide(view: { phase: number; first: number; seekers: number[]; seen: Set<number>; catch: Map<number, number> } | undefined, myId: number) {
+    this.hideMe = myId;
+    this.hideState = view ? { phase: view.phase, first: view.first, seekers: new Set(view.seekers), seen: view.seen, catch: view.catch } : undefined;
+  }
+
+  /** Is this tank one of the seekers of the round? */
+  hideSeeker(id: number) {
+    return !!this.hideState?.seekers.has(id);
+  }
+
+  /** On a seeker's screen, the hiders it has not spotted are not drawn (during the count, none at all: its eyes are shut). */
+  private hideHidden(t: RTank, myId: number) {
+    const s = this.hideState;
+    if (!this.hideOn || !s || myId < 0 || t.id === myId || s.phase === 2 || !s.seekers.has(myId) || s.seekers.has(t.id)) return false;
+    return s.phase === 0 || !s.seen.has(t.id);
+  }
+
+  private buildLantern(): { lamp: THREE.Group; beam: THREE.Mesh; pos: Float32Array; col: Float32Array; reach: number; on: number } {
+    const v = this.hideFx!;
+    const [baseG, glassG, roofG, handleG, reflG] = v.geos;
+    const lamp = new THREE.Group();
+    const base = new THREE.Mesh(baseG, v.mats[0]);
+    const glass = new THREE.Mesh(glassG, v.glass);
+    glass.position.y = 0.09;
+    const roof = new THREE.Mesh(roofG, v.mats[0]);
+    roof.position.y = 0.19;
+    const handle = new THREE.Mesh(handleG, v.mats[0]);
+    handle.position.y = 0.23;
+    const refl = new THREE.Mesh(reflG, v.mats[0]);
+    refl.position.set(0.1, 0.09, 0);
+    lamp.add(base, glass, roof, handle, refl);
+    lamp.position.set(-0.04, 0.3, 0);
+    const pos = new Float32Array((BEAM_RAYS + 2) * 3), col = new Float32Array((BEAM_RAYS + 2) * 4);
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    bg.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
+    const idx: number[] = [];
+    for (let i = 1; i <= BEAM_RAYS; i++) idx.push(0, i + 1, i);
+    bg.setIndex(idx);
+    const beam = new THREE.Mesh(bg, v.mats[2]);
+    beam.renderOrder = 3;
+    beam.frustumCulled = false;
+    v.group.add(beam);
+    return { lamp, beam, pos, col, reach: HIDE_RANGE, on: 0 };
+  }
+
+  /**
+   * Each frame: a lantern on every seeker's turret, its beam fanned out on the floor (cut by the walls, out while the
+   * seeker counts or is dazed), and under each hider a red ring that glows as a lantern holds it.
+   */
+  private animateHide(list: RTank[], dt: number) {
+    const v = this.hideFx, s = this.hideState;
+    if (!v) return;
+    const tiles = this.beamTiles;
+    const keep = new Set<number>();
+    for (const t of list) {
+      if (!s || !s.seekers.has(t.id) || !t.alive) continue;
+      const tv = this.tanks.get(t.id);
+      if (!tv) continue;
+      keep.add(t.id);
+      let L = v.lamps.get(t.id);
+      if (!L) { L = this.buildLantern(); v.lamps.set(t.id, L); this.starPuff(t.x, t.y, 0.5); }
+      if (L.lamp.parent !== tv.turret) { L.lamp.parent?.remove(L.lamp); tv.turret.add(L.lamp); }
+      const lit = s.phase === 1 && !((t.fx ?? 0) & FLAG_FROZEN);
+      L.on += ((lit ? 1 : 0) - L.on) * Math.min(1, dt * (lit ? 6 : 10));
+      L.beam.visible = L.on > 0.02;
+      if (!L.beam.visible) continue;
+      const pos = L.pos, col = L.col;
+      const ox = t.x + Math.cos(t.turret) * 0.2, oy = t.y + Math.sin(t.turret) * 0.2, yb = 0.034;
+      pos[0] = ox; pos[1] = yb; pos[2] = oy;
+      const c = this.tmpColor.setHex(HIDE_COLOR);
+      const a0 = 0.55 * L.on, a1 = 0.05 * L.on;
+      col[0] = c.r; col[1] = c.g; col[2] = c.b; col[3] = a0;
+      for (let i = 0; i <= BEAM_RAYS; i++) {
+        const ang = t.turret - HIDE_HALF + (i / BEAM_RAYS) * HIDE_HALF * 2;
+        let len = HIDE_RANGE;
+        if (tiles.length) {
+          const seg = castRicochet(tiles, ox, oy, ang, 0, HIDE_RANGE)[0];
+          if (seg) len = Math.min(HIDE_RANGE, Math.hypot(seg.x1 - seg.x0, seg.y1 - seg.y0) + 0.08);
+        }
+        if (i === BEAM_RAYS >> 1) L.reach = len;
+        const k = (i + 1) * 3, kc = (i + 1) * 4;
+        pos[k] = ox + Math.cos(ang) * len; pos[k + 1] = yb; pos[k + 2] = oy + Math.sin(ang) * len;
+        col[kc] = c.r; col[kc + 1] = c.g; col[kc + 2] = c.b; col[kc + 3] = a0 + (a1 - a0) * (len / HIDE_RANGE);
+      }
+      L.beam.geometry.attributes.position.needsUpdate = true;
+      L.beam.geometry.attributes.color.needsUpdate = true;
+    }
+    for (const [id, L] of v.lamps) {
+      if (keep.has(id)) continue;
+      L.lamp.parent?.remove(L.lamp);
+      v.group.remove(L.beam);
+      L.beam.geometry.dispose();
+      v.lamps.delete(id);
+    }
+    v.glass.emissiveIntensity = 1.2 + 0.4 * Math.sin(this.time * 9) * 0.3 + this.night * 0.8;
+    // the rings of the hiders being found (drawn only where the tank is drawn)
+    const ringKeep = new Set<number>();
+    for (const t of list) {
+      const k = s?.catch.get(t.id) ?? 0;
+      const tv = this.tanks.get(t.id);
+      if (!s || k <= 0 || !t.alive || !tv?.root.visible || s.seekers.has(t.id)) continue;
+      ringKeep.add(t.id);
+      let r = v.rings.get(t.id);
+      if (!r) {
+        const mat = new THREE.MeshBasicMaterial({ color: 0xff3a30, transparent: true, opacity: 0, depthWrite: false });
+        const ring = new THREE.Mesh(v.geos[5], mat);
+        v.group.add(ring);
+        r = { ring, mat };
+        v.rings.set(t.id, r);
+      }
+      r.ring.position.set(t.x, 0.03, t.y);
+      r.ring.scale.setScalar(1.25 - 0.5 * k);
+      r.mat.opacity = 0.35 + 0.5 * k * (0.75 + 0.25 * Math.sin(this.time * 20));
+    }
+    for (const [id, r] of v.rings) if (!ringKeep.has(id)) { v.group.remove(r.ring); r.mat.dispose(); v.rings.delete(id); }
+  }
+
+  /** The seekers' lanterns light the table for real: they take the headlights' spotlights (the hiders drive without). */
+  private hideLights(list: RTank[]) {
+    let n = 0;
+    const s = this.hideState;
+    if (this.night > 0 && s) {
+      for (const t of list) {
+        if (n >= this.heads.length) break;
+        const L = this.hideFx?.lamps.get(t.id);
+        if (!L || !t.alive || L.on < 0.05) continue;
+        const sp = this.heads[n++];
+        const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
+        sp.position.set(t.x + dx * 0.2, 0.95, t.y + dy * 0.2);
+        sp.target.position.set(t.x + dx * L.reach, 0, t.y + dy * L.reach);
+        sp.distance = L.reach + 1.4;
+        sp.angle = HIDE_HALF * 1.1;
+        sp.color.setHex(0xfff0c0);
+        sp.intensity = 28 * this.night * L.on;
+      }
+      // a hider sees a little way round itself on its own screen (a dim glow, nobody else's screen gets it)
+      const me = list.find((t) => t.id === this.hideMe);
+      if (me && me.alive && !s.seekers.has(me.id) && n < this.heads.length) {
+        const sp = this.heads[n++];
+        const dx = Math.cos(me.turret), dy = Math.sin(me.turret);
+        sp.position.set(me.x + dx * 0.3, 0.62, me.y + dy * 0.3);
+        sp.target.position.set(me.x + dx * 3, 0, me.y + dy * 3);
+        sp.distance = 5;
+        sp.angle = 0.6;
+        sp.color.setHex(0xc8d4ff);
+        sp.intensity = 6 * this.night;
+      }
+    }
+    for (let i = n; i < this.heads.length; i++) this.heads[i].intensity = 0;
+  }
+
+  /** How many tanks are drawn right now (the smoke test reads it). */
+  tanksDrawn() {
+    let n = 0;
+    for (const v of this.tanks.values()) if (v.root.visible) n++;
+    return n;
+  }
+
+  /** Is this tank drawn right now? (« Le cache-cache »: its quick-chat bubble must not give a hidden tank away.) */
+  tankShown(id: number) {
+    return this.tanks.get(id)?.root.visible ?? true;
+  }
+
+  /** Lanterns on the table right now (the smoke test reads it). */
+  hideLanterns() {
+    return this.hideFx ? [...this.hideFx.lamps.values()].filter((l) => l.lamp.parent).length : 0;
+  }
+
+  /** A hider is found: a burst of warm light and a ring of stars round it. */
+  hideFound(x: number, y: number, color: number) {
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 2.2;
+      this.glow.emit({ x: x + Math.cos(a) * 0.2, y: 0.45, z: y + Math.sin(a) * 0.2, vx: Math.cos(a) * sp, vy: 0.8 + Math.random() * 1.6, vz: Math.sin(a) * sp, life: 0.5 + Math.random() * 0.4, s0: 0.12, s1: 0.02, c0: 0xffffff, c1: i % 2 ? HIDE_COLOR : color, drag: 1.8, grav: 1.2 });
+    }
+    this.starPuff(x, y, 0.8);
   }
 
   // -------------------------------------------------------------- « Les chaises musicales » (iteration 117)

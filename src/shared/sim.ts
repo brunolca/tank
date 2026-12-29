@@ -15,6 +15,7 @@ import { CONJ_DECOYS, CONJ_EVERY, CONJ_FIRST, CONJ_LIFE, CONJ_MAX, CONJ_MIN, CON
 import { PAINT_BURST, PAINT_NET, PAINT_RESPAWN, PAINT_SPLASH, encodePaint, paintable, type PaintState } from './peinture';
 import { FLIP_KILL, FLIP_RESPAWN, encodeFlip, flipPoints, nextGold, type FlipState } from './flipper';
 import { RALLY_GATES, RALLY_PASS, RALLY_RESPAWN, RALLY_TOTAL, encodeRally, nearestGate, rallyNext, type RallyState } from './rallye';
+import { HIDE_CATCH, HIDE_DAZE, HIDE_FOUND_DAZE, HIDE_HALF, HIDE_NEAR, HIDE_RANGE, HIDE_SAFE_T, HIDE_SEEK, HIDE_ALL, HIDE_DOUSED, HIDE_FOUND, HIDE_SAFE_EV, HIDE_SPOTTED, HIDE_START, HIDE_TICK, encodeHide, type HideState } from './cachecache';
 import { type Chair, CHAIR_DAZE, CHAIR_HOLD, CHAIR_KNOCK, CHAIR_KNOCKED, CHAIR_LEFT, CHAIR_NOBODY, CHAIR_OUT, CHAIR_PLAY, CHAIR_REPLAY, CHAIR_SAFE, CHAIR_SAT, CHAIR_SIT, CHAIR_STOP, CHAIR_STOPPED, encodeChairs, musicLength, pickChairs, type ChairState } from './chaises';
 import { PETARD_BLAST, PETARD_COOL, PETARD_DAZE, PETARD_RELIGHT, PETARD_SAFE, PETARD_SPEED, PETARD_TOUCH, PETARD_WARN, fuseLength, type PetardState } from './petard';
 import { CROWN_COOL, CROWN_GRAB, CROWN_HOLD, CROWN_RESPAWN, CROWN_RETURN, CROWN_WARN, type CrownState } from './couronne';
@@ -594,6 +595,8 @@ export class Game {
   petard?: PetardState;
   /** « Les chaises musicales » (iteration 117): the music and the stools of the round (undefined in every other mode). Shells only daze. */
   chairs?: ChairState;
+  /** « Le cache-cache » (iteration 123): the round of hide and seek (undefined in every other mode). Shells only daze. */
+  hide?: HideState;
   /** « La peinture » (iteration 67): the paint on the floor of the round (undefined in every other mode). */
   paint?: PaintState;
   /** « Le flipper » (iteration 72): the score of the round and its golden bumper (undefined in every other mode). */
@@ -1052,6 +1055,7 @@ export class Game {
     if (this.ball) this.stepBall(DT);
     if (this.petard) this.stepPetard(DT);
     if (this.chairs) this.stepChairs(DT);
+    if (this.hide) this.stepHide(DT);
     if (this.paint) this.stepPaint(DT);
     if (this.flip) this.stepFlip(DT);
     if (this.race) this.stepRally(DT);
@@ -2666,6 +2670,295 @@ export class Game {
   /** The music and the stools for the snapshots (see encodeChairs). */
   netChairs(): number[] | undefined {
     return this.chairs ? encodeChairs(this.chairs) : undefined;
+  }
+
+  // -------------------------------------------------------------- « Le cache-cache » (iteration 123)
+
+  /** Hiders found over the game (the tests read it). */
+  hideFound = 0;
+
+  /** Is this tank one of the seekers of the round? */
+  isSeeker(t: Tank | number): boolean {
+    const id = typeof t === 'number' ? t : t.id;
+    return !!this.hide && this.hide.seekers.includes(id);
+  }
+
+  /**
+   * The seeker counts (frozen) while the others hide; then its lantern hunts them. A hider caught in a seeker's beam
+   * (with no wall in between, out of the hedges and tunnels) or right beside one long enough is found and joins the
+   * seekers. The round ends when nobody is left to find, or when the clock runs out.
+   */
+  stepHide(dt: number) {
+    const s = this.hide!;
+    const players = this.tanks.filter((t) => t.kind === 'player');
+    if (!this.hidePick()) return;
+    if (s.phase === 2) { this.hideBrains(players); return; }
+    s.t -= dt;
+    const whole = Math.ceil(s.t);
+    if (s.phase === 0) {
+      this.hideOpenness(4); // (a few cells a tick: the whole table is done before the count is)
+      if (whole < s.said && whole >= 1) { s.said = whole; this.events.push(['hide', 0, 0, HIDE_TICK, whole, 0]); }
+      if (s.t <= 0) {
+        s.phase = 1; s.t = HIDE_SEEK; s.said = 11;
+        const c = this.tankById(s.first);
+        if (c) { c.chill = undefined; c.dizzy = undefined; }
+        this.events.push(['hide', c ? r2(c.x) : 0, c ? r2(c.y) : 0, HIDE_START, s.first, 0]);
+        if (c?.ai) this.botSay(c, EMOTE_ICI);
+      }
+      this.hideBrains(players);
+      return;
+    }
+    if (whole < s.said && whole >= 1 && whole <= 10) { s.said = whole; this.events.push(['hide', 0, 0, HIDE_TICK, whole, 1]); }
+    const seekers = players.filter((t) => t.alive && s.seekers.includes(t.id));
+    const lamps = seekers.filter((t) => t.chill === undefined); // a dazed seeker's lantern is out
+    const was = new Set(s.seen);
+    s.seen.clear();
+    for (const h of players) {
+      if (!h.alive || s.seekers.includes(h.id)) continue;
+      let by: Tank | undefined;
+      for (const k of lamps) {
+        const dx = h.x - k.x, dy = h.y - k.y, d = Math.hypot(dx, dy);
+        if (d < HIDE_NEAR + h.r) { by = k; break; }
+        if (d > HIDE_RANGE + h.r) continue;
+        if (this.inTunnel(h) || (this.hedges && inHedge(this.tiles, h.x, h.y))) continue; // tucked away: only up close
+        if (Math.abs(angDiff(k.turret, Math.atan2(dy, dx))) > HIDE_HALF + Math.asin(Math.min(1, h.r / d))) continue;
+        if (this.lineClear(k.x, k.y, h.x, h.y)) { by = k; break; }
+      }
+      let c = s.catch.get(h.id) ?? 0;
+      if (by) {
+        s.seen.add(h.id);
+        if (!was.has(h.id) && c < 0.05) this.events.push(['hide', r2(h.x), r2(h.y), HIDE_SPOTTED, h.id, by.id]);
+        c += dt;
+        if (c >= HIDE_CATCH) { this.hideFind(s, h, by); continue; }
+      } else {
+        c = Math.max(0, c - dt / 2);
+        if (h.reveal > 0) s.seen.add(h.id); // the muzzle flash gives it away (but finds nobody)
+      }
+      if (c > 0) s.catch.set(h.id, c); else s.catch.delete(h.id);
+    }
+    const hiders = players.filter((t) => t.alive && !s.seekers.includes(t.id));
+    if (!hiders.length) {
+      s.phase = 2; s.over = 1; s.t = 0;
+      this.events.push(['hide', 0, 0, HIDE_ALL, s.first, 0]);
+    } else if (s.t <= 0 || !seekers.length) {
+      s.phase = 2; s.over = 2; s.t = 0;
+      s.safe = hiders.map((t) => t.id);
+      for (const t of hiders) {
+        this.events.push(['hide', r2(t.x), r2(t.y), HIDE_SAFE_EV, t.id, 0]);
+        if (t.ai && Math.random() < 0.6) this.botSay(t, EMOTE_HEHE);
+      }
+    }
+    this.hideBrains(players);
+  }
+
+  /** Who counts this round (picked the first time anyone asks: the first step, or the first snapshot of the intro). */
+  private hidePick(): boolean {
+    const s = this.hide!;
+    if (s.first) return true;
+    const order = this.tanks.filter((t) => t.kind === 'player').sort((a, b) => a.id - b.id);
+    if (!order.length) return false;
+    const c = order[s.round % order.length];
+    s.first = c.id;
+    s.seekers = [c.id];
+    c.chill = s.t + 0.05; // eyes shut, counting: no driving, no aiming, no shooting
+    c.dizzy = true;
+    c.vx = c.vy = 0;
+    return true;
+  }
+
+  /** A hider found by a seeker: a point for the seeker, and it joins the hunt after a short daze. */
+  private hideFind(s: HideState, h: Tank, by: Tank) {
+    s.catch.delete(h.id);
+    s.seen.delete(h.id);
+    s.seekers.push(h.id);
+    s.finds.set(by.id, (s.finds.get(by.id) ?? 0) + 1);
+    this.hideFound++;
+    h.chill = HIDE_FOUND_DAZE;
+    h.dizzy = true;
+    h.vx = h.vy = 0;
+    h.buffs.invuln = HIDE_FOUND_DAZE + HIDE_SAFE_T;
+    if (h.ai) { h.ai.spot = undefined; h.ai.goal = undefined; h.ai.path = []; }
+    this.events.push(['hide', r2(h.x), r2(h.y), HIDE_FOUND, h.id, by.id]);
+    if (by.ai && Math.random() < 0.5) this.botSay(by, EMOTE_HEHE);
+    else if (h.ai && Math.random() < 0.4) this.botSay(h, EMOTE_OUPS);
+  }
+
+  /** A shell (or a blast) that would destroy a tank only dazes it; a dazed seeker's lantern goes out meanwhile. */
+  private hideHit(t: Tank, killer: Tank | undefined) {
+    const s = this.hide!;
+    if (s.phase !== 1 || t.chill !== undefined || t.buffs.invuln > 0) return;
+    t.chill = HIDE_DAZE;
+    t.dizzy = true;
+    t.vx = t.vy = 0;
+    t.buffs.invuln = HIDE_DAZE + HIDE_SAFE_T;
+    if (t.ai) t.ai.dodgeT = 0;
+    if (s.seekers.includes(t.id)) this.events.push(['hide', r2(t.x), r2(t.y), HIDE_DOUSED, t.id, killer?.id ?? 0]);
+    this.events.push(['petard', r2(t.x), r2(t.y), t.id, 5, killer?.id ?? 0]); // the « dazed » of the firecracker round: stars and a « bong »
+    if (killer?.ai && killer !== t && Math.random() < 0.4) this.botSay(killer, EMOTE_HEHE);
+  }
+
+  /** Can tank t make out tank o, by the rules of hide and seek? Lanterns are seen by all; hiders only when spotted, and only by the seekers. */
+  private hideSees(t: Tank, o: Tank) {
+    const s = this.hide!;
+    if (s.seekers.includes(o.id)) return true;
+    return s.seekers.includes(t.id) ? s.seen.has(o.id) : true;
+  }
+
+  /** Is o worth a shell from the AI tank t? A seeker shoots the hiders it sees; a hider only fires back at a seeker once spotted (or cornered). */
+  hideFoe(t: Tank, o: Tank) {
+    const s = this.hide!;
+    if (s.phase !== 1 || o.chill !== undefined || o.buffs.invuln > 0) return false;
+    const ts = s.seekers.includes(t.id), os = s.seekers.includes(o.id);
+    if (ts === os) return false;
+    if (ts) return s.seen.has(o.id);
+    return (s.catch.get(t.id) ?? 0) > 0 || Math.hypot(o.x - t.x, o.y - t.y) < 3;
+  }
+
+  /**
+   * AI tanks of hide and seek. A hider makes for the best hiding place it knows (far from the lanterns, out of their
+   * line of sight, a hedge if there is one), and moves on when a lantern comes near. A seeker follows its hunches: near
+   * a hider more often than not, sometimes anywhere on the table, sweeping its lantern as it goes.
+   */
+  private hideBrains(players: Tank[]) {
+    const s = this.hide!;
+    const seekers = players.filter((t) => t.alive && s.seekers.includes(t.id));
+    for (const t of players) {
+      if (!t.ai || !t.alive) continue;
+      const ai = t.ai;
+      ai.mineCd = 5; // no mines: they would only give the game away
+      if (s.phase === 2) { ai.goal = undefined; ai.path = []; continue; }
+      const seeking = s.seekers.includes(t.id);
+      const due = (this.tick + t.id * 13) % (seeking ? 75 : 50) === 0;
+      const there = ai.goal !== undefined && Math.hypot((ai.goal % W) + 0.5 - t.x, Math.floor(ai.goal / W) + 0.5 - t.y) < 0.8;
+      let cell = ai.goal;
+      if (seeking) {
+        if (s.phase !== 1) continue;
+        if (ai.goal === undefined || there || due) cell = this.hideHunch(t, players) ?? ai.goal;
+      } else {
+        // a lantern coming its way (close, or with a clear line to it), or the light already on it: time to move
+        const threat = (s.catch.get(t.id) ?? 0) > 0 || seekers.some((k) => { const d = Math.hypot(k.x - t.x, k.y - t.y); return d < 3.2 || (d < HIDE_RANGE + 0.5 && this.lineClear(k.x, k.y, t.x, t.y)); });
+        if (ai.goal === undefined || threat && (this.tick + t.id) % 10 === 0 || (due && !this.hideSafeAt(ai.goal, seekers))) cell = this.hideSpot(t, seekers) ?? ai.goal;
+      }
+      if (cell !== ai.goal) { ai.goal = cell; ai.path = []; ai.pathT = 0; }
+    }
+  }
+
+  /** The cells a tank can drive to from where it stands, with their distance in steps (-1: out of reach). */
+  private hideReach(t: Tank): Int16Array {
+    const dist = new Int16Array(W * H).fill(-1);
+    const open = (i: number) => this.tiles[i] === Tile.Empty || this.tiles[i] === Tile.Hedge;
+    const start = Math.floor(t.y) * W + Math.floor(t.x);
+    if (start < 0 || start >= W * H) return dist;
+    dist[start] = 0;
+    const q = [start];
+    for (let qi = 0; qi < q.length; qi++) {
+      const i = q[qi], x = i % W, y = (i / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const j = ny * W + nx;
+        if (dist[j] < 0 && open(j)) { dist[j] = dist[i] + 1; q.push(j); }
+      }
+    }
+    return dist;
+  }
+
+  private hideOpen?: Float32Array;
+  private hideOpenAt = 0;
+  private hideSample: number[] = [];
+  /**
+   * How exposed each floor cell is: the share of a fixed sample of floor cells that have a clear line to it within a
+   * lantern's reach (0: a snug corner, 1: the middle of an open floor). Worked out a few cells per tick while the seeker
+   * counts (so no tick ever does it all), 0.5 for the cells not done yet.
+   */
+  private hideOpenness(budget = W * H): Float32Array {
+    if (!this.hideOpen) {
+      this.hideOpen = new Float32Array(W * H).fill(0.5);
+      const floor: number[] = [];
+      for (let i = 0; i < W * H; i++) if (this.tiles[i] === Tile.Empty) floor.push(i);
+      const step = Math.max(1, Math.floor(floor.length / 40));
+      this.hideSample = floor.filter((_, k) => k % step === 0);
+    }
+    const open = this.hideOpen, sample = this.hideSample;
+    for (; budget > 0 && this.hideOpenAt < W * H; budget--) {
+      const i = this.hideOpenAt++;
+      if (isSolidTank(this.tiles[i])) continue;
+      const x = (i % W) + 0.5, y = Math.floor(i / W) + 0.5;
+      let n = 0;
+      for (const j of sample) {
+        const sx = (j % W) + 0.5, sy = Math.floor(j / W) + 0.5;
+        if (Math.hypot(sx - x, sy - y) <= HIDE_RANGE && this.lineClear(sx, sy, x, y)) n++;
+      }
+      open[i] = Math.min(1, (n / Math.max(1, sample.length)) * 2.2);
+    }
+    return open;
+  }
+
+  /** Is this cell out of every lantern's reach and line of sight? */
+  private hideSafeAt(cell: number, seekers: Tank[]) {
+    const x = (cell % W) + 0.5, y = Math.floor(cell / W) + 0.5;
+    return seekers.every((k) => { const d = Math.hypot(k.x - x, k.y - y); return d > 3 && (d > HIDE_RANGE + 1 || !this.lineClear(k.x, k.y, x, y)); });
+  }
+
+  /** The best hiding place within reach of a hider: far from the seekers, out of their sight, a hedge if possible, not too far away. */
+  private hideSpot(t: Tank, seekers: Tank[]): number | undefined {
+    const dist = this.hideReach(t);
+    const open = this.hideOpenness(0);
+    let best: number | undefined, bs = -Infinity;
+    // some eighty cells within reach, picked at random (a hider does not weigh every cell of the table)
+    const cells: number[] = [];
+    for (let i = 0; i < W * H; i++) if (dist[i] >= 0 && dist[i] <= 18 && ((this.belts[i] ?? 0) === 0 || this.belts[i] === ICE)) cells.push(i);
+    const every = Math.max(1, Math.ceil(cells.length / 80)), off = Math.floor(Math.random() * every);
+    for (let k = off; k < cells.length; k += every) {
+      const i = cells[k];
+      const x = (i % W) + 0.5, y = Math.floor(i / W) + 0.5;
+      let dmin = 12, exposed = false;
+      for (const k of seekers) {
+        const d = Math.hypot(k.x - x, k.y - y);
+        dmin = Math.min(dmin, d);
+        if (d < HIDE_RANGE + 1 && this.lineClear(k.x, k.y, x, y)) exposed = true;
+      }
+      // tucked into a corner of walls is good, a hedge better still; other hiders nearby give the place away
+      let walls = 0;
+      const cx = i % W, cy = Math.floor(i / W);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (cy + dy) * W + cx + dx; if (cx + dx < 0 || cy + dy < 0 || cx + dx >= W || cy + dy >= H || isSolidTank(this.tiles[j])) walls++; }
+      const crowd = this.tanks.some((o) => o !== t && o.alive && o.kind === 'player' && !this.isSeeker(o) && Math.hypot(o.x - x, o.y - y) < 2.5);
+      const sc = Math.min(dmin, 8) * 0.6 - (exposed ? 5 : 0) - open[i] * 7 + (this.tiles[i] === Tile.Hedge ? 3 : 0) + Math.min(walls, 2) * 0.8 - (crowd ? 3 : 0) - dist[i] * 0.16 + Math.random() * 1.2;
+      if (sc > bs) { bs = sc; best = i; }
+    }
+    return best;
+  }
+
+  /** Where a seeker goes looking next: near one of the hiders more often than not (a hunch), sometimes anywhere. */
+  private hideHunch(t: Tank, players: Tank[]): number | undefined {
+    const s = this.hide!;
+    const hiders = players.filter((o) => o.alive && !s.seekers.includes(o.id));
+    if (!hiders.length) return undefined;
+    const dist = this.hideReach(t);
+    // the hider in sight first, then (most of the time) the nearest one, give or take a few tiles
+    const seen = hiders.find((o) => s.seen.has(o.id));
+    let tx: number, ty: number, spread: number;
+    if (seen) { tx = seen.x; ty = seen.y; spread = 0.5; }
+    else if (Math.random() < 0.3) {
+      const o = hiders.reduce((a, b) => (Math.hypot(a.x - t.x, a.y - t.y) <= Math.hypot(b.x - t.x, b.y - t.y) ? a : b));
+      tx = o.x; ty = o.y; spread = 2.5 + Math.random() * 3.5;
+    } else { tx = 2 + Math.random() * (W - 4); ty = 2 + Math.random() * (H - 4); spread = 1; }
+    const a = Math.random() * Math.PI * 2;
+    const gx = tx + Math.cos(a) * spread, gy = ty + Math.sin(a) * spread;
+    let best: number | undefined, bd = Infinity;
+    for (let i = 0; i < W * H; i++) {
+      if (dist[i] < 0) continue;
+      const d = Math.hypot((i % W) + 0.5 - gx, Math.floor(i / W) + 0.5 - gy);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+
+  /** The round of hide and seek for the snapshots (see encodeHide). */
+  netHide(): number[] | undefined {
+    if (!this.hide) return undefined;
+    this.hidePick();
+    return encodeHide(this.hide);
   }
 
   // -------------------------------------------------------------- « Le ballon » (iteration 55)
@@ -7231,6 +7524,7 @@ export class Game {
       if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o)) continue;
       if (this.petard && !this.petardFoe(t, o)) continue;
       if (this.chairs && !this.chairFoe(t, o)) continue;
+      if (this.hide && !this.hideFoe(t, o)) continue;
       const d = Math.hypot(o.x - t.x, o.y - t.y);
       if (d >= ROO_MIN && d <= BOOM_MAX) foes.push([o, d]);
     }
@@ -8384,6 +8678,7 @@ export class Game {
       return;
     }
     if (this.petard && t.kind === 'player' && cause !== KO_FALL && cause !== KO_QUICK) { this.petardHit(t, killer, cause, n); return; } // « Le pétard » (iteration 61): only dazed
+    if (this.hide && t.kind === 'player' && cause !== KO_FALL && cause !== KO_QUICK) { this.hideHit(t, killer); return; } // « Le cache-cache » (iteration 123): only dazed
     if (this.chairs && t.kind === 'player' && cause !== KO_FALL && cause !== KO_QUICK) { this.chairHit(t, killer); return; } // « Les chaises musicales » (iteration 117): only dazed
     if (t.rail) this.derail(t, killer); // first, so the locomotive's own blast is the last one (the replay shows it)
     t.alive = false;
@@ -8697,6 +8992,7 @@ export class Game {
   /** Can tank t make out tank o? Always by day; at night only up close, or right after o fired. */
   canSee(t: Tank, o: Tank) {
     if (o.team === t.team) return true;
+    if (this.hide && t.kind === 'player' && o.kind === 'player') return this.hideSees(t, o); // « Le cache-cache » (iteration 123): its own rules of sight
     // a tank in a tunnel is out of sight, unless you are right at its door (iteration 13)
     if (this.inTunnel(o) && (o.x - t.x) ** 2 + (o.y - t.y) ** 2 > TUNNEL_SIGHT * TUNNEL_SIGHT) return false;
     // hidden in a hedge (iteration 85), unless right beside it, or its muzzle flash just gave it away
@@ -8720,6 +9016,7 @@ export class Game {
       if (!o.alive || o.team === t.team || under(o) || !this.canSee(t, o)) continue;
       if (this.petard && !this.petardFoe(t, o)) continue;
       if (this.chairs && !this.chairFoe(t, o)) continue;
+      if (this.hide && !this.hideFoe(t, o)) continue;
       const d = Math.hypot(o.x - t.x, o.y - t.y) * (o.bugle && t.kind === 'player' ? 0.6 : 1) // « Le Clairon » (iteration 111): AI-driven players silence it first
         * (o.blow && o.blow.warn > 0 && t.kind === 'player' ? 0.5 : 1); // « Le Souffleur » (iteration 114): and strike while its bellows fill
       if (d < bd) { bd = d; best = o; }
@@ -8737,12 +9034,14 @@ export class Game {
     t.alert = !!foe;
     if (!foe) {
       if (this.flip && t.kind === 'player' && this.flipIdle(t)) return; // « Le flipper » (iteration 72): nobody in sight, the golden bumper is
-      if ((this.race || this.chairs) && t.kind === 'player' && ai.goal !== undefined && spec.speed > 0) { // « Le rallye » (iteration 82): nobody in sight, keep racing (« Les chaises musicales », iteration 117: keep heading for the stool)
+      if ((this.race || this.chairs || this.hide) && t.kind === 'player' && ai.goal !== undefined && spec.speed > 0) { // « Le rallye » (iteration 82): nobody in sight, keep racing (« Les chaises musicales », iteration 117: keep heading for the stool; « Le cache-cache », iteration 123: for its hiding place, or its hunch)
         ai.locked = false;
         this.aiMove(t, { x: (ai.goal % W) + 0.5, y: Math.floor(ai.goal / W) + 0.5 });
-        t.turret = rotateToward(t.turret, t.body, spec.turretSpeed * DT);
+        const sweep = this.hide && this.isSeeker(t) ? Math.sin(this.tick * 0.06 + t.id) * 0.75 : 0; // a seeker sweeps its lantern as it goes
+        t.turret = rotateToward(t.turret, t.body + sweep, spec.turretSpeed * DT);
         return;
       }
+      if (this.hide && t.kind === 'player') return; // (no hunch yet, or the round is over: wait)
       // nobody in sight (night, or everyone hiding in tunnels): go and look for them
       if (this.tanks.some((o) => o.alive && o.team !== t.team && !under(o))) this.aiProwl(t);
       else if (t.follow) { const l = this.followSpot(t); if (l && spec.speed > 0) this.aiMove(t, l); } // the table is clear: still come along
@@ -8853,7 +9152,8 @@ export class Game {
       }
     }
 
-    if (spec.speed > 0) this.aiMove(t, (t.follow && this.followSpot(t)) || foe);
+    const hideAt = this.hide && t.kind === 'player' && !this.isSeeker(t) && ai.goal !== undefined ? { x: (ai.goal % W) + 0.5, y: Math.floor(ai.goal / W) + 0.5 } : undefined; // « Le cache-cache » (iteration 123): a hider fires back, but keeps to its hiding place
+    if (spec.speed > 0) this.aiMove(t, hideAt || (t.follow && this.followSpot(t)) || foe);
   }
 
   /**
@@ -8920,6 +9220,7 @@ export class Game {
       if (!res.hit || res.hit.team === t.team) return;
       if (this.petard && !this.petardFoe(t, res.hit)) return;
       if (this.chairs && !this.chairFoe(t, res.hit)) return;
+      if (this.hide && !this.hideFoe(t, res.hit)) return;
       const turn = Math.abs(angDiff(t.turret, ang));
       const score = bias - res.len * 0.08 - turn * 0.6;
       if (score > bestScore) { bestScore = score; bestAng = ang; }

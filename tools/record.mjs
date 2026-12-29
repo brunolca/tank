@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 127, seconds: 21, hud: true, shields: [0.4, 7.5, 14.5], foldNows: [1.2, 5.2, 9.2, 13.2, 17.2], caption: 'Itération 122 : le Plieur', sub: 'Un nouvel ennemi orange qui ne tire jamais : il plie des avions en papier' },
-  { mission: 127, seconds: 16, shields: [0.4, 5.5, 10.5], foldNows: [1, 4.5, 8, 11.5], caption: 'Pris en chasse !', sub: 'Son avion te suit partout, même derrière les murs : un anneau rouge sous ta cible' },
-  { mission: 127, seconds: 13, shields: [0.4, 6.5], foldNows: [1.5, 6], caption: 'La papeterie, 127ᵉ mission', sub: 'Cache-toi juste derrière un mur pour qu’il s’y froisse, ou abats-le en vol' },
-  { manual: [7, ['bestiaire'], 'folder'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Plieur a sa fiche, son pinceau dans l’atelier, et se cache dans les missions générées' },
+  { cachecache: [2, [1, 2, 1, 2], 3], seconds: 22, hideFinds: [9, 13, 17, 20], caption: 'Itération 123 : le cache-cache', sub: 'Un nouveau mode versus, de nuit : un tank compte, les autres filent se cacher dans le noir' },
+  { still: true, seconds: 17, hideFinds: [2, 6, 10, 14], caption: 'Pris dans la lanterne !', sub: 'Qui reste un instant dans sa lumière est trouvé… et cherche à son tour' },
+  { cachecache: [5, [1, 2, 1, 2], 3], seconds: 17, hideFinds: [10, 14], caption: 'Tirer, c’est se trahir', sub: 'Les obus ne font que sonner et éteignent une lanterne ; encore caché à la fin ? 2 points !' },
+  { manual: [7, ['modes'], 'folder'], seconds: 7, caption: 'Au manuel', sub: 'Le cache-cache a sa page, de 2 à 4 tanks, rivaux pilotés par l’ordinateur compris' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -64,6 +64,7 @@ try {
       else if (shot.playAtelier) { const a = d.atelierSample(); d.playAtelier({ ...a, ...shot.playAtelier }, shot.arms); }
       else if (shot.arsenal) { d.play(3, true, false, undefined, undefined, ['canon', 'fusee']); d.arsenal(shot.arsenal * 1000); }
       else if (shot.versus) d.versus(shot.versus[0], shot.versus[1], shot.arms);
+      else if (shot.cachecache) d.cachecache(shot.cachecache[0], shot.cachecache[1], shot.arms, shot.cachecache[2], true); // « Le cache-cache » (iteration 123): [round, levels, seconds of the count]
       else if (shot.chaises) d.chaises(shot.chaises[0], shot.chaises[1], shot.arms, shot.chaises[2], true); // « Les chaises musicales » (iteration 117): [round, levels, seconds before the first stop]
       else if (shot.curling) d.curling(shot.curling[0], shot.curling[1], shot.arms, shot.curling[2], true); // « Le curling » (iteration 109): [round, levels, seconds]
       else if (shot.billard) d.billard(shot.billard[0], shot.billard[1], shot.arms, shot.billard[2], true); // « Le billard » (iteration 106): [round, levels, seconds]
@@ -140,6 +141,7 @@ try {
       for (const s of shot.boxShots ?? []) setTimeout(() => d.boxShot?.(), s * 1000); // or every hero with a box in sight shoots it from afar
       for (const s of shot.chairStops ?? []) setTimeout(() => d.chairStop?.(), s * 1000); // « Les chaises musicales » (iteration 117): the music stops now
       for (const s of shot.chairKnocks ?? []) setTimeout(() => d.chairKnock?.(), s * 1000); // and a tank fires at a seated rival: off the cushion!
+      for (const s of shot.hideFinds ?? []) setTimeout(() => d.hideFind?.(), s * 1000); // « Le cache-cache » (iteration 123): a seeker turns its lantern on the nearest hider in a clear line
       for (const s of shot.foldNows ?? []) setTimeout(() => d.foldNow?.(), s * 1000); // « Le Plieur » (iteration 122): every Plieur with a hero in reach folds a plane now
       for (const s of shot.photoPoses ?? []) setTimeout(() => d.photoPose?.(), s * 1000); // « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows)
       for (const s of shot.photoShots ?? []) setTimeout(() => d.photoShot?.(), s * 1000); // and every hero with a posing Photographe in sight shoots it

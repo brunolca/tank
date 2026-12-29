@@ -1454,6 +1454,41 @@ export const sfx = {
    * whistle), 1 a tank sits on a cushion (a soft « pouf »), 2 one is knocked off it (a wooden clatter), 3 one is out (a
    * sad little slide down), 4 the music starts again (a crank of the barrel organ).
    */
+  /**
+   * « Le cache-cache » (iteration 123): 0 a second of the count (n: the number, a wooden block that climbs), 1 « J’arrive ! »
+   * (a little whistle up and down), 2 found (n: 1 if it is about me), 3 the light on me (a gasp), 4 still hidden at the
+   * end (a cheeky « coucou » on a cuckoo's two notes), 5 everyone found (a jingle), 6 a second of the last ten (a tick).
+   */
+  hide(what: number, n = 0) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      const f = 440 + (5 - Math.min(5, n)) * 70;
+      noise(t, 0.05, f * 3, 6, 0.16, 'bandpass');
+      tone(t, 0.12, f, f * 0.98, 0.06, 'triangle');
+    } else if (what === 1) {
+      tone(t, 0.16, 1300, 2100, 0.07, 'sine');
+      tone(t + 0.18, 0.3, 2100, 1150, 0.07, 'sine');
+      noise(t + 0.05, 0.3, 4000, 1, 0.04, 'bandpass');
+    } else if (what === 2) {
+      const g = n ? 0.1 : 0.06;
+      tone(t, 0.09, 784, 784, g, 'square');
+      tone(t + 0.09, 0.09, 988, 988, g, 'square');
+      tone(t + 0.18, 0.22, 1319, 1319, g, 'square');
+      noise(t, 0.2, 6000, 1, 0.05, 'highpass');
+    } else if (what === 3) {
+      tone(t, 0.22, 600, 1100, 0.06, 'triangle');
+      noise(t, 0.15, 2500, 2, 0.06, 'bandpass', 4000);
+    } else if (what === 4) {
+      tone(t, 0.2, 784, 780, 0.08, 'sine');
+      tone(t + 0.24, 0.32, 622, 618, 0.08, 'sine');
+    } else if (what === 5) {
+      for (let i = 0; i < 4; i++) tone(t + i * 0.1, 0.12, [523, 659, 784, 1047][i], [523, 659, 784, 1047][i], 0.06, 'triangle');
+    } else {
+      noise(t, 0.03, 3500, 4, 0.1, 'bandpass');
+      tone(t, 0.05, 1200, 1100, 0.03, 'square');
+    }
+  },
   chair(what: number, mine = false) {
     if (!ctx) return;
     const t = ctx.currentTime;

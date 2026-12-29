@@ -452,6 +452,43 @@ try {
   if ((mcs.chairs?.alive ?? 3) >= 3 && mcs.phase === 'playing') fail(`chaises : personne n’est éliminé après l’arrêt (${JSON.stringify(mcs.chairs)})`);
   await mc.context().close();
 
+  // « Le cache-cache » (iteration 123): alone against two rivals; I count first (the hiders vanish from my screen), then
+  // my lantern lights up and the hunt is on
+  const kk = await page('cachecache', server.url + '/');
+  await sleep(1500);
+  await kk.click('#btn-create');
+  await kk.waitForURL(/\/r\/[A-Z0-9]+/, { timeout: 20000 });
+  await sleep(1000);
+  await kk.click('#mode-select button[data-mode="cachecache"]');
+  await kk.waitForSelector('#rival-select:not([hidden])', { timeout: 10000 });
+  if (!/cache-cache/i.test(await kk.locator('#mode-desc').innerText())) fail('cache-cache : le salon ne décrit pas le mode');
+  await kk.click('#btn-rival');
+  await sleep(500);
+  await kk.click('#btn-rival');
+  await sleep(1000);
+  await kk.click('#btn-start');
+  let kks = await state(kk);
+  for (let i = 0; i < 30 && kks.hide?.phase !== 0; i++) { await sleep(300); kks = await state(kk); }
+  if (!kks.online || kks.myTankId < 0) fail(`cache-cache : pas en partie (écran ${kks.screen}, phase ${kks.phase})`);
+  if (!kks.hide?.on) fail('cache-cache : le mode n’est pas reconnu par le client');
+  if (kks.hide?.phase === 0) {
+    if (kks.hide.first !== kks.myTankId) fail(`cache-cache : je ne compte pas à la première manche (${JSON.stringify(kks.hide)})`);
+    await sleep(500);
+    kks = await state(kk);
+    if (kks.hide?.phase === 0 && kks.hide.drawn !== 1) fail(`cache-cache : les cachés se voient pendant que je compte (${kks.hide.drawn} tanks dessinés)`);
+    if (kks.hide?.phase === 0 && !/compte/.test(kks.hide.hud)) fail(`cache-cache : le HUD n’annonce pas le compte (${kks.hide.hud})`);
+  }
+  for (let i = 0; i < 30 && kks.hide?.phase !== 1; i++) { await sleep(300); kks = await state(kk); }
+  if (kks.hide?.phase !== 1) fail(`cache-cache : la chasse ne commence jamais (${JSON.stringify(kks.hide)})`);
+  else {
+    await sleep(600);
+    kks = await state(kk);
+    if (!(kks.hide.lanterns >= 1)) fail(`cache-cache : pas de lanterne sur le chercheur (${kks.hide.lanterns})`);
+    if (!/Cherche/.test(kks.hide.hud)) fail(`cache-cache : le HUD n’annonce pas la chasse (${kks.hide.hud})`);
+  }
+  if (kks.hide?.board !== 3) fail('cache-cache : le tableau ne montre pas les 3 tanks');
+  await kk.context().close();
+
   // « Le ballon » (iteration 55): alone with three rivals, Bleus against Rouges, the ball leaves the kick-off spot
   const foot = await page('ballon', server.url + '/');
   await sleep(1500);
@@ -548,5 +585,5 @@ try {
 }
 
 if (errors.length) { console.error('Test de fumée en échec :\n- ' + errors.join('\n- ')); process.exit(1); }
-console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, baudruches, billard, curling, chaises musicales, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
+console.log('OK : test de fumée (partie en ligne à 2, arbre des galons, feedback, versus contre les rivaux, drapeaux, chasse aux caisses, couronne, pétard, peinture, flipper, rallye, puzzle, baudruches, billard, curling, chaises musicales, cache-cache, ballon, coop avec un coéquipier, siège et renforts, ronde des boss, mode démo).');
 process.exit(0);

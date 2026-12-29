@@ -37,6 +37,7 @@ import { HUNT_CRATES, HUNT_GOLD, HUNT_GOLD_AT, HUNT_RESPAWN, HUNT_ROUND, huntAre
 import { BALL_CRATES, BALL_IDLE, BALL_PITCH_COUNT, BALL_R, BALL_ROUND, GOAL_BOTTOM, GOAL_TOP, KICKOFF, ballArena, goalAt, newBall } from '../src/shared/ballon';
 import { FLIP_JACKPOT, FLIP_KILL, FLIP_RESPAWN, FLIP_ROUND, FLIP_TABLES, decodeFlip, flipArena, flipFmt, flipLeader, flipPoints, newFlip } from '../src/shared/flipper';
 import { PAINT_BURST, PAINT_RESPAWN, PAINT_ROUND, decodePaint, encodePaint, newPaint, paintArena, paintCounts, paintLeader, paintPct } from '../src/shared/peinture';
+import { HIDE_CATCH, HIDE_COUNT, HIDE_NEAR, HIDE_SAFE, HIDE_SEEK, decodeHide, hideArena, hidePoints, newHide } from '../src/shared/cachecache';
 import { CHAIR_FAR, CHAIR_FIRST, CHAIR_GAP, CHAIR_HOLD, CHAIR_MUSIC, CHAIR_STOP, chairArena, decodeChairs, newChairs } from '../src/shared/chaises';
 import { PETARD_COOL, PETARD_DAZE, PETARD_FUSE, PETARD_RELIGHT, newPetard, petardArena } from '../src/shared/petard';
 import { FLAG_CRACKER, KO_PETARD, KO_CHAIR, LAMP_OUT, LAMP_WARN } from '../src/shared/constants';
@@ -3304,6 +3305,82 @@ console.log('total', Date.now() - t0, 'ms');
   if (seats < 8 * 4) fail(`les rivaux s’assoient trop peu (${seats} chaises gardées en 8 manches)`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (process.exitCode !== 1) console.log(`chaises OK (${decided}/8 manches décidées, ${seats} chaises gardées, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le cache-cache » (iteration 123): the seeker counts frozen, a hider in its beam (nothing in between) is found and joins
+// the seekers, a wall hides it, a shell only dazes (and puts a lantern out), the clock gives the hidden their points;
+// AI rounds: the seekers find someone, the hiders sometimes hold out, and a tick stays cheap
+{
+  const fail = (m: string) => { console.error('cache-cache : ' + m); process.exitCode = 1; };
+  {
+    const tiles = new Array(W * H).fill(Tile.Empty).map((_, i) => (i % W === 0 || i % W === W - 1 || i < W || i >= W * (H - 1) ? Tile.Wall : Tile.Empty));
+    tiles[8 * W + 12] = Tile.Wall; // a pillar to hide behind
+    const g = new Game(tiles);
+    g.night = true;
+    g.hide = newHide(0);
+    const a = g.addTank('player', 1, 3.5, 8.5, 0, 'a', 'A');
+    const b = g.addTank('player', 2, 8.5, 8.5, 0, 'b', 'B');
+    const c = g.addTank('player', 3, 14.5, 8.5, 0, 'c', 'C');
+    g.frozen = false;
+    g.step(new Map());
+    if (g.hide.first !== a.id || a.chill === undefined) fail('le premier tank ne compte pas, figé');
+    const x0 = a.x;
+    for (let i = 0; i < 30 * HIDE_COUNT - 10; i++) { a.turret = Math.PI; g.step(new Map([['a', { s: 1, mx: 1, my: 0, a: Math.PI, f: 1, m: 0 }]])); }
+    if (Math.abs(a.x - x0) > 0.01) fail('le chercheur bouge en comptant');
+    if (g.hide.phase !== 0) fail('le compte s’arrête trop tôt');
+    // b straight ahead in the beam, c behind the pillar
+    for (let i = 0; i < 20 && g.hide.phase === 0; i++) { a.turret = 0; g.step(new Map()); }
+    if (g.hide.phase !== 1) fail('la chasse ne commence pas');
+    if (a.chill !== undefined) fail('le chercheur reste figé après le compte');
+    for (let i = 0; i < 30 * (HIDE_CATCH + 0.3); i++) { a.turret = 0; b.x = 8.5; b.y = 8.5; c.x = 14.5; c.y = 8.5; g.step(new Map([['a', { s: 0, mx: 0, my: 0, a: 0, f: 0, m: 0 }]])); }
+    if (!g.hide.seekers.includes(b.id)) fail('un tank dans le faisceau n’est pas trouvé');
+    if (g.hide.finds.get(a.id) !== 1) fail('la trouvaille n’est pas comptée');
+    if (g.hide.seekers.includes(c.id)) fail('un tank caché derrière un mur est trouvé');
+    const dec = decodeHide(g.netHide());
+    if (!dec || dec.first !== a.id || !dec.seekers.includes(b.id) || dec.finds.get(a.id) !== 1) fail(`vue réseau inattendue ${JSON.stringify(g.netHide())}`);
+    // a shell only dazes, and a dazed seeker's lantern is out
+    for (let i = 0; i < 30 * 3; i++) g.step(new Map());
+    g.killTank(a, c);
+    if (!a.alive || a.chill === undefined) fail('un obus détruit au lieu de sonner');
+    c.x = 6.5; c.y = 8.5; a.turret = 0;
+    g.step(new Map());
+    if (g.hide.seen.has(c.id) && !g.hide.seekers.includes(c.id) && (g.hide.catch.get(c.id) ?? 0) > 0 && Math.hypot(c.x - b.x, c.y - b.y) > HIDE_NEAR + 1) fail('une lanterne éteinte voit encore');
+    // the clock runs out with c hidden behind the pillar
+    c.x = 14.5; c.y = 8.5;
+    for (let i = 0; i < 30 * (HIDE_SEEK + 2) && g.hide.phase === 1; i++) { a.x = 3.5; a.y = 8.5; b.x = 3.5; b.y = 3.5; c.x = 14.5; c.y = 8.5; a.turret = 0; b.turret = Math.PI / 2; g.step(new Map()); }
+    if (g.hide.phase !== 2 || g.hide.over !== 2) fail('le chrono ne termine pas la manche');
+    if (!g.hide.safe.includes(c.id) || hidePoints(g.hide, c.id) !== HIDE_SAFE) fail('le tank resté caché ne marque pas');
+  }
+  let found = 0, held = 0, worst = 0, spent = 0, steps = 0, ended = 0;
+  for (let round = 0; round < 8; round++) {
+    const lvl = hideArena(round);
+    if (!lvl.night || lvl.storm || lvl.fog !== undefined || lvl.blizzard) fail(`${lvl.name} : pas de nuit, ou de l’orage, ou du brouillard`);
+    const g = new Game(lvl.tiles, lvl.belts);
+    g.setRail(lvl.rail);
+    g.night = true;
+    g.bonusOn = true; g.bonusNext = 12; g.bonusEvery = [12, 16];
+    g.bonusKinds = ['shield', 'turbo'];
+    g.hide = newHide(round);
+    lvl.spawns.slice(0, 4).forEach(([x, y], i) => makeRival(g, g.addTank('player', i + 1, x, y, 0, `ia:${i + 1}`, `R${i}`), round % 3));
+    g.frozen = false;
+    while (g.tick < 30 * (HIDE_COUNT + HIDE_SEEK + 3) && !g.hide.over) {
+      const t1 = performance.now();
+      g.step(new Map());
+      const dt = performance.now() - t1;
+      spent += dt; steps++; worst = Math.max(worst, dt);
+      g.events = [];
+    }
+    if (g.hide.over) ended++;
+    if (g.tanks.some((t) => t.kind === 'player' && !t.alive && t.chill === undefined)) fail(`manche ${round} : un tank détruit`);
+    found += [...g.hide.finds.values()].reduce((a, b) => a + b, 0);
+    held += g.hide.safe.length;
+  }
+  const per = spent / Math.max(1, steps);
+  if (ended < 8) fail(`${8 - ended} manches sans fin`);
+  if (found < 8) fail(`les chercheurs trouvent trop peu (${found} en 8 manches)`);
+  if (found > 8 * 3 - 2) fail(`les cachés ne tiennent jamais (${found} trouvés sur 24)`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (process.exitCode !== 1) console.log(`cache-cache OK (${found} trouvés, ${held} restés cachés en 8 manches, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
 
 // « Les interrupteurs » (iteration 40): a shell on a switch flips every gate, gates never rise onto a tank, the AI copes
