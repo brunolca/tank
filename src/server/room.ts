@@ -711,6 +711,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 120) tanks = tanks.map((t) => (t.kind === 'photographer' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 122 draw the Plieur as a plain grey tank (its folds are unknown events to them: they see its planes as white ones)
     if (!att?.v || att.v < 122) tanks = tanks.map((t) => (t.kind === 'folder' ? { ...t, kind: 'ash' } : t));
+    // tabs older than iteration 126 draw the Prisme as a plain grey tank (its splits are unknown events to them: they see the twins appear)
+    if (!att?.v || att.v < 126) tanks = tanks.map((t) => (t.kind === 'prism' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 119 draw the Perroquet as a plain grey tank (its squawks are unknown events to them: they see its shells)
     if (!att?.v || att.v < 119) tanks = tanks.map((t) => (t.kind === 'parrot' ? { ...t, kind: 'ash' } : t));
     // tabs older than iteration 116 draw the Vitrier as a plain grey tank (its panes are unknown events to them: the server still turns their shells)

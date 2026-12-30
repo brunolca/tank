@@ -22,7 +22,8 @@ import { PARROT_DELAY, PARROT_EAR, PARROT_QUEUE } from '../src/shared/perroquet'
 import { PHOTO_DAZE, PHOTO_WARN } from '../src/shared/photographe';
 import { FOLD_LAUNCH as FOLD_LAUNCH_, FOLD_LIFE as FOLD_LIFE_, FOLD_MAX as FOLD_MAX_, FOLD_SIGHT as FOLD_SIGHT_, FOLD_SPEED as FOLD_SPEED_, FOLD_START as FOLD_START_, FOLD_WARN as FOLD_WARN_, SHELL_FOLD as SHELL_FOLD_ } from '../src/shared/plieur';
 import { KEG_FUSE } from '../src/shared/tonneau';
-import { KO_KEG, KO_LEAP } from '../src/shared/constants';
+import { KO_KEG, KO_LEAP, KO_PRISM } from '../src/shared/constants';
+import { PRISM_RAY, PRISM_SPREAD, PRISM_WHOLE, SHELL_PRISM, SHELL_PRISM_RAY, prismTwins } from '../src/shared/prisme';
 import { BLOW_PUSH, BLOW_REACH, BLOW_TIME, BLOW_WARN, FLAG_BLOW, blowAt, blowVel } from '../src/shared/souffleur';
 import { KO_BOX } from '../src/shared/constants';
 import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
@@ -397,7 +398,7 @@ console.log('total', Date.now() - t0, 'ms');
     }
   }
   const withPortals = [];
-  for (let mission = 19; mission <= 131; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 131st since iteration 124 (« Les douze coups » took the 128th), up to the 130th since iteration 85 (the hedges of the 98th took a generated portal mission);  up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
+  for (let mission = 19; mission <= 132; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 132nd since iteration 126 (« Le kaléidoscope » took the 131st), up to the 131st since iteration 124 (« Les douze coups » took the 128th), up to the 130th since iteration 85 (the hedges of the 98th took a generated portal mission);  up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
   if (withPortals.length < 5) fail(`trop peu de missions générées à portails (${withPortals.length})`);
   const tiles = new Array(W * H).fill(Tile.Empty);
   tiles[8 * W + 4] = Tile.PortalA;
@@ -1014,7 +1015,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, '"'))], // ('?' since iteration 122: the Plieur, '$' since iteration 111: the Clairon, 'z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
+    ['caractère inconnu', edit((m) => set(m, 0, 0, "'"))], // ('"' since iteration 126: the Prisme, '?' since iteration 122: the Plieur, '$' since iteration 111: the Clairon, 'z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -2504,7 +2505,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: handmade 39 and 41, then some generated ones; never in the daily challenge nor the mole
   const fm: number[] = [];
-  for (let mission = 1; mission <= 140; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'frost')) fm.push(mission); // up to the 140th since iteration 125 (« Saute-mouton » took the 129th, and its Givré)
+  for (let mission = 1; mission <= 146; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'frost')) fm.push(mission); // up to the 146th since iteration 126 (« Le kaléidoscope » took the 131st, and its Givré), up to the 140th since iteration 125 (« Saute-mouton » took the 129th, and its Givré)
   if (!fm.includes(39) || !fm.includes(41)) fail('missions 39 et 41 sans Givré');
   if (fm.some((x) => x < 39)) fail('Givré avant la 39ᵉ mission');
   if (fm.length < 7) fail(`trop peu de missions avec des Givrés (${fm.length})`); // (7 since the 106th became « Les scarabées », iteration 94)
@@ -11971,4 +11972,136 @@ console.log('total', Date.now() - t0, 'ms');
   if (!leaps) fail('aucun obus ne saute pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Tremplins OK (${cleared} partie(s) gagnée(s) par l’IA, ${leaps} saut(s), ${kills} tank(s) abattu(s) après un saut, ${gen} mission(s) générée(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « Le Prisme » (iteration 126): its shell splits in three at its first ricochet (the middle ray on the true rebound, two
+// twins at ± PRISM_SPREAD, all with no bounce left, never colliding with one another); a direct shot stays one shell; a
+// twin knocks out a foe off the rebound's line (KO_PRISM); the snapshot flags tell whole beams from rays; the 131st
+// mission has three, the generated ones some from the 132nd (never the daily), the workshop knows it; the AI beats « Le
+// kaléidoscope », and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('PRISME :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = () => {
+    const g = new Game(box());
+    g.frozen = false;
+    const z = g.addTank('prism', 99, 5.5, 4.5, 0);
+    z.spec = { ...z.spec, speed: 0, fireCd: 999, turretSpeed: 0 };
+    z.fireCd = 999;
+    return { g, z };
+  };
+  const fire = (g: Game, t: Tank, ang: number) => { t.turret = ang; t.fireCd = 0; return g.tryFire(t); };
+  {
+    // a bank shot off the right wall: three rays after the bounce, fanned out, flagged, and an event
+    const { g, z } = setup();
+    fire(g, z, 0.2);
+    const first = g.bullets.find((b) => b.owner === z.id);
+    if (!first || first.prism !== PRISM_WHOLE) fail('l’obus du Prisme n’est pas un rayon entier');
+    let split = -1, n = 0;
+    for (let tick = 0; tick < 30 * 3 && split < 0; tick++) {
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'prism' && e[3] === z.id) { split = tick; n = e[4] as number; }
+      g.events = [];
+    }
+    const rays = g.bullets.filter((b) => b.owner === z.id && !b.dead);
+    if (split < 0) fail('l’obus ne se divise pas au ricochet');
+    else {
+      if (n !== 2 || rays.length !== 3) fail(`${rays.length} rayon(s) après le ricochet (${n} jumeau(x))`);
+      if (rays.some((b) => b.prism !== PRISM_RAY || b.bounces !== 0)) fail('un rayon garde un rebond ou n’est pas marqué');
+      if (new Set(rays.map((b) => b.volley)).size !== 1) fail('les trois rayons ne forment pas une même salve');
+      const mid = Math.PI - 0.2;
+      const angs = rays.map((b) => { let d = Math.atan2(b.vy, b.vx) - mid; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }).sort((p, q) => p - q);
+      if (Math.abs(angs[1]) > 0.02 || Math.abs(angs[0] + PRISM_SPREAD) > 0.02 || Math.abs(angs[2] - PRISM_SPREAD) > 0.02) fail(`les rayons partent à ${angs.map((a) => a.toFixed(2)).join(', ')}`);
+      const flags = g.netBullets().filter((b) => b[6] === z.id).map((b) => b[5]);
+      if (flags.length !== 3 || flags.some((f) => !(f & SHELL_PRISM) || !(f & SHELL_PRISM_RAY))) fail('les drapeaux des rayons sont faux');
+      // they die at the next wall, all three
+      for (let tick = 0; tick < 30 * 5; tick++) { g.step(new Map()); g.events = []; }
+      if (g.bullets.some((b) => b.owner === z.id && !b.dead)) fail('un rayon rebondit encore');
+      if (g.prismSplits !== 1) fail(`${g.prismSplits} division(s) pour un seul obus`);
+    }
+  }
+  {
+    // straight at a foe in the open: one shell, no split, a plain KO
+    const { g, z } = setup();
+    const p = g.addTank('player', 0, 12.5, 4.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    fire(g, z, 0);
+    if (g.netBullets().find((b) => b[6] === z.id)?.[5] !== SHELL_PRISM) fail('un rayon entier n’a pas le bon drapeau');
+    let ko = -1;
+    for (let tick = 0; tick < 30 * 2 && ko < 0; tick++) {
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'ko' && e[1] === p.id) ko = e[3] as number;
+      g.events = [];
+    }
+    if (p.alive || g.prismSplits) fail('un tir direct se divise ou manque sa cible');
+    else if (ko === KO_PRISM) fail('un tir direct compte comme un éclat');
+  }
+  {
+    // a twin knocks out a foe standing off the rebound's line
+    const { g, z } = setup();
+    const A = 0.45;
+    z.y = 3.5;
+    const bx = W - 1 - 0.1, by = z.y + (bx - z.x) * Math.tan(A);
+    const tw = prismTwins(-Math.cos(A), Math.sin(A)).sort((p, q) => Math.abs(p[1]) - Math.abs(q[1]))[0]; // the flatter twin
+    const p = g.addTank('player', 0, bx + tw[0] * 6, by + tw[1] * 6, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    if (!g.prismTwinHit(z, A).hit) fail('l’IA ne voit pas que son éclat toucherait');
+    if (g.traceShot(z, A, 1).hit) fail('le rayon du milieu toucherait aussi (le test ne prouve rien)');
+    fire(g, z, A);
+    let ko = -1;
+    for (let tick = 0; tick < 30 * 4 && ko < 0; tick++) {
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'ko' && e[1] === p.id) ko = e[3] as number;
+      g.events = [];
+    }
+    if (p.alive) fail('l’éclat manque le tank à côté du rebond');
+    else if (ko !== KO_PRISM) fail(`le tank tombe, mais pas d’un éclat (cause ${ko})`);
+    if (g.prismKills !== 1) fail(`${g.prismKills} tank(s) compté(s) abattu(s) par un éclat`);
+    if (g.prismAim(z) === undefined) fail('le crochet de démo ne trouve aucun tir en bande');
+  }
+  // the missions: the 131st, the generated ones, the daily challenge, the workshop, the experience
+  const m131 = getMission(131);
+  if (m131.name !== 'Le kaléidoscope' || m131.enemies.filter((e) => e.kind === 'prism').length !== 3) fail('la 131ᵉ mission n’a pas ses trois Prismes');
+  let gen = 0;
+  for (let m = 132; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'prism')) gen++;
+  if (gen < 5 || gen > 150) fail(`${gen} mission(s) générée(s) avec un Prisme entre la 132ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 131; m++) if (getMission(m).enemies.some((e) => e.kind === 'prism')) { fail(`un Prisme dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'prism')) { fail(`jour ${day} : un Prisme dans le défi du jour`); break; }
+  const am = { name: 'Prisme', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + '"' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== '"') fail('le Prisme se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'prism') fail('l’atelier ne pose pas le Prisme');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Prisme (${checkAtelier(am.map)})`);
+  if (killXp('prism') !== 2) fail('le Prisme ne rapporte pas deux galons');
+  // the AI beats « Le kaléidoscope », and the Prismes split their shells while it plays
+  let cleared = 0, spent = 0, steps = 0, splits = 0, kills = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(131);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    splits += s2.prismSplits; kills += s2.prismKills;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Kaléidoscope »');
+  if (!splits) fail('aucun obus du Prisme ne se divise pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Prisme OK (${cleared} partie(s) gagnée(s) par l’IA, ${splits} division(s), ${kills} tank(s) abattu(s) par un éclat, ${gen} mission(s) générée(s) avec un Prisme, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

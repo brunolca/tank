@@ -1,7 +1,7 @@
 {
-  "iteration": 125,
+  "iteration": 126,
   "date": "2026-12-30",
-  "title": "Les tremplins",
+  "title": "Le Prisme",
   "journal": [
     {
       "iteration": 1,
@@ -1520,6 +1520,18 @@
         "Seuls les murs hauts, les réverbères, les phares, les moulins, les paratonnerres et les dominos arrêtent un obus en vol : il rebondit dessus comme sur un mur.",
         "Les ennemis savent viser le tremplin pour te tirer dessus par-dessus un mur, et tes coéquipiers pilotés par l’ordinateur aussi. Le réticule rouge « gare au tir ami » tient compte des sauts.",
         "Nouvelle mission faite main, la 129ᵉ « Saute-mouton ». Dès la 131ᵉ, une mission générée sur cinq pose quelques tremplins au pied des murs ; l’atelier gagne un pinceau « Tremplin » et le manuel présente la nouvelle case."
+      ]
+    },
+    {
+      "iteration": 126,
+      "date": "2026-12-30",
+      "title": "Le Prisme",
+      "notes": [
+        "Un nouvel ennemi de verre dépoli arrive sur la table : le Prisme, un arc-en-ciel peint le long des flancs et un prisme de cristal qui tourne sur sa tourelle en jetant des reflets.",
+        "Ses obus sont des rayons de lumière : au premier ricochet sur un mur, chacun se divise en trois ! L’un continue sur le rebond, les deux autres partent en éventail de part et d’autre.",
+        "Il cherche les tirs en bande et sait où partent ses éclats : méfie-toi des murs qu’il vise, ne reste pas dans l’axe du rebond… ou prends-le à découvert, où un tir direct ne reste qu’un seul obus.",
+        "Une nouvelle mission faite main, la 131ᵉ « Le kaléidoscope », avec trois Prismes ; dès la 132ᵉ, il se glisse parfois dans les missions générées.",
+        "Il a sa fiche au bestiaire, son pinceau dans l’atelier, rapporte deux galons, et le ralenti salue « Un éclat du prisme ! »."
       ]
     }
   ]

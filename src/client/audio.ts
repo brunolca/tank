@@ -422,6 +422,15 @@ export const sfx = {
       noise(t, 0.05, 900, 2, 0.05, 'bandpass');
     }
   },
+  /** « Le Prisme » (iteration 126): a shell splits in three, a crystal « tiling » of three bright notes, a major chord. */
+  prism() {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    noise(t, 0.03, 5200, 4, 0.04, 'bandpass');
+    tone(t, 0.32, 1568, 1568, 0.03, 'sine');
+    tone(t + 0.035, 0.3, 1976, 1976, 0.026, 'sine');
+    tone(t + 0.07, 0.34, 2349, 2349, 0.024, 'sine');
+  },
   /** « Les haies » (iteration 85): a shell plunges into a hedge, « Frrt ! », a rustle of leaves and the snip of a twig. */
   hedge() {
     if (!ctx) return;

@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 129, seconds: 22, hud: true, shields: [0.4, 8, 15.5], rampShots: [1.8, 4.6, 7.4, 10.2, 13, 15.8, 18.6], caption: 'Itération 125 : les tremplins', sub: 'Une nouvelle case : un obus qui roule sur un tremplin saute par-dessus les murs bas' },
-  { mission: 129, seconds: 16, shields: [0.4, 7.5], rampShots: [1.5, 4.5, 10.5], rampTraps: [3, 7.5, 12.5], caption: 'Saute-mouton, 129ᵉ mission', sub: 'Par-dessus les murs, les tanks et les mines… et les ennemis savent viser le tremplin eux aussi' },
-  { mission: 132, seconds: 14, shields: [0.4, 7], rampShots: [2, 5, 8, 11], caption: 'Dans les missions générées', sub: 'Des tremplins au pied des murs, une mission sur cinq ; seuls les murs hauts arrêtent un obus en vol' },
-  { manual: [7, ['terrain'], 'ramp'], seconds: 7, caption: 'Au manuel', sub: 'Le tremplin a sa place à la page « Terrain », et son pinceau dans l’atelier' },
+  { mission: 131, seconds: 22, hud: true, shields: [0.4, 8, 15.5], prismShots: [1.4, 4.2, 7, 9.8, 12.6, 15.4, 18.2], caption: 'Itération 126 : le Prisme', sub: 'Un nouvel ennemi de verre : au premier ricochet, son obus se divise en trois' },
+  { mission: 131, seconds: 16, shields: [0.4, 7.5], prismShots: [1.2, 4.4, 7.6, 10.8, 13.4], caption: 'Le kaléidoscope, 131ᵉ mission', sub: 'Il cherche les tirs en bande : ne reste pas dans l’axe du rebond' },
+  { mission: 187, seconds: 13, shields: [0.4, 6.5], prismShots: [1.5, 4.5, 7.5, 10.5], caption: 'Dans les missions générées', sub: 'Dès la 132ᵉ, un Prisme se glisse parfois parmi les autres ennemis' },
+  { manual: [7, ['bestiaire'], 'prism'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Prisme a sa fiche, et son pinceau dans l’atelier' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -145,6 +145,7 @@ try {
       for (const s of shot.chairStops ?? []) setTimeout(() => d.chairStop?.(), s * 1000); // « Les chaises musicales » (iteration 117): the music stops now
       for (const s of shot.chairKnocks ?? []) setTimeout(() => d.chairKnock?.(), s * 1000); // and a tank fires at a seated rival: off the cushion!
       for (const s of shot.hideFinds ?? []) setTimeout(() => d.hideFind?.(), s * 1000); // « Le cache-cache » (iteration 123): a seeker turns its lantern on the nearest hider in a clear line
+      for (const s of shot.prismShots ?? []) setTimeout(() => d.prismShot?.(), s * 1000); // « Le Prisme » (iteration 126): every Prisme banks a shell off a wall, and it splits in three
       for (const s of shot.foldNows ?? []) setTimeout(() => d.foldNow?.(), s * 1000); // « Le Plieur » (iteration 122): every Plieur with a hero in reach folds a plane now
       for (const s of shot.photoPoses ?? []) setTimeout(() => d.photoPose?.(), s * 1000); // « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows)
       for (const s of shot.photoShots ?? []) setTimeout(() => d.photoShot?.(), s * 1000); // and every hero with a posing Photographe in sight shoots it

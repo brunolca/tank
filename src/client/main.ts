@@ -31,8 +31,10 @@ import { PLANE_NEAR, SHELL_PLANE } from '../shared/avion';
 import { LEAP_SHIFT, SHELL_LEAP } from '../shared/tremplin';
 /** « Les tremplins » (iteration 125): the length of the leap a shell is in the middle of (from its flags), or undefined on the ground. */
 const leapOf = (f: number) => (f & SHELL_LEAP ? ((f >> LEAP_SHIFT) & 31) / 4 : undefined);
+const PRISM_SHOUTS = ['Arc-en-ciel !', 'Et de trois !', 'Éclats !']; // « Le Prisme » (iteration 126)
 const RAMP_SHOUTS = ['Hop !', 'Youpi !', 'Saute-mouton !', 'Et hop !'];
 import { FOLD_CUT, FOLD_LAUNCH, FOLD_LIFE, FOLD_ORANGE, FOLD_START, SHELL_FOLD } from '../shared/plieur';
+import { PRISM_RAYS, prismOf } from '../shared/prisme';
 import { ROO_RED } from '../shared/kangourou';
 import { SCARAB_OCHRE } from '../shared/scarabee';
 import { SKATE_PINK } from '../shared/patineuse';
@@ -736,6 +738,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
   else if (tiles.includes(Tile.Ramp)) setTimeout(() => toast('Les tremplins : un obus qui roule sur un tremplin de bois saute par-dessus les murs bas, les tanks et les mines, et retombe plus loin. Seuls les murs hauts l’arrêtent en vol. Vise le tremplin au pied du mur… mais les ennemis savent le faire aussi !', 5600), 2200);
   else if (tiles.includes(Tile.Keg) && msg.mission === 124) setTimeout(() => toast('Les tonneaux de poudre : tire dans un tonneau, « Pschhh… », et il saute comme une grosse mine, en allumant ses voisins ! Vise le tonneau à côté d’un ennemi plutôt que l’ennemi… mais eux aussi savent le faire : ne t’arrête jamais près d’un tonneau.', 7000), 2200); // « Les tonneaux » (iteration 118)
+  else if (enemies.some((e) => e.kind === 'prism')) setTimeout(() => toast('Le Prisme : ses obus sont des rayons de lumière. Au premier ricochet sur un mur, chacun se divise en trois, en éventail ! Méfie-toi des murs qu’il vise, ne reste pas dans l’axe du rebond… ou prends-le à découvert.', 5200), 2200);
   else if (enemies.some((e) => e.kind === 'folder')) setTimeout(() => toast('Le Plieur : il ne tire jamais, il plie des avions en papier orange qui te prennent en chasse, même derrière les murs ! Un anneau rouge sous ton tank dit que tu es la cible. Cache-toi juste derrière un mur pour que l’avion s’y froisse, ou abats-le en vol d’un obus.', 6400), 2200); // « Le Plieur » (iteration 122)
   else if (enemies.some((e) => e.kind === 'photographer')) setTimeout(() => toast('Le Photographe : quand il te voit, il s’arrête et lève son appareil… « Souriez ! » Son flash éblouit tous ceux qui sont dans le cône dessiné au sol : plus de déplacement, plus de tir, le temps de voir trente-six chandelles. Sors du cône ou cache-toi derrière un mur avant le « Clic-clac ! », ou abats-le pendant qu’il pose.', 7000), 2200); // « Le Photographe » (iteration 120)
   else if (enemies.some((e) => e.kind === 'parrot')) setTimeout(() => toast('Le Perroquet : chaque fois que tu tires près de lui, « Coco ! », il répète ton tir, dans la même direction, depuis là où il est ! Ne tire jamais dans l’axe qui te relie à lui : prends-le de côté, et regarde le pointillé rouge.', 6400), 2200);
@@ -1635,14 +1638,14 @@ function onlineFrame(dt: number) {
   const ahead = Math.min(0.15, (performance.now() - latest.at) / 1000 + ping / 2000);
   for (const bl of latest.B.values()) {
     if (bl[6] !== myTankId) continue;
-    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), fold: !!(bl[5] & SHELL_FOLD), snow: !!(bl[5] & SHELL_SNOW), leap: leapOf(bl[5]), owner: bl[6], color: shellColor(bl[6]) });
+    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), fold: !!(bl[5] & SHELL_FOLD), prism: prismOf(bl[5]), snow: !!(bl[5] & SHELL_SNOW), leap: leapOf(bl[5]), owner: bl[6], color: shellColor(bl[6]) });
   }
   for (const ba of a.B.values()) {
     if (ba[6] === myTankId) continue;
     const bb = b.B.get(ba[0]);
-    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) }); continue; }
+    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) }); continue; }
     const bw = jumped(ba[1], ba[2], bb[1], bb[2], u);
-    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) });
+    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) });
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
@@ -2108,6 +2111,11 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.sow(e[1], e[2], e[3]);
       floater(e[1], e[2], 'Il sème !', enemyColor('sower'));
       if (audible) sfx.sow(e[4]);
+      break;
+    case 'prism': // « Le Prisme » (iteration 126): a beam splits in three at its first ricochet
+      renderer.prismSplit(e[1], e[2]);
+      if (Math.random() < 0.3) floater(e[1], e[2], PRISM_SHOUTS[Math.floor(Math.random() * PRISM_SHOUTS.length)], PRISM_RAYS[Math.floor(Math.random() * 3)]);
+      if (audible) sfx.prism();
       break;
     case 'ramp': // « Les tremplins » (iteration 125): a shell takes off from a ramp (0, it lands at (e[4], e[5])), or lands (1)
       if (e[3] === 0) {
@@ -5171,6 +5179,7 @@ function enemyName(kind: string) {
   if (kind === 'parrot') return 'le Perroquet';
   if (kind === 'photographer') return 'le Photographe';
   if (kind === 'folder') return 'le Plieur';
+  if (kind === 'prism') return 'le Prisme';
   if (kind === 'blower') return 'le Souffleur';
   if (kind === 'pinata') return 'la Piñata';
   if (kind === 'bigpinata') return 'la Grande Piñata';
@@ -5477,6 +5486,7 @@ const BESTIARY: [TankKind, string][] = [
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
   ['pinata', 'elle tient trois coups. À chaque coup, une gerbe de bonbons jaillit tout autour d’elle : tire de loin ! Plus légère, elle roule plus vite. Au troisième, elle éclate en confettis et lâche la caisse bonus cachée dedans'],
   ['glazier', 'toutes les cinq secondes environ, il plante une vitre sur une case libre à côté de lui et tire aussitôt dessus : l’obus tourne à angle droit sur le verre et t’arrive par le côté. Faute de tir à préparer, il plante sa vitre entre vous deux, en bouclier. Ses vitres renvoient aussi tes obus, durent quatorze secondes (elles clignotent avant de tomber) et volent toutes en éclats quand il est abattu'],
+  ['prism', 'ses obus sont des rayons de lumière : au premier ricochet sur un mur, chacun se divise en trois, un au milieu et deux en éventail de part et d’autre. Il cherche les tirs en bande, et sait où partent ses éclats. Un tir direct reste un seul obus : prends-le à découvert, loin des murs'],
   ['folder', 'il ne tire jamais d’obus : il plie des avions en papier. Dès que tu passes à sa portée, même derrière un mur, il s’arrête et plie une feuille orange, puis la lance sur toi. Son avion plane moins vite que les tiens et tourne moins sec, mais il te suit partout pendant six secondes, en contournant les coins. Cache-toi juste derrière un mur pour qu’il s’y froisse, abats-le en vol d’un obus, ou fais-le tourner jusqu’à ce qu’il se pose. Deux de ses avions au plus volent à la fois, et un anneau rouge sous ton tank dit que tu es la cible'],
   ['photographer', 'piètre tireur, mais il adore les photos : dès qu’il te voit, il s’arrête et lève son appareil (« Souriez ! »). Un cône pâle se dessine au sol et se resserre vers lui ; une seconde plus tard, « Clic-clac ! » : son flash éblouit tous ceux qui sont dans le cône, sans mur entre vous, et ils voient trente-six chandelles : ni déplacement ni tir pendant plus d’une seconde. Sors du cône, cache-toi derrière un mur, ou abats-le pendant qu’il pose'],
   ['parrot', 'un copieur : chaque fois qu’un de vous tire près de lui, il crie « Coco ! », s’arrête, tourne son canon dans la même direction et, un instant plus tard, répète le même tir depuis là où il est. Un pointillé rouge montre le chemin de son écho. Ne tire jamais dans l’axe qui te relie à lui : prends-le de côté. Il tire aussi tout seul, mais mal'],
@@ -5609,6 +5619,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'pinata' ? '<g stroke-width="2.2" stroke-linecap="round"><path d="M6 10 V14 M10 10 V14 M14 10 V14 M18 10 V14 M22 10 V14 M26 10 V14 M30 10 V14 M34 10 V14 M38 10 V14 M6 34 V38 M10 34 V38 M14 34 V38 M18 34 V38 M22 34 V38 M26 34 V38 M30 34 V38 M34 34 V38 M38 34 V38" stroke="#2ec4b6"/><path d="M8 7 V11 M12 7 V11 M16 7 V11 M20 7 V11 M24 7 V11 M28 7 V11 M32 7 V11 M36 7 V11 M8 37 V41 M12 37 V41 M16 37 V41 M20 37 V41 M24 37 V41 M28 37 V41 M32 37 V41 M36 37 V41" stroke="#ffd23f"/></g><path d="M17 17 L31 24 L17 31 Z" fill="#8e6cef" stroke="#2a1d12" stroke-width="1"/><path d="M21 19 V29 M26 21.5 V26.5" stroke="#ffd23f" stroke-width="1.6"/><circle cx="32" cy="24" r="2.4" fill="#ffd23f"/><circle cx="43" cy="14" r="2" fill="#2ec4b6"/><circle cx="45" cy="33" r="2" fill="#ffd23f"/><circle cx="41" cy="40" r="1.6" fill="#8e6cef"/>'
+    : kind === 'prism' ? '<path d="M30 24 L47 15 M30 24 L47 24 M30 24 L47 33" stroke-width="2.6" stroke-linecap="round" fill="none" stroke="#ff4d6d"/><path d="M30 24 L47 24" stroke="#ffd23f" stroke-width="2.6" stroke-linecap="round"/><path d="M30 24 L47 33" stroke="#3fa2ff" stroke-width="2.6" stroke-linecap="round"/><path d="M11 15 h26 M11 33 h26" stroke="#ff4d6d" stroke-width="1.6"/><path d="M11 16.6 h26 M11 31.4 h26" stroke="#3fa2ff" stroke-width="1.4"/><path d="M24 17 L31 29 H17 Z" fill="#e9fbff" stroke="#2a1d12" stroke-width="1" stroke-linejoin="round"/><path d="M24 17 L26 29" stroke="#9fd8e8" stroke-width=".8"/>'
     : kind === 'folder' ? '<g stroke="#2a1d12" stroke-width=".7"><rect x="5" y="15" width="12" height="18" rx="1" fill="#7ed957" transform="rotate(-8 11 24)"/><rect x="5" y="15" width="12" height="18" rx="1" fill="#3fb6e8" transform="rotate(5 11 24)"/><rect x="5" y="15" width="12" height="18" rx="1" fill="#ffd23f"/></g><path d="M18 24 L44 24" stroke="#8a5a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M44 24 L20 13 L25 24 L20 35 Z" fill="#ff9a3c" stroke="#2a1d12" stroke-width=".9" stroke-linejoin="round"/><path d="M44 24 L25 24" stroke="#c8281e" stroke-width="1.1"/><path d="M20 13 L22.5 18.5 M20 35 L22.5 29.5" stroke="#c8281e" stroke-width="1.6"/>'
     : kind === 'photographer' ? '<path d="M27 15 L46 7 V41 L27 33 Z" fill="#fff3b8" opacity=".55"/><g stroke="#1d1b1f" stroke-width=".8"><rect x="9" y="15" width="11" height="18" rx="1.5" fill="#1d1b1f"/><rect x="20" y="17" width="3" height="14" fill="#a8322c"/><rect x="23" y="18" width="3" height="12" fill="#6e1f1b"/><rect x="26" y="16" width="3" height="16" fill="#1d1b1f"/><circle cx="31" cy="24" r="3.6" fill="#d6a540"/><circle cx="31" cy="24" r="2" fill="#223344"/></g><path d="M12 15 V9" stroke="#1d1b1f" stroke-width="1.4"/><path d="M6 4 Q12 12 18 4 Z" fill="#d9dde3" stroke="#6a6e74" stroke-width=".8"/><circle cx="12" cy="7" r="1.8" fill="#fffbe0"/>'
     : kind === 'parrot' ? '<g stroke="#2a1d12" stroke-width=".8"><path d="M9 33 H23" stroke="#8a5a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M12 31 L5 40 L9 41 L14 32 Z" fill="#2a6fe0"/><ellipse cx="16" cy="24" rx="6.5" ry="8.5" fill="#e2332b"/><path d="M12 21 Q9 28 14 32 L18 30 Z" fill="#2a6fe0"/><path d="M12.5 21 Q11 25 13.5 27 L16 25 Z" fill="#ffcf2e"/><circle cx="20" cy="14" r="5" fill="#e2332b"/><path d="M24 12 Q29 14 25 19 L23.5 16 Z" fill="#f3ead6"/><ellipse cx="20.5" cy="13.5" rx="2.2" ry="1.6" fill="#fbf7ee" stroke-width=".4"/><circle cx="21" cy="13.4" r=".8" fill="#141414" stroke="none"/></g><g fill="none" stroke="#ffcf2e" stroke-width="1.6" stroke-dasharray="2.5 2"><path d="M29 22 H44"/><path d="M29 28 H44"/></g>'
@@ -5665,6 +5676,7 @@ function enemySheet(kind: string) {
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
   if (kind === 'pinata') tags.push('Trois coups', 'Gerbes de bonbons', 'Lâche une caisse');
+  if (kind === 'prism') tags.push('Se divise au ricochet', 'Trois éclats en éventail', 'Tirs en bande');
   if (kind === 'folder') tags.push('Avions qui te suivent', 'Contournent les coins', 'Se froissent sur les murs');
   if (kind === 'photographer') tags.push('Flash qui éblouit', 'Un cône au sol', 'Les murs font de l’ombre');
   if (kind === 'parrot') tags.push('Répète tes tirs', 'Même direction', 'Prends-le de côté');
@@ -8002,6 +8014,21 @@ if (params.has('demo')) {
      * « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows a
      * moment later, as in a game). Returns how many posed.
      */
+    /** « Le Prisme » (iteration 126): every Prisme fires now a shell that banks off a wall and splits (at a hero if it can). Returns how many fired. */
+    prismShot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || t.kind !== 'prism') continue;
+        const ang = g.prismAim(t);
+        if (ang === undefined) continue;
+        t.turret = ang;
+        t.fireCd = 0;
+        if (g.tryFire(t)) n++;
+      }
+      return n;
+    },
     /** « Le Plieur » (iteration 122): every Plieur with a hero in reach folds a plane now (it flies off a moment later, as in a game). Returns how many fold. */
     foldNow() {
       const g = attract;

@@ -2,7 +2,7 @@ import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH,
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, KO_CHAIR, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, KO_KEG, KO_LEAP, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, KO_CHAIR, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, KO_KEG, KO_LEAP, KO_PRISM, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -71,6 +71,7 @@ import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, t
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { FLAK_GUARD, FLAK_REACH, LOB_HIT, LOB_LOW, flakAim, lobFloor, lobHeight } from './balltrap';
 import { LEAP_LEN, LEAP_MAX, LEAP_SHIFT, SHELL_LEAP, leapBlocked, leapLanding } from './tremplin';
+import { PRISM_RAY, PRISM_WHOLE, SHELL_PRISM, SHELL_PRISM_RAY, prismTwins } from './prisme';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
 /** Radius of a seed of the Semeur on the table (what a shell must touch to set it off). */
@@ -355,6 +356,7 @@ export interface Bullet {
   bubble?: number; // « Le Lance-bulles » (iteration 112): a soap bubble, seconds since it was blown (it bursts at BUBBLE_LIFE)
   plane?: number; // « L’Avion en papier » (iteration 121): a paper plane, seconds since it was launched (it lands at PLANE_LIFE)
   prey?: number; // and the foe a plane launched by the computer chases (tank id)
+  prism?: number; // « Le Prisme » (iteration 126): PRISM_WHOLE, a beam that splits in three at its first ricochet; PRISM_RAY, one of the three rays
   fold?: boolean; // « Le Plieur » (iteration 122): one of its orange planes (slower, turns less, chases its prey round corners, lands at FOLD_LIFE)
   gust?: number; // « Le Souffleur » (iteration 114): its speed when a gust first caught it (the gust never makes it faster)
   roll?: number; // « Le Tromblon » (iteration 103): a marble, seconds since it left the barrel (it slows down, then stops and pops); its volley shares `struck`
@@ -434,7 +436,7 @@ type Pt = { x: number; y: number };
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  folder: 6, photographer: 5, parrot: 5, glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
+  prism: 6, folder: 6, photographer: 5, parrot: 5, glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -7206,6 +7208,7 @@ export class Game {
     const ghost = ghostGun(t) ? 1 : undefined;
     const main: Bullet = { id: this.nextId++, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces, rocket: t.spec.rocket, dead: false, cork, heavy, ghost };
     if (t.gsnow) main.snow = true; // « Le Grand Bonhomme » (iteration 107): its stick arm throws snowballs
+    if (t.kind === 'prism') main.prism = PRISM_WHOLE; // « Le Prisme » (iteration 126): a beam that splits at its first ricochet
     this.bullets.push(main);
     if (t.weapon === 'boomerang' || t.roo) this.boomify(main, t, t.turret, sp); // « Le Boomerang » (iteration 89), « Le Kangourou » (iteration 90)
     if (t.buffs.fan > 0) {
@@ -7222,6 +7225,95 @@ export class Game {
     }
     if (t.conj) this.decoysFire(t, bounces);
     return true;
+  }
+
+  // -------------------------------------------------------------- « Le Prisme » (iteration 126)
+
+  /** Shells of the Prisme split so far, and the tanks of the other side its rays blew up (the tests read them). */
+  prismSplits = 0;
+  prismKills = 0;
+
+  /**
+   * « Le Prisme » (iteration 126): beam b has just bounced off a wall. It goes on as the middle ray along the true rebound,
+   * and two twins fan out at ± PRISM_SPREAD from the same point, with the bounces it has left (none for the Prisme's
+   * own). The three share a volley, so they never collide with one another. A twin that would start inside a wall is lost.
+   */
+  prismSplit(b: Bullet, out: Bullet[]) {
+    b.prism = PRISM_RAY;
+    const volley = b.volley ?? b.id;
+    b.volley = volley;
+    let n = 0;
+    for (const [vx, vy] of prismTwins(b.vx, b.vy)) {
+      const sp = Math.hypot(vx, vy) || 1;
+      if (bulletBlocked(this.tiles, b.x + (vx / sp) * 0.2, b.y + (vy / sp) * 0.2, BULLET_R)) continue;
+      out.push({ id: this.nextId++, owner: b.owner, x: b.x, y: b.y, vx, vy, bounces: b.bounces, rocket: b.rocket, dead: false, volley, prism: PRISM_RAY, hits: b.hits, cork: b.cork, heavy: b.heavy });
+      n++;
+    }
+    this.prismSplits++;
+    this.events.push(['prism', r2(b.x), r2(b.y), b.owner, n]);
+  }
+
+  /**
+   * « Le Prisme » (iteration 126): a foe one of the two twins of a shot at `ang` would hit (they fan out of its first
+   * ricochet), when the middle ray itself misses; none when either twin meets a friend of t first.
+   */
+  prismTwinHit(t: Tank, ang: number): { hit?: Tank; len: number } {
+    const tip = t.r + 0.22;
+    const sx = t.x + Math.cos(ang) * tip, sy = t.y + Math.sin(ang) * tip;
+    if (bulletBlocked(this.tiles, sx, sy, BULLET_R)) return { len: 0 };
+    const segs = castRicochet(this.tiles, sx, sy, ang, 1, 30);
+    if (segs.length < 2) return { len: 0 };
+    const a = segs[0], r = segs[1];
+    const len0 = Math.hypot(a.x1 - a.x0, a.y1 - a.y0);
+    // the first leg must not hit anybody (the beam would not split)
+    for (const o of this.tanks) {
+      if (!o.alive || under(o) || o === t) continue;
+      if (segCircle(a, o.x, o.y, o.r + BULLET_R) >= 0) return { len: 0 };
+    }
+    const rl = Math.hypot(r.x1 - r.x0, r.y1 - r.y0);
+    if (rl < 1e-3) return { len: 0 };
+    let best: { hit?: Tank; len: number } = { len: 0 };
+    for (const [vx, vy] of prismTwins((r.x1 - r.x0) / rl, (r.y1 - r.y0) / rl)) {
+      const tw = castRicochet(this.tiles, r.x0 + vx * 0.2, r.y0 + vy * 0.2, Math.atan2(vy, vx), 0, 16)[0];
+      if (!tw) continue;
+      let hit: Tank | undefined, bu = 2;
+      for (const o of this.tanks) {
+        if (!o.alive || under(o)) continue;
+        const pad = o === t ? 0.55 : o.team === t.team ? 0.15 : 0.04;
+        const u = segCircle(tw, o.x, o.y, o.r + BULLET_R + pad);
+        if (u >= 0 && u < bu) { bu = u; hit = o; }
+      }
+      if (!hit) continue;
+      if (hit.team === t.team) return { len: 0 };
+      if (!best.hit) best = { hit, len: len0 + Math.hypot(tw.x1 - tw.x0, tw.y1 - tw.y0) * bu };
+    }
+    return best;
+  }
+
+  /**
+   * « Le Prisme » (iteration 126): an angle for Prisme t that banks off a wall and splits: one whose twins (or middle ray)
+   * hit a foe if there is one, else any bank shot whose first leg runs 2 to 9 tiles and hits nobody (the demo uses it).
+   */
+  prismAim(t: Tank): number | undefined {
+    if (!t.alive) return undefined;
+    const tip = t.r + 0.22;
+    let any: number | undefined, anyLen = Infinity;
+    for (let i = 0; i < 72; i++) {
+      const ang = (i * Math.PI * 2) / 72;
+      const main = this.traceShot(t, ang, t.spec.bounces);
+      if (main.hit && main.hit.team === t.team) continue;
+      const tw = this.prismTwinHit(t, ang);
+      if (tw.hit && tw.hit.team !== t.team) return ang;
+      const sx = t.x + Math.cos(ang) * tip, sy = t.y + Math.sin(ang) * tip;
+      if (bulletBlocked(this.tiles, sx, sy, BULLET_R)) continue;
+      const a = castRicochet(this.tiles, sx, sy, ang, 0, 12)[0];
+      if (!a) continue;
+      const len = Math.hypot(a.x1 - a.x0, a.y1 - a.y0);
+      if (len < 2 || len > 9 || this.tanks.some((o) => o !== t && o.alive && segCircle(a, o.x, o.y, o.r + BULLET_R) >= 0)) continue;
+      if (main.hit) return ang;
+      if (Math.abs(len - 4.5) < anyLen) { anyLen = Math.abs(len - 4.5); any = ang; }
+    }
+    return any;
   }
 
   // -------------------------------------------------------------- « L’Avion en papier » (iteration 121)
@@ -8123,6 +8215,7 @@ export class Game {
     const magnets = this.tanks.some((t) => t.alive && t.mag?.on);
     if (magnets) this.magnetPull(dt);
     if (this.tanks.some((t) => t.alive && t.buffs.magnet)) this.repelShells(dt); // « L’Aimant de poche » (iteration 104)
+    const rays: Bullet[] = []; // « Le Prisme » (iteration 126): the twins born this step, on the table from the next one
     for (const b of this.bullets) {
       if (b.dead) continue;
       if (b.yoyo) { this.yoyoStep(b, dt); continue; } // « Le Yo-yo » (iteration 80): on its string, nothing else moves it
@@ -8208,6 +8301,7 @@ export class Game {
         if (b.bounces < 0 && b.plane !== undefined) { b.dead = true; if (b.fold) this.foldsCrumpled++; this.events.push(['plane', r2(b.x), r2(b.y), b.owner, 1]); continue; } // « L’Avion en papier » (iteration 121): crumpled on the wall
         if (b.bounces < 0) { if (b.bowl) this.splitBall(b); else { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); } continue; }
         this.events.push(['bounce', r2(b.x), r2(b.y)]);
+        if (b.prism === PRISM_WHOLE) this.prismSplit(b, rays); // « Le Prisme » (iteration 126): one beam, three rays
       }
       if (this.hedges && this.hedgeStep(b, ox, oy)) continue; // « Les haies » (iteration 85): swallowed by the leaves
       if (this.mirrors) { this.mirrorStep(b, ox, oy); if (b.dead) continue; }
@@ -8221,6 +8315,7 @@ export class Game {
       if (b.x < -1 || b.y < -1 || b.x > W + 1 || b.y > H + 1) b.dead = true;
       if (this.ramps && !b.dead) this.rampTakeoff(b);
     }
+    if (rays.length) this.bullets.push(...rays);
     // bullet vs tank
     for (const b of this.bullets) {
       if (b.dead || b.leap !== undefined) continue; // « Les tremplins » (iteration 125): it flies over the tanks
@@ -8253,9 +8348,10 @@ export class Game {
             if (t.kind !== 'player' || t.team !== this.tankById(b.owner)?.team) this.marbleHits++;
           }
           if (b.leapt && t.team !== this.tankById(b.owner)?.team) this.leapKills++; // « Les tremplins » (iteration 125)
+          if (b.prism === PRISM_RAY && t.team !== this.tankById(b.owner)?.team) this.prismKills++; // « Le Prisme » (iteration 126)
           if (b.plane !== undefined && t.team !== this.tankById(b.owner)?.team) { if (b.fold) this.foldKills++; else this.planeKills++; } // « L’Avion en papier » (iteration 121), « Le Plieur » (iteration 122)
           b.dead = true;
-          this.killTank(t, this.tankById(b.owner), b.leapt ? KO_LEAP : b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
+          this.killTank(t, this.tankById(b.owner), b.prism === PRISM_RAY ? KO_PRISM : b.leapt ? KO_LEAP : b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
           break;
         }
       }
@@ -9049,7 +9145,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0) | (b.fold ? SHELL_FOLD : 0) | (b.leap !== undefined ? SHELL_LEAP + Math.round((b.leapLen ?? LEAP_LEN) * 4) * (1 << LEAP_SHIFT) : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0) | (b.fold ? SHELL_FOLD : 0) | (b.prism ? SHELL_PRISM : 0) | (b.prism === PRISM_RAY ? SHELL_PRISM_RAY : 0) | (b.leap !== undefined ? SHELL_LEAP + Math.round((b.leapLen ?? LEAP_LEN) * 4) * (1 << LEAP_SHIFT) : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {
@@ -9383,6 +9479,18 @@ export class Game {
       const n = this.wind !== undefined ? (spec.skill >= 2 ? 28 : 12) : spec.skill >= 2 ? 64 : 24; // curved traces cost more
       const off = Math.random() * ((Math.PI * 2) / n);
       for (let i = 0; i < n; i++) tryAng(off + (i * Math.PI * 2) / n, 0);
+    }
+    // « Le Prisme » (iteration 126): failing a clean shot, one of the two twins out of a ricochet may find the foe
+    if (t.kind === 'prism' && bestScore < -0.6 && foes.length) {
+      const n = 36, off = Math.random() * ((Math.PI * 2) / n);
+      for (let i = 0; i < n; i++) {
+        const ang = off + (i * Math.PI * 2) / n;
+        const res = this.prismTwinHit(t, ang);
+        if (!res.hit || res.hit.team === t.team || !foes.includes(res.hit)) continue;
+        if (this.traceShot(t, ang, bounces).hit?.team === t.team) continue;
+        const score = -0.4 - res.len * 0.08 - Math.abs(angDiff(t.turret, ang)) * 0.6;
+        if (score > bestScore) { bestScore = score; bestAng = ang; }
+      }
     }
     // « Les tonneaux » (iteration 118): a keg in a clear line with a foe beside it (and no friend) is worth a shell, more than a long ricochet
     const keg = this.kegs ? this.kegShot(t) : undefined;

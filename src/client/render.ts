@@ -47,6 +47,7 @@ import { BUGLER_BRASS, BUGLER_RED } from '../shared/clairon';
 import { GLAZIER_GLASS, GLAZIER_WOOD, PANE_BLINK, PANE_LIFE } from '../shared/vitrier';
 import { PHOTO_BELLOWS, PHOTO_BLACK, PHOTO_BRASS, PHOTO_HALF, PHOTO_REACH, PHOTO_SILVER, PHOTO_WARN } from '../shared/photographe';
 import { PARROT_BLUE, PARROT_DELAY, PARROT_PERCH, PARROT_RED, PARROT_YELLOW } from '../shared/perroquet';
+import { PRISM_CUT, PRISM_RAYS } from '../shared/prisme';
 import { BLOWER_BRASS, BLOWER_LEATHER, BLOW_HALF, BLOW_REACH, FLAG_BLOW } from '../shared/souffleur';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
@@ -62,7 +63,7 @@ import { leapHeight } from '../shared/tremplin';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { leap?: number; id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { prism?: number; leap?: number; id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number } // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -276,6 +277,7 @@ interface TankView {
   charge?: { note: THREE.Sprite; k: number };
   /** « Le Perroquet » (iteration 119): the bird on its perch, its head, its two wings, how much it still flaps (a squawk). */
   parrot?: { bird: THREE.Group; head: THREE.Group; wings: THREE.Group[]; flap: number };
+  prism?: THREE.Object3D; // « Le Prisme » (iteration 126): the cut-glass prism on its turret, slowly turning
   /** « Le Photographe » (iteration 120): its camera, the bellows (they stretch as it poses), the flash bulb, the cone of its flash on the floor, how much the cone shows, how long it has posed. */
   /** « Le Plieur » (iteration 122): its stack of sheets, its launching ramp, the plane it folds on it, how long it has folded. */
   fold?: { stack: THREE.Group; ramp: THREE.Group; plane: THREE.Group; k: number };
@@ -890,6 +892,22 @@ const blowBrassMat = new THREE.MeshStandardMaterial({ color: BLOWER_BRASS, rough
 const blowLeatherMat = new THREE.MeshStandardMaterial({ color: BLOWER_LEATHER, roughness: 0.75 });
 const blowLeatherDark = new THREE.MeshStandardMaterial({ color: 0x7e2a1e, roughness: 0.8 });
 const blowWoodMat = new THREE.MeshStandardMaterial({ color: 0xc89a62, roughness: 0.7 });
+// « Le Prisme » (iteration 126): a rainbow (red, gold, blue) painted along both sides of its deck, a brass stand on the turret and a
+// triangular prism of cut glass on it; its shells glitter white, then take the three colours when they split
+const prismGeo = {
+  stripe: new THREE.BoxGeometry(0.7, 0.012, 0.03),
+  gem: new THREE.CylinderGeometry(0.13, 0.13, 0.26, 3),
+  edge: new THREE.CylinderGeometry(0.01, 0.01, 0.26, 4),
+  stand: new THREE.CylinderGeometry(0.035, 0.05, 0.08, 10),
+  shell: new THREE.OctahedronGeometry(0.1, 0),
+};
+const prismStripeMats = [0xff4d6d, 0xffd23f, 0x3fa2ff].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 }));
+const prismGemMat = new THREE.MeshStandardMaterial({ color: PRISM_CUT, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.72, emissive: 0x9fd8e8, emissiveIntensity: 0.35 });
+const prismEdgeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.6 });
+const prismWholeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xdff6ff, emissiveIntensity: 0.9, roughness: 0.1 });
+const prismRayMats = PRISM_RAYS.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.75, roughness: 0.2 }));
+const PRISM_TRAIL = [0xff4d6d, 0xff9a3c, 0xffd23f, 0x5fd17a, 0x3fa2ff, 0x8a6cf0];
+
 // « Le Perroquet » (iteration 119): a wooden perch on the back of its turret and a big parrot of painted wood on it
 const parrotGeo = {
   post: new THREE.CylinderGeometry(0.018, 0.022, 0.16, 6),
@@ -3763,6 +3781,35 @@ function buildTank(info: TankInfo): TankView {
     perch.traverse((o) => { o.castShadow = true; });
     turret.add(perch);
     view.parrot = { bird, head, wings, flap: 0 };
+  }
+  if (info.kind === 'prism') {
+    // « Le Prisme » (iteration 126): the rainbow along its sides, and its prism of cut glass turning on a brass stand
+    for (const sz of [-1, 1]) {
+      prismStripeMats.forEach((m, i) => {
+        const st = new THREE.Mesh(prismGeo.stripe, m);
+        st.position.set(0, 0.374, sz * (0.165 + i * 0.03)); // flat on the deck, from the turret out to the rounded edge
+        hull.add(st);
+      });
+    }
+    const stand = new THREE.Mesh(prismGeo.stand, brassMat);
+    stand.position.set(-0.08, 0.2, 0);
+    turret.add(stand);
+    const gem = new THREE.Group();
+    const g0 = new THREE.Mesh(prismGeo.gem, prismGemMat);
+    g0.castShadow = true;
+    gem.add(g0);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      const e = new THREE.Mesh(prismGeo.edge, prismEdgeMat);
+      e.position.set(Math.sin(a) * 0.13, 0, Math.cos(a) * 0.13);
+      gem.add(e);
+    }
+    gem.rotation.z = Math.PI / 2;
+    const spin = new THREE.Group();
+    spin.position.set(-0.08, 0.35, 0);
+    spin.add(gem);
+    turret.add(spin);
+    view.prism = spin;
   }
   if (info.kind === 'folder') {
     // « Le Plieur » (iteration 122): a stack of coloured sheets on the back deck, a little wooden ramp on the turret, and
@@ -8927,6 +8974,14 @@ export class Renderer {
         v.flake.rotation.y += dt * (t.fx && t.fx & FLAG_FROZEN ? 0 : 1.4);
         if (visible && Math.random() < 6 * dt) this.glow.emit({ x: t.x + (Math.random() - 0.5) * 0.6, y: 0.7, z: t.y + (Math.random() - 0.5) * 0.6, vx: (Math.random() - 0.5) * 0.3, vy: 0.35, vz: (Math.random() - 0.5) * 0.3, life: 0.7, s0: 0.05, s1: 0.01, c0: 0xffffff, c1: 0x9fdcff, drag: 1 });
       }
+      if (v.prism && t.alive) {
+        // « Le Prisme » (iteration 126): its prism turns slowly and throws a few coloured glints
+        v.prism.rotation.y += dt * 0.9;
+        if (visible && Math.random() < 4 * dt) {
+          const a = Math.random() * Math.PI * 2;
+          this.glow.emit({ x: t.x + Math.cos(a) * 0.2, y: 0.78, z: t.y + Math.sin(a) * 0.2, vx: Math.cos(a) * 0.5, vy: 0.25, vz: Math.sin(a) * 0.5, life: 0.5, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: PRISM_TRAIL[Math.floor(Math.random() * PRISM_TRAIL.length)], drag: 1 });
+        }
+      }
       if (v.tube) {
         // the Mortier (iteration 34): aiming, its barrel trembles and swells; it kicks back when it fires
         const charging = !!((t.fx ?? 0) & FLAG_CHARGING);
@@ -11460,6 +11515,17 @@ export class Renderer {
         this.scene.add(m);
         this.bullets.set(b.id, m);
       }
+      if (m && b.prism && m.userData.prism !== b.prism) { this.scene.remove(m); this.bullets.delete(b.id); m = undefined; } // « Le Prisme »: the beam has split
+      if (!m && b.prism) {
+        // « Le Prisme » (iteration 126): a little glittering crystal, white while whole, of its colour once split
+        m = new THREE.Mesh(prismGeo.shell, b.prism === 1 ? prismWholeMat : prismRayMats[b.id % 3]);
+        m.castShadow = true;
+        m.rotation.order = 'YXZ';
+        m.userData.mat = m.material;
+        m.userData.prism = b.prism;
+        this.scene.add(m);
+        this.bullets.set(b.id, m);
+      }
       if (!m && b.snow) {
         // « Le Grand Bonhomme » (iteration 107): a snowball
         m = new THREE.Mesh(gbGeo.snowball, snowMat);
@@ -11499,6 +11565,14 @@ export class Renderer {
       m.rotation.z = Math.PI / 2;
       if (m.userData.snow) { // a few flakes of snow behind it
         if (Math.random() < 30 * dt) this.debris.emit({ x: b.x, y: 0.45, z: b.y, vx: (Math.random() - 0.5) * 0.4, vy: 0.2, vz: (Math.random() - 0.5) * 0.4, life: 0.4, s0: 0.05, s1: 0.02, c0: 0xffffff, c1: 0xcfe0f2, grav: 2, drag: 1 });
+        continue;
+      }
+      if (m.userData.prism) { // it spins and trails a ribbon of light (the rainbow while whole, its own colour once split)
+        m.rotation.x = this.time * 9 + b.id;
+        if (Math.random() < 70 * dt) {
+          const c = m.userData.prism === 1 ? PRISM_TRAIL[Math.floor(this.time * 20 + b.id) % PRISM_TRAIL.length] : PRISM_RAYS[b.id % 3];
+          this.glow.emit({ x: b.x, y: hy, z: b.y, life: 0.32, s0: 0.1, s1: 0.015, c0: 0xffffff, c1: c });
+        }
         continue;
       }
       if (m.userData.candy) { // it tumbles as it flies, a few sparkles of its colour behind
@@ -12271,6 +12345,15 @@ export class Renderer {
    * « Le Perroquet » (iteration 119): it heard a shot. It squawks and flaps, and the path its echo will take (pts, cast by
    * the caller from where it stands) shows on the floor as a line of red dots until it fires.
    */
+  /** « Le Prisme » (iteration 126): a shell splits on a wall there, a burst of white light breaking into the colours. */
+  prismSplit(x: number, y: number) {
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 1.6;
+      this.glow.emit({ x, y: 0.45, z: y, vx: Math.cos(a) * sp, vy: 0.4 + Math.random() * 0.8, vz: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.25, s0: 0.1, s1: 0.01, c0: 0xffffff, c1: PRISM_TRAIL[i % PRISM_TRAIL.length], drag: 2 });
+    }
+    this.glow.emit({ x, y: 0.45, z: y, life: 0.25, s0: 0.6, s1: 0.05, c0: 0xffffff, c1: 0xdff6ff });
+  }
+
   parrotHeard(id: number, pts: { x: number; y: number }[]) {
     const v = this.tanks.get(id);
     if (v?.parrot) v.parrot.flap = 0.7;
