@@ -1,7 +1,7 @@
 {
-  "iteration": 124,
-  "date": "2026-12-29",
-  "title": "Le Coucou",
+  "iteration": 125,
+  "date": "2026-12-30",
+  "title": "Les tremplins",
   "journal": [
     {
       "iteration": 1,
@@ -1508,6 +1508,18 @@
         "Chaque coup que tu lui portes recule son horloge de deux heures, et fait rentrer l’oiseau s’il allait chanter : tire sans relâche, et minuit ne sonne jamais !",
         "Une nouvelle mission faite main, la 128ᵉ « Les douze coups », dans la boutique de l’horloger, et le Coucou revient aux 440ᵉ, 640ᵉ, 840ᵉ missions. Il a sa fiche au bestiaire et son pinceau dans l’atelier.",
         "Le 31 décembre et le 1ᵉʳ janvier, des feux d’artifice éclatent de temps en temps au-dessus de la table. Bonne année !"
+      ]
+    },
+    {
+      "iteration": 125,
+      "date": "2026-12-30",
+      "title": "Les tremplins",
+      "notes": [
+        "Nouvelle case : le tremplin, une petite bosse de bois peinte de chevrons jaunes, à plat sur le sol. Les tanks roulent dessus sans même s’en apercevoir.",
+        "Mais un obus qui roule sur un tremplin saute, « Hop ! », par-dessus les murs bas, le liège, les tonneaux, les tanks et les mines, puis retombe deux cases et demie plus loin, où il redevient un obus comme les autres. Un cercle jaune montre où il va retomber.",
+        "Seuls les murs hauts, les réverbères, les phares, les moulins, les paratonnerres et les dominos arrêtent un obus en vol : il rebondit dessus comme sur un mur.",
+        "Les ennemis savent viser le tremplin pour te tirer dessus par-dessus un mur, et tes coéquipiers pilotés par l’ordinateur aussi. Le réticule rouge « gare au tir ami » tient compte des sauts.",
+        "Nouvelle mission faite main, la 129ᵉ « Saute-mouton ». Dès la 131ᵉ, une mission générée sur cinq pose quelques tremplins au pied des murs ; l’atelier gagne un pinceau « Tremplin » et le manuel présente la nouvelle case."
       ]
     }
   ]

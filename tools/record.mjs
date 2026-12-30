@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 128, toughen: 30, toughenKind: 'cuckoo', seconds: 22, hud: true, festive: true, newYear: true, shields: [0.4, 8, 15.5], ckHours: [[1.5, 3], [6.5, 6], [11.5, 9], [16, 12]], caption: 'Itération 124 : le Coucou', sub: 'Un boss pour le Nouvel An : une pendule à coucou dont l’aiguille avance vers minuit' },
-  { mission: 128, toughen: 30, toughenKind: 'cuckoo', seconds: 15, festive: true, newYear: true, shields: [0.4, 7.5], ckHours: [[1, 11], [3.2, 12]], ckHits: [8, 9.5, 11], caption: 'Les douze coups de minuit', sub: 'Une couronne de douze obus… et chaque coup que tu lui portes recule son horloge de deux heures' },
-  { mission: 128, seconds: 12, festive: true, newYear: true, shields: [0.4, 6], ckHours: [[1.2, 6]], ckPops: [6.5], caption: 'Les douze coups, 128ᵉ mission', sub: 'Abattu, le Coucou sonne une dernière fois : « Bonne année ! », et des feux d’artifice' },
-  { manual: [7, ['bestiaire'], 'cuckoo'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Coucou a sa fiche, son pinceau dans l’atelier, et l’heure s’affiche sur sa barre de vie' },
+  { mission: 129, seconds: 22, hud: true, shields: [0.4, 8, 15.5], rampShots: [1.8, 4.6, 7.4, 10.2, 13, 15.8, 18.6], caption: 'Itération 125 : les tremplins', sub: 'Une nouvelle case : un obus qui roule sur un tremplin saute par-dessus les murs bas' },
+  { mission: 129, seconds: 16, shields: [0.4, 7.5], rampShots: [1.5, 4.5, 10.5], rampTraps: [3, 7.5, 12.5], caption: 'Saute-mouton, 129ᵉ mission', sub: 'Par-dessus les murs, les tanks et les mines… et les ennemis savent viser le tremplin eux aussi' },
+  { mission: 132, seconds: 14, shields: [0.4, 7], rampShots: [2, 5, 8, 11], caption: 'Dans les missions générées', sub: 'Des tremplins au pied des murs, une mission sur cinq ; seuls les murs hauts arrêtent un obus en vol' },
+  { manual: [7, ['terrain'], 'ramp'], seconds: 7, caption: 'Au manuel', sub: 'Le tremplin a sa place à la page « Terrain », et son pinceau dans l’atelier' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -135,6 +135,8 @@ try {
       for (const s of shot.iceAgain ?? []) setTimeout(() => d.iceBoom?.(true), s * 1000); // a second one at the same spot: the cracked slabs break
       for (const s of shot.iceTraps ?? []) setTimeout(() => d.iceTrap?.(), s * 1000); // the slab under an enemy cracks, groans and gives way
       for (const s of shot.shields ?? []) setTimeout(() => d.heroShields?.(), s * 1000); // every hero standing gets a shield bubble (a long scene under fire)
+      for (const s of shot.rampShots ?? []) setTimeout(() => d.rampShot?.(), s * 1000); // « Les tremplins » (iteration 125): every hero with a ramp in a clear line fires over it (at a foe if it can)
+      for (const s of shot.rampTraps ?? []) setTimeout(() => d.rampShot?.(true), s * 1000); // and every enemy with a ramp in a clear line
       for (const s of shot.kegShots ?? []) setTimeout(() => d.kegShot?.(), s * 1000); // « Les tonneaux » (iteration 118): every hero with a keg beside a foe in a clear line shoots it (else the keg nearest a foe is lit)
       for (const s of shot.kegTraps ?? []) setTimeout(() => d.kegShot?.(true), s * 1000); // and every enemy with a keg beside a hero in sight shoots it
       for (const s of shot.jesterBoxes ?? []) setTimeout(() => d.jesterBox?.(), s * 1000); // « Le Farceur » (iteration 108): every Farceur leaves a surprise box behind it

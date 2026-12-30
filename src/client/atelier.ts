@@ -219,6 +219,18 @@ function drawCell(g: CanvasRenderingContext2D, px: number, py: number, s: number
     g.strokeStyle = 'rgba(42,29,18,0.7)'; g.lineWidth = Math.max(1, s * 0.035); g.beginPath(); g.arc(cx, cy, s * 0.42, -0.4, 0.9); g.stroke();
     g.beginPath(); g.arc(cx, cy, s * 0.42, Math.PI - 0.4, Math.PI + 0.9); g.stroke();
     g.lineWidth = 1;
+  } else if (c === '`') {
+    // a ramp (iteration 125), seen from above: a round hump of honey wood, a red rim and four yellow chevrons pointing out
+    const cx = px + s / 2, cy = py + s / 2;
+    g.fillStyle = '#d8443a'; g.beginPath(); g.arc(cx, cy, s * 0.44, 0, 7); g.fill();
+    g.fillStyle = '#d9a35a'; g.beginPath(); g.arc(cx, cy, s * 0.37, 0, 7); g.fill();
+    g.fillStyle = '#ffd04a'; g.strokeStyle = '#7a4a22'; g.lineWidth = Math.max(1, s * 0.03);
+    for (let a = 0; a < 4; a++) {
+      const r = (a * Math.PI) / 2 + Math.PI / 4, ca = Math.cos(r), sa = Math.sin(r);
+      const pt = (u: number, v: number) => [cx + (ca * u - sa * v) * s, cy + (sa * u + ca * v) * s] as const;
+      g.beginPath(); g.moveTo(...pt(0.1, -0.09)); g.lineTo(...pt(0.32, 0)); g.lineTo(...pt(0.1, 0.09)); g.lineTo(...pt(0.16, 0)); g.closePath(); g.fill(); g.stroke();
+    }
+    g.lineWidth = 1;
   } else if (c === '0') {
     // a powder keg (iteration 118), seen from above: a round lid of honey wood, a brass hoop, a red band peeking out and the fuse
     const cx = px + s / 2, cy = py + s / 2;

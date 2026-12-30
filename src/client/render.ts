@@ -58,10 +58,11 @@ import { GOLD_COLOR as GOLD } from '../shared/caisses';
 import { CROWN_RETURN } from '../shared/couronne';
 import { BALL_COLORS, BALL_R, GOAL_BOTTOM, GOAL_LINE, GOAL_TOP } from '../shared/ballon';
 import type { TankInfo } from '../shared/protocol';
+import { leapHeight } from '../shared/tremplin';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { leap?: number; id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number } // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -1317,6 +1318,57 @@ const hedgeTwigMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness
 // « Les tonneaux » (iteration 118): a toy powder keg, its bulging staves of honey wood, two brass hoops, a red band round
 // its belly with a little white star, a dark lid and a short fuse sticking out of it
 const KEG_H = 0.72;
+/**
+ * « Les tremplins » (iteration 125): a ramp seen from above, painted on its wooden hump: honey wood with its grain, a red
+ * rim, and four yellow chevrons pointing out from the middle (a shell leaps off whichever way it comes).
+ */
+function rampTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#d9a35a';
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = 'rgba(120,70,30,0.28)';
+  g.lineWidth = 2;
+  for (let k = 0; k < 9; k++) { g.beginPath(); g.ellipse(64, 64, 8 + k * 7, 5 + k * 6.5, 0.3, 0, Math.PI * 2); g.stroke(); }
+  g.fillStyle = '#d8443a';
+  g.beginPath(); g.arc(64, 64, 64, 0, Math.PI * 2); g.arc(64, 64, 54, 0, Math.PI * 2, true); g.fill();
+  g.fillStyle = '#ffd04a';
+  g.strokeStyle = '#7a4a22';
+  g.lineWidth = 2.5;
+  g.lineJoin = 'round';
+  for (let a = 0; a < 4; a++) {
+    g.save();
+    g.translate(64, 64);
+    g.rotate((a * Math.PI) / 2 + Math.PI / 4);
+    g.beginPath(); g.moveTo(14, -13); g.lineTo(44, 0); g.lineTo(14, 13); g.lineTo(22, 0); g.closePath();
+    g.fill(); g.stroke();
+    g.restore();
+  }
+  g.fillStyle = '#7a4a22';
+  g.beginPath(); g.arc(64, 64, 6, 0, Math.PI * 2); g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+/** The hump: a low cap of a sphere, its texture laid flat from above (planar UVs), and a dark wooden lip round its foot. */
+const rampGeo = (() => {
+  const R = 0.46, H0 = 0.13, r = (R * R + H0 * H0) / (2 * H0), th = Math.asin(R / r);
+  const cap = new THREE.SphereGeometry(r, 28, 6, 0, Math.PI * 2, 0, th);
+  cap.translate(0, H0 - r, 0);
+  const pos = cap.attributes.position, uv = cap.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / (2 * R) + 0.5, 0.5 - pos.getZ(i) / (2 * R));
+  const lip = new THREE.TorusGeometry(R, 0.03, 6, 28);
+  lip.rotateX(Math.PI / 2);
+  return { cap, lip };
+})();
+let rampMats: { top: THREE.MeshStandardMaterial; lip: THREE.MeshStandardMaterial; mark: THREE.MeshBasicMaterial } | undefined;
+const rampMat = () => (rampMats ??= {
+  top: new THREE.MeshStandardMaterial({ map: rampTexture(), roughness: 0.62 }),
+  lip: new THREE.MeshStandardMaterial({ color: 0x8a5a2e, roughness: 0.8 }),
+  mark: new THREE.MeshBasicMaterial({ color: 0xffc94a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }),
+});
+
 const kegGeo = (() => {
   const pts: THREE.Vector2[] = [];
   for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push(new THREE.Vector2(0.3 + 0.07 * Math.sin(Math.PI * u), u * KEG_H)); }
@@ -5298,6 +5350,8 @@ export class Renderer {
     this.snowmen.clear();
     for (const kg of this.kegs.values()) this.levelGroup.remove(kg.root);
     this.kegs.clear();
+    for (const rp of this.ramps.values()) this.levelGroup.remove(rp);
+    this.ramps.clear(); // « Les tremplins » (iteration 125)
     for (const mr of this.mirrors.values()) { this.levelGroup.remove(mr.root); mr.glass.dispose(); }
     this.mirrors.clear();
     this.panes.clear();
@@ -5403,6 +5457,7 @@ export class Renderer {
         else if (t === Tile.Domino || t === Tile.DominoDown) this.addDomino(tiles, x, y, t === Tile.DominoDown);
         else if (t === Tile.Hedge || t === Tile.HedgeCut) this.addHedge(x, y, t === Tile.Hedge);
         else if (t === Tile.Keg) this.addKeg(x, y);
+        else if (t === Tile.Ramp) this.addRamp(x, y); // « Les tremplins » (iteration 125)
       }
     }
     // the switches show which gates stand (red at the start); a late arrival reads it off the map
@@ -7766,6 +7821,66 @@ export class Renderer {
   }
 
   /** « Les tonneaux » (iteration 118): a powder keg on its cell, each one turned its own way. */
+  /** « Les tremplins » (iteration 125): the wooden hump of a ramp, flat on the floor (the tanks drive over it). */
+  private addRamp(x: number, y: number) {
+    const m = rampMat();
+    const cap = new THREE.Mesh(rampGeo.cap, m.top);
+    cap.position.set(x + 0.5, 0.004, y + 0.5);
+    cap.receiveShadow = true;
+    const lip = new THREE.Mesh(rampGeo.lip, m.lip);
+    lip.position.y = 0.008;
+    lip.receiveShadow = true;
+    cap.add(lip);
+    this.levelGroup.add(cap);
+    this.ramps.set(y * W + x, cap);
+  }
+  /** The ramps of the table (their cap bounces when a shell takes off). */
+  private ramps = new Map<number, THREE.Mesh>();
+  /** Rings shrinking onto where a leaping shell will land. */
+  private leapMarks: { mesh: THREE.Mesh; t: number; max: number }[] = [];
+
+  /** A shell takes off from the ramp at (x, y): the hump springs, a puff of sawdust, and a ring shrinks onto (lx, ly), where it will land. */
+  rampTakeoff(x: number, y: number, lx: number, ly: number) {
+    const cap = this.ramps.get(Math.floor(y) * W + Math.floor(x));
+    if (cap) cap.userData.kick = 1;
+    for (let i = 0; i < 8; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 0.8;
+      this.debris.emit({ x, y: 0.12, z: y, vx: Math.cos(a) * sp, vy: 1 + Math.random(), vz: Math.sin(a) * sp, life: 0.45, s0: 0.05, s1: 0.02, c0: 0xe8c48a, c1: 0xb98a52, grav: 5, drag: 1.5 });
+    }
+    const ring = new THREE.Mesh(geo.shock, rampMat().mark.clone());
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(lx, 0.05, ly);
+    this.scene.add(ring);
+    this.leapMarks.push({ mesh: ring, t: 0, max: 0.45 });
+  }
+
+  /** A leaping shell lands at (x, y): a little ring of dust. */
+  rampLand(x: number, y: number) {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2, sp = 0.9 + Math.random() * 0.4;
+      this.smoke.emit({ x, y: 0.08, z: y, vx: Math.cos(a) * sp, vy: 0.25, vz: Math.sin(a) * sp, life: 0.4, s0: 0.07, s1: 0.16, c0: 0xf1e2c2, c1: 0xe3cba0, drag: 3 });
+    }
+  }
+
+  private animateRamps(dt: number) {
+    for (const cap of this.ramps.values()) {
+      const k = cap.userData.kick as number | undefined;
+      if (!k) continue;
+      const nk = Math.max(0, k - dt * 4);
+      cap.userData.kick = nk;
+      cap.scale.set(1 + Math.sin(nk * Math.PI) * 0.08, 1 + Math.sin(nk * Math.PI * 2) * 0.5, 1 + Math.sin(nk * Math.PI) * 0.08);
+    }
+    for (let i = this.leapMarks.length - 1; i >= 0; i--) {
+      const m = this.leapMarks[i];
+      m.t += dt;
+      const u = m.t / m.max;
+      if (u >= 1.3) { this.scene.remove(m.mesh); (m.mesh.material as THREE.Material).dispose(); this.leapMarks.splice(i, 1); continue; }
+      const k = Math.max(0.25, 1.1 - Math.min(1, u) * 0.85);
+      m.mesh.scale.set(k, k, k);
+      (m.mesh.material as THREE.MeshBasicMaterial).opacity = 0.85 * Math.min(1, 1.3 - u);
+    }
+  }
+
   private addKeg(x: number, y: number) {
     const root = new THREE.Group();
     root.position.set(x + 0.5, 0, y + 0.5);
@@ -11371,7 +11486,15 @@ export class Renderer {
         m.renderOrder = b.ghost ? 4 : 0;
       }
       if (b.ghost && Math.random() < 45 * dt) this.glow.emit({ x: b.x, y: 0.45, z: b.y, vy: 0.3, life: 0.45, s0: 0.12, s1: 0.02, c0: 0xffffff, c1: BONUS_INFO.ghost.color });
-      m.position.set(b.x, 0.45, b.y);
+      // « Les tremplins » (iteration 125): in the middle of a leap, it rides a hump over the low walls (how far it has flown, counted here)
+      let hy = 0.45;
+      if (b.leap !== undefined) {
+        const lx = m.userData.lx as number | undefined, ly = m.userData.ly as number | undefined;
+        m.userData.leapD = (m.userData.leapD ?? 0) + (lx === undefined || ly === undefined ? 0 : Math.min(0.6, Math.hypot(b.x - lx, b.y - ly)));
+        hy += leapHeight(m.userData.leapD, b.leap);
+      } else m.userData.leapD = 0;
+      m.userData.lx = b.x; m.userData.ly = b.y;
+      m.position.set(b.x, hy, b.y);
       m.rotation.y = -Math.atan2(b.vy, b.vx);
       m.rotation.z = Math.PI / 2;
       if (m.userData.snow) { // a few flakes of snow behind it
@@ -11390,8 +11513,8 @@ export class Renderer {
         this.glow.emit({ x: b.x - b.vx * back, y: 0.45, z: b.y - b.vy * back, life: 0.18, s0: 0.1, s1: 0.02, c0: 0xffb040, c1: 0xff4010 });
         if (Math.random() < 0.8) this.smoke.emit({ x: b.x - b.vx * back, y: 0.45, z: b.y - b.vy * back, vy: 0.2, life: 0.9, s0: 0.08, s1: 0.26, c0: 0xcfcfcf, c1: 0xf2f2f2, drag: 1.5 });
       } else if (Math.random() < 60 * dt) {
-        this.smoke.emit({ x: b.x, y: 0.45, z: b.y, life: 0.35, s0: 0.06, s1: 0.02, c0: b.color ?? 0xffffff, c1: 0xe8e2d8 });
-        if (this.night > 0.3) this.glow.emit({ x: b.x, y: 0.45, z: b.y, life: 0.25, s0: 0.07, s1: 0.01, c0: 0xffe0a0, c1: 0xff7020 });
+        this.smoke.emit({ x: b.x, y: hy, z: b.y, life: 0.35, s0: 0.06, s1: 0.02, c0: b.color ?? 0xffffff, c1: 0xe8e2d8 });
+        if (this.night > 0.3) this.glow.emit({ x: b.x, y: hy, z: b.y, life: 0.25, s0: 0.07, s1: 0.01, c0: 0xffe0a0, c1: 0xff7020 });
       }
     }
     // at night the first few shells carry a little light along the walls
@@ -12500,6 +12623,7 @@ export class Renderer {
     if (this.gates.size || this.lifts.size || this.switches.length) this.animateGates(dt);
     this.animateFalling(dt);
     if (this.kegs.size) this.animateKegs(dt); // « Les tonneaux » (iteration 118)
+    if (this.ramps.size || this.leapMarks.length) this.animateRamps(dt); // « Les tremplins » (iteration 125)
     if (this.loosePieces.size || this.sinkingPieces.length) this.animatePuzzle(dt); // « Le puzzle » (iteration 91)
     if (this.sinkingSlabs.length) this.animateSlabs(dt); // « La glace qui craque » (iteration 101)
     if (this.night > 0.5 && Math.random() < 5 * dt) {

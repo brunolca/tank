@@ -22,7 +22,7 @@ import { PARROT_DELAY, PARROT_EAR, PARROT_QUEUE } from '../src/shared/perroquet'
 import { PHOTO_DAZE, PHOTO_WARN } from '../src/shared/photographe';
 import { FOLD_LAUNCH as FOLD_LAUNCH_, FOLD_LIFE as FOLD_LIFE_, FOLD_MAX as FOLD_MAX_, FOLD_SIGHT as FOLD_SIGHT_, FOLD_SPEED as FOLD_SPEED_, FOLD_START as FOLD_START_, FOLD_WARN as FOLD_WARN_, SHELL_FOLD as SHELL_FOLD_ } from '../src/shared/plieur';
 import { KEG_FUSE } from '../src/shared/tonneau';
-import { KO_KEG } from '../src/shared/constants';
+import { KO_KEG, KO_LEAP } from '../src/shared/constants';
 import { BLOW_PUSH, BLOW_REACH, BLOW_TIME, BLOW_WARN, FLAG_BLOW, blowAt, blowVel } from '../src/shared/souffleur';
 import { KO_BOX } from '../src/shared/constants';
 import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
@@ -580,7 +580,7 @@ console.log('total', Date.now() - t0, 'ms');
   const fail = (m: string) => { console.error('ORAGE:', m); process.exitCode = 1; };
   if (!getMission(16).storm) fail('« Tempête » (16) devrait se jouer sous l’orage');
   const storms: number[] = [];
-  for (let mission = 1; mission <= 140; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 140th since iteration 122 (« La papeterie » took the stormy 127th), up to the 130th since iteration 108 (« La boîte à surprises » took the stormy 116th), up to the 100th since iteration 59: the handmade missions fill the 50s and 60s (the 110th since iteration 77: « Le bowling » took the stormy 92nd; the 120th since iteration 79: the dominoes took the 93rd and 94th)
+  for (let mission = 1; mission <= 150; mission++) if (getMission(mission).storm) storms.push(mission); // up to the 150th since iteration 125 (« Saute-mouton » took the stormy 129th), up to the 140th since iteration 122 (« La papeterie » took the stormy 127th), up to the 130th since iteration 108 (« La boîte à surprises » took the stormy 116th), up to the 100th since iteration 59: the handmade missions fill the 50s and 60s (the 110th since iteration 77: « Le bowling » took the stormy 92nd; the 120th since iteration 79: the dominoes took the 93rd and 94th)
   if (storms.length < 8) fail(`trop peu de missions d’orage (${storms.length})`);
   if (storms.some((m) => m < 21 && m !== 16)) fail('orage avant la 21ᵉ mission');
   if (![0, 1, 2, 3, 4, 5, 6, 7].some((r) => versusArena(r).storm)) fail('aucune manche versus sous l’orage');
@@ -1573,7 +1573,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: 33 and 34 by hand, some generated ones from the 33rd; never in the daily challenge nor the mole
   const wm: number[] = [];
-  for (let mission = 1; mission <= 140; mission++) if (getMission(mission).wind !== undefined) wm.push(mission); // up to the 140th since iteration 85 (the hedges of the 98th took a windy one)
+  for (let mission = 1; mission <= 150; mission++) if (getMission(mission).wind !== undefined) wm.push(mission); // up to the 150th since iteration 125 (« Saute-mouton » took the windy 129th), up to the 140th since iteration 85 (the hedges of the 98th took a windy one)
   if (!wm.includes(33) || !wm.includes(34)) fail('missions 33 et 34 sans vent');
   if (wm.some((m) => m < 33)) fail('du vent avant la 33ᵉ mission');
   if (wm.length < 12) fail(`trop peu de missions venteuses (${wm.length})`);
@@ -2504,7 +2504,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: handmade 39 and 41, then some generated ones; never in the daily challenge nor the mole
   const fm: number[] = [];
-  for (let mission = 1; mission <= 130; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'frost')) fm.push(mission);
+  for (let mission = 1; mission <= 140; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'frost')) fm.push(mission); // up to the 140th since iteration 125 (« Saute-mouton » took the 129th, and its Givré)
   if (!fm.includes(39) || !fm.includes(41)) fail('missions 39 et 41 sans Givré');
   if (fm.some((x) => x < 39)) fail('Givré avant la 39ᵉ mission');
   if (fm.length < 7) fail(`trop peu de missions avec des Givrés (${fm.length})`); // (7 since the 106th became « Les scarabées », iteration 94)
@@ -11822,4 +11822,153 @@ console.log('total', Date.now() - t0, 'ms');
   for (let i = 0; i < 60; i++) { g2.step(new Map()); g2.events = []; }
   if (!g2.bonuses.length || g2.planeCrates) fail('un avion orange ramasse une caisse');
   if (process.exitCode !== 1) console.log('Avion et caisses OK');
+}
+
+// « Les tremplins » (iteration 125): tanks drive over a ramp; a shell rolling onto one leaps over a low wall (and over the
+// tanks and mines on the way) and lands beyond it, where it hits; a tall wall stops it in flight; the AI aims over the
+// ramps; the 129th mission has its ramps, generated ones some from the 131st (never the daily); the workshop knows it;
+// the AI beats « Saute-mouton », cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('TREMPLINS :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  if (isSolidTank(Tile.Ramp) || isSolidBullet(Tile.Ramp)) fail('le tremplin arrête les tanks ou les obus');
+  const wallAt = (tiles: number[], x: number) => { for (let y = 1; y < H - 1; y++) tiles[y * W + x] = Tile.Wall; };
+  {
+    // a shell over the ramp at (9, 8), over the wall at column 10, onto the enemy behind it; a mine and a friend on the way stay
+    const tiles = box();
+    wallAt(tiles, 10);
+    tiles[8 * W + 9] = Tile.Ramp;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const e = g.addTank('brown', 99, 12.2, 8.5, 0);
+    e.spec = { ...e.spec, fireCd: 999, maxBullets: 0 };
+    p.turret = 0;
+    let off = -1, land = -1, ko = -1;
+    if (!g.tryFire(p)) fail('le joueur ne tire pas');
+    for (let tick = 0; tick < 30 * 3 && e.alive; tick++) {
+      g.step(new Map());
+      for (const ev of g.events) {
+        if (ev[0] === 'ramp' && ev[3] === 0) off = tick;
+        if (ev[0] === 'ramp' && ev[3] === 1) land = tick;
+        if (ev[0] === 'ko' && ev[1] === e.id) ko = ev[3] as number;
+      }
+      g.events = [];
+    }
+    if (off < 0) fail('l’obus ne décolle pas du tremplin');
+    if (land < 0) fail('l’obus ne retombe jamais');
+    if (e.alive || ko !== KO_LEAP) fail(`l’ennemi derrière le mur survit (cause ${ko})`);
+    if (g.leaps !== 1 || g.leapKills !== 1) fail(`${g.leaps} saut(s), ${g.leapKills} tank(s) abattu(s) après un saut`);
+    // the AI sees it: straight at the ramp, the trace hits the enemy behind the wall
+    const g2 = new Game(tiles);
+    const a = g2.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const e2 = g2.addTank('brown', 99, 12.2, 8.5, 0);
+    if (g2.traceShot(a, 0, 0).hit !== e2) fail('le tir de l’IA ne voit pas le saut par-dessus le mur');
+    if (g2.rampShot(a) === undefined) fail('rampShot ne trouve pas le tir par le tremplin');
+    // the same without the ramp: the wall stops it
+    const t3 = tiles.slice(); t3[8 * W + 9] = Tile.Empty;
+    const g3 = new Game(t3);
+    const a3 = g3.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g3.addTank('brown', 99, 12.2, 8.5, 0);
+    if (g3.traceShot(a3, 0, 0).hit) fail('sans tremplin, l’obus passe quand même le mur');
+  }
+  {
+    // in the air it flies over a tank and a mine standing just past the ramp, and lands clear of the double wall beyond
+    const tiles = box();
+    tiles[8 * W + 6] = Tile.Ramp;
+    tiles[8 * W + 8] = Tile.Wall; tiles[8 * W + 9] = Tile.Wall;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 3.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const f = g.addTank('brown', 99, 7.4, 8.5, 0); // right under the arc
+    f.spec = { ...f.spec, fireCd: 999, maxBullets: 0, speed: 0 };
+    p.turret = 0;
+    g.tryFire(p);
+    let landX = -1;
+    for (let tick = 0; tick < 30 * 2; tick++) { g.step(new Map()); for (const ev of g.events) if (ev[0] === 'ramp' && ev[3] === 1) landX = ev[1] as number; g.events = []; }
+    if (!f.alive) fail('l’obus en vol touche le tank sous son arc');
+    if (landX < 10) fail(`l’obus retombe dans le mur (x ${landX})`);
+  }
+  {
+    // a tall wall stops the leap: the shell bounces off it in the air and comes back
+    const tiles = box();
+    tiles[8 * W + 9] = Tile.Ramp;
+    for (let y = 1; y < H - 1; y++) tiles[y * W + 10] = Tile.Tall;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    const e = g.addTank('brown', 99, 12.2, 8.5, 0);
+    e.spec = { ...e.spec, fireCd: 999, maxBullets: 0 };
+    p.turret = 0;
+    p.spec = { ...p.spec, bounces: 0 };
+    g.tryFire(p);
+    for (let tick = 0; tick < 30 * 3; tick++) { g.step(new Map()); g.events = []; }
+    if (!e.alive) fail('un mur haut laisse passer le saut');
+    if (g.bullets.some((b) => b.x > 10)) fail('un obus passe de l’autre côté du mur haut');
+    const g2 = new Game(tiles);
+    const a = g2.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g2.addTank('brown', 99, 12.2, 8.5, 0);
+    if (g2.traceShot(a, 0, 0).hit) fail('le tir de l’IA croit passer le mur haut');
+  }
+  {
+    // a tank drives over a ramp as over the floor
+    const tiles = box();
+    tiles[8 * W + 8] = Tile.Ramp;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 6.5, 8.5, 0x3d7bff, 'p1', 'P');
+    for (let i = 0; i < 40; i++) g.step(new Map([['p1', { s: i + 1, mx: 1, my: 0, a: 0, f: 0, m: 0 }]]));
+    if (p.x < 9.5) fail(`un tank bute sur le tremplin (x ${p.x.toFixed(2)})`);
+  }
+  // the missions: the 129th, the generated ones, the daily challenge, the workshop
+  const rampsIn = (l: { tiles: number[] }) => l.tiles.filter((t) => t === Tile.Ramp).length;
+  const m129 = getMission(129);
+  if (m129.name !== 'Saute-mouton' || rampsIn(m129) < 4) fail('la 129ᵉ mission n’a pas ses tremplins');
+  let gen = 0;
+  for (let m = 131; m < 400; m++) {
+    const l = getMission(m);
+    if (isBossMission(m) || EXTRA_LEVELS[m] || !rampsIn(l)) continue;
+    gen++;
+    for (let i = 0; i < W * H; i++) if (l.tiles[i] === Tile.Ramp && l.spawns.some(([sx, sy]) => Math.hypot(sx - (i % W) - 0.5, sy - Math.floor(i / W) - 0.5) < 3)) { fail(`mission ${m} : un tremplin au départ`); break; }
+  }
+  if (gen < 20 || gen > 120) fail(`${gen} mission(s) générée(s) avec des tremplins entre la 131ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 129; m++) if (rampsIn(getMission(m))) { fail(`des tremplins dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (rampsIn(dailyLevel(day, st))) { fail(`jour ${day} : des tremplins dans le défi du jour`); break; }
+  const am = { name: 'Hop', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 12) + '`' + am.map[8].slice(13);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][12] !== '`') fail('le tremplin se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).tiles[8 * W + 12] !== Tile.Ramp) fail('l’atelier ne pose pas le tremplin');
+  am.map[3] = am.map[3].slice(0, 18) + 'b' + am.map[3].slice(19);
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un tremplin (${checkAtelier(am.map)})`);
+  // the AI beats « Saute-mouton », and both sides leap
+  let cleared = 0, spent = 0, steps = 0, leaps = 0, kills = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(129);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    leaps += s2.leaps; kills += s2.leapKills;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « Saute-mouton »');
+  if (!leaps) fail('aucun obus ne saute pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Tremplins OK (${cleared} partie(s) gagnée(s) par l’IA, ${leaps} saut(s), ${kills} tank(s) abattu(s) après un saut, ${gen} mission(s) générée(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

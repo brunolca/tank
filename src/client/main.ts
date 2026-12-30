@@ -28,6 +28,10 @@ import { LOB_GUN, OBUS_MAX, OBUS_MIN, OBUS_REACH, obusSpot } from '../shared/obu
 import { MARBLE_REACH, SHELL_MARBLE } from '../shared/tromblon';
 import { BUBBLE_TRAP, SHELL_BUBBLE } from '../shared/bulles';
 import { PLANE_NEAR, SHELL_PLANE } from '../shared/avion';
+import { LEAP_SHIFT, SHELL_LEAP } from '../shared/tremplin';
+/** « Les tremplins » (iteration 125): the length of the leap a shell is in the middle of (from its flags), or undefined on the ground. */
+const leapOf = (f: number) => (f & SHELL_LEAP ? ((f >> LEAP_SHIFT) & 31) / 4 : undefined);
+const RAMP_SHOUTS = ['Hop !', 'Youpi !', 'Saute-mouton !', 'Et hop !'];
 import { FOLD_CUT, FOLD_LAUNCH, FOLD_LIFE, FOLD_ORANGE, FOLD_START, SHELL_FOLD } from '../shared/plieur';
 import { ROO_RED } from '../shared/kangourou';
 import { SCARAB_OCHRE } from '../shared/scarabee';
@@ -730,6 +734,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (msg.mode === 'coop' && msg.mission === 117) setTimeout(() => toast('Jour de pluie : ici ne tombent que des caisses « Parapluie ». Ouvre-en un, tourne ton canon vers les tirs et renvoie-les à l’envoyeur ! Face aux Remparts, gare au ping-pong : leurs boucliers renvoient aussi !', 6400), 2200);
   else if (msg.mode === 'coop' && msg.mission === 113) setTimeout(() => toast('Le champ magnétique : ici ne tombent que des caisses « Aimant de poche ». Attrape-en une, et pendant 10 secondes les obus ennemis se détournent de toi, et les caisses viennent toutes seules ! Mais un obus tiré à bout portant passe quand même.', 6400), 2200);
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
+  else if (tiles.includes(Tile.Ramp)) setTimeout(() => toast('Les tremplins : un obus qui roule sur un tremplin de bois saute par-dessus les murs bas, les tanks et les mines, et retombe plus loin. Seuls les murs hauts l’arrêtent en vol. Vise le tremplin au pied du mur… mais les ennemis savent le faire aussi !', 5600), 2200);
   else if (tiles.includes(Tile.Keg) && msg.mission === 124) setTimeout(() => toast('Les tonneaux de poudre : tire dans un tonneau, « Pschhh… », et il saute comme une grosse mine, en allumant ses voisins ! Vise le tonneau à côté d’un ennemi plutôt que l’ennemi… mais eux aussi savent le faire : ne t’arrête jamais près d’un tonneau.', 7000), 2200); // « Les tonneaux » (iteration 118)
   else if (enemies.some((e) => e.kind === 'folder')) setTimeout(() => toast('Le Plieur : il ne tire jamais, il plie des avions en papier orange qui te prennent en chasse, même derrière les murs ! Un anneau rouge sous ton tank dit que tu es la cible. Cache-toi juste derrière un mur pour que l’avion s’y froisse, ou abats-le en vol d’un obus.', 6400), 2200); // « Le Plieur » (iteration 122)
   else if (enemies.some((e) => e.kind === 'photographer')) setTimeout(() => toast('Le Photographe : quand il te voit, il s’arrête et lève son appareil… « Souriez ! » Son flash éblouit tous ceux qui sont dans le cône dessiné au sol : plus de déplacement, plus de tir, le temps de voir trente-six chandelles. Sors du cône ou cache-toi derrière un mur avant le « Clic-clac ! », ou abats-le pendant qu’il pose.', 7000), 2200); // « Le Photographe » (iteration 120)
@@ -1424,10 +1429,11 @@ let friendWas = false, friendBeep = 0;
  * before any foe? The reticle then turns red. Same ricochet ray as the AI, walls, portals and snowmen included.
  */
 function friendlyAim(x: number, y: number, ang: number, bounces: number, meId: number, others: { id: number; x: number; y: number; r: number; foe: boolean }[]) {
-  const segs = castRicochet(tiles, x + Math.cos(ang) * 0.5, y + Math.sin(ang) * 0.5, ang, bounces, 40);
+  const segs = castRicochet(tiles, x + Math.cos(ang) * 0.5, y + Math.sin(ang) * 0.5, ang, bounces, 40, false, tiles.includes(Tile.Ramp)); // « Les tremplins » (iteration 125): over the ramps too
   for (let i = 0; i < segs.length; i++) {
     let best = Infinity, friend = false;
     for (const o of others) {
+      if (segs[i].air) break; // a leap flies over everyone
       if (o.id === meId && i === 0) continue; // the first stretch leaves the barrel: it cannot hit its own tank
       const u = segCircle(segs[i], o.x, o.y, o.r + 0.09);
       if (u >= 0 && u < best) { best = u; friend = !o.foe; }
@@ -1629,14 +1635,14 @@ function onlineFrame(dt: number) {
   const ahead = Math.min(0.15, (performance.now() - latest.at) / 1000 + ping / 2000);
   for (const bl of latest.B.values()) {
     if (bl[6] !== myTankId) continue;
-    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), fold: !!(bl[5] & SHELL_FOLD), snow: !!(bl[5] & SHELL_SNOW), owner: bl[6], color: shellColor(bl[6]) });
+    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), fold: !!(bl[5] & SHELL_FOLD), snow: !!(bl[5] & SHELL_SNOW), leap: leapOf(bl[5]), owner: bl[6], color: shellColor(bl[6]) });
   }
   for (const ba of a.B.values()) {
     if (ba[6] === myTankId) continue;
     const bb = b.B.get(ba[0]);
-    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) }); continue; }
+    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) }); continue; }
     const bw = jumped(ba[1], ba[2], bb[1], bb[2], u);
-    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), snow: !!(ba[5] & SHELL_SNOW), owner: ba[6], color: shellColor(ba[6]) });
+    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) });
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
@@ -2102,6 +2108,13 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.sow(e[1], e[2], e[3]);
       floater(e[1], e[2], 'Il sème !', enemyColor('sower'));
       if (audible) sfx.sow(e[4]);
+      break;
+    case 'ramp': // « Les tremplins » (iteration 125): a shell takes off from a ramp (0, it lands at (e[4], e[5])), or lands (1)
+      if (e[3] === 0) {
+        renderer.rampTakeoff(e[1], e[2], e[4], e[5]);
+        if (Math.random() < 0.35) floater(e[1], e[2], RAMP_SHOUTS[Math.floor(Math.random() * RAMP_SHOUTS.length)], 0xffc94a);
+      } else renderer.rampLand(e[1], e[2]);
+      if (audible) sfx.ramp(e[3]);
       break;
     case 'keg': // « Les tonneaux » (iteration 118): a keg is lit (0), or bursts (1: its cell is floor, the blast comes as an 'mboom')
       if (e[3] === 0) {
@@ -5766,7 +5779,8 @@ const TERRAIN: [string, string, string, boolean?][] = [
   ['Z', 'Phare', 'Sa tour arrête les tanks et les obus. Son faisceau tourne au-dessus de la table, par-dessus les murs : tous ceux qu’il balaie sont vus de partout un instant, même la nuit, dans la brume ou la farine. Seul un tunnel t’en cache. Tire dans la tour, « Clong ! », et il tourne dans l’autre sens.'],
   ['T', 'Paratonnerre', 'Il arrête les tanks et les obus. Sous l’orage, toute la foudre qui devait tomber à moins de trois cases de lui file sur sa pointe de cuivre : personne n’est touché, c’est un abri. Mais le courant court dans le sol et fait sauter les mines posées à son pied… pose-en une, attire un ennemi, et attends l’éclair !'],
   [';', 'Haie', 'Une haie de buis bien taillée : les tanks roulent dedans et s’y cachent. Les ennemis ne t’y voient que de tout près, ou quand tu tires. Un obus qui y entre est avalé, « Frrt ! », et la taille en petit buisson que les obus survolent, le temps qu’elle repousse. Tire depuis le bord de la haie : l’obus traverse ta case, mais pas la suivante. Une mine taille toutes les haies autour d’elle.'],
-  ['0', 'Tonneau de poudre', 'Un tonneau de bois cerclé de laiton, sa mèche sur le couvercle : il arrête les tanks et les obus. Un obus qui le touche allume la mèche, « Pschhh… », et une demi-seconde plus tard, « Badaboum ! » : il saute comme une grosse mine et allume tous les tonneaux autour de lui. Une mine, la foudre, un boulet ou un domino l’allument aussi. Les ennemis savent viser le tonneau à côté de toi !', true],
+  ['`', 'Tremplin', 'Une petite bosse de bois peinte de chevrons, à plat sur le sol : les tanks roulent dessus sans s’en apercevoir. Mais un obus qui y roule saute, « Hop ! », par-dessus les murs bas, le liège, les tonneaux, les tanks et les mines, et retombe deux cases et demie plus loin, où il redevient un obus comme les autres. Un cercle jaune montre où il va retomber. Seuls les murs hauts, les réverbères, les phares, les moulins, les paratonnerres et les dominos l’arrêtent en vol. Les ennemis savent s’en servir !', true],
+  ['0', 'Tonneau de poudre', 'Un tonneau de bois cerclé de laiton, sa mèche sur le couvercle : il arrête les tanks et les obus. Un obus qui le touche allume la mèche, « Pschhh… », et une demi-seconde plus tard, « Badaboum ! » : il saute comme une grosse mine et allume tous les tonneaux autour de lui. Une mine, la foudre, un boulet ou un domino l’allument aussi. Les ennemis savent viser le tonneau à côté de toi !'],
   ['|', 'Domino', 'Un domino géant debout sur la tranche : il arrête les tanks et les obus. Tire dedans et il tombe, sur le suivant, qui tombe à son tour… Le dernier de la ligne écrase ce qu’il y a au bout : tank, mine ou liège. Une mine ou une boule de bowling les renverse aussi. Couché, on roule dessus, et il se relève au bout de quatorze secondes.'],
   ['6', 'Toupie', 'Une grosse toupie en bois qui file tout droit et rebondit partout. Un tank qu’elle percute est bousculé et voit trente-six chandelles : il ne roule plus et ne tire plus un instant. Tire dessus, « Tac ! » : elle repart plus vite dans le sens de ton obus. Vise un ennemi avec ! Elle fait aussi sauter les mines.'],
   ['Y', 'Moulin', 'Sa tour arrête les tanks et les obus. Ses quatre ailes tournent au-dessus de la table : les tanks passent dessous, mais un obus qui touche une aile est renvoyé, comme par un mur qui tourne (un ricochet en moins). Dans le vent, elles traînent pendant les accalmies et s’emballent dans les rafales, et un « Clac ! » d’interrupteur les fait tourner dans l’autre sens.'],
@@ -7926,6 +7940,24 @@ if (params.has('demo')) {
         t.glaze.t = 0;
         g.updateGlazier(t);
         if (t.glaze.set > before) n++;
+      }
+      return n;
+    },
+    /**
+     * « Les tremplins » (iteration 125): every hero (or, with foes true, every enemy) with a ramp in a clear line fires
+     * over it: a leap that hits a foe if it can, else any leap that hits no friend. Returns how many fired.
+     */
+    rampShot(foes = false) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || (t.kind === 'player') === foes) continue;
+        const ang = g.rampShot(t, true);
+        if (ang === undefined) continue;
+        t.turret = ang;
+        t.fireCd = 0;
+        if (g.tryFire(t)) n++;
       }
       return n;
     },

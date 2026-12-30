@@ -3,7 +3,7 @@
 // again in slow motion, the camera leaning toward it. Nothing goes through the network: it is only a film of what
 // this screen already showed, so it works the same online, alone against rivals and in the demo.
 import type { GameEvent } from '../shared/protocol';
-import { KO_BOLT, KO_BOWL, KO_BUMP, KO_DOMINO, KO_DRILL, KO_FALL, KO_GHOST, KO_LOB, KO_MILL, KO_MINE, KO_MIRROR, KO_PETARD, KO_PLOW, KO_BOX, KO_KEG, KO_QUICK, KO_SAND, KO_SNOW, KO_TRAIN, KO_YOYO } from '../shared/constants';
+import { KO_BOLT, KO_BOWL, KO_BUMP, KO_DOMINO, KO_DRILL, KO_FALL, KO_GHOST, KO_LOB, KO_MILL, KO_MINE, KO_MIRROR, KO_PETARD, KO_PLOW, KO_BOX, KO_KEG, KO_LEAP, KO_QUICK, KO_SAND, KO_SNOW, KO_TRAIN, KO_YOYO } from '../shared/constants';
 import type { RBonus, RBullet, RFlag, RLob, RMine, RTank } from './render';
 
 export interface FilmFrame { dt: number; tanks: RTank[]; bullets: RBullet[]; mines: RMine[]; bonuses: RBonus[]; flags?: RFlag[]; lobs?: RLob[]; flour?: [number[], number[]]; events: GameEvent[] } // flour: « Le Meunier » (iteration 64), its clouds and sacks // lobs: the Mortier's cannonballs (iteration 34)
@@ -15,7 +15,7 @@ const BEFORE = 1.5;
 const AFTER = 0.75;
 
 /** Events played again in the replay: only what is drawn (no map change, no crate drop, no bubble, no toast). */
-export const REPLAYED = new Set(['balloon', 'shot', 'bounce', 'pop', 'boom', 'mboom', 'shield', 'hurt', 'deflect', 'catch', 'unload', 'volley', 'warp', 'bolt', 'erupt', 'bridge', 'land', 'hop', 'hopLand', 'mineSet', 'bonus', 'freeze', 'flag', 'conjure', 'poof', 'flour', 'crane', 'bump', 'rodbolt', 'toss', 'cracker', 'net', 'snag', 'strike', 'split', 'tonk', 'brolly']);
+export const REPLAYED = new Set(['balloon', 'shot', 'bounce', 'pop', 'boom', 'mboom', 'shield', 'hurt', 'deflect', 'catch', 'unload', 'volley', 'warp', 'bolt', 'erupt', 'bridge', 'land', 'hop', 'hopLand', 'mineSet', 'bonus', 'freeze', 'flag', 'conjure', 'poof', 'flour', 'crane', 'bump', 'rodbolt', 'toss', 'cracker', 'net', 'snag', 'strike', 'split', 'tonk', 'brolly', 'ramp']);
 
 export class Film {
   private frames: FilmFrame[] = [];
@@ -144,6 +144,7 @@ export function koCaption(r: Reel, name: (id: number) => string | undefined, bos
   else if (cause === KO_DRILL) how = 'Surgi de sous la table !';
   else if (cause === KO_LOB) how = 'Un boulet tombé du ciel !';
   else if (cause === KO_TRAIN) how = 'Écrasé par le Tortillard !';
+  else if (cause === KO_LEAP) how = self ? 'Son propre saut de mouton !' : n > 0 ? 'Par le tremplin… et ricochet !' : 'Par le tremplin !'; // « Les tremplins » (iteration 125)
   else if (cause === KO_KEG) how = self ? 'Pris dans son propre tonneau !' : n >= 3 ? `Tonneaux ×${n} : badaboum !` : 'Badaboum ! Un tonneau de poudre…'; // « Les tonneaux » (iteration 118)
   else if (cause === KO_BOX) how = 'Surprise ! Ce n’était pas une caisse…'; // « Le Farceur » (iteration 108)
   else if (cause === KO_PLOW) how = 'Déblayé par le Chasse-neige !'; // « Le Chasse-neige » (iteration 84)

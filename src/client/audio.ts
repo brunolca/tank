@@ -409,6 +409,19 @@ export const sfx = {
     const f = 340 * Math.pow(2, Math.min(10, n - 1) / 12);
     tone(t + 0.04, 0.12, f, f * 1.8, 0.07, 'triangle');
   },
+  /** « Les tremplins » (iteration 125): what 0 a shell takes off from a ramp (a hollow wooden « tonk » and a rising whistle), 1 it lands (a soft « toc » on the floor). */
+  ramp(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      tone(t, 0.06, 420, 300, 0.09, 'triangle');
+      noise(t, 0.04, 1800, 3, 0.06, 'bandpass');
+      tone(t + 0.02, 0.36, 520, 1240, 0.035, 'sine');
+    } else {
+      tone(t, 0.07, 260, 150, 0.08, 'triangle');
+      noise(t, 0.05, 900, 2, 0.05, 'bandpass');
+    }
+  },
   /** « Les haies » (iteration 85): a shell plunges into a hedge, « Frrt ! », a rustle of leaves and the snip of a twig. */
   hedge() {
     if (!ctx) return;

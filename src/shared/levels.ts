@@ -4,6 +4,7 @@ import { DOMINO_CHAR } from './domino';
 import { TOP_CHAR } from './toupie';
 import { HEDGE_CHAR } from './haie';
 import { KEG_CHAR } from './tonneau';
+import { RAMP_CHAR } from './tremplin';
 import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR, BUMPER_CHAR, ROD_CHAR, LAMP_CHAR, MIRROR_A_CHAR, MIRROR_B_CHAR, SNOWMAN_CHAR, RED_GATE_CHAR, RED_LIFT_CHAR, SWITCH_CHAR, H, ICE, ICE_CHAR, SAND, SAND_CHAR, SNOW, SNOW_CHAR, QUICK, QUICK_CHAR, W, Tile, TankKind } from './constants';
 
 // Legend: . empty  # wall  H tall wall  o cork (destructible)  _ hole
@@ -31,6 +32,8 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         | « Les dominos » (iteration 79): a giant domino standing on its edge; it stops tanks and shells, a shell knocks it
 //           over away from the hit, onto the next cell: a line of them falls one after the other, and the last one
 //           crushes whatever lies where it lands (see domino.ts); fallen, it is floor, and it stands up again later
+//         ` « Les tremplins » (iteration 125): a little wooden ramp; tanks drive over it, a shell rolling onto it leaps
+//           over the low walls (only what stands tall stops it) and lands further on, a plain shell again
 //         0 « Les tonneaux » (iteration 118): a powder keg; it stops tanks and shells, a shell lights its fuse and it
 //           bursts like a big mine, lighting the kegs around it (a row goes off one after the other); burst, it is floor
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
@@ -483,6 +486,32 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 125: « Les tremplins ». Leapfrog: a long low wall cuts the table in two, the enemies wait behind more low
+  // walls, in nooks no ricochet reaches. Little wooden ramps lie at the foot of the walls: a shell that rolls onto one
+  // leaps over the wall and lands on the other side. The two tall pillars in the middle stop the leaps; and the enemies
+  // know the ramps too
+  129: {
+    name: 'Saute-mouton',
+    map: [
+      '......................',
+      '.........#............',
+      '..1......#.....###..a.',
+      '........`#.......#....',
+      '..2......#.....`.#.m..',
+      '.........#.......#....',
+      '.........#............',
+      '....HH........###.....',
+      '............`.#y#.....',
+      '....HH........#.#.....',
+      '.........#............',
+      '.........#.......#....',
+      '........`#.....`.#.p..',
+      '.........#.......#....',
+      '.........#.....###..a.',
+      '.........#............',
+      '......................',
+    ],
+  },
   // iteration 124: « Le Coucou ». New Year's Eve in the clockmaker's shop: twelve tall pillars stand round the floor like
   // the hours of a dial, and the Coucou walks in the middle, its clock ticking toward midnight. At three, six and nine
   // its bird sings a fan of shells; at midnight, a ring of twelve. Every hit sets its clock back two hours: keep at it,
@@ -2976,6 +3005,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       else if (c === DOMINO_CHAR) tiles[i] = Tile.Domino; // « Les dominos » (iteration 79)
       else if (c === HEDGE_CHAR) tiles[i] = Tile.Hedge; // « Les haies » (iteration 85)
       else if (c === KEG_CHAR) tiles[i] = Tile.Keg; // « Les tonneaux » (iteration 118)
+      else if (c === RAMP_CHAR) tiles[i] = Tile.Ramp; // « Les tremplins » (iteration 125)
       else if (c === MIRROR_A_CHAR) tiles[i] = Tile.MirrorA;
       else if (c === MIRROR_B_CHAR) tiles[i] = Tile.MirrorB;
       else if (c === SWITCH_CHAR) tiles[i] = Tile.Switch;
@@ -3558,6 +3588,28 @@ export function proceduralLevel(mission: number, opt: GenOptions = {}): ParsedLe
           if (cells.some((c) => placed.some((q) => Math.max(Math.abs((q % W) - (c % W)), Math.abs(Math.floor(q / W) - Math.floor(c / W))) < 3))) continue;
           for (const c of cells) tiles[c] = Tile.Keg;
           placed.push(...cells);
+          k++;
+        }
+      }
+    }
+    // « Les tremplins » (iteration 125): from the 131st, about one mission in five lays two to four ramps at the foot of a
+    // low wall, on open floor with floor behind them and clear floor past the wall (a shell leaping off it lands
+    // there), away from the players' corner; own stream, nothing else moves
+    if (opt.seed === undefined && mission > 130) {
+      const rr = rng(mission * 6271 + 125);
+      if (rr() < 0.2) {
+        const free = (x: number, y: number) => x >= 1 && y >= 1 && x < W - 1 && y < H - 1 && tiles[y * W + x] === Tile.Empty && !belts?.[y * W + x];
+        const low = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && (tiles[y * W + x] === Tile.Wall || tiles[y * W + x] === Tile.Cork);
+        const placed: number[] = [];
+        for (let k = 0, n = 2 + Math.floor(rr() * 3), tries = 0; k < n && tries < 120; tries++) {
+          const x = 1 + Math.floor(rr() * (W - 2)), y = 1 + Math.floor(rr() * (H - 2));
+          const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][Math.floor(rr() * 4)];
+          if (!free(x, y) || !free(x - dx, y - dy) || !low(x + dx, y + dy) || !(free(x + 2 * dx, y + 2 * dy) || free(x + 3 * dx, y + 3 * dy))) continue;
+          if (spawns.some(([sx, sy]) => Math.hypot(sx - x - 0.5, sy - y - 0.5) < 3)) continue;
+          if (enemies.some((e) => Math.hypot(e.x - x - 0.5, e.y - y - 0.5) < 1.2)) continue;
+          if (placed.some((q) => Math.max(Math.abs((q % W) - x), Math.abs(Math.floor(q / W) - y)) < 3)) continue;
+          tiles[y * W + x] = Tile.Ramp;
+          placed.push(y * W + x);
           k++;
         }
       }

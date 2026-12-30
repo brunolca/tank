@@ -93,6 +93,9 @@ export const enum Tile {
   // iteration 118, « Les tonneaux »: a powder keg, stops tanks and shells like a wall; a shell (or a blast) lights its
   // fuse and it bursts like a big mine, lighting the kegs around it (see tonneau.ts); burst, the cell is floor
   Keg = 32,
+  // iteration 125, « Les tremplins »: a little wooden ramp flat on the floor; tanks drive over it, a shell rolling onto it
+  // leaps over the low walls and lands further on (see tremplin.ts)
+  Ramp = 33,
 }
 
 export type TankKind =
@@ -652,7 +655,7 @@ export const FLAG_ALERT = 256;
 export const PLAYER_COLORS = [0x3d7bff, 0xff4d5e, 0x2fd07a, 0xffa63d, 0x26c6f0, 0xc66bff];
 
 export function isSolidTank(t: number) {
-  return t !== Tile.Empty && t !== Tile.DominoDown && t !== Tile.Hedge && t !== Tile.HedgeCut && t !== Tile.Tunnel && t !== Tile.Bridge && t !== Tile.RedDown && t !== Tile.BlueDown && t !== Tile.RedSpan && t !== Tile.BlueSpan && !isPortal(t);
+  return t !== Tile.Empty && t !== Tile.Ramp && t !== Tile.DominoDown && t !== Tile.Hedge && t !== Tile.HedgeCut && t !== Tile.Tunnel && t !== Tile.Bridge && t !== Tile.RedDown && t !== Tile.BlueDown && t !== Tile.RedSpan && t !== Tile.BlueSpan && !isPortal(t);
 }
 /** A drawbridge of « Les ponts-levis » (iteration 48), raised or lowered. */
 export function isDrawbridge(t: number) {
@@ -893,6 +896,7 @@ export const KO_DOMINO = 16; // « Les dominos » (iteration 79): crushed by the
 export const KO_CHAIR = 20; // « Les chaises musicales » (iteration 117): no stool when the music stopped (older tabs read a plain shell)
 export const KO_BOX = 19; // « Le Farceur » (iteration 108): a surprise box went off under it (older tabs read a mine)
 export const KO_PLOW = 18; // « Le Chasse-neige » (iteration 84): knocked over by its charge (older tabs read a plain shell)
+export const KO_LEAP = 22; // « Les tremplins » (iteration 125): a shell that leapt off a ramp (older tabs read a plain shell)
 export const KO_KEG = 21; // « Les tonneaux » (iteration 118): caught in a powder keg’s burst (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)
 

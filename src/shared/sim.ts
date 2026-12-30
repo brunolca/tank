@@ -2,7 +2,7 @@ import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH,
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, KO_CHAIR, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, KO_KEG, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, KO_CHAIR, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, KO_KEG, KO_LEAP, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -70,6 +70,7 @@ import { GARDEN_EVERY, GARDEN_FIRST, GARDEN_MAX, GARDEN_SPROUT, SHEAR_COOL, SHEA
 import { BOWL_BOUNCES, BOWL_EVERY, BOWL_FIRST, BOWL_R, BOWL_SPEED, SHELL_BOWL, type BowlState } from './quille';
 import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RESCUE_STEPS, RESCUE_TIME } from './releve';
 import { FLAK_GUARD, FLAK_REACH, LOB_HIT, LOB_LOW, flakAim, lobFloor, lobHeight } from './balltrap';
+import { LEAP_LEN, LEAP_MAX, LEAP_SHIFT, SHELL_LEAP, leapBlocked, leapLanding } from './tremplin';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
 /** Radius of a seed of the Semeur on the table (what a shell must touch to set it off). */
@@ -336,6 +337,10 @@ export interface Bullet {
   hits?: number; // « Le ralenti » (iteration 32): walls it bounced off so far (the replay tells « Ricochet ×2 ! »)
   ghost?: number; // « Passe-muraille » (iteration 52): 1 the next wall it meets lets it through, 2 inside that wall right now
   depth?: number; // how far it has flown inside the wall
+  leap?: number; // « Les tremplins » (iteration 125): in the air, how far it has flown since it took off
+  leapLen?: number; // how far that leap goes (where it lands)
+  rc?: number; // the cell it was in last step (it takes off when it rolls onto a new ramp cell; -1 right after landing)
+  leapt?: boolean; // it leapt off a ramp (the slow motion says « Par le tremplin ! »)
   through?: boolean; // it went into a wall (the slow motion says « À travers le mur ! »)
   batted?: boolean; // « Les moulins » (iteration 63): a sail of a windmill batted it away (the slow motion says so)
   mirage?: boolean; // « L’Illusionniste » (iteration 58): fired by a mirage, it bursts into harmless stars on whatever it hits
@@ -640,6 +645,12 @@ export class Game {
   hedgeBites = 0;
   /** « Les tonneaux » (iteration 118): the table has powder kegs; those lit right now (fuse: seconds left, by: who lit the chain, n: its rank); kegs burst so far (the tests read it). */
   kegs = false;
+  /** « Les tremplins » (iteration 125): the map has ramps (the shells leap off them). */
+  ramps = false;
+  rampCells: number[] = [];
+  /** Leaps taken, and shells that took a tank out after one (the tests read them). */
+  leaps = 0;
+  leapKills = 0;
   kegFuses: { cell: number; fuse: number; by: number; n: number }[] = [];
   kegBursts = 0;
   /** Times a lighthouse's beam caught a tank that was not in it the tick before (the tests read it). */
@@ -724,6 +735,8 @@ export class Game {
     this.hedges = this.tiles.some((t) => t === Tile.Hedge || t === Tile.HedgeCut);
     this.tiles.forEach((t, i) => { if (t === Tile.HedgeCut) this.hedgeGrow.set(i, HEDGE_REGROW); });
     this.kegs = this.tiles.some((t) => t === Tile.Keg);
+    this.tiles.forEach((t, i) => { if (t === Tile.Ramp) this.rampCells.push(i); });
+    this.ramps = this.rampCells.length > 0;
   }
 
   addTank(kind: TankKind, team: number, x: number, y: number, color: number, pid?: string, name?: string): Tank {
@@ -752,7 +765,7 @@ export class Game {
     if (kind === 'kangaroo') t.roo = { side: Math.random() < 0.5 ? 1 : -1, thrown: 0 };
     if (kind === 'bigpinata') {
       // « La Grande Piñata » (iteration 102): hung where it stands, its swing as wide as the room round it allows
-      const reach = freeReach(x, y, W, H, (cx, cy) => this.tiles[cy * W + cx] !== Tile.Empty);
+      const reach = freeReach(x, y, W, H, (cx, cy) => this.tiles[cy * W + cx] !== Tile.Empty && this.tiles[cy * W + cx] !== Tile.Ramp);
       t.swing = { ax: x, ay: y, a: Math.max(0, Math.min(GP_SWING, reach - t.r - 0.12)), ph: 0, th: Math.random() * Math.PI * 2, lost: 0 };
     }
     if (kind === 'hedgehog') t.hog = { curl: 0, dir: 0, grow: 0, hit: [] };
@@ -1138,7 +1151,7 @@ export class Game {
     // shells, checked along their last step (a fast one cannot slip through)
     let shot = false;
     for (const sh of this.bullets) {
-      if (sh.dead || sh.yoyo || sh.bowl || sh.ghost === 2) continue;
+      if (sh.dead || sh.yoyo || sh.bowl || sh.ghost === 2 || sh.leap !== undefined) continue; // (iteration 125: a shell in the air flies over the balls)
       const sx = sh.x - sh.vx * dt, sy = sh.y - sh.vy * dt;
       for (const b of s.balls) {
         if (segPointDist(sx, sy, sh.x, sh.y, b.x, b.y) >= BILLE_R + BULLET_R) continue;
@@ -2849,7 +2862,7 @@ export class Game {
   /** The cells a tank can drive to from where it stands, with their distance in steps (-1: out of reach). */
   private hideReach(t: Tank): Int16Array {
     const dist = new Int16Array(W * H).fill(-1);
-    const open = (i: number) => this.tiles[i] === Tile.Empty || this.tiles[i] === Tile.Hedge;
+    const open = (i: number) => this.tiles[i] === Tile.Empty || this.tiles[i] === Tile.Hedge || this.tiles[i] === Tile.Ramp;
     const start = Math.floor(t.y) * W + Math.floor(t.x);
     if (start < 0 || start >= W * H) return dist;
     dist[start] = 0;
@@ -3169,7 +3182,7 @@ export class Game {
     for (const p of this.tops) {
       // shells (checked along their last step, fast ones cannot slip through)
       for (const s of this.bullets) {
-        if (s.dead || s.yoyo || s.bowl || s.ghost === 2) continue;
+        if (s.dead || s.yoyo || s.bowl || s.ghost === 2 || s.leap !== undefined) continue; // (iteration 125: and over the tops)
         const sx = s.x - s.vx * dt, sy = s.y - s.vy * dt;
         if (segPointDist(sx, sy, s.x, s.y, p.x, p.y) >= TOP_R + BULLET_R) continue;
         if (s.mirage) { this.poofShell(s); continue; }
@@ -6825,7 +6838,7 @@ export class Game {
     for (const c of this.bonuses) if (!c.dead && near(c.x, c.y, 0.95)) return false;
     for (const bo of this.bolts) if (near(bo.x, bo.y, 0.6)) return false;
     // every open neighbour must still reach every other one once the cell is closed
-    const open = (i: number) => this.tiles[i] === Tile.Empty || this.tiles[i] === Tile.Bridge || isPortal(this.tiles[i]) || isTunnel(this.tiles[i]);
+    const open = (i: number) => this.tiles[i] === Tile.Empty || this.tiles[i] === Tile.Ramp || this.tiles[i] === Tile.Bridge || isPortal(this.tiles[i]) || isTunnel(this.tiles[i]);
     const nb: number[] = [];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const x = cx + dx, y = cy + dy;
@@ -8130,6 +8143,7 @@ export class Game {
       if (b.boom && this.boomSteer(b, dt)) continue; // « Le Boomerang » (iteration 89): it swings round and comes home
       if (b.plane !== undefined && this.planeStep(b, dt)) continue; // « L’Avion en papier » (iteration 121): it flies where its pilot aims
       if (windy && !b.bowl) [b.vx, b.vy] = bend(b.vx, b.vy, gx, gy, dt); // the wind bends it, never speeds it up (not the heavy bowling ball)
+      if (b.leap !== undefined) { this.leapStep(b, dt); continue; } // « Les tremplins » (iteration 125): in the air, over everything low
       let bounced = false;
       const ox = b.x, oy = b.y;
       if (b.ghost && this.ghostStep(b, dt)) continue; // « Passe-muraille » (iteration 52): through the wall, not off it
@@ -8205,10 +8219,11 @@ export class Game {
         [b.x, b.y] = w;
       }
       if (b.x < -1 || b.y < -1 || b.x > W + 1 || b.y > H + 1) b.dead = true;
+      if (this.ramps && !b.dead) this.rampTakeoff(b);
     }
     // bullet vs tank
     for (const b of this.bullets) {
-      if (b.dead) continue;
+      if (b.dead || b.leap !== undefined) continue; // « Les tremplins » (iteration 125): it flies over the tanks
       for (const t of this.tanks) {
         if (!t.alive || under(t)) continue;
         const rr = t.r + (b.net ? NET_R : b.bowl ? BOWL_R : b.yoyo ? YOYO_R : b.bubble !== undefined ? BUBBLE_R : BULLET_R);
@@ -8237,9 +8252,10 @@ export class Game {
             b.struck.push(t.id);
             if (t.kind !== 'player' || t.team !== this.tankById(b.owner)?.team) this.marbleHits++;
           }
+          if (b.leapt && t.team !== this.tankById(b.owner)?.team) this.leapKills++; // « Les tremplins » (iteration 125)
           if (b.plane !== undefined && t.team !== this.tankById(b.owner)?.team) { if (b.fold) this.foldKills++; else this.planeKills++; } // « L’Avion en papier » (iteration 121), « Le Plieur » (iteration 122)
           b.dead = true;
-          this.killTank(t, this.tankById(b.owner), b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
+          this.killTank(t, this.tankById(b.owner), b.leapt ? KO_LEAP : b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
           break;
         }
       }
@@ -8248,10 +8264,10 @@ export class Game {
     // bullet vs bullet
     for (let i = 0; i < this.bullets.length; i++) {
       const a = this.bullets[i];
-      if (a.dead) continue;
+      if (a.dead || a.leap !== undefined) continue; // « Les tremplins » (iteration 125): a shell in the air passes over the others
       for (let j = i + 1; j < this.bullets.length; j++) {
         const b = this.bullets[j];
-        if (b.dead || (a.volley && a.volley === b.volley)) continue;
+        if (b.dead || b.leap !== undefined || (a.volley && a.volley === b.volley)) continue;
         if (a.plane !== undefined && b.plane !== undefined && (a.owner === b.owner || (a.fold && b.fold))) continue; // « L’Avion en papier » (iteration 121): one pilot's planes fly in formation (« Le Plieur », iteration 122: and all the orange ones)
         const rr = (a.bowl ? BOWL_R : a.yoyo ? YOYO_R : a.bubble !== undefined ? BUBBLE_R : BULLET_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : b.bubble !== undefined ? BUBBLE_R : BULLET_R) + 0.06;
         if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < rr * rr) {
@@ -8288,7 +8304,7 @@ export class Game {
     }
     // bullet vs mine
     for (const b of this.bullets) {
-      if (b.dead) continue;
+      if (b.dead || b.leap !== undefined) continue; // « Les tremplins » (iteration 125): and over the mines
       for (const m of this.mines) {
         if (b.net) break; // « Le Pêcheur » (iteration 74): a net flies over the mines
         if (b.bubble !== undefined) break; // « Le Lance-bulles » (iteration 112): and a bubble floats over them
@@ -8495,6 +8511,58 @@ export class Game {
       } else if (m.t >= (m.seed ?? (m.remote ? REMOTE_LIFE : MINE_FUSE))) this.explodeMine(m);
     }
     this.mines = this.mines.filter((m) => !m.dead);
+  }
+
+  /**
+   * « Les tremplins » (iteration 125): a plain shell that has just rolled onto a ramp cell (not the one it was fired or
+   * bounced on) takes off. Where it will land is worked out now (the first clear floor from LEAP_LEN on); something tall
+   * in the way of the arc still stops it in flight (leapStep).
+   */
+  rampTakeoff(b: Bullet) {
+    const c = Math.floor(b.y) * W + Math.floor(b.x);
+    const was = b.rc;
+    b.rc = c;
+    if (was === c || was === undefined || this.tiles[c] !== Tile.Ramp) return;
+    if (b.yoyo || b.bowl || b.boom || b.net || b.plane !== undefined || b.bubble !== undefined || b.roll !== undefined || b.ghost === 2) return;
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp < 0.5) return;
+    const dx = b.vx / sp, dy = b.vy / sp;
+    const d = leapLanding(this.tiles, b.x, b.y, dx, dy, BULLET_R, (x, y) => bulletBlocked(this.tiles, x, y, BULLET_R));
+    b.leap = 0;
+    b.leapLen = d > 0 ? d : LEAP_LEN;
+    b.leapt = true;
+    this.leaps++;
+    this.events.push(['ramp', r2(b.x), r2(b.y), 0, r2(b.x + dx * b.leapLen), r2(b.y + dy * b.leapLen)]);
+  }
+
+  /**
+   * « Les tremplins » (iteration 125): a shell in the air flies straight on (the wind still bends it), bouncing only off
+   * what stands tall and off the frame of the table. Once it has flown its leap, it lands where the floor is clear (on
+   * a ramp, it takes off again at once); still over a wall at LEAP_MAX, it is lost.
+   */
+  leapStep(b: Bullet, dt: number) {
+    let bounced = false;
+    const nx = b.x + b.vx * dt;
+    if (leapBlocked(this.tiles, nx, b.y, BULLET_R)) { b.vx = -b.vx; bounced = true; } else b.x = nx;
+    const ny = b.y + b.vy * dt;
+    if (leapBlocked(this.tiles, b.x, ny, BULLET_R)) { b.vy = -b.vy; bounced = true; } else b.y = ny;
+    if (bounced) {
+      b.bounces--;
+      b.hits = (b.hits ?? 0) + 1;
+      if (b.bounces < 0) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); return; }
+      this.events.push(['bounce', r2(b.x), r2(b.y)]);
+    }
+    b.leap = (b.leap ?? 0) + Math.hypot(b.vx, b.vy) * dt;
+    if (b.leap < (b.leapLen ?? LEAP_LEN)) return;
+    if (!bulletBlocked(this.tiles, b.x, b.y, BULLET_R)) {
+      b.leap = b.leapLen = undefined;
+      b.rc = -1;
+      this.events.push(['ramp', r2(b.x), r2(b.y), 1, 0, 0]);
+      if (this.tiles[Math.floor(b.y) * W + Math.floor(b.x)] === Tile.Ramp) this.rampTakeoff(b);
+    } else if (b.leap > LEAP_MAX + 0.4) {
+      b.dead = true;
+      this.events.push(['pop', r2(b.x), r2(b.y)]);
+    }
   }
 
   /**
@@ -8981,7 +9049,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0) | (b.fold ? SHELL_FOLD : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0) | (b.fold ? SHELL_FOLD : 0) | (b.leap !== undefined ? SHELL_LEAP + Math.round((b.leapLen ?? LEAP_LEN) * 4) * (1 << LEAP_SHIFT) : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {
@@ -9022,12 +9090,13 @@ export class Game {
     // in the wind (iteration 23), the AI follows the shell's curve with the gust of the moment (which may change in flight)
     const segs = this.wind !== undefined
       ? castWindy(this.tiles, sx, sy, ang, t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED, bounces, this.gust[0], this.gust[1], 32)
-      : castRicochet(this.tiles, sx, sy, ang, bounces, 45, ghostGun(t)); // a ghost shell (iteration 52) goes through its first wall
+      : castRicochet(this.tiles, sx, sy, ang, bounces, 45, ghostGun(t), this.ramps); // a ghost shell (iteration 52) goes through its first wall; « Les tremplins » (iteration 125): the AI knows the leaps
     let acc = 0;
     for (let si = 0; si < segs.length; si++) {
       const s = segs[si];
       let best: Tank | undefined, bestT = 2;
       for (const o of this.tanks) {
+        if (s.air) break; // « Les tremplins » (iteration 125): the leap flies over every tank
         if (!o.alive || under(o)) continue;
         if (o === t && si === 0) continue;
         // a ricochet that comes back is checked against a wider self (the shooter keeps moving), and allies get a little
@@ -9302,6 +9371,14 @@ export class Game {
     for (const f of foes) {
       tryAng(Math.atan2(f.y - t.y, f.x - t.x), 1);
     }
+    // « Les tremplins » (iteration 125): a shot over a ramp, straight at it, sails over the wall in between
+    if (this.ramps && foes.length) {
+      for (const c of this.rampCells) {
+        const cx = (c % W) + 0.5, cy = Math.floor(c / W) + 0.5, d = Math.hypot(cx - t.x, cy - t.y);
+        if (d > 9 || d < 0.9) continue;
+        for (const k of [-0.18, 0, 0.18]) tryAng(Math.atan2(cy + k - t.y, cx - k - t.x), 0.3);
+      }
+    }
     if (bounces > 0 && t.kind !== 'rampart' && (spec.skill >= 2 || Math.random() < 0.5)) { // the Rempart keeps its shield on its foe
       const n = this.wind !== undefined ? (spec.skill >= 2 ? 28 : 12) : spec.skill >= 2 ? 64 : 24; // curved traces cost more
       const off = Math.random() * ((Math.PI * 2) / n);
@@ -9326,6 +9403,30 @@ export class Game {
       ai.aimValid = false;
       ai.aim = Math.atan2(foe.y - t.y, foe.x - t.x) + (Math.random() - 0.5) * 0.6;
     }
+  }
+
+  /**
+   * « Les tremplins » (iteration 125): an angle at which a shell from t rolls onto a ramp, leaps and then hits a foe
+   * (the demo uses it; with `loose`, failing that, any shot that leaps off a ramp and hits no friend). Undefined: none.
+   */
+  rampShot(t: Tank, loose = false): number | undefined {
+    if (!this.ramps || !t.alive) return undefined;
+    const tip = t.r + 0.22;
+    let best: number | undefined, bs = Infinity, any: number | undefined, as = Infinity;
+    for (const c of this.rampCells) {
+      const cx = (c % W) + 0.5, cy = Math.floor(c / W) + 0.5, d = Math.hypot(cx - t.x, cy - t.y);
+      if (d > 11 || d < 0.9) continue;
+      for (const k of [-0.3, -0.15, 0, 0.15, 0.3]) {
+        const ang = Math.atan2(cy + k - t.y, cx - k - t.x);
+        const segs = castRicochet(this.tiles, t.x + Math.cos(ang) * tip, t.y + Math.sin(ang) * tip, ang, 0, d + 1, false, true);
+        if (!segs.some((sg) => sg.air)) continue; // a wall or the ramp missed
+        const res = this.traceShot(t, ang, t.spec.bounces);
+        if (res.hit && res.hit.team === t.team) continue;
+        if (res.hit && res.len < bs) { bs = res.len; best = ang; }
+        else if (!res.hit && d < as) { as = d; any = ang; }
+      }
+    }
+    return best ?? (loose ? any : undefined);
   }
 
   /**

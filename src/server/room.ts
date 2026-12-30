@@ -772,7 +772,7 @@ export class Room extends DurableObject<Env> {
       mode: this.mode,
       mission: pvp(this.mode) ? this.round + 1 : this.mission,
       name: ffa(this.mode) ? `Manche ${this.round + 1}` : this.level.name,
-      tiles: !att?.v || att.v < 85 ? this.game.tiles.map((t) => (t === Tile.Hedge || t === Tile.HedgeCut ? Tile.Empty : t === Tile.Keg ? Tile.Wall : t)) : att.v < 118 ? this.game.tiles.map((t) => (t === Tile.Keg ? Tile.Wall : t)) : this.game.tiles, // (iteration 118: they do not know the powder kegs either: a wall for them, gone when it bursts) // tabs older than iteration 85 would take the hedges for walls: plain floor for them
+      tiles: !att?.v || att.v < 85 ? this.game.tiles.map((t) => (t === Tile.Hedge || t === Tile.HedgeCut || t === Tile.Ramp ? Tile.Empty : t === Tile.Keg ? Tile.Wall : t)) : att.v < 118 ? this.game.tiles.map((t) => (t === Tile.Keg ? Tile.Wall : t === Tile.Ramp ? Tile.Empty : t)) : att.v < 125 ? this.game.tiles.map((t) => (t === Tile.Ramp ? Tile.Empty : t)) : this.game.tiles, // (iteration 125: nor the ramps: plain floor for them, which they are for the tanks) // (iteration 118: they do not know the powder kegs either: a wall for them, gone when it bursts) // tabs older than iteration 85 would take the hedges for walls: plain floor for them
       tanks,
       lives: this.lives,
       tick: this.game.tick,

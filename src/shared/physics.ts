@@ -1,5 +1,6 @@
 import { GHOST_DEPTH, BELT_DIRS, BELT_SPEED, ICE, ICE_GRIP, QUICK, QUICK_PULL, QUICK_SLOW, SAND, SAND_SLOW, SNOW, PACKED, SNOW_SLOW, H, W, PORTAL_MAX_R, isPortal, isSolidTank, isSolidBullet, isSnowman, isTunnel, isPit, mirrorOf, Tile, BUMPER_R, BUMPER_FREE } from './constants';
 import { cellOf } from './haie';
+import { leapLanding, rampOnLine } from './tremplin';
 
 export function tileAt(tiles: ArrayLike<number>, cx: number, cy: number): number {
   if (cx < 0 || cy < 0 || cx >= W || cy >= H) return Tile.Wall;
@@ -86,15 +87,31 @@ export function bulletBlocked(tiles: ArrayLike<number>, x: number, y: number, r:
   );
 }
 
-export interface Segment { x0: number; y0: number; x1: number; y1: number }
+export interface Segment { x0: number; y0: number; x1: number; y1: number; air?: boolean } // air: « Les tremplins » (iteration 125), a leap over everything low (it hits no tank)
 
 /** Cast a ray that ricochets off bullet-solid tiles and goes through portals. Point-sized (bullet radius approximated by inflating the walls a bit). */
-export function castRicochet(tiles: ArrayLike<number>, x: number, y: number, ang: number, bounces: number, maxLen = 60, ghost = false): Segment[] {
+export function castRicochet(tiles: ArrayLike<number>, x: number, y: number, ang: number, bounces: number, maxLen = 60, ghost = false, hop = false): Segment[] {
   const segs: Segment[] = [];
   let dx = Math.cos(ang), dy = Math.sin(ang);
-  let remaining = maxLen, kicks = 0;
+  let remaining = maxLen, kicks = 0, landed = false;
   for (let b = 0, hops = 0; b <= bounces && remaining > 0 && hops < 16; hops++) {
     const hit = dda(tiles, x, y, dx, dy, remaining);
+    if (hop) {
+      // « Les tremplins » (iteration 125): rolling onto a ramp before the wall, the shell leaps (see Game.hopStep)
+      const r = rampOnLine(tiles, x, y, dx, dy, Math.min(hit.t, remaining), !landed);
+      landed = false;
+      if (r >= 0) {
+        const px = x + dx * r, py = y + dy * r;
+        const d = leapLanding(tiles, px, py, dx, dy, 0.09, (qx, qy) => bulletBlocked(tiles, qx, qy, 0.09));
+        if (r > 0) segs.push({ x0: x, y0: y, x1: px, y1: py });
+        if (d < 0) break; // something tall in the way of the arc, or nowhere to land: the AI leaves that one
+        segs.push({ x0: px, y0: py, x1: px + dx * d, y1: py + dy * d, air: true });
+        remaining -= r + d;
+        x = px + dx * d; y = py + dy * d;
+        landed = true;
+        continue;
+      }
+    }
     remaining -= hit.t;
     if (hit.warp >= 0) {
       // the shell enters a portal: the segment ends at its edge and resumes from the twin's centre
