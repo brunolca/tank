@@ -422,6 +422,29 @@ export const sfx = {
       noise(t, 0.05, 900, 2, 0.05, 'bandpass');
     }
   },
+  /**
+   * « La Balle magique » (iteration 127): 0 a rubber ball springs (a wobbling « boing » that bends up), 1 it lands (a soft
+   * rubbery thud), 2 it pops at the end of its last roll (a little squeak), 3 the launcher fires (a hollow « pomf »).
+   */
+  boing(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      tone(t, 0.05, 180, 120, 0.08, 'triangle');
+      tone(t + 0.01, 0.3, 260, 620, 0.05, 'sine');
+      tone(t + 0.04, 0.24, 300, 700, 0.025, 'triangle');
+    } else if (what === 1) {
+      tone(t, 0.08, 150, 90, 0.08, 'sine');
+      noise(t, 0.03, 700, 2, 0.03, 'bandpass');
+    } else if (what === 2) {
+      tone(t, 0.09, 900, 1500, 0.035, 'sine');
+      noise(t + 0.02, 0.04, 2600, 3, 0.04, 'bandpass');
+    } else {
+      tone(t, 0.1, 210, 110, 0.11, 'sine');
+      noise(t, 0.05, 500, 1.5, 0.06, 'lowpass');
+      tone(t + 0.03, 0.16, 330, 520, 0.03, 'triangle');
+    }
+  },
   /** « Le Prisme » (iteration 126): a shell splits in three, a crystal « tiling » of three bright notes, a major chord. */
   prism() {
     if (!ctx) return;

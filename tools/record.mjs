@@ -7,10 +7,11 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 131, seconds: 22, hud: true, shields: [0.4, 8, 15.5], prismShots: [1.4, 4.2, 7, 9.8, 12.6, 15.4, 18.2], caption: 'Itération 126 : le Prisme', sub: 'Un nouvel ennemi de verre : au premier ricochet, son obus se divise en trois' },
-  { mission: 131, seconds: 16, shields: [0.4, 7.5], prismShots: [1.2, 4.4, 7.6, 10.8, 13.4], caption: 'Le kaléidoscope, 131ᵉ mission', sub: 'Il cherche les tirs en bande : ne reste pas dans l’axe du rebond' },
-  { mission: 187, seconds: 13, shields: [0.4, 6.5], prismShots: [1.5, 4.5, 7.5, 10.5], caption: 'Dans les missions générées', sub: 'Dès la 132ᵉ, un Prisme se glisse parfois parmi les autres ennemis' },
-  { manual: [7, ['bestiaire'], 'prism'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Prisme a sa fiche, et son pinceau dans l’atelier' },
+  { playAtelier: { name: 'Le terrain de rebonds', map: ["......................", "......................", "....#.....#......b....", "....#..b..#...........", "....#.....#.....#.....", "..........#.....#..a..", "...1......#..b..#.....", "......o...........o...", "...2......#..a..#.....", "..........#.....#..b..", "....#.....#.....#.....", "....#..b..#...........", "....#.....#......b....", "......................", "......................", "......................", "......................"] }, arms: ['balle', 'balle'], seconds: 22, hud: true, shields: [0.5, 7.5, 14.5], balls: [1.5, 3.5, 5.5, 7.5, 9.5, 11.5, 13.5, 15.5, 17.5, 19.5], caption: 'Itération 127 : la Balle magique', sub: 'Un dixième canon : des balles de caoutchouc qui avancent par bonds, « Boing ! »' },
+  { still: true, seconds: 12, balls: [1, 3, 5, 7, 9], caption: 'Par-dessus les murs bas', sub: 'Elle saute le liège, les tanks et les mines, et ne touche que là où elle roule' },
+  { versus: [2, [1, 2, 2, 1]], arms: ['balle', 'canon', 'balle', 'fusee'], seconds: 15, balls: [2, 5.5, 9, 12.5], caption: 'En versus aussi', sub: 'Un pointillé à ta couleur montre où elle roule, des anneaux où elle retombe' },
+  { arsenal: 8, seconds: 8, caption: 'Dans le salon', sub: 'Choisis la Balle magique parmi les dix canons : trois balles à la fois' },
+  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les dix canons' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -126,6 +127,7 @@ try {
       if (shot.festive !== undefined) d.festive?.(shot.festive); // « La veillée » (iteration 113): the table dressed for the holidays, whatever the date
       for (const s of shot.gifts ?? []) setTimeout(() => d.gifts?.(), s * 1000); // « Le Cadeau » (iteration 113): a gift drops in front of each hero
       for (const s of shot.giftGrabs ?? []) setTimeout(() => d.giftGrab?.(), s * 1000); // and the nearest hero drives over it: the paper tears
+      for (const s of shot.balls ?? []) setTimeout(() => d.ball?.(), s * 1000); // « La Balle magique » (iteration 127): every hero fires a rubber ball whose hops land on a foe (else straight at the nearest)
       for (const s of shot.planes ?? []) setTimeout(() => d.plane?.(), s * 1000); // « L’Avion en papier » (iteration 121): every hero launches a paper plane at its nearest foe (one in sight first), which chases it
       for (const s of shot.bubbles ?? []) setTimeout(() => d.bubble?.(), s * 1000); // « Le Lance-bulles » (iteration 112): every hero with a foe in sight blows a soap bubble at it (one already floating first)
       for (const s of shot.sprays ?? []) setTimeout(() => d.spray?.(), s * 1000); // « Le Tromblon » (iteration 103): every hero with a foe close enough in sight sprays a fan of marbles at it

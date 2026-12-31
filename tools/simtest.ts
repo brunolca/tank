@@ -75,6 +75,8 @@ import { LOB_LOW, lobFloor } from '../src/shared/balltrap';
 import { BOT_WEAPONS } from '../src/shared/constants';
 import { MARBLES, MARBLES_FAN, MARBLE_LIFE, MARBLE_REACH, SHELL_MARBLE, marbleAngles } from '../src/shared/tromblon';
 import { randomWeapon } from '../src/shared/rivals';
+import { SHELL_LEAP as SHELL_LEAP_ } from '../src/shared/tremplin';
+import { BALL_BOUNCES as BALL_BOUNCES_, BALL_HOPS as BALL_HOPS_, BALL_SPEED as BALL_SPEED_, SHELL_BALL as BALL_SHELL } from '../src/shared/balle';
 import { PLANE_LIFE as PLANE_LIFE_, PLANE_SPEED as PLANE_SPEED_, SHELL_PLANE as PLANE_SHELL } from '../src/shared/avion';
 import { BUBBLE_LIFE as BUBBLE_LIFE_, BUBBLE_SPEED as BUBBLE_SPEED_, BUBBLE_TRAP as BUBBLE_TRAP_, FLAG_BUBBLE as FLAG_BUBBLE_, SHELL_BUBBLE as BUBBLE_SHELL } from '../src/shared/bulles';
 import { canBuy, canBuyAny, cleanRanks, freeGalons, killXp, spentGalons, startGalons, trainSpec, type Progress } from '../src/shared/skills';
@@ -12104,4 +12106,133 @@ console.log('total', Date.now() - t0, 'ms');
   if (!splits) fail('aucun obus du Prisme ne se divise pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Prisme OK (${cleared} partie(s) gagnée(s) par l’IA, ${splits} division(s), ${kills} tank(s) abattu(s) par un éclat, ${gen} mission(s) générée(s) avec un Prisme, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « La Balle magique » (iteration 127): a tenth cannon; a rubber ball that goes by hops (BALL_HOPS of them, then a last
+// roll and a pop), over a low wall but not a tall one, flying over the tanks in between and hitting on the ground; the
+// AI's ray (castRicochet with ball) matches the sim; rivals armed with it win rounds, cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('BALLE:', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const boings = (g: Game, what: number) => g.events.filter((e) => e[0] === 'boing' && e[3] === what).length;
+  if (WEAPONS.indexOf('balle') !== 9) fail('la balle magique n’est pas le dixième canon');
+  if (BOT_WEAPONS.includes('balle' as never)) fail('les rivaux ne doivent pas tirer la balle au sort (pas encore)');
+  // a ball: flagged, slower than a shell, BALL_HOPS hops, then it pops
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 2.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'balle');
+    if (p.spec.maxBullets !== 3 || p.spec.bounces !== BALL_BOUNCES_) fail('la fiche de la balle a changé sans le test');
+    p.turret = 0;
+    if (!g.tryFire(p) || g.bullets.length !== 1 || g.bullets[0].ball === undefined) fail('le tir ne lance pas une balle');
+    const shot = g.events.find((e) => e[0] === 'shot');
+    if (!shot || !((shot[4] as number) & BALL_SHELL)) fail('l’événement du tir ne dit pas « balle »');
+    if (!g.netBullets().every((b) => b[5] & BALL_SHELL)) fail('l’instantané ne signale pas la balle');
+    const sp = Math.hypot(g.bullets[0].vx, g.bullets[0].vy);
+    if (Math.abs(sp - BALL_SPEED_) > 1e-6 || sp >= BULLET_SPEED) fail(`une balle roule à ${sp.toFixed(2)} cases/s`);
+    let springs = 0, lands = 0, pops = 0, airNet = false, ticks = 0;
+    g.events = [];
+    for (; ticks < 30 * 8 && g.bullets.length; ticks++) {
+      g.step(new Map());
+      if (g.bullets[0]?.leap !== undefined && g.netBullets()[0][5] & SHELL_LEAP_) airNet = true;
+      springs += boings(g, 0); lands += boings(g, 1); pops += boings(g, 2);
+      g.events = [];
+    }
+    if (g.bullets.length) fail('la balle ne s’arrête jamais');
+    if (springs !== BALL_HOPS_ || lands !== BALL_HOPS_ || pops !== 1) fail(`${springs} bond(s), ${lands} atterrissage(s), ${pops} fin(s) au lieu de ${BALL_HOPS_}, ${BALL_HOPS_}, 1`);
+    if (!airNet) fail('l’instantané ne dit pas que la balle est en l’air');
+    if (!p.alive) fail('la balle abat son tireur dans une grande boîte');
+  }
+  // over a low wall onto a foe: the ray says where it lands, and the ball hits there
+  {
+    const tiles = box();
+    for (let y = 5; y <= 11; y++) tiles[y * W + 7] = Tile.Wall;
+    const segs = castRicochet(tiles, 2.5 + TANK_R + 0.22, 8.5, 0, BALL_BOUNCES_, 40, false, false, true);
+    const air = segs.findIndex((s) => s.air);
+    const ground = segs[air + 1];
+    if (air < 0 || !ground || segs[air].x0 > 7 || segs[air].x1 < 8) fail('le rayon de la balle ne saute pas le mur bas');
+    else {
+      const fx = (ground.x0 + ground.x1) / 2;
+      const g = new Game(tiles);
+      g.frozen = false;
+      const p = g.addTank('player', 0, 2.5, 8.5, 0x3d7bff, 'p1', 'P');
+      const f = g.addTank('brown', 99, fx, 8.5, 0);
+      f.fireCd = 99;
+      g.arm(p, 'balle');
+      p.turret = 0;
+      const tr = g.traceShot(p, 0, p.spec.bounces);
+      if (tr.hit !== f) fail('l’IA ne voit pas que sa balle saute le mur sur l’ennemi');
+      const plain = new Game(tiles);
+      const q = plain.addTank('player', 0, 2.5, 8.5, 0x3d7bff, 'p2', 'Q');
+      const f2 = plain.addTank('brown', 99, fx, 8.5, 0);
+      if (plain.traceShot(q, 0, q.spec.bounces).hit === f2) fail('un obus ordinaire traverse le mur bas');
+      g.tryFire(p);
+      for (let i = 0; i < 30 * 4 && f.alive; i++) { f.fireCd = 99; g.step(new Map()); g.events = []; }
+      if (f.alive || g.ballKills !== 1) fail('la balle ne retombe pas sur l’ennemi derrière le mur bas');
+    }
+  }
+  // a tank under the arc is flown over
+  {
+    const g = new Game(box());
+    g.frozen = false;
+    const p = g.addTank('player', 0, 2.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'balle');
+    const segs = castRicochet(g.tiles, 2.5 + TANK_R + 0.22, 8.5, 0, BALL_BOUNCES_, 40, false, false, true);
+    const a = segs.find((s) => s.air)!;
+    const f = g.addTank('brown', 99, (a.x0 + a.x1) / 2, 8.5, 0);
+    f.fireCd = 99;
+    p.turret = 0;
+    g.tryFire(p);
+    let landed = false;
+    for (let i = 0; i < 30 * 3 && !landed; i++) { f.fireCd = 99; g.step(new Map()); landed = boings(g, 1) > 0; g.events = []; }
+    if (!landed) fail('la balle ne retombe jamais');
+    if (!f.alive) fail('la balle en l’air abat le tank qu’elle survole');
+  }
+  // a tall wall: no hop over it
+  {
+    const tiles = box();
+    for (let y = 1; y < H - 1; y++) tiles[y * W + 8] = Tile.Tall;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const p = g.addTank('player', 0, 2.5, 8.5, 0x3d7bff, 'p1', 'P');
+    g.arm(p, 'balle');
+    p.turret = 0;
+    g.tryFire(p);
+    let past = false;
+    for (let i = 0; i < 30 * 8 && g.bullets.length; i++) { g.step(new Map()); if (g.bullets.some((b) => b.x > 8)) past = true; g.events = []; }
+    if (past) fail('la balle saute par-dessus un mur haut');
+  }
+  // rivals armed with it
+  let spent = 0, steps = 0, kills = 0, settled = 0;
+  for (let round = 0; round < 8; round++) {
+    const lvl = versusArena(round);
+    const g = new Game(lvl.tiles, lvl.belts);
+    lvl.spawns.forEach(([x, y], i) => {
+      const t = g.addTank('player', i + 1, x, y, 0x3d7bff, `ia:${i + 1}`, `R${i}`);
+      g.arm(t, i % 2 ? 'balle' : WEAPONS[(round + i) % 4]);
+      makeRival(g, t, 2);
+    });
+    g.frozen = false;
+    for (let i = 0; i < 30 * 120 && g.tanks.filter((t) => t.alive).length > 1; i++) {
+      const t1 = performance.now();
+      g.step(new Map());
+      g.netBullets(); g.netTanks();
+      spent += performance.now() - t1; steps++;
+      g.events = [];
+    }
+    kills += g.ballKills;
+    if (g.tanks.filter((t) => t.alive).length <= 1) settled++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!kills) fail('les rivaux armés d’une balle magique n’abattent jamais personne');
+  if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Balle magique OK (${settled}/8 manches terminées, ${kills} tank(s) abattu(s) par une balle, ${per.toFixed(3)} ms/tick)`);
 }

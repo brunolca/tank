@@ -28,6 +28,7 @@ import { LOB_GUN, OBUS_MAX, OBUS_MIN, OBUS_REACH, obusSpot } from '../shared/obu
 import { MARBLE_REACH, SHELL_MARBLE } from '../shared/tromblon';
 import { BUBBLE_TRAP, SHELL_BUBBLE } from '../shared/bulles';
 import { PLANE_NEAR, SHELL_PLANE } from '../shared/avion';
+import { SHELL_BALL } from '../shared/balle';
 import { LEAP_SHIFT, SHELL_LEAP } from '../shared/tremplin';
 /** « Les tremplins » (iteration 125): the length of the leap a shell is in the middle of (from its flags), or undefined on the ground. */
 const leapOf = (f: number) => (f & SHELL_LEAP ? ((f >> LEAP_SHIFT) & 31) / 4 : undefined);
@@ -60,7 +61,7 @@ import { BALL_CRATES, BALL_HURRY, BALL_RESPAWN, BALL_ROUND, BALL_TARGET, ballAre
 import { BROLLY_SHOUTS } from '../shared/parapluie';
 import { MAX_RIVALS, RIVAL_LEVELS, RIVAL_NAMES, isRivalId, makeRival, rivalLevel, rivalMode } from '../shared/rivals';
 import META from '../shared/meta.json';
-import { angDiff, beltStep, castRicochet, floorSpeed, moveCircle, segCircle } from '../shared/physics';
+import { angDiff, beltStep, bulletBlocked, castRicochet, floorSpeed, moveCircle, segCircle } from '../shared/physics';
 import { BOSS_NAMES, RUSH_DUO_HP, RUSH_LIVES, RUSH_STAGES, rushLevel, rushOrder, rushDuo, weekLabel, weekNumber } from '../shared/rush';
 import type { BossKind } from '../shared/levels';
 import type { AtelierMap, BoardDay, ClientMsg, DailyState, RushState, GameEvent, Input, Mode, NetBonus, NetBullet, NetMine, NetTank, Phase, PlayerInfo, Results, ServerMsg, TankInfo } from '../shared/protocol';
@@ -498,6 +499,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   myTromb = myInfo?.w === 'tromblon'; // « Le Tromblon » (iteration 103)
   myBulles = myInfo?.w === 'bulles'; // « Le Lance-bulles » (iteration 112)
   myAvion = myInfo?.w === 'avion'; // « L’Avion en papier » (iteration 121)
+  myBalle = myInfo?.w === 'balle'; // « La Balle magique » (iteration 127)
   myBoom = myInfo?.w === 'boomerang'; // « Le Boomerang » (iteration 89): the cannon of this mission (the lobby's pick may differ until the next one)
   enemiesLeft = -1;
   if (msg.mode === 'coop' && msg.mission > bestMission) {
@@ -1374,6 +1376,10 @@ function clientTick() {
         if (myObus && !yoyoOn) { sfx.lob(); controls.rumble(0.25, 80); } // « L’Obusier » (iteration 95): the thump of the barrel
         else if (myTromb && !yoyoOn) { sfx.marbles(0); controls.rumble(0.3, 70); } // « Le Tromblon » (iteration 103): pof, and the marbles clink
         else if (myBulles && !yoyoOn) { sfx.bubble(0); controls.rumble(0.12, 50); } // « Le Lance-bulles » (iteration 112): bloup
+        else if (myBalle && !yoyoOn) { // « La Balle magique » (iteration 127): pomf
+          sfx.boing(3); controls.rumble(0.2, 50);
+          if (!balleHinted) { balleHinted = true; setTimeout(() => toast('Ta balle magique avance par bonds, « Boing ! », par-dessus les murs bas, le liège, les tanks et les mines. Elle ne touche que là où elle roule : suis le pointillé à ta couleur, et les anneaux qui disent où elle retombe.'), 500); }
+        }
         else if (myAvion && !yoyoOn) { // « L’Avion en papier » (iteration 121): fiouuu
           sfx.plane(0); controls.rumble(0.1, 40);
           if (!planeHinted) { planeHinted = true; setTimeout(() => toast(lastAimAt ? 'Ton avion en papier vole vers ta souris : promène-la pour le piloter, contourner les murs et prendre l’ennemi à revers ! Un mur le froisse, et il se pose tout seul au bout de quelques secondes.' : 'Ton avion en papier suit ton canon : tourne-le pendant le vol pour piloter l’avion, contourner les murs et prendre l’ennemi à revers ! Un mur le froisse, et il se pose tout seul au bout de quelques secondes.', 6400), 250); }
@@ -1425,14 +1431,21 @@ function dryFire() {
   sfx.dry();
   reticle.dry();
 }
+/** « La Balle magique » (iteration 127): where my next ball would roll and land, drawn on the floor (from the barrel's tip, as the room fires it). */
+function ballGuideFrom(x: number, y: number, ang: number, bounces: number, color: number, map: ArrayLike<number> = tiles) {
+  const tip = TANK_R + 0.22;
+  const sx = x + Math.cos(ang) * tip, sy = y + Math.sin(ang) * tip;
+  if (bulletBlocked(map, sx, sy, 0.09)) return;
+  renderer.ballGuide(castRicochet(map, sx, sy, ang, bounces, 40, false, Array.prototype.includes.call(map, Tile.Ramp), true), color);
+}
 /** « Gare au tir ami » (iteration 54): was the reticle red last frame, and when it last beeped. */
 let friendWas = false, friendBeep = 0;
 /**
  * « Gare au tir ami » (iteration 53): would a shell fired from (x, y) along `ang` hit a teammate (or come back on its shooter)
  * before any foe? The reticle then turns red. Same ricochet ray as the AI, walls, portals and snowmen included.
  */
-function friendlyAim(x: number, y: number, ang: number, bounces: number, meId: number, others: { id: number; x: number; y: number; r: number; foe: boolean }[]) {
-  const segs = castRicochet(tiles, x + Math.cos(ang) * 0.5, y + Math.sin(ang) * 0.5, ang, bounces, 40, false, tiles.includes(Tile.Ramp)); // « Les tremplins » (iteration 125): over the ramps too
+function friendlyAim(x: number, y: number, ang: number, bounces: number, meId: number, others: { id: number; x: number; y: number; r: number; foe: boolean }[], ball = false) {
+  const segs = castRicochet(tiles, x + Math.cos(ang) * 0.5, y + Math.sin(ang) * 0.5, ang, bounces, 40, false, tiles.includes(Tile.Ramp), ball); // « Les tremplins » (iteration 125): over the ramps too; « La Balle magique » (iteration 127): and its hops
   for (let i = 0; i < segs.length; i++) {
     let best = Infinity, friend = false;
     for (const o of others) {
@@ -1473,6 +1486,7 @@ function updateReticleOnline(latest: Snap) {
     const at = obusSpot(ox, oy, aimAng, d);
     renderer.obusAim(at.x, at.y, info.color, d !== undefined && (d < OBUS_MIN || d > OBUS_MAX));
   }
+  if (myBalle && !(me[5] & BONUS_INFO.yoyo.flag)) ballGuideFrom(pred.x + offset.x, pred.y + offset.y, aimAng, mySpec.bounces, info.color); // « La Balle magique » (iteration 127)
   if (myAvion && lastAimAt && Math.hypot(lastAimAt.x - pred.x - offset.x, lastAimAt.y - pred.y - offset.y) > PLANE_NEAR) { // « L’Avion en papier » (iteration 121): while my planes fly, a little ring where they head (the mouse)
     let flying = false;
     for (const b of latest.B.values()) if (b[6] === myTankId && b[5] & SHELL_PLANE) { flying = true; break; }
@@ -1487,7 +1501,7 @@ function updateReticleOnline(latest: Snap) {
       const mine = t[0] === myTankId;
       others.push({ id: t[0], x: mine ? pred.x : t[1], y: mine ? pred.y : t[2], r: tankRadius(ti.kind), foe: ti.team !== info.team || ti.kind === 'fort' || ti.kind === 'turret' }); // (« Le siège »: the fort and its turrets only stop the shell, no warning)
     }
-    friend = !myBoom && !myObus && friendlyAim(pred.x, pred.y, aimAng, mySpec.bounces, myTankId, others); // (a boomerang curves: no straight-line warning)
+    friend = !myBoom && !myObus && friendlyAim(pred.x, pred.y, aimAng, mySpec.bounces, myTankId, others, myBalle && !(me[5] & BONUS_INFO.yoyo.flag)); // (a boomerang curves: no straight-line warning)
   }
   // and a soft double beep when it turns red (iteration 54), at most every second and a half
   const now = performance.now();
@@ -1638,14 +1652,14 @@ function onlineFrame(dt: number) {
   const ahead = Math.min(0.15, (performance.now() - latest.at) / 1000 + ping / 2000);
   for (const bl of latest.B.values()) {
     if (bl[6] !== myTankId) continue;
-    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), fold: !!(bl[5] & SHELL_FOLD), prism: prismOf(bl[5]), snow: !!(bl[5] & SHELL_SNOW), leap: leapOf(bl[5]), owner: bl[6], color: shellColor(bl[6]) });
+    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), fold: !!(bl[5] & SHELL_FOLD), prism: prismOf(bl[5]), ball: !!(bl[5] & SHELL_BALL), snow: !!(bl[5] & SHELL_SNOW), leap: leapOf(bl[5]), owner: bl[6], color: shellColor(bl[6]) });
   }
   for (const ba of a.B.values()) {
     if (ba[6] === myTankId) continue;
     const bb = b.B.get(ba[0]);
-    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) }); continue; }
+    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), ball: !!(ba[5] & SHELL_BALL), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) }); continue; }
     const bw = jumped(ba[1], ba[2], bb[1], bb[2], u);
-    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) });
+    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), ball: !!(ba[5] & SHELL_BALL), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) });
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
@@ -1811,6 +1825,9 @@ let trombHinted = false; // and the first spray explains it
 let myBulles = false; // « Le Lance-bulles » (iteration 112): my tank blows soap bubbles this mission
 let myAvion = false; // « L’Avion en papier » (iteration 121): my tank launches paper planes this mission
 let planeHinted = false; // and the first one explains how to fly it
+let myBalle = false; // « La Balle magique » (iteration 127): my tank fires rubber balls that go by hops this mission
+let balleHinted = false; // and the first one explains where they hit
+const BALL_SHOUTS = ['Boing !', 'Boing boing !', 'Hop là !', 'Rebondis !'];
 const PLANE_SHOUTS = ['Fiouuu !', 'Décollage !', 'En vol !', 'Zou !'];
 const CRUMPLE_SHOUTS = ['Froissé !', 'Crac !', 'Chiffonné !', 'Aïe, le mur !'];
 const PLANE_COLOR = 0xf4ecd6;
@@ -1832,7 +1849,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'shot':
       if (e[5] === myTankId && online) break;
       renderer.muzzle(e[1], e[2], e[3], !!(e[4] & 1), e[5]);
-      if (audible) { if (e[4] & SHELL_PLANE) sfx.plane(0); else if (e[4] & SHELL_BUBBLE) sfx.bubble(0); else if (e[4] & SHELL_MARBLE) sfx.marbles(0); else if (e[4] & SHELL_BOOM) sfx.boomerang(0); else if (e[4] & SHELL_YOYO) sfx.yoyo(0); else if (e[4] & SHELL_BOWL) sfx.bowl(); else if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
+      if (audible) { if (e[4] & SHELL_BALL) sfx.boing(3); else if (e[4] & SHELL_PLANE) sfx.plane(0); else if (e[4] & SHELL_BUBBLE) sfx.bubble(0); else if (e[4] & SHELL_MARBLE) sfx.marbles(0); else if (e[4] & SHELL_BOOM) sfx.boomerang(0); else if (e[4] & SHELL_YOYO) sfx.yoyo(0); else if (e[4] & SHELL_BOWL) sfx.bowl(); else if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
       if (e[4] & SHELL_BOWL) floater(e[1], e[2], 'Et une boule !', enemyColor('bowler')); // « Le Quilleur » (iteration 77)
       if (e[4] & SHELL_PLANE && Math.random() < 0.3) floater(e[1], e[2], PLANE_SHOUTS[Math.floor(Math.random() * PLANE_SHOUTS.length)], infos.get(e[5])?.color ?? PLANE_COLOR); // « L’Avion en papier » (iteration 121)
       if (e[4] & SHELL_BUBBLE) { renderer.bubbleBlow(e[1], e[2], e[3], infos.get(e[5])?.color ?? 0xffffff); if (Math.random() < 0.3) floater(e[1], e[2], BLOW_SHOUTS[Math.floor(Math.random() * BLOW_SHOUTS.length)], BUBBLE_COLOR); } // « Le Lance-bulles » (iteration 112)
@@ -2117,6 +2134,15 @@ function handleEvent(e: GameEvent, audible: boolean) {
       if (Math.random() < 0.3) floater(e[1], e[2], PRISM_SHOUTS[Math.floor(Math.random() * PRISM_SHOUTS.length)], PRISM_RAYS[Math.floor(Math.random() * 3)]);
       if (audible) sfx.prism();
       break;
+    case 'boing': { // « La Balle magique » (iteration 127): [x, y, what, lx, ly, tankId] a rubber ball springs (0), lands (1), pops (2)
+      const c = infos.get(e[6])?.color ?? 0xe84a4a;
+      if (e[3] === 0) {
+        renderer.ballSpring(e[1], e[2], e[4], e[5], c);
+        if (Math.random() < 0.12) floater(e[1], e[2], BALL_SHOUTS[Math.floor(Math.random() * BALL_SHOUTS.length)], c);
+      } else renderer.ballTouch(e[1], e[2], c, e[3] === 2);
+      if (audible) sfx.boing(e[3]);
+      break;
+    }
     case 'ramp': // « Les tremplins » (iteration 125): a shell takes off from a ramp (0, it lands at (e[4], e[5])), or lands (1)
       if (e[3] === 0) {
         renderer.rampTakeoff(e[1], e[2], e[4], e[5]);
@@ -3819,6 +3845,7 @@ function weaponIcon(w: Weapon, color: number) {
     bulles: `<path d="M18 12.6 h9 l4 -2.6 v10 l-4 -2.6 h-9z" fill="${dark}"/><circle cx="38.5" cy="10" r="4.4" fill="#bfeaff" fill-opacity=".55" stroke="#7fc8ef" stroke-width="1"/><circle cx="37" cy="8.6" r="1.1" fill="#fff"/><circle cx="40.5" cy="21" r="2.6" fill="#ffd6f2" fill-opacity=".6" stroke="#e8a0d8" stroke-width=".8"/><rect x="2" y="9.5" width="7" height="11" rx="2" fill="#7fc8ef"/><rect x="2" y="9.5" width="7" height="3" rx="1.2" fill="#e8f7ff"/>`,
     obusier: `<circle cx="27" cy="15" r="7" fill="${dark}"/><circle cx="27" cy="15" r="4.6" fill="#11121a"/><circle cx="27" cy="15" r="7" fill="none" stroke="#d9a441" stroke-width="1.4"/><circle cx="38" cy="7" r="2.6" fill="#3a3b44"/><circle cx="41" cy="12" r="1.6" fill="#3a3b44" opacity=".6"/>`,
     boomerang: `<rect x="18" y="13.5" width="12" height="3" rx="1.2" fill="${dark}"/><path d="M31 4.5 Q41 7 40 15 Q39 23 31 25.5" fill="none" stroke="#7a4a22" stroke-width="5" stroke-linecap="round"/><path d="M31 4.5 Q41 7 40 15 Q39 23 31 25.5" fill="none" stroke="#c98a4b" stroke-width="3" stroke-linecap="round"/><circle cx="31" cy="4.5" r="1.6" fill="#ffb43d"/><circle cx="31" cy="25.5" r="1.6" fill="#ffb43d"/>`,
+    balle: `<rect x="18" y="12.5" width="12" height="5" rx="2.4" fill="${dark}"/><path d="M30 15 q3 -9 6 0 q2 -6 4 0" fill="none" stroke="${dark}" stroke-width="1" stroke-dasharray="1.4 1.4"/><circle cx="40" cy="12" r="3.4" fill="${c}" stroke="${dark}" stroke-width=".9"/><path d="M36.8 11 q3.2 2 6.4 0" fill="none" stroke="#fff4d6" stroke-width="1.3"/><rect x="2" y="10" width="8" height="10" rx="2" fill="none" stroke="#c9a46a" stroke-width="1" stroke-dasharray="1.6 1"/><circle cx="6" cy="15" r="2.6" fill="${c}"/>`,
   };
   return `<svg viewBox="0 0 44 30" aria-hidden="true">${hull}${parts[w]}${dome}</svg>`;
 }
@@ -4282,7 +4309,7 @@ function stopAttract() {
   attractCrown = undefined;
 }
 
-const VS_ARMS: Weapon[] = ['ricochet', 'canon', 'fusee', 'sapeur', 'obusier', 'tromblon', 'bulles', 'avion']; // « L’Obusier » (iteration 95) joins the videos and the home screen's matches, « Le Tromblon » (iteration 103) too
+const VS_ARMS: Weapon[] = ['ricochet', 'canon', 'fusee', 'sapeur', 'obusier', 'tromblon', 'bulles', 'avion', 'balle']; // « L’Obusier » (iteration 95) joins the videos and the home screen's matches, « Le Tromblon » (iteration 103) too
 let attractVs: (AttractVersus & { scores: number[]; names: string[] }) | undefined;
 /** « Le pétard » in the videos: the fuse the first firecracker gets once it is lit (0: a normal one). */
 let petardFirstFuse = 0;
@@ -4949,6 +4976,7 @@ function updateDemoHud(g: Game, tanks: RTank[], dt: number) {
   const mines = g.mines.filter((m) => m.owner === me.id && !m.dead).length;
   reticleFrame = true;
   if (obus) { const at = obusSpot(rt.x, rt.y, rt.turret, demoAim.d); renderer.obusAim(at.x, at.y, me.color, false); }
+  if (me.weapon === 'balle') ballGuideFrom(rt.x, rt.y, rt.turret, me.spec.bounces, me.color, g.tiles); // « La Balle magique » (iteration 127)
   reticle.update({
     x: demoAim.x, y: demoAim.y, max: me.spec.maxBullets, ready: Math.max(0, me.spec.maxBullets - out), mines: me.spec.mines, minesLeft: Math.max(0, me.spec.mines - mines),
     reload: me.spec.fireCd > 0 ? Math.max(0, Math.min(1, me.fireCd / me.spec.fireCd)) : 0, off: false, color: me.color,
@@ -5002,7 +5030,7 @@ function attractFrame(dt: number) {
   updateBoss(tanks, (id) => g.tankById(id)?.hp ?? 0, (id) => g.tankById(id)?.maxHp ?? 0);
   const bullets: RBullet[] = g.bullets.map((b) => {
     const o = g.tankById(b.owner);
-    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, marble: b.roll !== undefined, bubble: b.bubble !== undefined, plane: b.plane !== undefined, fold: !!b.fold, snow: !!b.snow, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined };
+    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, marble: b.roll !== undefined, bubble: b.bubble !== undefined, plane: b.plane !== undefined, fold: !!b.fold, snow: !!b.snow, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined, prism: b.prism, leap: b.leap !== undefined ? b.leapLen : undefined, ball: b.ball !== undefined }; // « La Balle magique » (iteration 127): the hops show in the demo too (and the leaps off ramps, the Prisme's beams)
   });
   renderer.syncBullets(bullets, dt);
   const mines: RMine[] = g.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, blink: m.fuse >= 0 || (m.seed !== undefined && m.t > m.seed - SEED_BLINK), seed: m.seed !== undefined ? m.t : undefined, remote: !!m.remote, box: m.box }));
@@ -5740,6 +5768,7 @@ const ARSENAL_LINES: Record<Weapon, string> = {
   tromblon: 'Un canon court évasé comme une trompette : chaque tir crache une gerbe de cinq billes de verre qui roulent vite, ralentissent et s’arrêtent à quelques cases. Redoutable de près, inutile de loin. Tes billes ne te touchent jamais, une seule gerbe à la fois, et un boss ne prend qu’un coup par gerbe.',
   avion: 'Un lance-avions et une pile de feuilles sur le dos du tank : chaque tir lance un avion en papier que l’on pilote en plein vol ! À la souris, il vole vers le pointeur (et tourne autour) ; à la manette ou au clavier, il suit ton canon. Il plane moins vite qu’un obus, passe au-dessus de ton propre tank et contourne les murs si tu le guides bien… mais un mur le froisse, et il se pose tout seul au bout de quelques secondes. Deux avions en vol à la fois.',
   bulles: 'Une large buse et un bac d’eau savonneuse : chaque tir souffle une grosse bulle qui flotte lentement, ondule et rebondit deux fois en douceur. Elle ne détruit pas : elle emprisonne ! Le tank pris flotte sans bouger ni tirer, et une deuxième bulle (ou n’importe quel obus) le fait éclater. Les bulles survolent les mines, un obus les crève, et sur un boss, trop lourd pour s’envoler, la bulle éclate et le touche comme un obus.',
+  balle: 'Un lance-balles en caoutchouc et un filet de balles rayées sur le dos : chaque balle roule un peu, puis avance par bonds, « Boing ! », par-dessus les murs bas, le liège, les tanks et les mines. Elle ne touche que là où elle retombe et roule entre deux bonds : un pointillé à ta couleur montre où. Trois balles à la fois, deux rebonds sur les murs.',
 };
 const KEYS: [string, [string, string][]][] = [
   ['Clavier et souris', [
@@ -5809,7 +5838,7 @@ const WEATHER: [string, string, string, boolean?][] = [
 function manualPage(tab: ManualTab) {
   if (tab === 'commandes') return `<div class="keys">${KEYS.map(([h, rows]) => `<section><h3>${escapeHtml(h)}</h3><ul>${rows.map(([k, v]) => `<li><span>${k}</span><b>${escapeHtml(v)}</b></li>`).join('')}</ul></section>`).join('')}</div>
     <h3 class="weather-h">L’arsenal</h3>
-    <ul class="terrain arsenal-list">${WEAPONS.map((w) => `<li class="${w === 'avion' ? 'new' : ''}"><i>${weaponIcon(w, PLAYER_COLORS[0])}</i><div><b>${escapeHtml(WEAPON_INFO[w].label)}</b><span>${escapeHtml(ARSENAL_LINES[w])}</span></div></li>`).join('')}</ul>
+    <ul class="terrain arsenal-list">${WEAPONS.map((w) => `<li class="${w === 'balle' ? 'new' : ''}"><i>${weaponIcon(w, PLAYER_COLORS[0])}</i><div><b>${escapeHtml(WEAPON_INFO[w].label)}</b><span>${escapeHtml(ARSENAL_LINES[w])}</span></div></li>`).join('')}</ul>
     <p class="tip">Les obus rebondissent une fois sur les murs : attention à tes propres ricochets ! Ton canon se choisit dans le salon, avant chaque partie.</p>`;
   if (tab === 'modes') return `<ul class="modes">${MODES.map(([i, n, p, d]) => `<li><i>${icon(i)}</i><div><b>${escapeHtml(n)}</b><small>${escapeHtml(p)} joueurs</small><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <p class="tip">Crée une salle, choisis le mode dans le salon et partage le code : tes amis n’ont qu’à le taper.</p>`;
@@ -7674,6 +7703,38 @@ if (params.has('demo')) {
         for (let i = before; i < g.bullets.length; i++) if (g.bullets[i].plane !== undefined) g.bullets[i].prey = best.id;
         h.weapon = keepW; h.spec = keepSpec;
         if (keepW !== 'avion') { h.fireCd = keepCd; h.turret = keepT; }
+      }
+      return n;
+    },
+    /**
+     * « La Balle magique » (iteration 127): every hero fires a rubber ball now, whatever its cannon: along an angle whose
+     * hops land on a foe if it finds one (the nearest such foe first), else straight at its nearest foe. Returns how many.
+     */
+    ball() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        const keepW = h.weapon, keepCd = h.fireCd, keepSpec = h.spec, keepT = h.turret;
+        h.weapon = 'balle'; h.fireCd = 0; h.spec = { ...h.spec, maxBullets: 99, bounces: WEAPON_INFO.balle.spec.bounces ?? 2 };
+        let aim: number | undefined, bl = Infinity;
+        for (let k = 0; k < 240; k++) {
+          const a = (k / 240) * Math.PI * 2;
+          const r = g.traceShot(h, a, h.spec.bounces);
+          if (r.hit && r.hit.team !== h.team && r.hit.kind !== 'fort' && r.len < bl) { bl = r.len; aim = a; }
+        }
+        if (aim === undefined) {
+          let bd = Infinity;
+          for (const f of g.tanks) {
+            if (!f.alive || f.team === h.team || f.kind === 'fort') continue;
+            const d = Math.hypot(f.x - h.x, f.y - h.y);
+            if (d < bd) { bd = d; aim = Math.atan2(f.y - h.y, f.x - h.x); }
+          }
+        }
+        if (aim !== undefined) { h.turret = aim; if (g.tryFire(h)) n++; }
+        h.weapon = keepW; h.spec = keepSpec;
+        if (keepW !== 'balle') { h.fireCd = keepCd; h.turret = keepT; }
       }
       return n;
     },

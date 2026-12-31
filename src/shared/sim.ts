@@ -40,6 +40,7 @@ import { BOOM_HOME, BOOM_LIFE, BOOM_MAX, BOOM_SAFE, SHELL_BOOM, boomThrow, type 
 import { ROO_MIN, ROO_REST, ROO_STEP, ROO_TRIES, type RooArc, type RooState } from './kangourou';
 import { GP_MINE_FUSE, GP_CRATE_EVERY, GP_EVERY, GP_FIRST, GP_HIT, GP_LAST_CRATES, GP_MAX_SWEETS, GP_PERIOD, GP_RING, GP_SWING, GP_TURN, GP_WARN, freeReach, swingAt } from './grandepinata';
 import { PLANE_LIFE, PLANE_SPEED, SHELL_PLANE, planeTurn, planeWant } from './avion';
+import { BALL_FIRST, BALL_HOPS, BALL_RETRY, BALL_SPEED, SHELL_BALL, ballGap } from './balle';
 import { FOLD_CUT, FOLD_EVERY, FOLD_FIRST, FOLD_LAUNCH, FOLD_LIFE, FOLD_MAX, FOLD_SIGHT, FOLD_SPEED, FOLD_START, FOLD_TURN, FOLD_WARN, SHELL_FOLD, newFold, type FoldState } from './plieur';
 import { BUBBLE_BOUNCES, BUBBLE_LIFE, BUBBLE_R, BUBBLE_SPEED, BUBBLE_TRAP, FLAG_BUBBLE, SHELL_BUBBLE, bubbleSway } from './bulles';
 import { MARBLE_DRAG, MARBLE_LIFE, MARBLE_REACH, MARBLE_SPEED, SHELL_MARBLE, marbleAngles } from './tromblon';
@@ -359,6 +360,8 @@ export interface Bullet {
   prism?: number; // « Le Prisme » (iteration 126): PRISM_WHOLE, a beam that splits in three at its first ricochet; PRISM_RAY, one of the three rays
   fold?: boolean; // « Le Plieur » (iteration 122): one of its orange planes (slower, turns less, chases its prey round corners, lands at FOLD_LIFE)
   gust?: number; // « Le Souffleur » (iteration 114): its speed when a gust first caught it (the gust never makes it faster)
+  ball?: number; // « La Balle magique » (iteration 127): a rubber ball, the ground it still rolls before its next hop (tiles)
+  ballHops?: number; // and the hops it has left (none: it pops at the end of this roll)
   roll?: number; // « Le Tromblon » (iteration 103): a marble, seconds since it left the barrel (it slows down, then stops and pops); its volley shares `struck`
 }
 
@@ -6446,7 +6449,7 @@ export class Game {
    * first), with nothing in the way (undefined: none to shoot, or a weapon that cannot: cannonballs, yo-yo, boomerang).
    */
   flakShot(t: Tank): { aim: number; ready: boolean } | undefined {
-    if (t.weapon === 'obusier' || t.weapon === 'boomerang' || t.weapon === 'tromblon' || t.weapon === 'bulles' || t.weapon === 'avion' || t.roo || yoyoGun(t) || t.spec.skill === 0) return undefined;
+    if (t.weapon === 'obusier' || t.weapon === 'boomerang' || t.weapon === 'tromblon' || t.weapon === 'bulles' || t.weapon === 'avion' || t.weapon === 'balle' || t.roo || yoyoGun(t) || t.spec.skill === 0) return undefined;
     const tip = t.r + 0.22, sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
     let best: { aim: number; ready: boolean } | undefined, bt = Infinity;
     for (const lb of this.lobs) {
@@ -7196,8 +7199,9 @@ export class Game {
     const dx = Math.cos(t.turret), dy = Math.sin(t.turret);
     const tip = t.r + 0.22;
     const x = t.x + dx * tip, y = t.y + dy * tip;
-    const sp = t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED;
-    this.events.push(['shot', r2(x), r2(y), r2(t.turret), (t.spec.rocket ? 1 : 0) | (t.buffs.heavy ? SHELL_HEAVY : 0) | (ghostGun(t) ? SHELL_GHOST : 0) | (t.weapon === 'boomerang' || t.roo ? SHELL_BOOM : 0), t.id]);
+    const balle = t.weapon === 'balle'; // « La Balle magique » (iteration 127): a rubber ball that goes by hops
+    const sp = t.spec.rocket ? ROCKET_SPEED : balle ? BALL_SPEED : BULLET_SPEED;
+    this.events.push(['shot', r2(x), r2(y), r2(t.turret), (t.spec.rocket ? 1 : 0) | (t.buffs.heavy ? SHELL_HEAVY : 0) | (ghostGun(t) ? SHELL_GHOST : 0) | (t.weapon === 'boomerang' || t.roo ? SHELL_BOOM : 0) | (balle ? SHELL_BALL : 0), t.id]);
     if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) {
       this.events.push(['pop', r2(x), r2(y)]);
       return true;
@@ -7209,6 +7213,7 @@ export class Game {
     const main: Bullet = { id: this.nextId++, owner: t.id, x, y, vx: dx * sp, vy: dy * sp, bounces, rocket: t.spec.rocket, dead: false, cork, heavy, ghost };
     if (t.gsnow) main.snow = true; // « Le Grand Bonhomme » (iteration 107): its stick arm throws snowballs
     if (t.kind === 'prism') main.prism = PRISM_WHOLE; // « Le Prisme » (iteration 126): a beam that splits at its first ricochet
+    if (balle) { main.ball = BALL_FIRST; main.ballHops = BALL_HOPS; this.ballsFired++; }
     this.bullets.push(main);
     if (t.weapon === 'boomerang' || t.roo) this.boomify(main, t, t.turret, sp); // « Le Boomerang » (iteration 89), « Le Kangourou » (iteration 90)
     if (t.buffs.fan > 0) {
@@ -7219,6 +7224,7 @@ export class Game {
         const fx = t.x + ex * tip, fy = t.y + ey * tip;
         if (bulletBlocked(this.tiles, fx, fy, BULLET_R)) continue;
         const extra: Bullet = { id: this.nextId++, owner: t.id, x: fx, y: fy, vx: ex * sp, vy: ey * sp, bounces, rocket: t.spec.rocket, dead: false, volley: main.id, cork, heavy, ghost };
+        if (balle) { extra.ball = BALL_FIRST; extra.ballHops = BALL_HOPS; }
         this.bullets.push(extra);
         if (main.boom) this.boomify(extra, t, a, sp);
       }
@@ -8314,6 +8320,7 @@ export class Game {
       }
       if (b.x < -1 || b.y < -1 || b.x > W + 1 || b.y > H + 1) b.dead = true;
       if (this.ramps && !b.dead) this.rampTakeoff(b);
+      if (b.ball !== undefined && !b.dead && b.leap === undefined) this.ballHop(b, Math.hypot(b.vx, b.vy) * dt);
     }
     if (rays.length) this.bullets.push(...rays);
     // bullet vs tank
@@ -8348,6 +8355,7 @@ export class Game {
             if (t.kind !== 'player' || t.team !== this.tankById(b.owner)?.team) this.marbleHits++;
           }
           if (b.leapt && t.team !== this.tankById(b.owner)?.team) this.leapKills++; // « Les tremplins » (iteration 125)
+          if (b.ball !== undefined && t.team !== this.tankById(b.owner)?.team) this.ballKills++; // « La Balle magique » (iteration 127)
           if (b.prism === PRISM_RAY && t.team !== this.tankById(b.owner)?.team) this.prismKills++; // « Le Prisme » (iteration 126)
           if (b.plane !== undefined && t.team !== this.tankById(b.owner)?.team) { if (b.fold) this.foldKills++; else this.planeKills++; } // « L’Avion en papier » (iteration 121), « Le Plieur » (iteration 122)
           b.dead = true;
@@ -8631,6 +8639,33 @@ export class Game {
     this.events.push(['ramp', r2(b.x), r2(b.y), 0, r2(b.x + dx * b.leapLen), r2(b.y + dy * b.leapLen)]);
   }
 
+  // -------------------------------------------------------------- « La Balle magique » (iteration 127)
+
+  /** Rubber balls fired so far, hops they made, and the tanks of the other side they blew up (the tests read them). */
+  ballsFired = 0;
+  ballSprings = 0;
+  ballKills = 0;
+
+  /**
+   * « La Balle magique » (iteration 127): rubber ball b rolled `dist` tiles on the ground. Once it has rolled its stretch,
+   * it springs into a leap (worked out like a ramp's: over everything low, landing on the first clear floor), or, with
+   * no hop left, pops. Something tall in the way of the arc, or no floor to land on: it rolls on and tries again.
+   */
+  ballHop(b: Bullet, dist: number) {
+    b.ball = (b.ball ?? 0) - dist;
+    if (b.ball > 0) return;
+    if (!b.ballHops) { b.dead = true; this.events.push(['boing', r2(b.x), r2(b.y), 2, 0, 0, b.owner]); return; }
+    const sp = Math.hypot(b.vx, b.vy);
+    if (sp < 0.5) return;
+    const dx = b.vx / sp, dy = b.vy / sp;
+    const d = leapLanding(this.tiles, b.x, b.y, dx, dy, BULLET_R, (x, y) => bulletBlocked(this.tiles, x, y, BULLET_R));
+    if (d < 0) { b.ball = BALL_RETRY; return; }
+    b.leap = 0;
+    b.leapLen = d;
+    this.ballSprings++;
+    this.events.push(['boing', r2(b.x), r2(b.y), 0, r2(b.x + dx * d), r2(b.y + dy * d), b.owner]);
+  }
+
   /**
    * « Les tremplins » (iteration 125): a shell in the air flies straight on (the wind still bends it), bouncing only off
    * what stands tall and off the frame of the table. Once it has flown its leap, it lands where the floor is clear (on
@@ -8653,7 +8688,11 @@ export class Game {
     if (!bulletBlocked(this.tiles, b.x, b.y, BULLET_R)) {
       b.leap = b.leapLen = undefined;
       b.rc = -1;
-      this.events.push(['ramp', r2(b.x), r2(b.y), 1, 0, 0]);
+      if (b.ball !== undefined) { // « La Balle magique » (iteration 127): boing, it rolls a little before the next hop
+        b.ballHops = Math.max(0, (b.ballHops ?? 1) - 1);
+        b.ball = ballGap(b.ballHops);
+        this.events.push(['boing', r2(b.x), r2(b.y), 1, 0, 0, b.owner]);
+      } else this.events.push(['ramp', r2(b.x), r2(b.y), 1, 0, 0]);
       if (this.tiles[Math.floor(b.y) * W + Math.floor(b.x)] === Tile.Ramp) this.rampTakeoff(b);
     } else if (b.leap > LEAP_MAX + 0.4) {
       b.dead = true;
@@ -9145,7 +9184,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0) | (b.fold ? SHELL_FOLD : 0) | (b.prism ? SHELL_PRISM : 0) | (b.prism === PRISM_RAY ? SHELL_PRISM_RAY : 0) | (b.leap !== undefined ? SHELL_LEAP + Math.round((b.leapLen ?? LEAP_LEN) * 4) * (1 << LEAP_SHIFT) : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0) | (b.fold ? SHELL_FOLD : 0) | (b.prism ? SHELL_PRISM : 0) | (b.prism === PRISM_RAY ? SHELL_PRISM_RAY : 0) | (b.ball !== undefined ? SHELL_BALL : 0) | (b.leap !== undefined ? SHELL_LEAP + Math.round((b.leapLen ?? LEAP_LEN) * 4) * (1 << LEAP_SHIFT) : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {
@@ -9186,7 +9225,7 @@ export class Game {
     // in the wind (iteration 23), the AI follows the shell's curve with the gust of the moment (which may change in flight)
     const segs = this.wind !== undefined
       ? castWindy(this.tiles, sx, sy, ang, t.spec.rocket ? ROCKET_SPEED : BULLET_SPEED, bounces, this.gust[0], this.gust[1], 32)
-      : castRicochet(this.tiles, sx, sy, ang, bounces, 45, ghostGun(t), this.ramps); // a ghost shell (iteration 52) goes through its first wall; « Les tremplins » (iteration 125): the AI knows the leaps
+      : castRicochet(this.tiles, sx, sy, ang, bounces, 45, ghostGun(t), this.ramps, t.weapon === 'balle'); // « La Balle magique » (iteration 127): its hops too // a ghost shell (iteration 52) goes through its first wall; « Les tremplins » (iteration 125): the AI knows the leaps
     let acc = 0;
     for (let si = 0; si < segs.length; si++) {
       const s = segs[si];

@@ -769,6 +769,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 112) tanks = tanks.map((t) => (t.w === 'bulles' ? { ...t, w: undefined } : t));
     // tabs older than iteration 121 do not know the Avion en papier: a plain cannon for them (its planes fly as plain shells)
     if (!att?.v || att.v < 121) tanks = tanks.map((t) => (t.w === 'avion' ? { ...t, w: undefined } : t));
+    // tabs older than iteration 127 do not know the Balle magique: a plain cannon for them (its balls fly as plain shells, hopping as off a ramp)
+    if (!att?.v || att.v < 127) tanks = tanks.map((t) => (t.w === 'balle' ? { ...t, w: undefined } : t));
     this.send(ws, {
       t: 'level',
       mode: this.mode,
@@ -1473,14 +1475,15 @@ export class Room extends DurableObject<Env> {
     // « Le Tromblon » (iteration 103): and for tabs older than it
     // « Le Lance-bulles » (iteration 112): and for tabs older than it
     // « L’Avion en papier » (iteration 121): and for tabs older than it
-    const newer = (w: Weapon | undefined, v: number) => (w === 'boomerang' && v < 89) || (w === 'obusier' && v < 95) || (w === 'tromblon' && v < 103) || (w === 'bulles' && v < 112) || (w === 'avion' && v < 121);
+    // « La Balle magique » (iteration 127): and for tabs older than it
+    const newer = (w: Weapon | undefined, v: number) => (w === 'boomerang' && v < 89) || (w === 'obusier' && v < 95) || (w === 'tromblon' && v < 103) || (w === 'bulles' && v < 112) || (w === 'avion' && v < 121) || (w === 'balle' && v < 127);
     const forTab = (v: number) => (msg.players.some((p) => newer(p.weapon, v)) ? JSON.stringify({ ...msg, players: msg.players.map((p) => (newer(p.weapon, v) ? { ...p, weapon: 'canon' as Weapon } : p)) }) : undefined);
-    const old89 = forTab(0), old95 = forTab(89), old103 = forTab(95), old112 = forTab(103), old121 = forTab(112);
+    const old89 = forTab(0), old95 = forTab(89), old103 = forTab(95), old112 = forTab(103), old121 = forTab(112), old127 = forTab(121);
     const s = JSON.stringify(msg);
     for (const p of this.players.values()) {
       if (!p.ws) continue;
       const v = p.v ?? 0;
-      try { p.ws.send((v < 89 ? old89 : v < 95 ? old95 : v < 103 ? old103 : v < 112 ? old112 : v < 121 ? old121 : undefined) ?? s); } catch {}
+      try { p.ws.send((v < 89 ? old89 : v < 95 ? old95 : v < 103 ? old103 : v < 112 ? old112 : v < 121 ? old121 : v < 127 ? old127 : undefined) ?? s); } catch {}
     }
   }
 

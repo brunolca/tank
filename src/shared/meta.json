@@ -1,7 +1,7 @@
 {
-  "iteration": 126,
-  "date": "2026-12-30",
-  "title": "Le Prisme",
+  "iteration": 127,
+  "date": "2026-12-31",
+  "title": "La Balle magique",
   "journal": [
     {
       "iteration": 1,
@@ -1532,6 +1532,18 @@
         "Il cherche les tirs en bande et sait où partent ses éclats : méfie-toi des murs qu’il vise, ne reste pas dans l’axe du rebond… ou prends-le à découvert, où un tir direct ne reste qu’un seul obus.",
         "Une nouvelle mission faite main, la 131ᵉ « Le kaléidoscope », avec trois Prismes ; dès la 132ᵉ, il se glisse parfois dans les missions générées.",
         "Il a sa fiche au bestiaire, son pinceau dans l’atelier, rapporte deux galons, et le ralenti salue « Un éclat du prisme ! »."
+      ]
+    },
+    {
+      "iteration": 127,
+      "date": "2026-12-31",
+      "title": "La Balle magique",
+      "notes": [
+        "Un dixième canon rejoint l’arsenal : la Balle magique, un lance-balles en caoutchouc avec un filet de balles rayées à ta couleur sur le dos du tank.",
+        "Chaque balle roule un peu, puis avance par bonds, « Boing ! » : elle saute par-dessus les murs bas, le liège, les tonneaux, les tanks et les mines, quatre fois de suite avant d’éclater.",
+        "Elle ne touche que là où elle retombe et roule entre deux bonds : un pointillé à ta couleur montre sur le sol où elle roulera, et des anneaux où elle retombera. Les murs hauts l’arrêtent toujours.",
+        "Trois balles à la fois, deux rebonds sur les murs. Les matchs de démonstration de l’accueil la prêtent aussi aux tanks de l’ordinateur, qui savent viser par-dessus un mur.",
+        "Sur l’accueil, les obus qui sautent d’un tremplin et les rayons du Prisme s’affichent enfin comme en partie."
       ]
     }
   ]

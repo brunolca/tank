@@ -63,7 +63,7 @@ import { leapHeight } from '../shared/tremplin';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { prism?: number; leap?: number; id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { ball?: boolean; prism?: number; leap?: number; id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number } // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -894,6 +894,24 @@ const blowLeatherDark = new THREE.MeshStandardMaterial({ color: 0x7e2a1e, roughn
 const blowWoodMat = new THREE.MeshStandardMaterial({ color: 0xc89a62, roughness: 0.7 });
 // « Le Prisme » (iteration 126): a rainbow (red, gold, blue) painted along both sides of its deck, a brass stand on the turret and a
 // triangular prism of cut glass on it; its shells glitter white, then take the three colours when they split
+// « La Balle magique » (iteration 127): the rubber ball (two cream stripes round the shooter's colour) and the launcher
+const balleGeo = {
+  ball: new THREE.SphereGeometry(0.15, 18, 12),
+  stripe: new THREE.TorusGeometry(0.152, 0.022, 6, 22),
+  pipe: new THREE.CylinderGeometry(0.075, 0.085, 0.28, 16),
+  lip: new THREE.TorusGeometry(0.08, 0.025, 8, 18),
+  net: new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.65),
+  spot: new THREE.RingGeometry(0.16, 0.22, 18),
+  dot: new THREE.CircleGeometry(0.035, 8),
+};
+const balleStripeMat = new THREE.MeshStandardMaterial({ color: 0xfff4d6, roughness: 0.5 });
+const balleRubberMats = new Map<number, THREE.MeshStandardMaterial>();
+function balleMat(c: number) {
+  let m = balleRubberMats.get(c);
+  if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.05 }); balleRubberMats.set(c, m); }
+  return m;
+}
+const balleNetMat = new THREE.MeshStandardMaterial({ color: 0xc9a46a, roughness: 0.9, wireframe: true });
 const prismGeo = {
   stripe: new THREE.BoxGeometry(0.7, 0.012, 0.03),
   gem: new THREE.CylinderGeometry(0.13, 0.13, 0.26, 3),
@@ -2485,6 +2503,29 @@ function buildTank(info: TankInfo): TankView {
     tiny.scale.setScalar(0.07);
     tiny.position.set(-0.25, 0.62, 0.05);
     hull.add(tiny);
+  } else if (w === 'balle') {
+    // « La Balle magique » (iteration 127): a short fat launcher with a rubber lip at the player's colour, and a string net of striped balls on the back deck
+    barrel.geometry = balleGeo.pipe;
+    barrel.position.x = 0.25;
+    muzzle.visible = false;
+    const lip = new THREE.Mesh(balleGeo.lip, balleMat(info.color));
+    lip.rotation.y = Math.PI / 2;
+    lip.position.set(0.39, 0.09, 0);
+    turret.add(lip);
+    for (let i = 0; i < 3; i++) {
+      const b = new THREE.Mesh(balleGeo.ball, balleMat(info.color));
+      const st = new THREE.Mesh(balleGeo.stripe, balleStripeMat);
+      st.rotation.x = Math.PI / 2 + i;
+      b.add(st);
+      b.scale.setScalar(0.62);
+      b.position.set(-0.3 + (i === 2 ? 0.05 : 0), 0.47 + (i === 2 ? 0.08 : 0), i === 2 ? 0 : (i ? 0.06 : -0.06));
+      b.castShadow = i === 0;
+      hull.add(b);
+    }
+    const net = new THREE.Mesh(balleGeo.net, balleNetMat);
+    net.scale.set(1.15, 0.9, 1.15);
+    net.position.set(-0.29, 0.5, 0);
+    hull.add(net);
   } else if (w === 'avion') {
     // « L’Avion en papier » (iteration 121): a short flat launcher (a slot ringed in the player's colour), a stack of sheets on the back deck and a plane ready on top
     barrel.scale.set(1, 0.75, 1);
@@ -7909,6 +7950,62 @@ export class Renderer {
     }
   }
 
+  // « La Balle magique » (iteration 127)
+  /** A rubber ball springs at (x, y): a puff of dust, and a ring at its colour shrinking onto where it will land. */
+  ballSpring(x: number, y: number, lx: number, ly: number, color: number) {
+    for (let i = 0; i < 5; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 0.6;
+      this.smoke.emit({ x, y: 0.06, z: y, vx: Math.cos(a) * sp, vy: 0.3, vz: Math.sin(a) * sp, life: 0.35, s0: 0.05, s1: 0.12, c0: 0xf1e2c2, c1: 0xe3cba0, drag: 3 });
+    }
+    const ring = new THREE.Mesh(balleGeo.spot, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(lx, 0.05, ly);
+    ring.renderOrder = 3;
+    this.scene.add(ring);
+    this.leapMarks.push({ mesh: ring, t: 0, max: 0.5 });
+  }
+
+  /** A rubber ball lands (0) or pops at the end of its last roll (1). */
+  ballTouch(x: number, y: number, color: number, pop: boolean) {
+    const n = pop ? 9 : 5;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, sp = (pop ? 1.4 : 0.8) + Math.random() * 0.4;
+      if (pop) this.glow.emit({ x, y: 0.2, z: y, vx: Math.cos(a) * sp, vy: 0.8, vz: Math.sin(a) * sp, life: 0.35, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: color });
+      else this.smoke.emit({ x, y: 0.06, z: y, vx: Math.cos(a) * sp, vy: 0.2, vz: Math.sin(a) * sp, life: 0.3, s0: 0.05, s1: 0.12, c0: 0xf1e2c2, c1: 0xe3cba0, drag: 3 });
+    }
+  }
+
+  /** My next ball's path, while armed with the Balle magique: dots where it rolls (and can hit), rings where it lands. */
+  private ballGuideMeshes?: { dots: THREE.Mesh[]; rings: THREE.Mesh[]; mat: THREE.MeshBasicMaterial };
+  private ballGuideSeen = false;
+  ballGuide(segs: readonly { x0: number; y0: number; x1: number; y1: number; air?: boolean }[], color: number) {
+    if (!this.ballGuideMeshes) {
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+      const mk = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, mat); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.visible = false; this.scene.add(m); return m; };
+      this.ballGuideMeshes = { dots: Array.from({ length: 48 }, () => mk(balleGeo.dot)), rings: Array.from({ length: 8 }, () => mk(balleGeo.spot)), mat };
+    }
+    const G = this.ballGuideMeshes;
+    G.mat.color.setHex(color);
+    G.mat.opacity = 0.42 + 0.12 * Math.sin(this.time * 5);
+    let di = 0, ri = 0;
+    const phase = (this.time * 1.6) % 1;
+    for (const s of segs) {
+      const len = Math.hypot(s.x1 - s.x0, s.y1 - s.y0);
+      if (s.air) {
+        if (ri < G.rings.length) { const r = G.rings[ri++]; r.visible = true; r.position.set(s.x1, 0.05, s.y1); r.scale.setScalar(0.9 + 0.1 * Math.sin(this.time * 6 + ri)); }
+        continue;
+      }
+      for (let d = phase * 0.3; d < len && di < G.dots.length; d += 0.3) {
+        const u = d / Math.max(1e-6, len), m = G.dots[di++];
+        m.visible = true;
+        m.position.set(s.x0 + (s.x1 - s.x0) * u, 0.045, s.y0 + (s.y1 - s.y0) * u);
+      }
+    }
+    for (; di < G.dots.length; di++) G.dots[di].visible = false;
+    for (; ri < G.rings.length; ri++) G.rings[ri].visible = false;
+    this.ballGuideSeen = true;
+  }
+
   private animateRamps(dt: number) {
     for (const cap of this.ramps.values()) {
       const k = cap.userData.kick as number | undefined;
@@ -11526,6 +11623,22 @@ export class Renderer {
         this.scene.add(m);
         this.bullets.set(b.id, m);
       }
+      if (!m && b.ball) {
+        // « La Balle magique » (iteration 127): a bouncy rubber ball at the shooter's colour, two cream stripes round it
+        m = new THREE.Mesh(balleGeo.ball, balleMat(b.color ?? 0xe84a4a));
+        const s1 = new THREE.Mesh(balleGeo.stripe, balleStripeMat);
+        s1.rotation.y = Math.PI / 2;
+        const s2 = new THREE.Mesh(balleGeo.stripe, balleStripeMat);
+        s2.rotation.x = Math.PI / 2;
+        m.add(s1, s2);
+        m.castShadow = true;
+        m.rotation.order = 'YXZ';
+        m.userData.mat = m.material;
+        m.userData.rubber = true;
+        m.userData.roll = 0;
+        this.scene.add(m);
+        this.bullets.set(b.id, m);
+      }
       if (!m && b.snow) {
         // « Le Grand Bonhomme » (iteration 107): a snowball
         m = new THREE.Mesh(gbGeo.snowball, snowMat);
@@ -11559,6 +11672,19 @@ export class Renderer {
         m.userData.leapD = (m.userData.leapD ?? 0) + (lx === undefined || ly === undefined ? 0 : Math.min(0.6, Math.hypot(b.x - lx, b.y - ly)));
         hy += leapHeight(m.userData.leapD, b.leap);
       } else m.userData.leapD = 0;
+      if (m.userData.rubber) { // « La Balle magique » (iteration 127): it rolls along the floor (a hint of squash as it touches down), spins in the air
+        const step = m.userData.lx === undefined ? 0 : Math.min(0.6, Math.hypot(b.x - m.userData.lx, b.y - m.userData.ly));
+        m.userData.lx = b.x; m.userData.ly = b.y;
+        m.userData.roll += step / 0.15;
+        const up = hy - 0.45;
+        const squash = b.leap === undefined ? Math.max(0, 1 - (m.userData.down ?? 1) * 6) * 0.22 : 0;
+        m.userData.down = b.leap === undefined ? (m.userData.down ?? 1) + dt : 0;
+        m.position.set(b.x, 0.15 + up + Math.sin(Math.min(1, (m.userData.down ?? 0) * 3) * Math.PI) * 0.04, b.y);
+        m.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
+        m.rotation.set(0, -Math.atan2(b.vy, b.vx), -m.userData.roll);
+        if (up > 0.15 && Math.random() < 30 * dt) this.glow.emit({ x: b.x, y: 0.15 + up, z: b.y, life: 0.3, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: b.color ?? 0xffd070 });
+        continue;
+      }
       m.userData.lx = b.x; m.userData.ly = b.y;
       m.position.set(b.x, hy, b.y);
       m.rotation.y = -Math.atan2(b.vy, b.vx);
@@ -12680,7 +12806,8 @@ export class Renderer {
   render(dt: number) {
     if ((this.canvas.clientWidth || innerWidth) !== this.sizeW || (this.canvas.clientHeight || innerHeight) !== this.sizeH) this.resize();
     this.time += dt;
-    if (this.obusRing) { if (!this.obusSeen) this.obusRing.visible = false; this.obusSeen = false; } // « L’Obusier » (iteration 95): only while drawn
+    if (this.obusRing) { if (!this.obusSeen) this.obusRing.visible = false; this.obusSeen = false; }
+    if (this.ballGuideMeshes) { if (!this.ballGuideSeen) for (const m of [...this.ballGuideMeshes.dots, ...this.ballGuideMeshes.rings]) m.visible = false; this.ballGuideSeen = false; } // « La Balle magique » (iteration 127): only while drawn // « L’Obusier » (iteration 95): only while drawn
     this.glow.update(dt);
     this.smoke.update(dt);
     this.debris.update(dt);

@@ -1,6 +1,7 @@
 import { GHOST_DEPTH, BELT_DIRS, BELT_SPEED, ICE, ICE_GRIP, QUICK, QUICK_PULL, QUICK_SLOW, SAND, SAND_SLOW, SNOW, PACKED, SNOW_SLOW, H, W, PORTAL_MAX_R, isPortal, isSolidTank, isSolidBullet, isSnowman, isTunnel, isPit, mirrorOf, Tile, BUMPER_R, BUMPER_FREE } from './constants';
 import { cellOf } from './haie';
 import { leapLanding, rampOnLine } from './tremplin';
+import { BALL_FIRST, BALL_HOPS, BALL_RETRY, ballGap } from './balle';
 
 export function tileAt(tiles: ArrayLike<number>, cx: number, cy: number): number {
   if (cx < 0 || cy < 0 || cx >= W || cy >= H) return Tile.Wall;
@@ -90,29 +91,46 @@ export function bulletBlocked(tiles: ArrayLike<number>, x: number, y: number, r:
 export interface Segment { x0: number; y0: number; x1: number; y1: number; air?: boolean } // air: « Les tremplins » (iteration 125), a leap over everything low (it hits no tank)
 
 /** Cast a ray that ricochets off bullet-solid tiles and goes through portals. Point-sized (bullet radius approximated by inflating the walls a bit). */
-export function castRicochet(tiles: ArrayLike<number>, x: number, y: number, ang: number, bounces: number, maxLen = 60, ghost = false, hop = false): Segment[] {
+export function castRicochet(tiles: ArrayLike<number>, x: number, y: number, ang: number, bounces: number, maxLen = 60, ghost = false, hop = false, ball = false): Segment[] {
   const segs: Segment[] = [];
   let dx = Math.cos(ang), dy = Math.sin(ang);
   let remaining = maxLen, kicks = 0, landed = false;
-  for (let b = 0, hops = 0; b <= bounces && remaining > 0 && hops < 16; hops++) {
+  // « La Balle magique » (iteration 127): a rubber ball springs into a leap every so often (see Game.ballHop)
+  let gap = BALL_FIRST, hopsLeft = BALL_HOPS;
+  for (let b = 0, hops = 0; b <= bounces && remaining > 0 && hops < (ball ? 48 : 16); hops++) {
     const hit = dda(tiles, x, y, dx, dy, remaining);
-    if (hop) {
+    const r = hop ? rampOnLine(tiles, x, y, dx, dy, Math.min(hit.t, remaining), !landed) : -1;
+    landed = false;
+    if (ball && gap <= Math.min(hit.t, remaining) && (r < 0 || gap < r)) {
+      const px = x + dx * gap, py = y + dy * gap;
+      if (gap > 0) segs.push({ x0: x, y0: y, x1: px, y1: py });
+      remaining -= gap;
+      x = px; y = py;
+      if (hopsLeft <= 0) break; // its last roll is over: it pops
+      const d = leapLanding(tiles, px, py, dx, dy, 0.09, (qx, qy) => bulletBlocked(tiles, qx, qy, 0.09));
+      if (d < 0) { gap = BALL_RETRY; continue; } // it rolls on and tries again a little further
+      segs.push({ x0: px, y0: py, x1: px + dx * d, y1: py + dy * d, air: true });
+      remaining -= d;
+      x = px + dx * d; y = py + dy * d;
+      gap = ballGap(--hopsLeft);
+      landed = true;
+      continue;
+    }
+    if (r >= 0) {
       // « Les tremplins » (iteration 125): rolling onto a ramp before the wall, the shell leaps (see Game.hopStep)
-      const r = rampOnLine(tiles, x, y, dx, dy, Math.min(hit.t, remaining), !landed);
-      landed = false;
-      if (r >= 0) {
-        const px = x + dx * r, py = y + dy * r;
-        const d = leapLanding(tiles, px, py, dx, dy, 0.09, (qx, qy) => bulletBlocked(tiles, qx, qy, 0.09));
-        if (r > 0) segs.push({ x0: x, y0: y, x1: px, y1: py });
-        if (d < 0) break; // something tall in the way of the arc, or nowhere to land: the AI leaves that one
-        segs.push({ x0: px, y0: py, x1: px + dx * d, y1: py + dy * d, air: true });
-        remaining -= r + d;
-        x = px + dx * d; y = py + dy * d;
-        landed = true;
-        continue;
-      }
+      const px = x + dx * r, py = y + dy * r;
+      const d = leapLanding(tiles, px, py, dx, dy, 0.09, (qx, qy) => bulletBlocked(tiles, qx, qy, 0.09));
+      if (r > 0) segs.push({ x0: x, y0: y, x1: px, y1: py });
+      if (d < 0) break; // something tall in the way of the arc, or nowhere to land: the AI leaves that one
+      segs.push({ x0: px, y0: py, x1: px + dx * d, y1: py + dy * d, air: true });
+      remaining -= r + d;
+      x = px + dx * d; y = py + dy * d;
+      if (ball) gap = ballGap(--hopsLeft);
+      landed = true;
+      continue;
     }
     remaining -= hit.t;
+    if (ball) gap -= hit.t;
     if (hit.warp >= 0) {
       // the shell enters a portal: the segment ends at its edge and resumes from the twin's centre
       const e = hit.t + 0.1; // dda stops a bullet radius early (inflated walls), the centre crosses a bit later
