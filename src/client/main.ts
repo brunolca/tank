@@ -36,6 +36,8 @@ const PRISM_SHOUTS = ['Arc-en-ciel !', 'Et de trois !', 'Éclats !']; // « Le P
 const RAMP_SHOUTS = ['Hop !', 'Youpi !', 'Saute-mouton !', 'Et hop !'];
 import { FOLD_CUT, FOLD_LAUNCH, FOLD_LIFE, FOLD_ORANGE, FOLD_START, SHELL_FOLD } from '../shared/plieur';
 import { PRISM_RAYS, prismOf } from '../shared/prisme';
+import { JUG_BALLS, JUG_CAUGHT, JUG_DROP, JUG_THROW, JUG_TOSSED, SHELL_JUGGLE, jugOf } from '../shared/jongleur';
+const JUG_SHOUTS = ['Hop !', 'Et hop !', 'Attrape !', 'À toi !']; // « Le Jongleur » (iteration 128)
 import { ROO_RED } from '../shared/kangourou';
 import { SCARAB_OCHRE } from '../shared/scarabee';
 import { SKATE_PINK } from '../shared/patineuse';
@@ -740,6 +742,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
   else if (tiles.includes(Tile.Ramp)) setTimeout(() => toast('Les tremplins : un obus qui roule sur un tremplin de bois saute par-dessus les murs bas, les tanks et les mines, et retombe plus loin. Seuls les murs hauts l’arrêtent en vol. Vise le tremplin au pied du mur… mais les ennemis savent le faire aussi !', 5600), 2200);
   else if (tiles.includes(Tile.Keg) && msg.mission === 124) setTimeout(() => toast('Les tonneaux de poudre : tire dans un tonneau, « Pschhh… », et il saute comme une grosse mine, en allumant ses voisins ! Vise le tonneau à côté d’un ennemi plutôt que l’ennemi… mais eux aussi savent le faire : ne t’arrête jamais près d’un tonneau.', 7000), 2200); // « Les tonneaux » (iteration 118)
+  else if (enemies.some((e) => e.kind === 'juggler')) setTimeout(() => toast('Le Jongleur : trois balles de bois tournent au-dessus de sa tête. Elles arrêtent les obus tirés droit sur lui et assomment qui s’approche trop ! Compte ses balles : il les lance une à une quand elles passent devant son canon, et il lui faut un moment pour en relancer une. Tire quand il n’en a plus, ou passe par la bande.', 7000), 2200); // « Le Jongleur » (iteration 128)
   else if (enemies.some((e) => e.kind === 'prism')) setTimeout(() => toast('Le Prisme : ses obus sont des rayons de lumière. Au premier ricochet sur un mur, chacun se divise en trois, en éventail ! Méfie-toi des murs qu’il vise, ne reste pas dans l’axe du rebond… ou prends-le à découvert.', 5200), 2200);
   else if (enemies.some((e) => e.kind === 'folder')) setTimeout(() => toast('Le Plieur : il ne tire jamais, il plie des avions en papier orange qui te prennent en chasse, même derrière les murs ! Un anneau rouge sous ton tank dit que tu es la cible. Cache-toi juste derrière un mur pour que l’avion s’y froisse, ou abats-le en vol d’un obus.', 6400), 2200); // « Le Plieur » (iteration 122)
   else if (enemies.some((e) => e.kind === 'photographer')) setTimeout(() => toast('Le Photographe : quand il te voit, il s’arrête et lève son appareil… « Souriez ! » Son flash éblouit tous ceux qui sont dans le cône dessiné au sol : plus de déplacement, plus de tir, le temps de voir trente-six chandelles. Sors du cône ou cache-toi derrière un mur avant le « Clic-clac ! », ou abats-le pendant qu’il pose.', 7000), 2200); // « Le Photographe » (iteration 120)
@@ -1652,14 +1655,14 @@ function onlineFrame(dt: number) {
   const ahead = Math.min(0.15, (performance.now() - latest.at) / 1000 + ping / 2000);
   for (const bl of latest.B.values()) {
     if (bl[6] !== myTankId) continue;
-    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), fold: !!(bl[5] & SHELL_FOLD), prism: prismOf(bl[5]), ball: !!(bl[5] & SHELL_BALL), snow: !!(bl[5] & SHELL_SNOW), leap: leapOf(bl[5]), owner: bl[6], color: shellColor(bl[6]) });
+    bullets.push({ id: bl[0], x: bl[1] + bl[3] * ahead, y: bl[2] + bl[4] * ahead, vx: bl[3], vy: bl[4], rocket: !!(bl[5] & 1), heavy: !!(bl[5] & SHELL_HEAVY), ghost: !!(bl[5] & SHELL_GHOST), net: !!(bl[5] & SHELL_NET), bowl: !!(bl[5] & SHELL_BOWL), yoyo: !!(bl[5] & SHELL_YOYO), boom: !!(bl[5] & SHELL_BOOM), candy: !!(bl[5] & SHELL_CANDY), marble: !!(bl[5] & SHELL_MARBLE), bubble: !!(bl[5] & SHELL_BUBBLE), plane: !!(bl[5] & SHELL_PLANE), fold: !!(bl[5] & SHELL_FOLD), prism: prismOf(bl[5]), jug: jugOf(bl[5]), ball: !!(bl[5] & SHELL_BALL), snow: !!(bl[5] & SHELL_SNOW), leap: leapOf(bl[5]), owner: bl[6], color: shellColor(bl[6]) });
   }
   for (const ba of a.B.values()) {
     if (ba[6] === myTankId) continue;
     const bb = b.B.get(ba[0]);
-    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), ball: !!(ba[5] & SHELL_BALL), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) }); continue; }
+    if (!bb) { bullets.push({ id: ba[0], x: ba[1] + ba[3] * u * DT * (b.k - a.k), y: ba[2] + ba[4] * u * DT * (b.k - a.k), vx: ba[3], vy: ba[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), jug: jugOf(ba[5]), ball: !!(ba[5] & SHELL_BALL), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) }); continue; }
     const bw = jumped(ba[1], ba[2], bb[1], bb[2], u);
-    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), ball: !!(ba[5] & SHELL_BALL), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) });
+    bullets.push({ id: ba[0], x: lerp(ba[1], bb[1], bw), y: lerp(ba[2], bb[2], bw), vx: bb[3], vy: bb[4], rocket: !!(ba[5] & 1), heavy: !!(ba[5] & SHELL_HEAVY), ghost: !!(ba[5] & SHELL_GHOST), net: !!(ba[5] & SHELL_NET), bowl: !!(ba[5] & SHELL_BOWL), yoyo: !!(ba[5] & SHELL_YOYO), boom: !!(ba[5] & SHELL_BOOM), candy: !!(ba[5] & SHELL_CANDY), marble: !!(ba[5] & SHELL_MARBLE), bubble: !!(ba[5] & SHELL_BUBBLE), plane: !!(ba[5] & SHELL_PLANE), fold: !!(ba[5] & SHELL_FOLD), prism: prismOf(ba[5]), jug: jugOf(ba[5]), ball: !!(ba[5] & SHELL_BALL), snow: !!(ba[5] & SHELL_SNOW), leap: leapOf(ba[5]), owner: ba[6], color: shellColor(ba[6]) });
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
@@ -1849,7 +1852,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'shot':
       if (e[5] === myTankId && online) break;
       renderer.muzzle(e[1], e[2], e[3], !!(e[4] & 1), e[5]);
-      if (audible) { if (e[4] & SHELL_BALL) sfx.boing(3); else if (e[4] & SHELL_PLANE) sfx.plane(0); else if (e[4] & SHELL_BUBBLE) sfx.bubble(0); else if (e[4] & SHELL_MARBLE) sfx.marbles(0); else if (e[4] & SHELL_BOOM) sfx.boomerang(0); else if (e[4] & SHELL_YOYO) sfx.yoyo(0); else if (e[4] & SHELL_BOWL) sfx.bowl(); else if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
+      if (audible) { if (e[4] & SHELL_JUGGLE) sfx.juggle(JUG_THROW); else if (e[4] & SHELL_BALL) sfx.boing(3); else if (e[4] & SHELL_PLANE) sfx.plane(0); else if (e[4] & SHELL_BUBBLE) sfx.bubble(0); else if (e[4] & SHELL_MARBLE) sfx.marbles(0); else if (e[4] & SHELL_BOOM) sfx.boomerang(0); else if (e[4] & SHELL_YOYO) sfx.yoyo(0); else if (e[4] & SHELL_BOWL) sfx.bowl(); else if (e[4] & SHELL_NET) sfx.cast(); else if (e[4] & SHELL_HEAVY) sfx.heavyShot(); else sfx.shot(!!(e[4] & 1)); if (e[4] & SHELL_GHOST) sfx.ghostShot(); }
       if (e[4] & SHELL_BOWL) floater(e[1], e[2], 'Et une boule !', enemyColor('bowler')); // « Le Quilleur » (iteration 77)
       if (e[4] & SHELL_PLANE && Math.random() < 0.3) floater(e[1], e[2], PLANE_SHOUTS[Math.floor(Math.random() * PLANE_SHOUTS.length)], infos.get(e[5])?.color ?? PLANE_COLOR); // « L’Avion en papier » (iteration 121)
       if (e[4] & SHELL_BUBBLE) { renderer.bubbleBlow(e[1], e[2], e[3], infos.get(e[5])?.color ?? 0xffffff); if (Math.random() < 0.3) floater(e[1], e[2], BLOW_SHOUTS[Math.floor(Math.random() * BLOW_SHOUTS.length)], BUBBLE_COLOR); } // « Le Lance-bulles » (iteration 112)
@@ -2128,6 +2131,12 @@ function handleEvent(e: GameEvent, audible: boolean) {
       renderer.sow(e[1], e[2], e[3]);
       floater(e[1], e[2], 'Il sème !', enemyColor('sower'));
       if (audible) sfx.sow(e[4]);
+      break;
+    case 'juggle': // « Le Jongleur » (iteration 128): a ball tossed up (0), thrown (1), caught back (2), its balls dropping (3)
+      renderer.juggle(e[1], e[2], e[3], e[4]);
+      if (e[3] === JUG_THROW && Math.random() < 0.3) floater(e[1], e[2], JUG_SHOUTS[Math.floor(Math.random() * JUG_SHOUTS.length)], JUG_BALLS[Math.floor(Math.random() * 3)]);
+      if (e[3] === JUG_CAUGHT) floater(e[1], e[2], 'Rattrapé !', JUG_BALLS[1]);
+      if (audible && (e[3] === JUG_TOSSED || e[3] === JUG_CAUGHT || e[3] === JUG_DROP)) sfx.juggle(e[3]);
       break;
     case 'prism': // « Le Prisme » (iteration 126): a beam splits in three at its first ricochet
       renderer.prismSplit(e[1], e[2]);
@@ -5030,7 +5039,7 @@ function attractFrame(dt: number) {
   updateBoss(tanks, (id) => g.tankById(id)?.hp ?? 0, (id) => g.tankById(id)?.maxHp ?? 0);
   const bullets: RBullet[] = g.bullets.map((b) => {
     const o = g.tankById(b.owner);
-    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, marble: b.roll !== undefined, bubble: b.bubble !== undefined, plane: b.plane !== undefined, fold: !!b.fold, snow: !!b.snow, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined, prism: b.prism, leap: b.leap !== undefined ? b.leapLen : undefined, ball: b.ball !== undefined }; // « La Balle magique » (iteration 127): the hops show in the demo too (and the leaps off ramps, the Prisme's beams)
+    return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, marble: b.roll !== undefined, bubble: b.bubble !== undefined, plane: b.plane !== undefined, fold: !!b.fold, snow: !!b.snow, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined, prism: b.prism, leap: b.leap !== undefined ? b.leapLen : undefined, ball: b.ball !== undefined, jug: b.jug }; // « La Balle magique » (iteration 127): the hops show in the demo too (and the leaps off ramps, the Prisme's beams; iteration 128: the Jongleur's balls)
   });
   renderer.syncBullets(bullets, dt);
   const mines: RMine[] = g.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, blink: m.fuse >= 0 || (m.seed !== undefined && m.t > m.seed - SEED_BLINK), seed: m.seed !== undefined ? m.t : undefined, remote: !!m.remote, box: m.box }));
@@ -5208,6 +5217,7 @@ function enemyName(kind: string) {
   if (kind === 'photographer') return 'le Photographe';
   if (kind === 'folder') return 'le Plieur';
   if (kind === 'prism') return 'le Prisme';
+  if (kind === 'juggler') return 'le Jongleur';
   if (kind === 'blower') return 'le Souffleur';
   if (kind === 'pinata') return 'la Piñata';
   if (kind === 'bigpinata') return 'la Grande Piñata';
@@ -5514,6 +5524,7 @@ const BESTIARY: [TankKind, string][] = [
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
   ['pinata', 'elle tient trois coups. À chaque coup, une gerbe de bonbons jaillit tout autour d’elle : tire de loin ! Plus légère, elle roule plus vite. Au troisième, elle éclate en confettis et lâche la caisse bonus cachée dedans'],
   ['glazier', 'toutes les cinq secondes environ, il plante une vitre sur une case libre à côté de lui et tire aussitôt dessus : l’obus tourne à angle droit sur le verre et t’arrive par le côté. Faute de tir à préparer, il plante sa vitre entre vous deux, en bouclier. Ses vitres renvoient aussi tes obus, durent quatorze secondes (elles clignotent avant de tomber) et volent toutes en éclats quand il est abattu'],
+  ['juggler', 'il ne tire jamais d’obus : trois balles de bois tournent sans cesse au-dessus de sa tête, par-dessus les murs et les mines. Elles font éclater les obus qui les croisent et assomment le tank qui s’approche trop près. Quand il te tient dans sa ligne, il attend qu’une balle passe devant son canon et te la lance : elle vole comme un obus, avec un rebond, et s’il la voit revenir, il la rattrape. Il lui faut un moment pour relancer une balle en l’air : compte-les, et tire quand il n’en a plus, ou par la bande'],
   ['prism', 'ses obus sont des rayons de lumière : au premier ricochet sur un mur, chacun se divise en trois, un au milieu et deux en éventail de part et d’autre. Il cherche les tirs en bande, et sait où partent ses éclats. Un tir direct reste un seul obus : prends-le à découvert, loin des murs'],
   ['folder', 'il ne tire jamais d’obus : il plie des avions en papier. Dès que tu passes à sa portée, même derrière un mur, il s’arrête et plie une feuille orange, puis la lance sur toi. Son avion plane moins vite que les tiens et tourne moins sec, mais il te suit partout pendant six secondes, en contournant les coins. Cache-toi juste derrière un mur pour qu’il s’y froisse, abats-le en vol d’un obus, ou fais-le tourner jusqu’à ce qu’il se pose. Deux de ses avions au plus volent à la fois, et un anneau rouge sous ton tank dit que tu es la cible'],
   ['photographer', 'piètre tireur, mais il adore les photos : dès qu’il te voit, il s’arrête et lève son appareil (« Souriez ! »). Un cône pâle se dessine au sol et se resserre vers lui ; une seconde plus tard, « Clic-clac ! » : son flash éblouit tous ceux qui sont dans le cône, sans mur entre vous, et ils voient trente-six chandelles : ni déplacement ni tir pendant plus d’une seconde. Sors du cône, cache-toi derrière un mur, ou abats-le pendant qu’il pose'],
@@ -5647,6 +5658,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'pinata' ? '<g stroke-width="2.2" stroke-linecap="round"><path d="M6 10 V14 M10 10 V14 M14 10 V14 M18 10 V14 M22 10 V14 M26 10 V14 M30 10 V14 M34 10 V14 M38 10 V14 M6 34 V38 M10 34 V38 M14 34 V38 M18 34 V38 M22 34 V38 M26 34 V38 M30 34 V38 M34 34 V38 M38 34 V38" stroke="#2ec4b6"/><path d="M8 7 V11 M12 7 V11 M16 7 V11 M20 7 V11 M24 7 V11 M28 7 V11 M32 7 V11 M36 7 V11 M8 37 V41 M12 37 V41 M16 37 V41 M20 37 V41 M24 37 V41 M28 37 V41 M32 37 V41 M36 37 V41" stroke="#ffd23f"/></g><path d="M17 17 L31 24 L17 31 Z" fill="#8e6cef" stroke="#2a1d12" stroke-width="1"/><path d="M21 19 V29 M26 21.5 V26.5" stroke="#ffd23f" stroke-width="1.6"/><circle cx="32" cy="24" r="2.4" fill="#ffd23f"/><circle cx="43" cy="14" r="2" fill="#2ec4b6"/><circle cx="45" cy="33" r="2" fill="#ffd23f"/><circle cx="41" cy="40" r="1.6" fill="#8e6cef"/>'
+    : kind === 'juggler' ? '<path d="M12 15 L18 24 L12 33 L6 24 Z" fill="#d8343c"/><path d="M24 15 L30 24 L24 33 L18 24 Z" fill="#f2b632"/><path d="M36 15 L42 24 L36 33 L30 24 Z" fill="#2f6fd6"/><circle cx="22" cy="24" r="7.5" fill="#fbf6ea" stroke="#2a1d12" stroke-width=".8"/><path d="M22 24 H45" stroke="#2a1d12" stroke-width="2.4" stroke-linecap="round"/><circle cx="22" cy="24" r="13" fill="none" stroke="#2a1d12" stroke-width=".7" stroke-dasharray="2 2.5" opacity=".6"/><circle cx="22" cy="11" r="3.4" fill="#d8343c" stroke="#2a1d12" stroke-width=".7"/><circle cx="33.3" cy="30.5" r="3.4" fill="#f2b632" stroke="#2a1d12" stroke-width=".7"/><circle cx="10.7" cy="30.5" r="3.4" fill="#2f6fd6" stroke="#2a1d12" stroke-width=".7"/>'
     : kind === 'prism' ? '<path d="M30 24 L47 15 M30 24 L47 24 M30 24 L47 33" stroke-width="2.6" stroke-linecap="round" fill="none" stroke="#ff4d6d"/><path d="M30 24 L47 24" stroke="#ffd23f" stroke-width="2.6" stroke-linecap="round"/><path d="M30 24 L47 33" stroke="#3fa2ff" stroke-width="2.6" stroke-linecap="round"/><path d="M11 15 h26 M11 33 h26" stroke="#ff4d6d" stroke-width="1.6"/><path d="M11 16.6 h26 M11 31.4 h26" stroke="#3fa2ff" stroke-width="1.4"/><path d="M24 17 L31 29 H17 Z" fill="#e9fbff" stroke="#2a1d12" stroke-width="1" stroke-linejoin="round"/><path d="M24 17 L26 29" stroke="#9fd8e8" stroke-width=".8"/>'
     : kind === 'folder' ? '<g stroke="#2a1d12" stroke-width=".7"><rect x="5" y="15" width="12" height="18" rx="1" fill="#7ed957" transform="rotate(-8 11 24)"/><rect x="5" y="15" width="12" height="18" rx="1" fill="#3fb6e8" transform="rotate(5 11 24)"/><rect x="5" y="15" width="12" height="18" rx="1" fill="#ffd23f"/></g><path d="M18 24 L44 24" stroke="#8a5a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M44 24 L20 13 L25 24 L20 35 Z" fill="#ff9a3c" stroke="#2a1d12" stroke-width=".9" stroke-linejoin="round"/><path d="M44 24 L25 24" stroke="#c8281e" stroke-width="1.1"/><path d="M20 13 L22.5 18.5 M20 35 L22.5 29.5" stroke="#c8281e" stroke-width="1.6"/>'
     : kind === 'photographer' ? '<path d="M27 15 L46 7 V41 L27 33 Z" fill="#fff3b8" opacity=".55"/><g stroke="#1d1b1f" stroke-width=".8"><rect x="9" y="15" width="11" height="18" rx="1.5" fill="#1d1b1f"/><rect x="20" y="17" width="3" height="14" fill="#a8322c"/><rect x="23" y="18" width="3" height="12" fill="#6e1f1b"/><rect x="26" y="16" width="3" height="16" fill="#1d1b1f"/><circle cx="31" cy="24" r="3.6" fill="#d6a540"/><circle cx="31" cy="24" r="2" fill="#223344"/></g><path d="M12 15 V9" stroke="#1d1b1f" stroke-width="1.4"/><path d="M6 4 Q12 12 18 4 Z" fill="#d9dde3" stroke="#6a6e74" stroke-width=".8"/><circle cx="12" cy="7" r="1.8" fill="#fffbe0"/>'
@@ -5704,6 +5716,7 @@ function enemySheet(kind: string) {
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
   if (kind === 'pinata') tags.push('Trois coups', 'Gerbes de bonbons', 'Lâche une caisse');
+  if (kind === 'juggler') tags.push('Trois balles en l’air', 'Arrêtent tes obus', 'Ne t’approche pas');
   if (kind === 'prism') tags.push('Se divise au ricochet', 'Trois éclats en éventail', 'Tirs en bande');
   if (kind === 'folder') tags.push('Avions qui te suivent', 'Contournent les coins', 'Se froissent sur les murs');
   if (kind === 'photographer') tags.push('Flash qui éblouit', 'Un cône au sol', 'Les murs font de l’ombre');
@@ -8075,6 +8088,51 @@ if (params.has('demo')) {
      * « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows a
      * moment later, as in a game). Returns how many posed.
      */
+    /** « Le Jongleur » (iteration 128): every Jongleur with a ball over its head throws one now, at a hero in a clear line if it has one (the ball flies off as it comes round). Returns how many throw. */
+    juggleShot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || t.kind !== 'juggler' || !g.jugBalls(t)) continue;
+        let ang: number | undefined, any: number | undefined;
+        for (const h of g.tanks) {
+          if (!h.alive || h.team === t.team) continue;
+          const a = Math.atan2(h.y - t.y, h.x - t.x);
+          if (g.traceShot(t, a, t.spec.bounces).hit === h) { ang = a; break; }
+        }
+        for (let i = 0; ang === undefined && any === undefined && i < 24; i++) {
+          const a = (i * Math.PI * 2) / 24;
+          const hit = g.traceShot(t, a, t.spec.bounces).hit;
+          if (!hit || hit.team !== t.team) any = a;
+        }
+        const aim = ang ?? any;
+        if (aim === undefined) continue;
+        t.turret = aim;
+        t.fireCd = 0;
+        if (g.tryFire(t)) n++;
+      }
+      return n;
+    },
+    /** « Le Jongleur » (iteration 128): every hero with a Jongleur in a clear line fires straight at it (its juggling often pops the shell). Returns how many fired. */
+    juggleShoot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        for (const t of g.tanks) {
+          if (!t.alive || t.kind !== 'juggler') continue;
+          const a = Math.atan2(t.y - h.y, t.x - h.x);
+          if (g.traceShot(h, a, 0).hit !== t) continue;
+          h.turret = a;
+          h.fireCd = 0;
+          if (g.tryFire(h)) n++;
+          break;
+        }
+      }
+      return n;
+    },
     /** « Le Prisme » (iteration 126): every Prisme fires now a shell that banks off a wall and splits (at a hero if it can). Returns how many fired. */
     prismShot() {
       const g = attract;

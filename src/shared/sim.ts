@@ -2,7 +2,7 @@ import { FORT_GRACE, FORT_MEND, PLANK_BOSS, PLANK_LIFE, PLANK_LOOK, PLANK_REACH,
 import {
   BELT_DIRS, BELT_SPEED, SWITCH_COOLDOWN, gateFlipped, gateUp, isGate, isDrawbridge, isSwitchable, reverseBelts, ICE, SAND, SAND_SPOT, FROST_LIFE, FROST_REACH, FROST_THAW, BOLT_EVERY, BOLT_FLASH, DRILL_BLAST, DRILL_DIG_EVERY, DRILL_DIG_WARN, DRILL_RING_SHOTS, DRILL_RISE_WARN, DRILL_UNDER_MAX, DRILL_UNDER_SPEED, FLAG_BURROW, MASON_EVERY, MASON_FIRST, MASON_MAX, MASON_REACH, BOLT_R, BOLT_WARN, BONUS_INFO, BONUS_KINDS, BONUS_LIFE, BONUS_R, BOSS_VOLLEY_EVERY, BOSS_VOLLEY_SHOTS, BOSS_VOLLEY_WARN, MILL_VOLLEY_EVERY, MILL_VOLLEY_SPEED, MILL_VOLLEY_WARN, BULLET_R, BULLET_SPEED, BonusKind, DT,
   FAN_SPREAD, FLAG_CRACKER, FLAG_ALERT, FLAG_CHARGING, FLAG_RAGE, H, NIGHT_REVEAL, NIGHT_SIGHT, MINE_BLAST, PORTAL_MAX_R, RAMPART_ARC, MINE_FUSE, MINE_R, MINE_TRIGGER_R, ROCKET_SPEED, SPECS, STEEL_STRIPPED, SUBSTEPS, TANK_R, THIEF_CRATE_RUSH, THIEF_REACH, TURBO_MULT,
-  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, KO_CHAIR, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, KO_KEG, KO_LEAP, KO_PRISM, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
+  TankKind, TankSpec, THUNDER_EVERY, THUNDER_MAX, THUNDER_PER_FOE, THUNDER_WARN, SEED_BLAST, SEED_BLINK, SEED_FLIGHT, SEED_RIPEN, SOWER_EVERY, SOWER_MAX, SOWER_SEEDS, SOWER_WARN, FLAG_MAGNET, FLAG_FROZEN, FREEZE_BOSS, FREEZE_TIME, SHELL_HEAVY, SHELL_GHOST, GHOST_DEPTH, REMOTE_FUSE, REMOTE_LIFE, MAGNET_FAN_MAX, MAGNET_FAN_STEP, MAGNET_HELD_SHIFT, MAGNET_HOLD, MAGNET_OFF, MAGNET_ON, MAGNET_PULL, MAGNET_R, MAGNET_WARN, Tile, TUNNEL_SIGHT, isBossKind, EMOTES, EMOTE_GAP, EMOTE_BOT_GAP, EMOTE_BRAVO, EMOTE_MERCI, EMOTE_OUPS, EMOTE_ICI, EMOTE_ATTENTION, EMOTE_HEHE, KO_BOLT, KO_DRILL, KO_FALL, KO_LOB, KO_MINE, KO_SAND, KO_SNOW, KO_SHELL, KO_GHOST, KO_MILL, KO_MIRROR, KO_BUMP, KO_BOWL, KO_DOMINO, KO_YOYO, ROD_REACH, ROD_SHOCK, BUMPER_FREE, BUMPER_KICK, BUMPER_MAX_SPEED, BUMPER_R, KO_QUICK, KO_PETARD, KO_CHAIR, QUICK, QUICK_MINE, QUICK_RISE, QUICK_SINK, SNOW, PACKED, SNOW_REFILL, MORTAR_BLAST, MORTAR_EVERY, MORTAR_FIRST, MORTAR_FLIGHT, MORTAR_FLIGHT_PER, MORTAR_LEAD, MORTAR_MAX, MORTAR_MIN, MORTAR_SPREAD, MORTAR_WARN, BOMBARD_BEHIND, BOMBARD_EVERY, BOMBARD_FLIGHT, BOMBARD_GAP, BOMBARD_LATER, BOMBARD_ROW, BOMBARD_STEP, BOMBARD_WARN, BRIDGE_REACH, HOP_EVERY, HOP_FIRST, HOP_FLIGHT, HOP_FLIGHT_PER, HOP_MAX, HOP_MIN, HOP_WARN, FLAG_AIR, FLAG_SPOT, FLAG_REPAIR, FLAG_PATCHED, MECA_COOL, MECA_FIX, MECA_REACH, MECA_SAFE, WATCH_FLIP, WATCH_HALF, WATCH_LOCK, WATCH_LOSE, WATCH_RANGE, WATCH_REVEAL, WATCH_SWEEP, WATCH_TRACK, TRAIN_ACCEL, TRAIN_ARC, TRAIN_GAP, TRAIN_LOOK, TRAIN_RAM_SPEED, TRAIN_REVERSE_EVERY, TRAIN_REVERSE_FIRST, TRAIN_SPEED, TRAIN_STOP, WAGON_CLOSE, WAGON_GAP, KO_TRAIN, KO_PLOW, KO_BOX, KO_KEG, KO_LEAP, KO_PRISM, KO_JUGGLE, W, Weapon, MIRROR_MAX, isFragile, isLamp, LAMP_OUT, LAMP_R, LAMP_WARN, isMirror, isPortal, isSnowman, isSolidTank, isTunnel, playerSpec,
 } from './constants';
 import { bend, gustAt, windAt } from './wind';
 import { batShell, GRAND_MILL_R, GRAND_MILL_SPIN, grandMill, millSpeed, millW, newMills, sailAt, sailOnFlight, wrapAngle, type Mill } from './moulin';
@@ -73,10 +73,14 @@ import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RES
 import { FLAK_GUARD, FLAK_REACH, LOB_HIT, LOB_LOW, flakAim, lobFloor, lobHeight } from './balltrap';
 import { LEAP_LEN, LEAP_MAX, LEAP_SHIFT, SHELL_LEAP, leapBlocked, leapLanding } from './tremplin';
 import { PRISM_RAY, PRISM_WHOLE, SHELL_PRISM, SHELL_PRISM_RAY, prismTwins } from './prisme';
+import { JUG_CAUGHT, JUG_DROP, JUG_FIRST, JUG_MAX, JUG_ORBIT, JUG_SPEED, JUG_SPIN, JUG_THROW, JUG_THROWN, JUG_TOSS, JUG_TOSSED, JUG_UP, JUG_WAIT, JUG_WINDOW, SHELL_JUGGLE, SHELL_JUG_UP, jugAngle } from './jongleur';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
 /** Radius of a seed of the Semeur on the table (what a shell must touch to set it off). */
 export const SEED_R = 0.34;
+
+/** « Le Jongleur » (iteration 128): ph, the angle of the first place of its circle; slots, the ball in each place (bullet id, 0: none); toss, seconds before it tosses the next one up; want, seconds left to throw a ball (it waits for one to come round in front of its barrel); volley, shared by all its balls (they never collide with one another). */
+export interface JugState { ph: number; slots: number[]; toss: number; want: number; aim?: number; volley: number; caught: number; thrown: number } // aim: the line of the throw it waits to make
 
 export interface Tank {
   id: number;
@@ -143,6 +147,7 @@ export interface Tank {
   bugle?: BugleState; // « Le Clairon » (iteration 111): its next call, or the bugle raised
   rally?: ChargeState; // « Le Clairon » (iteration 111): this tank is under the charge (faster everything)
   parrot?: ParrotState; // « Le Perroquet » (iteration 119): the shots it is about to repeat
+  jug?: JugState; // « Le Jongleur » (iteration 128): the balls over its head
   fold?: FoldState; // « Le Plieur » (iteration 122): its next paper plane, or the one it is folding
   photo?: PhotoState; // « Le Photographe » (iteration 120): its next picture, or the pose
   flashSafe?: number; // « Le Photographe » (iteration 120): the tick until which no flash can dazzle this tank again
@@ -357,6 +362,8 @@ export interface Bullet {
   bubble?: number; // « Le Lance-bulles » (iteration 112): a soap bubble, seconds since it was blown (it bursts at BUBBLE_LIFE)
   plane?: number; // « L’Avion en papier » (iteration 121): a paper plane, seconds since it was launched (it lands at PLANE_LIFE)
   prey?: number; // and the foe a plane launched by the computer chases (tank id)
+  jug?: number; // « Le Jongleur » (iteration 128): JUG_UP, a ball juggled over its tank's head (in place jslot of the circle); JUG_THROWN, a thrown one
+  jslot?: number;
   prism?: number; // « Le Prisme » (iteration 126): PRISM_WHOLE, a beam that splits in three at its first ricochet; PRISM_RAY, one of the three rays
   fold?: boolean; // « Le Plieur » (iteration 122): one of its orange planes (slower, turns less, chases its prey round corners, lands at FOLD_LIFE)
   gust?: number; // « Le Souffleur » (iteration 114): its speed when a gust first caught it (the gust never makes it faster)
@@ -780,6 +787,7 @@ export class Game {
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
     if (kind === 'glazier') t.glaze = newGlazier(); // « Le Vitrier » (iteration 116)
     if (kind === 'parrot') t.parrot = newParrot(); // « Le Perroquet » (iteration 119)
+    if (kind === 'juggler') t.jug = { ph: Math.random() * Math.PI * 2, slots: new Array(JUG_MAX).fill(0), toss: JUG_FIRST, want: 0, volley: this.nextId++, caught: 0, thrown: 0 }; // « Le Jongleur » (iteration 128)
     if (kind === 'photographer') t.photo = newPhoto(); // « Le Photographe » (iteration 120)
     if (kind === 'folder') t.fold = newFold(); // « Le Plieur » (iteration 122)
     if (kind === 'blower') t.blow = { t: BLOW_FIRST + Math.random(), warn: 0, blow: 0, dir: 0, foe: 0 }; // « Le Souffleur » (iteration 114)
@@ -952,6 +960,7 @@ export class Game {
         this.rideBelt(t);
         continue;
       }
+      if (t.jug) this.updateJuggler(t); // « Le Jongleur » (iteration 128): round go its balls
       if (t.mag) this.updateMagnet(t);
       if (t.mortar) this.updateMortar(t);
       if (t.flour) this.updateMiller(t);
@@ -5163,7 +5172,7 @@ export class Game {
         [c.x, c.y] = moveCircle(this.tiles, c.x, c.y, (dx / d) * step, (dy / d) * step, BONUS_R);
       }
       for (const b of this.bullets) {
-        if (b.dead || b.yoyo || b.boom || b.bowl || b.roll !== undefined || b.rocket) continue; // a rocket is too fast for it
+        if (b.dead || b.yoyo || b.boom || b.bowl || b.roll !== undefined || b.rocket || b.jug === JUG_UP) continue; // a rocket is too fast for it (and a juggled ball is in its juggler's hands)
         const k = blowAt(this.tiles, s.x, s.y, dir, b.x, b.y);
         if (k <= 0) continue;
         const dx = b.x - s.x, dy = b.y - s.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
@@ -6737,7 +6746,7 @@ export class Game {
       if (!t.alive || !t.mag?.on) continue;
       const [p0, p1] = MAGNET_PULL;
       for (const b of this.bullets) {
-        if (b.dead || b.owner === t.id || b.yoyo) continue; // a yo-yo is on its string (iteration 80)
+        if (b.dead || b.owner === t.id || b.yoyo || b.jug === JUG_UP) continue; // a yo-yo is on its string (iteration 80), a juggled ball in its juggler's hands (iteration 128)
         const dx = t.x - b.x, dy = t.y - b.y;
         const d2 = dx * dx + dy * dy;
         if (d2 > MAGNET_R * MAGNET_R) continue;
@@ -6759,7 +6768,7 @@ export class Game {
     for (const t of this.tanks) {
       if (!t.alive || !t.buffs.magnet || under(t)) continue;
       for (const b of this.bullets) {
-        if (b.dead || b.owner === t.id || !repellable(b)) continue;
+        if (b.dead || b.owner === t.id || !repellable(b) || b.jug === JUG_UP) continue;
         const o = this.tanks.find((k) => k.id === b.owner);
         if (o && o.team === t.team) continue; // a teammate's shell flies on (in a free-for-all, every tank has its own team)
         const dx = b.x - t.x, dy = b.y - t.y;
@@ -6917,7 +6926,7 @@ export class Game {
 
   ownBullets(t: Tank) {
     let n = 0;
-    for (const b of this.bullets) if (b.owner === t.id && !b.dead && !b.mirage) n++;
+    for (const b of this.bullets) if (b.owner === t.id && !b.dead && !b.mirage && b.jug !== JUG_UP) n++; // « Le Jongleur » (iteration 128): its juggled balls are not in flight
     return n;
   }
   ownMines(t: Tank) {
@@ -7186,6 +7195,7 @@ export class Game {
     if (t.bowl && t.bowl.cd <= 0 && this.rollBall(t)) return true; // « Le Quilleur » (iteration 77): a bowling ball this time
     if (t.launch && t.launch.cd <= 0 && this.startLaunch(t)) return true; // « Le Lanceur » (iteration 88): a top this time
     if (t.kind === 'yoyo') return this.throwYoyo(t); // « Le Yo-yo » (iteration 80): never a shell, always its yo-yo
+    if (t.jug) return this.jugFire(t); // « Le Jongleur » (iteration 128): never a shell, a ball from its juggling
     if (yoyoGun(t)) { // « Le yo-yo de poche » (iteration 81): a player's yo-yo, one at a time
       if (this.bullets.some((b) => b.yoyo && b.owner === t.id && !b.dead)) return false;
       return this.throwYoyo(t, true);
@@ -7233,10 +7243,146 @@ export class Game {
     return true;
   }
 
+  // -------------------------------------------------------------- « Le Jongleur » (iteration 128)
+
+  /** Balls thrown by Jongleurs, the foes their thrown balls and their juggling knocked out, the balls caught back (the tests read them). */
+  jugThrows = 0;
+  jugKills = 0;
+  jugFenceKills = 0;
+  jugCatches = 0;
+
+  /** Balls juggled over t's head now. */
+  jugBalls(t: Tank): number {
+    let n = 0;
+    for (const id of t.jug?.slots ?? []) if (id) n++;
+    return n;
+  }
+
+  /** Round go the balls; a free place gets a new one now and then; a throw it waits for goes off when a ball comes round in front of its barrel. */
+  updateJuggler(t: Tank) {
+    const j = t.jug!;
+    j.ph += JUG_SPIN * DT;
+    if (j.ph > Math.PI * 2) j.ph -= Math.PI * 2;
+    for (let i = 0; i < JUG_MAX; i++) {
+      const id = j.slots[i];
+      if (id && !this.bullets.some((b) => b.id === id && !b.dead && b.jug === JUG_UP)) { j.slots[i] = 0; j.toss = Math.max(j.toss, JUG_TOSS); } // lost (a shell, a blast…): it takes a moment to toss another one
+    }
+    if (j.toss > 0) j.toss -= DT;
+    else {
+      // a ball still flying counts: it may come home, and it must find its place free
+      let flying = 0;
+      for (const b of this.bullets) if (b.jug === JUG_THROWN && b.owner === t.id && !b.dead) flying++;
+      const free = j.slots.indexOf(0);
+      if (free >= 0 && this.jugBalls(t) + flying < JUG_MAX) this.jugToss(t, free);
+    }
+    if (j.want > 0) {
+      j.want -= DT;
+      if (j.aim !== undefined) t.turret = j.aim; // its barrel stays on the line it chose
+      this.jugRelease(t);
+    }
+  }
+
+  /** A new ball goes up into place `slot` of t's circle. */
+  jugToss(t: Tank, slot: number) {
+    const j = t.jug!;
+    const a = jugAngle(j.ph, slot);
+    const b: Bullet = { id: this.nextId++, owner: t.id, x: t.x + Math.cos(a) * JUG_ORBIT, y: t.y + Math.sin(a) * JUG_ORBIT, vx: 0, vy: 0, bounces: t.spec.bounces, rocket: false, dead: false, volley: j.volley, jug: JUG_UP, jslot: slot };
+    this.bullets.push(b);
+    j.slots[slot] = b.id;
+    j.toss = JUG_TOSS;
+    this.events.push(['juggle', r2(t.x), r2(t.y), JUG_TOSSED, t.id]);
+  }
+
+  /** The Jongleur pulls the trigger: there must be a ball over its head; it throws it as soon as one comes round in front of its barrel. */
+  jugFire(t: Tank): boolean {
+    const j = t.jug!;
+    if (!this.jugBalls(t)) return false;
+    t.fireCd = t.spec.fireCd;
+    j.want = JUG_WAIT;
+    j.aim = t.turret;
+    this.jugRelease(t);
+    return true;
+  }
+
+  /** If a ball of t's circle is right in front of its barrel, off it goes along the barrel's line (it waits otherwise). */
+  jugRelease(t: Tank) {
+    const j = t.jug!;
+    for (let i = 0; i < JUG_MAX; i++) {
+      const aim = j.aim ?? t.turret;
+      if (!j.slots[i] || Math.abs(angDiff(jugAngle(j.ph, i), aim)) > JUG_WINDOW) continue;
+      const b = this.bullets.find((o) => o.id === j.slots[i] && !o.dead);
+      j.slots[i] = 0;
+      j.want = 0;
+      j.aim = undefined;
+      if (!b) return;
+      const dx = Math.cos(aim), dy = Math.sin(aim);
+      // it leaves from the circle, on the barrel's line (or from the barrel's tip if a wall stands under the circle there)
+      let x = t.x + dx * JUG_ORBIT, y = t.y + dy * JUG_ORBIT;
+      if (bulletBlocked(this.tiles, x, y, BULLET_R)) { x = t.x + dx * (t.r + 0.22); y = t.y + dy * (t.r + 0.22); }
+      t.reveal = NIGHT_REVEAL;
+      this.events.push(['shot', r2(x), r2(y), r2(aim), SHELL_JUGGLE, t.id]);
+      this.events.push(['juggle', r2(x), r2(y), JUG_THROW, t.id]);
+      if (bulletBlocked(this.tiles, x, y, BULLET_R) || bulletBlocked(this.tiles, t.x + dx * t.r * 0.6, t.y + dy * t.r * 0.6, BULLET_R)) { b.dead = true; this.events.push(['pop', r2(x), r2(y)]); return; }
+      b.x = x; b.y = y;
+      b.vx = dx * JUG_SPEED; b.vy = dy * JUG_SPEED;
+      b.jug = JUG_THROWN;
+      b.jslot = undefined;
+      j.thrown++;
+      this.jugThrows++;
+      j.toss = Math.max(j.toss, JUG_TOSS * 0.6);
+      return;
+    }
+  }
+
+  /** A juggled ball keeps to its place in the circle over its tank's head; its tank out, it drops. */
+  jugStep(b: Bullet) {
+    const o = this.tankById(b.owner);
+    if (!o || !o.alive || !o.jug || o.jug.slots[b.jslot ?? 0] !== b.id) {
+      b.dead = true;
+      this.events.push(['juggle', r2(b.x), r2(b.y), JUG_DROP, b.owner]);
+      return;
+    }
+    const a = jugAngle(o.jug.ph, b.jslot ?? 0);
+    b.x = o.x + Math.cos(a) * JUG_ORBIT;
+    b.y = o.y + Math.sin(a) * JUG_ORBIT;
+    // its speed, for the screens that draw it between two snapshots: round the circle, and along with its tank
+    b.vx = -Math.sin(a) * JUG_ORBIT * JUG_SPIN + o.vx;
+    b.vy = Math.cos(a) * JUG_ORBIT * JUG_SPIN + o.vy;
+  }
+
+  /**
+   * A ball of a Jongleur meets tank t (true: dealt with here). Its juggling never hurts its own side; its own thrown ball
+   * coming home is caught back into the circle if there is room (or drops harmlessly); anything else is a hit, like a shell.
+   */
+  jugTank(t: Tank, b: Bullet): boolean {
+    const o = this.tankById(b.owner);
+    if (b.jug === JUG_UP) {
+      if (t.id === b.owner || (o && o.team === t.team)) return true;
+      return false;
+    }
+    if (t.id !== b.owner) return false;
+    const j = t.jug;
+    const free = j ? j.slots.indexOf(0) : -1;
+    if (j && free >= 0) {
+      b.jug = JUG_UP;
+      b.jslot = free;
+      j.slots[free] = b.id;
+      j.caught++;
+      this.jugCatches++;
+      this.events.push(['juggle', r2(b.x), r2(b.y), JUG_CAUGHT, t.id]);
+      this.jugStep(b);
+    } else {
+      b.dead = true;
+      this.events.push(['pop', r2(b.x), r2(b.y)]);
+    }
+    return true;
+  }
+
   // -------------------------------------------------------------- « Le Prisme » (iteration 126)
 
   /** Shells of the Prisme split so far, and the tanks of the other side its rays blew up (the tests read them). */
   prismSplits = 0;
+  prismGlints = 0; // of them, split on a mirror (iteration 128)
   prismKills = 0;
 
   /**
@@ -8225,6 +8371,7 @@ export class Game {
     for (const b of this.bullets) {
       if (b.dead) continue;
       if (b.yoyo) { this.yoyoStep(b, dt); continue; } // « Le Yo-yo » (iteration 80): on its string, nothing else moves it
+      if (b.jug === JUG_UP) { this.jugStep(b); continue; } // « Le Jongleur » (iteration 128): in the air over its head, nothing else moves it
       if (b.roll !== undefined) { // « Le Tromblon » (iteration 103): the marble slows down as it rolls, then stops and pops
         b.roll += dt;
         if (b.roll >= MARBLE_LIFE) { b.dead = true; this.events.push(['marble', r2(b.x), r2(b.y), b.owner]); continue; }
@@ -8310,7 +8457,7 @@ export class Game {
         if (b.prism === PRISM_WHOLE) this.prismSplit(b, rays); // « Le Prisme » (iteration 126): one beam, three rays
       }
       if (this.hedges && this.hedgeStep(b, ox, oy)) continue; // « Les haies » (iteration 85): swallowed by the leaves
-      if (this.mirrors) { this.mirrorStep(b, ox, oy); if (b.dead) continue; }
+      if (this.mirrors) { const g0 = b.glints; this.mirrorStep(b, ox, oy); if (b.dead) continue; if (b.prism === PRISM_WHOLE && b.glints !== g0) { this.prismSplit(b, rays); this.prismGlints++; } } // « Le Prisme » (iteration 128): a mirror splits its beam too
       if (this.bumpers && b.ghost !== 2) { this.bumperStep(b, ox, oy); if (b.dead) continue; }
       if (this.mills.length && b.ghost !== 2 && this.sailBat(b)) continue; // « Les moulins » (iteration 63): a sail bats it away
       const w = warpTarget(this.tiles, ox, oy, b.x, b.y);
@@ -8335,6 +8482,7 @@ export class Game {
             continue;
           }
           if (b.yoyo) { this.yoyoTank(t, b); if (b.dead) break; continue; } // « Le Yo-yo » (iteration 80): struck, and back it comes
+          if (b.jug !== undefined && this.jugTank(t, b)) { if (b.dead) break; continue; } // « Le Jongleur » (iteration 128): its juggling spares its friends, it catches its own balls
           if (b.roll !== undefined && t.id === b.owner) continue; // « Le Tromblon » (iteration 103): its own marbles roll past it (it would drive into them)
           if (b.plane !== undefined && t.id === b.owner) continue; // « L’Avion en papier » (iteration 121): it flies over its pilot's head
           if (b.bowl) { this.bowlTank(t, b); continue; } // « Le Quilleur » (iteration 77): strike! and it rolls on
@@ -8357,9 +8505,10 @@ export class Game {
           if (b.leapt && t.team !== this.tankById(b.owner)?.team) this.leapKills++; // « Les tremplins » (iteration 125)
           if (b.ball !== undefined && t.team !== this.tankById(b.owner)?.team) this.ballKills++; // « La Balle magique » (iteration 127)
           if (b.prism === PRISM_RAY && t.team !== this.tankById(b.owner)?.team) this.prismKills++; // « Le Prisme » (iteration 126)
+          if (b.jug !== undefined && t.team !== this.tankById(b.owner)?.team) { if (b.jug === JUG_UP) this.jugFenceKills++; else this.jugKills++; } // « Le Jongleur » (iteration 128)
           if (b.plane !== undefined && t.team !== this.tankById(b.owner)?.team) { if (b.fold) this.foldKills++; else this.planeKills++; } // « L’Avion en papier » (iteration 121), « Le Plieur » (iteration 122)
           b.dead = true;
-          this.killTank(t, this.tankById(b.owner), b.prism === PRISM_RAY ? KO_PRISM : b.leapt ? KO_LEAP : b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
+          this.killTank(t, this.tankById(b.owner), b.jug !== undefined ? KO_JUGGLE : b.prism === PRISM_RAY ? KO_PRISM : b.leapt ? KO_LEAP : b.through ? KO_GHOST : b.batted ? KO_MILL : b.kicks ? KO_BUMP : b.glints ? KO_MIRROR : KO_SHELL, b.hits ?? 0);
           break;
         }
       }
@@ -8412,6 +8561,7 @@ export class Game {
       for (const m of this.mines) {
         if (b.net) break; // « Le Pêcheur » (iteration 74): a net flies over the mines
         if (b.bubble !== undefined) break; // « Le Lance-bulles » (iteration 112): and a bubble floats over them
+        if (b.jug === JUG_UP) break; // « Le Jongleur » (iteration 128): and a juggled ball goes over them
         if (m.dead || (m.seed !== undefined && m.t < SEED_FLIGHT)) continue; // a seed still in the air: the shell flies under it
         if (Math.hypot(m.x - b.x, m.y - b.y) < (m.seed !== undefined ? SEED_R : m.box !== undefined ? BOX_R : MINE_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : BULLET_R)) {
           if (b.mirage) { this.poofShell(b); break; } // it sets nothing off
@@ -8527,7 +8677,7 @@ export class Game {
   brollyAim(t: Tank): number | undefined {
     let best: number | undefined, bt = 1.1;
     for (const b of this.bullets) {
-      if (b.dead || b.owner === t.id || b.yoyo || b.boom || b.bowl || b.net || b.mirage) continue;
+      if (b.dead || b.owner === t.id || b.yoyo || b.boom || b.bowl || b.net || b.mirage || b.jug === JUG_UP) continue;
       const o = this.tankById(b.owner);
       if (o && o.team === t.team) continue; // a friend's shell: no need (it does not hurt, or the canopy would send it back at the friend)
       const rx = t.x - b.x, ry = t.y - b.y, v2 = b.vx * b.vx + b.vy * b.vy;
@@ -9184,7 +9334,7 @@ export class Game {
     return out;
   }
   netBullets(): NetBullet[] {
-    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0) | (b.fold ? SHELL_FOLD : 0) | (b.prism ? SHELL_PRISM : 0) | (b.prism === PRISM_RAY ? SHELL_PRISM_RAY : 0) | (b.ball !== undefined ? SHELL_BALL : 0) | (b.leap !== undefined ? SHELL_LEAP + Math.round((b.leapLen ?? LEAP_LEN) * 4) * (1 << LEAP_SHIFT) : 0), b.owner]);
+    return this.bullets.map((b) => [b.id, r2(b.x), r2(b.y), r2(b.vx), r2(b.vy), (b.rocket ? 1 : 0) | (b.heavy ? SHELL_HEAVY : 0) | (b.ghost ? SHELL_GHOST : 0) | (b.net ? SHELL_NET : 0) | (b.bowl ? SHELL_BOWL : 0) | (b.yoyo ? SHELL_YOYO : 0) | (b.boom ? SHELL_BOOM : 0) | (b.candy ? SHELL_CANDY : 0) | (b.roll !== undefined ? SHELL_MARBLE : 0) | (b.snow ? SHELL_SNOW : 0) | (b.bubble !== undefined ? SHELL_BUBBLE : 0) | (b.plane !== undefined ? SHELL_PLANE : 0) | (b.fold ? SHELL_FOLD : 0) | (b.prism ? SHELL_PRISM : 0) | (b.prism === PRISM_RAY ? SHELL_PRISM_RAY : 0) | (b.jug !== undefined ? SHELL_JUGGLE : 0) | (b.jug === JUG_UP ? SHELL_JUG_UP : 0) | (b.ball !== undefined ? SHELL_BALL : 0) | (b.leap !== undefined ? SHELL_LEAP + Math.round((b.leapLen ?? LEAP_LEN) * 4) * (1 << LEAP_SHIFT) : 0), b.owner]);
   }
   netMines(): NetMine[] {
     return this.mines.map((m): NetMine => {

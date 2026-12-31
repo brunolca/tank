@@ -445,6 +445,32 @@ export const sfx = {
       tone(t + 0.03, 0.16, 330, 520, 0.03, 'triangle');
     }
   },
+  /**
+   * « Le Jongleur » (iteration 128): 0 a ball tossed up (a soft wooden « tock » and a rising whistle), 1 one thrown (a
+   * quick « whip » and a clack), 2 one caught back (a clack in the palm and a little « ta-da » of two notes), 3 its balls
+   * drop (three wooden knocks on the table, one after the other).
+   */
+  juggle(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.025, 1800, 3, 0.04, 'bandpass');
+      tone(t, 0.18, 520, 880, 0.03, 'sine');
+    } else if (what === 1) {
+      noise(t, 0.06, 2400, 1.2, 0.05, 'highpass');
+      tone(t, 0.05, 900, 420, 0.05, 'triangle');
+      noise(t + 0.02, 0.025, 1400, 4, 0.05, 'bandpass');
+    } else if (what === 2) {
+      noise(t, 0.025, 1300, 4, 0.06, 'bandpass');
+      tone(t + 0.05, 0.12, 784, 784, 0.03, 'triangle');
+      tone(t + 0.13, 0.2, 1175, 1175, 0.03, 'triangle');
+    } else {
+      for (let i = 0; i < 3; i++) {
+        noise(t + i * 0.13, 0.03, 900 + i * 150, 4, 0.06, 'bandpass');
+        tone(t + i * 0.13, 0.06, 300 - i * 30, 180, 0.04, 'triangle');
+      }
+    }
+  },
   /** « Le Prisme » (iteration 126): a shell splits in three, a crystal « tiling » of three bright notes, a major chord. */
   prism() {
     if (!ctx) return;

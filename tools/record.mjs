@@ -7,11 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { playAtelier: { name: 'Le terrain de rebonds', map: ["......................", "......................", "....#.....#......b....", "....#..b..#...........", "....#.....#.....#.....", "..........#.....#..a..", "...1......#..b..#.....", "......o...........o...", "...2......#..a..#.....", "..........#.....#..b..", "....#.....#.....#.....", "....#..b..#...........", "....#.....#......b....", "......................", "......................", "......................", "......................"] }, arms: ['balle', 'balle'], seconds: 22, hud: true, shields: [0.5, 7.5, 14.5], balls: [1.5, 3.5, 5.5, 7.5, 9.5, 11.5, 13.5, 15.5, 17.5, 19.5], caption: 'Itération 127 : la Balle magique', sub: 'Un dixième canon : des balles de caoutchouc qui avancent par bonds, « Boing ! »' },
-  { still: true, seconds: 12, balls: [1, 3, 5, 7, 9], caption: 'Par-dessus les murs bas', sub: 'Elle saute le liège, les tanks et les mines, et ne touche que là où elle roule' },
-  { versus: [2, [1, 2, 2, 1]], arms: ['balle', 'canon', 'balle', 'fusee'], seconds: 15, balls: [2, 5.5, 9, 12.5], caption: 'En versus aussi', sub: 'Un pointillé à ta couleur montre où elle roule, des anneaux où elle retombe' },
-  { arsenal: 8, seconds: 8, caption: 'Dans le salon', sub: 'Choisis la Balle magique parmi les dix canons : trois balles à la fois' },
-  { manual: [6, ['commandes']], seconds: 6, caption: 'Au manuel', sub: 'La page « Commandes » présente maintenant les dix canons' },
+  { mission: 132, seconds: 22, hud: true, shields: [0.4, 8, 15.5], juggleShots: [2, 4.6, 7.2, 9.8, 12.4, 15, 17.6, 20.2], juggleShoots: [1.2, 3.4, 6, 8.6, 11.2, 13.8, 16.4, 19], caption: 'Itération 128 : le Jongleur', sub: 'Un nouvel ennemi d’Arlequin : trois balles de bois tournent au-dessus de sa tête' },
+  { playAtelier: { name: 'La piste aux étoiles', map: ['......................', '......................', '..1...................', '...............\'......', '..2.......#...........', '..........#...........', '..........#.......a...', '.......o..........\'...', '..........#...........', '..........#...........', '..........#...\'.......', '......................', '......................', '......................', '......................', '......................', '......................'] }, seconds: 16, shields: [0.4, 7.5], juggleShots: [2.5, 5.5, 8.5, 11.5, 14.5], juggleShoots: [1.2, 4, 7, 10, 13], caption: 'Ses balles arrêtent tes obus', sub: 'Il les lance une à une quand elles passent devant son canon, et rattrape celles qui reviennent' },
+  { mission: 142, seconds: 13, shields: [0.4, 6.5], juggleShots: [1.5, 4.5, 7.5, 10.5], juggleShoots: [3, 6, 9], caption: 'Dans les missions générées', sub: 'Dès la 133ᵉ, un Jongleur se glisse parfois parmi les autres ennemis' },
+  { manual: [7, ['bestiaire'], 'juggler'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Jongleur a sa fiche, et son pinceau dans l’atelier' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -147,6 +146,8 @@ try {
       for (const s of shot.chairStops ?? []) setTimeout(() => d.chairStop?.(), s * 1000); // « Les chaises musicales » (iteration 117): the music stops now
       for (const s of shot.chairKnocks ?? []) setTimeout(() => d.chairKnock?.(), s * 1000); // and a tank fires at a seated rival: off the cushion!
       for (const s of shot.hideFinds ?? []) setTimeout(() => d.hideFind?.(), s * 1000); // « Le cache-cache » (iteration 123): a seeker turns its lantern on the nearest hider in a clear line
+      for (const s of shot.juggleShots ?? []) setTimeout(() => d.juggleShot?.(), s * 1000); // « Le Jongleur » (iteration 128): every Jongleur throws a ball (at a hero in a clear line if it can)
+      for (const s of shot.juggleShoots ?? []) setTimeout(() => d.juggleShoot?.(), s * 1000); // and every hero with a Jongleur in a clear line fires straight at it
       for (const s of shot.prismShots ?? []) setTimeout(() => d.prismShot?.(), s * 1000); // « Le Prisme » (iteration 126): every Prisme banks a shell off a wall, and it splits in three
       for (const s of shot.foldNows ?? []) setTimeout(() => d.foldNow?.(), s * 1000); // « Le Plieur » (iteration 122): every Plieur with a hero in reach folds a plane now
       for (const s of shot.photoPoses ?? []) setTimeout(() => d.photoPose?.(), s * 1000); // « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows)

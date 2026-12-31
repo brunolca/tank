@@ -1,7 +1,7 @@
 {
-  "iteration": 127,
+  "iteration": 128,
   "date": "2026-12-31",
-  "title": "La Balle magique",
+  "title": "Le Jongleur",
   "journal": [
     {
       "iteration": 1,
@@ -1544,6 +1544,19 @@
         "Elle ne touche que là où elle retombe et roule entre deux bonds : un pointillé à ta couleur montre sur le sol où elle roulera, et des anneaux où elle retombera. Les murs hauts l’arrêtent toujours.",
         "Trois balles à la fois, deux rebonds sur les murs. Les matchs de démonstration de l’accueil la prêtent aussi aux tanks de l’ordinateur, qui savent viser par-dessus un mur.",
         "Sur l’accueil, les obus qui sautent d’un tremplin et les rayons du Prisme s’affichent enfin comme en partie."
+      ]
+    },
+    {
+      "iteration": 128,
+      "date": "2026-12-31",
+      "title": "Le Jongleur",
+      "notes": [
+        "Un nouvel ennemi entre en piste : le Jongleur, un tank d’Arlequin aux losanges rouges, or et bleus, une collerette blanche autour de la tourelle.",
+        "Trois balles de bois tournent sans cesse au-dessus de sa tête, par-dessus les murs et les mines : elles font éclater les obus tirés droit sur lui et assomment qui s’approche trop. Un cercle en pointillé au sol montre jusqu’où elles vont.",
+        "Il ne tire jamais d’obus : quand il te tient dans sa ligne, il attend qu’une balle passe devant son canon et te la lance. Elle rebondit une fois, et s’il la voit revenir, « Rattrapé ! », elle retourne dans sa jonglerie.",
+        "Il lui faut un moment pour relancer une balle en l’air : compte-les, et tire quand il n’en a plus, ou passe par la bande.",
+        "Une nouvelle mission faite main, la 132ᵉ « Le chapiteau », avec trois Jongleurs ; dès la 133ᵉ, il se glisse parfois dans les missions générées. Il a sa fiche au bestiaire et son pinceau dans l’atelier.",
+        "Le Prisme découvre les miroirs : son rayon se divise maintenant en trois sur un miroir aussi, comme sur un mur."
       ]
     }
   ]

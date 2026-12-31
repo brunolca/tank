@@ -148,6 +148,7 @@ export type TankKind =
   | 'photographer'
   | 'folder'
   | 'prism'
+  | 'juggler'
   | 'pinata'
   | 'magus'
   | 'windmill'
@@ -287,6 +288,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // shell, it folds paper planes that chase their prey round corners (see plieur.ts)
   // iteration 126: « Le Prisme », a frosted-glass white tank with a rainbow band and a cut-glass prism on its turret: its shells split in three at
   // their first ricochet off a wall, like light through a prism (see prisme.ts); it looks for bank shots
+  // iteration 128: « Le Jongleur », a harlequin tank (red, gold and blue diamonds) with a white ruff: three wooden balls circle over its
+  // head, a fence and a shield; it throws them at you one by one as they come round in front of its barrel (see jongleur.ts)
+  juggler: { speed: 1.5, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.9, turretSpeed: 2.4, mines: 0, skill: 2, reaction: 0.6, aimError: 0.06, label: 'Jongleur' },
   prism: { speed: 1.4, maxBullets: 2, bounces: 1, rocket: false, fireCd: 2.8, turretSpeed: 2.2, mines: 0, skill: 2, reaction: 0.7, aimError: 0.07, label: 'Prisme' },
   folder: { speed: 1.6, maxBullets: 0, bounces: 0, rocket: false, fireCd: 9, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.6, aimError: 0.1, label: 'Plieur' },
   photographer: { speed: 1.6, maxBullets: 1, bounces: 1, rocket: false, fireCd: 2.4, turretSpeed: 2.4, mines: 0, skill: 1, reaction: 0.7, aimError: 0.1, label: 'Photographe' },
@@ -401,6 +405,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   photographer: 0xeadfc4,
   folder: 0xf26b1d,
   prism: 0xe6e9f7,
+  juggler: 0xd8343c,
   pinata: 0xf25c9a,
   magus: 0x6b46c1,
   windmill: 0xc0603a,
@@ -903,6 +908,7 @@ export const KO_CHAIR = 20; // « Les chaises musicales » (iteration 117): no s
 export const KO_BOX = 19; // « Le Farceur » (iteration 108): a surprise box went off under it (older tabs read a mine)
 export const KO_PLOW = 18; // « Le Chasse-neige » (iteration 84): knocked over by its charge (older tabs read a plain shell)
 export const KO_LEAP = 22; // « Les tremplins » (iteration 125): a shell that leapt off a ramp (older tabs read a plain shell)
+export const KO_JUGGLE = 24; // « Le Jongleur » (iteration 128): one of its balls, juggled or thrown (older tabs read a plain shell)
 export const KO_PRISM = 23; // « Le Prisme » (iteration 126): one of the three rays of a split shell (older tabs read a plain shell)
 export const KO_KEG = 21; // « Les tonneaux » (iteration 118): caught in a powder keg’s burst (older tabs read a plain shell)
 export const KO_QUICK = 11; // « Les sables mouvants » (iteration 59): swallowed by the quicksand (older tabs read a plain shell)

@@ -22,8 +22,9 @@ import { PARROT_DELAY, PARROT_EAR, PARROT_QUEUE } from '../src/shared/perroquet'
 import { PHOTO_DAZE, PHOTO_WARN } from '../src/shared/photographe';
 import { FOLD_LAUNCH as FOLD_LAUNCH_, FOLD_LIFE as FOLD_LIFE_, FOLD_MAX as FOLD_MAX_, FOLD_SIGHT as FOLD_SIGHT_, FOLD_SPEED as FOLD_SPEED_, FOLD_START as FOLD_START_, FOLD_WARN as FOLD_WARN_, SHELL_FOLD as SHELL_FOLD_ } from '../src/shared/plieur';
 import { KEG_FUSE } from '../src/shared/tonneau';
-import { KO_KEG, KO_LEAP, KO_PRISM } from '../src/shared/constants';
+import { KO_KEG, KO_LEAP, KO_PRISM, KO_JUGGLE } from '../src/shared/constants';
 import { PRISM_RAY, PRISM_SPREAD, PRISM_WHOLE, SHELL_PRISM, SHELL_PRISM_RAY, prismTwins } from '../src/shared/prisme';
+import { JUG_MAX, JUG_ORBIT, JUG_THROWN, JUG_UP, SHELL_JUGGLE, SHELL_JUG_UP, jugOf } from '../src/shared/jongleur';
 import { BLOW_PUSH, BLOW_REACH, BLOW_TIME, BLOW_WARN, FLAG_BLOW, blowAt, blowVel } from '../src/shared/souffleur';
 import { KO_BOX } from '../src/shared/constants';
 import { PIN_BURST, PIN_CANDY, SHELL_CANDY } from '../src/shared/pinata';
@@ -400,7 +401,7 @@ console.log('total', Date.now() - t0, 'ms');
     }
   }
   const withPortals = [];
-  for (let mission = 19; mission <= 132; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 132nd since iteration 126 (« Le kaléidoscope » took the 131st), up to the 131st since iteration 124 (« Les douze coups » took the 128th), up to the 130th since iteration 85 (the hedges of the 98th took a generated portal mission);  up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
+  for (let mission = 19; mission <= 133; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 133rd since iteration 128 (« Le chapiteau » took the 132nd), the 132nd since iteration 126 (« Le kaléidoscope » took the 131st), up to the 131st since iteration 124 (« Les douze coups » took the 128th), up to the 130th since iteration 85 (the hedges of the 98th took a generated portal mission);  up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
   if (withPortals.length < 5) fail(`trop peu de missions générées à portails (${withPortals.length})`);
   const tiles = new Array(W * H).fill(Tile.Empty);
   tiles[8 * W + 4] = Tile.PortalA;
@@ -1017,7 +1018,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, "'"))], // ('"' since iteration 126: the Prisme, '?' since iteration 122: the Plieur, '$' since iteration 111: the Clairon, 'z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
+    ['caractère inconnu', edit((m) => set(m, 0, 0, '§'))], // ("'" since iteration 128: the Jongleur, '"' since iteration 126: the Prisme, '?' since iteration 122: the Plieur, '$' since iteration 111: the Clairon, 'z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -2058,7 +2059,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: handmade 37 and 38, then some generated ones; never in the daily challenge nor the mole
   const mm: number[] = [];
-  for (let mission = 1; mission <= 136; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission); // up to the 136th since iteration 113 (« Le lac gelé » took the 111th, « Le réveillon » the 119th)
+  for (let mission = 1; mission <= 143; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission); // up to the 143rd since iteration 128 (« Le chapiteau » took the 132nd), the 136th since iteration 113 (« Le lac gelé » took the 111th, « Le réveillon » the 119th)
   if (!mm.includes(37) || !mm.includes(38)) fail('missions 37 et 38 sans Aimant');
   if (mm.some((x) => x < 37)) fail('Aimant avant la 37ᵉ mission');
   if (mm.length < 8) fail(`trop peu de missions avec des Aimants (${mm.length})`);
@@ -2304,7 +2305,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // missions: handmade 52 and 53, then some generated ones; never in the daily challenge nor the mole; the workshop
   const mm: number[] = [];
-  for (let mission = 1; mission <= 160; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'hopper')) mm.push(mission);
+  for (let mission = 1; mission <= 164; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'hopper')) mm.push(mission); // up to the 164th since iteration 128 (« Le chapiteau » took the 132nd)
   if (!mm.includes(52) || !mm.includes(53)) fail('missions 52 et 53 sans Sauterelle');
   if (mm.some((x) => x < 52)) fail('Sauterelle avant la 52ᵉ mission');
   if (mm.length < 8) fail(`trop peu de missions avec des Sauterelles (${mm.length})`);
@@ -12235,4 +12236,186 @@ console.log('total', Date.now() - t0, 'ms');
   if (settled < 4) fail(`seulement ${settled} manche(s) sur 8 se terminent`);
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Balle magique OK (${settled}/8 manches terminées, ${kills} tank(s) abattu(s) par une balle, ${per.toFixed(3)} ms/tick)`);
+}
+
+// « Le Jongleur » (iteration 128): its balls go up one by one into a circle round it (JUG_MAX at most), juggled over the
+// walls and the mines; they pop a shell fired at it, knock out a foe that comes too close (never a friend); it throws
+// them along its barrel when one comes round, catches back its own ball coming home; they drop when it is out; the 132nd
+// mission has three, the generated ones some from the 133rd (never the daily), the workshop knows it; the AI beats « Le
+// chapiteau », and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('JONGLEUR :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = (tiles = box()) => {
+    const g = new Game(tiles);
+    g.frozen = false;
+    const z = g.addTank('juggler', 99, 8.5, 8.5, 0);
+    z.spec = { ...z.spec, speed: 0, fireCd: 999, turretSpeed: 0 };
+    z.fireCd = 999;
+    return { g, z };
+  };
+  const run = (g: Game, secs: number, each?: () => void) => { for (let i = 0; i < 30 * secs; i++) { each?.(); g.step(new Map()); g.events = []; } };
+  {
+    // up they go, one by one, and no more than JUG_MAX; on its circle; flagged; not shots in flight
+    const { g, z } = setup();
+    run(g, 0.2);
+    if (g.jugBalls(z) > 1) fail('toutes les balles montent d’un coup');
+    run(g, 6);
+    const up = g.bullets.filter((b) => b.owner === z.id && !b.dead);
+    if (up.length !== JUG_MAX || g.jugBalls(z) !== JUG_MAX) fail(`${up.length} balle(s) en l’air au lieu de ${JUG_MAX}`);
+    if (up.some((b) => b.jug !== JUG_UP || Math.abs(Math.hypot(b.x - z.x, b.y - z.y) - JUG_ORBIT) > 0.01)) fail('une balle n’est pas sur son cercle');
+    if (g.netBullets().some((b) => jugOf(b[5]) !== JUG_UP || !(b[5] & SHELL_JUGGLE) || !(b[5] & SHELL_JUG_UP))) fail('les drapeaux des balles jonglées sont faux');
+    if (g.ownBullets(z) !== 0) fail('les balles jonglées comptent comme des tirs en vol');
+    const a0 = Math.atan2(up[0].y - z.y, up[0].x - z.x);
+    run(g, 0.5);
+    const a1 = Math.atan2(up[0].y - z.y, up[0].x - z.x);
+    if (Math.abs(a1 - a0) < 0.3 && Math.abs(a1 - a0 + Math.PI * 2) < 0.3) fail('les balles ne tournent pas');
+  }
+  {
+    // a shell fired straight at it: often popped by the juggling, never all
+    let popped = 0, hit = 0;
+    for (let k = 0; k < 24; k++) {
+      const { g, z } = setup();
+      run(g, 5);
+      const p = g.addTank('player', 0, 2.5, 8.5, 0x3d7bff, 'p1', 'P');
+      p.spec = { ...p.spec, speed: 0 };
+      p.turret = 0;
+      run(g, k * 0.037);
+      g.tryFire(p);
+      run(g, 2);
+      if (!z.alive) hit++;
+      else if (g.jugBalls(z) < JUG_MAX || g.bullets.every((b) => b.owner !== z.id || b.jug === JUG_UP)) popped++;
+    }
+    if (!popped) fail('les balles jonglées n’arrêtent jamais un obus');
+    if (!hit) fail('un obus ne passe jamais entre les balles');
+  }
+  {
+    // too close: a foe at the edge of the circle is knocked out (KO_JUGGLE); a friend is spared
+    const { g, z } = setup();
+    run(g, 5);
+    const f = g.addTank('brown', 99, z.x, z.y - JUG_ORBIT - 0.05, 0);
+    f.fireCd = 999;
+    const p = g.addTank('player', 0, z.x, z.y + JUG_ORBIT + 0.05, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    let ko = -1;
+    for (let i = 0; i < 30 * 3 && ko < 0; i++) {
+      f.fireCd = 999;
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'ko' && e[1] === p.id) ko = e[3] as number;
+      g.events = [];
+    }
+    if (p.alive) fail('un tank collé au Jongleur ne prend jamais de balle');
+    else if (ko !== KO_JUGGLE) fail(`le tank tombe, mais pas d’une balle (cause ${ko})`);
+    if (!f.alive) fail('la jonglerie abat un ami');
+    if (g.jugFenceKills !== 1) fail(`${g.jugFenceKills} tank(s) compté(s) abattu(s) par la jonglerie`);
+  }
+  {
+    // over a mine and a wall: a juggled ball sets nothing off and flies on
+    const tiles = box();
+    tiles[8 * W + 9] = Tile.Wall;
+    const { g, z } = setup(tiles);
+    run(g, 5);
+    g.mines.push({ id: 9999, owner: z.id, team: 99, x: 8.5, y: 9.24, t: 1, fuse: -1, dead: false });
+    run(g, 2.5);
+    if (g.jugBalls(z) !== JUG_MAX) fail('un mur ou une mine fait tomber une balle jonglée');
+    if (g.mines.some((m) => m.dead)) fail('une balle jonglée fait sauter une mine');
+  }
+  {
+    // the throw: along its barrel, as a shell with a bounce; a foe in the line is knocked out; it comes home and is caught
+    const { g, z } = setup();
+    run(g, 5);
+    const p = g.addTank('player', 0, 15.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    z.turret = 0; z.fireCd = 0;
+    if (!g.tryFire(z)) fail('le Jongleur ne lance pas alors qu’il a des balles');
+    let thrown = -1, ko = -1;
+    for (let i = 0; i < 30 * 2 && ko < 0; i++) {
+      g.step(new Map());
+      for (const e of g.events) { if (e[0] === 'juggle' && e[3] === 1) thrown = i; if (e[0] === 'ko' && e[1] === p.id) ko = e[3] as number; }
+      g.events = [];
+    }
+    if (thrown < 0) fail('aucune balle ne part');
+    else if (thrown > 30 * 0.75) fail(`la balle met ${(thrown / 30).toFixed(2)} s à venir devant le canon`);
+    if (p.alive || ko !== KO_JUGGLE) fail('la balle lancée n’abat pas le tank en face');
+    if (g.jugThrows !== 1 || g.jugKills !== 1) fail(`${g.jugThrows} lancer(s), ${g.jugKills} victime(s)`);
+    // now one straight at the right wall: it comes back and is caught (no fear for its own juggler)
+    run(g, 0.1);
+    z.turret = 0; z.fireCd = 0;
+    const before = g.jugCatches;
+    run(g, 2.5);
+    g.tryFire(z);
+    let flew = false;
+    for (let i = 0; i < 30 * 5; i++) { g.step(new Map()); if (g.bullets.some((b) => b.jug === JUG_THROWN)) flew = true; g.events = []; }
+    if (!flew) fail('le deuxième lancer ne part pas');
+    if (!z.alive) fail('le Jongleur est abattu par sa propre balle');
+    if (g.jugCatches <= before) fail('le Jongleur ne rattrape pas sa balle qui revient');
+    if (g.netBullets().some((b) => b[6] === z.id && jugOf(b[5]) === undefined)) fail('une balle perd son drapeau');
+  }
+  {
+    // the Jongleur is out: its balls drop
+    const { g, z } = setup();
+    run(g, 5);
+    g.killTank(z, undefined, 0 as never);
+    run(g, 0.2);
+    if (g.bullets.some((b) => b.owner === z.id && !b.dead)) fail('les balles restent en l’air après le Jongleur');
+  }
+  {
+    // « Le Prisme », the sequel (iteration 128): a mirror splits its beam too, like a wall
+    const tiles = box();
+    tiles[4 * W + 10] = Tile.MirrorB;
+    const g = new Game(tiles);
+    g.frozen = false;
+    const z = g.addTank('prism', 99, 5.5, 4.5, 0);
+    z.spec = { ...z.spec, speed: 0, fireCd: 999, turretSpeed: 0 };
+    z.turret = 0; z.fireCd = 0;
+    g.tryFire(z);
+    let n = 0;
+    for (let i = 0; i < 30 * 1.5; i++) { g.step(new Map()); n = Math.max(n, g.bullets.filter((b) => b.owner === z.id && !b.dead).length); g.events = []; }
+    if (g.prismGlints !== 1 || n !== 3) fail(`le miroir ne divise pas le rayon du Prisme (${g.prismGlints} division(s), ${n} rayon(s))`);
+  }
+  // the missions: the 132nd, the generated ones, the daily challenge, the workshop, the experience
+  const m132 = getMission(132);
+  if (m132.name !== 'Le chapiteau' || m132.enemies.filter((e) => e.kind === 'juggler').length !== 3) fail('la 132ᵉ mission n’a pas ses trois Jongleurs');
+  let gen = 0;
+  for (let m = 133; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'juggler')) gen++;
+  if (gen < 5 || gen > 150) fail(`${gen} mission(s) générée(s) avec un Jongleur entre la 133ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 132; m++) if (getMission(m).enemies.some((e) => e.kind === 'juggler')) { fail(`un Jongleur dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'juggler')) { fail(`jour ${day} : un Jongleur dans le défi du jour`); break; }
+  const am = { name: 'Jongleur', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + "'" + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== "'") fail('le Jongleur se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'juggler') fail('l’atelier ne pose pas le Jongleur');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec un Jongleur (${checkAtelier(am.map)})`);
+  if (killXp('juggler') !== 2) fail('le Jongleur ne rapporte pas deux galons');
+  // the AI beats « Le chapiteau », and the Jongleurs throw while it plays
+  let cleared = 0, spent = 0, steps = 0, throws = 0, kills = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(132);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    throws += s2.jugThrows; kills += s2.jugKills + s2.jugFenceKills;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout du « Chapiteau »');
+  if (!throws) fail('aucun Jongleur ne lance de balle pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Jongleur OK (${cleared} partie(s) gagnée(s) par l’IA, ${throws} lancer(s), ${kills} tank(s) abattu(s) par une balle, ${gen} mission(s) générée(s) avec un Jongleur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

@@ -48,6 +48,7 @@ import { GLAZIER_GLASS, GLAZIER_WOOD, PANE_BLINK, PANE_LIFE } from '../shared/vi
 import { PHOTO_BELLOWS, PHOTO_BLACK, PHOTO_BRASS, PHOTO_HALF, PHOTO_REACH, PHOTO_SILVER, PHOTO_WARN } from '../shared/photographe';
 import { PARROT_BLUE, PARROT_DELAY, PARROT_PERCH, PARROT_RED, PARROT_YELLOW } from '../shared/perroquet';
 import { PRISM_CUT, PRISM_RAYS } from '../shared/prisme';
+import { JUG_BALLS, JUG_BLUE, JUG_CAUGHT, JUG_DROP, JUG_GOLD, JUG_ORBIT, JUG_RUFF, JUG_THROW, JUG_TOSSED } from '../shared/jongleur';
 import { BLOWER_BRASS, BLOWER_LEATHER, BLOW_HALF, BLOW_REACH, FLAG_BLOW } from '../shared/souffleur';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
 import { BEACON_HALF, BEACON_HUB, BEACON_REACH, BEACON_REVEAL, inAnyBeam } from '../shared/phare';
@@ -63,7 +64,7 @@ import { leapHeight } from '../shared/tremplin';
 
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
-export interface RBullet { ball?: boolean; prism?: number; leap?: number; id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
+export interface RBullet { jug?: number; ball?: boolean; prism?: number; leap?: number; id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
 export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number } // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
@@ -277,6 +278,7 @@ interface TankView {
   charge?: { note: THREE.Sprite; k: number };
   /** « Le Perroquet » (iteration 119): the bird on its perch, its head, its two wings, how much it still flaps (a squawk). */
   parrot?: { bird: THREE.Group; head: THREE.Group; wings: THREE.Group[]; flap: number };
+  jug?: { ruff: THREE.Object3D; ring: THREE.Mesh; bob: number }; // « Le Jongleur » (iteration 128): its ruff (it bobs as it throws), the dotted circle of its juggling on the floor
   prism?: THREE.Object3D; // « Le Prisme » (iteration 126): the cut-glass prism on its turret, slowly turning
   /** « Le Photographe » (iteration 120): its camera, the bellows (they stretch as it poses), the flash bulb, the cone of its flash on the floor, how much the cone shows, how long it has posed. */
   /** « Le Plieur » (iteration 122): its stack of sheets, its launching ramp, the plane it folds on it, how long it has folded. */
@@ -892,6 +894,34 @@ const blowBrassMat = new THREE.MeshStandardMaterial({ color: BLOWER_BRASS, rough
 const blowLeatherMat = new THREE.MeshStandardMaterial({ color: BLOWER_LEATHER, roughness: 0.75 });
 const blowLeatherDark = new THREE.MeshStandardMaterial({ color: 0x7e2a1e, roughness: 0.8 });
 const blowWoodMat = new THREE.MeshStandardMaterial({ color: 0xc89a62, roughness: 0.7 });
+// « Le Jongleur » (iteration 128): harlequin diamonds (gold and blue on its red) along both sides of the deck, a white
+// pleated ruff round its turret, a faint dotted circle on the floor where its balls go round; its balls are lacquered
+// wood, red, gold or blue, a cream band round each
+const jugGeo = {
+  diamond: new THREE.BoxGeometry(0.11, 0.012, 0.11),
+  pleat: new THREE.SphereGeometry(0.045, 8, 6),
+  ball: new THREE.SphereGeometry(0.13, 16, 12),
+  band: new THREE.TorusGeometry(0.13, 0.018, 6, 20),
+  ring: (() => {
+    // a dotted circle: short arcs round the juggling's radius
+    const g = new THREE.BufferGeometry();
+    const pos: number[] = [];
+    const n = 24, r0 = JUG_ORBIT - 0.025, r1 = JUG_ORBIT + 0.025;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2, a1 = a0 + ((Math.PI * 2) / n) * 0.55;
+      const p = (a: number, r: number) => [Math.cos(a) * r, 0, Math.sin(a) * r];
+      pos.push(...p(a0, r0), ...p(a1, r1), ...p(a1, r0), ...p(a0, r0), ...p(a0, r1), ...p(a1, r1));
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    return g;
+  })(),
+};
+const jugDiamondMats = [JUG_GOLD, JUG_BLUE].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45 }));
+const jugRuffMat = new THREE.MeshStandardMaterial({ color: JUG_RUFF, roughness: 0.7 });
+const jugBallMats = JUG_BALLS.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, metalness: 0.05 }));
+const jugBandMat = new THREE.MeshStandardMaterial({ color: 0xfbf3e0, roughness: 0.5 });
+const jugRingMat = new THREE.MeshBasicMaterial({ color: 0xd8343c, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+
 // « Le Prisme » (iteration 126): a rainbow (red, gold, blue) painted along both sides of its deck, a brass stand on the turret and a
 // triangular prism of cut glass on it; its shells glitter white, then take the three colours when they split
 // « La Balle magique » (iteration 127): the rubber ball (two cream stripes round the shooter's colour) and the launcher
@@ -3822,6 +3852,32 @@ function buildTank(info: TankInfo): TankView {
     perch.traverse((o) => { o.castShadow = true; });
     turret.add(perch);
     view.parrot = { bird, head, wings, flap: 0 };
+  }
+  if (info.kind === 'juggler') {
+    // « Le Jongleur » (iteration 128): harlequin diamonds along its sides, a pleated ruff round its turret, the circle of its juggling on the floor
+    for (const sz of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const d = new THREE.Mesh(jugGeo.diamond, jugDiamondMats[(i + (sz > 0 ? 1 : 0)) % 2]);
+        d.position.set(-0.22 + i * 0.22, 0.374, sz * 0.19);
+        d.rotation.y = Math.PI / 4;
+        hull.add(d);
+      }
+    }
+    const ruff = new THREE.Group();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const pl = new THREE.Mesh(jugGeo.pleat, jugRuffMat);
+      pl.position.set(Math.cos(a) * 0.16, 0, Math.sin(a) * 0.16);
+      pl.scale.set(1, 0.7, 1);
+      ruff.add(pl);
+    }
+    ruff.position.y = 0.03;
+    turret.add(ruff);
+    const ring = new THREE.Mesh(jugGeo.ring, jugRingMat);
+    ring.position.y = 0.025;
+    ring.renderOrder = 2;
+    root.add(ring);
+    view.jug = { ruff, ring, bob: 0 };
   }
   if (info.kind === 'prism') {
     // « Le Prisme » (iteration 126): the rainbow along its sides, and its prism of cut glass turning on a brass stand
@@ -9071,6 +9127,14 @@ export class Renderer {
         v.flake.rotation.y += dt * (t.fx && t.fx & FLAG_FROZEN ? 0 : 1.4);
         if (visible && Math.random() < 6 * dt) this.glow.emit({ x: t.x + (Math.random() - 0.5) * 0.6, y: 0.7, z: t.y + (Math.random() - 0.5) * 0.6, vx: (Math.random() - 0.5) * 0.3, vy: 0.35, vz: (Math.random() - 0.5) * 0.3, life: 0.7, s0: 0.05, s1: 0.01, c0: 0xffffff, c1: 0x9fdcff, drag: 1 });
       }
+      if (v.jug) {
+        // « Le Jongleur » (iteration 128): its ruff bobs a little after a throw; the circle of its juggling turns slowly
+        v.jug.bob = Math.max(0, v.jug.bob - dt * 3);
+        v.jug.ruff.position.y = 0.03 + Math.sin(v.jug.bob * Math.PI) * 0.05;
+        v.jug.ruff.rotation.y += dt * 1.5;
+        v.jug.ring.visible = t.alive;
+        v.jug.ring.rotation.y -= dt * 0.6;
+      }
       if (v.prism && t.alive) {
         // « Le Prisme » (iteration 126): its prism turns slowly and throws a few coloured glints
         v.prism.rotation.y += dt * 0.9;
@@ -11612,6 +11676,19 @@ export class Renderer {
         this.scene.add(m);
         this.bullets.set(b.id, m);
       }
+      if (!m && b.jug) {
+        // « Le Jongleur » (iteration 128): a juggling ball of lacquered wood, a cream band round it
+        m = new THREE.Mesh(jugGeo.ball, jugBallMats[b.id % 3]);
+        const band = new THREE.Mesh(jugGeo.band, jugBandMat);
+        m.add(band);
+        m.castShadow = true;
+        m.rotation.order = 'YXZ';
+        m.userData.mat = m.material;
+        m.userData.jug = true;
+        m.userData.h = 0.95;
+        this.scene.add(m);
+        this.bullets.set(b.id, m);
+      }
       if (m && b.prism && m.userData.prism !== b.prism) { this.scene.remove(m); this.bullets.delete(b.id); m = undefined; } // « Le Prisme »: the beam has split
       if (!m && b.prism) {
         // « Le Prisme » (iteration 126): a little glittering crystal, white while whole, of its colour once split
@@ -11683,6 +11760,15 @@ export class Renderer {
         m.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
         m.rotation.set(0, -Math.atan2(b.vy, b.vx), -m.userData.roll);
         if (up > 0.15 && Math.random() < 30 * dt) this.glow.emit({ x: b.x, y: 0.15 + up, z: b.y, life: 0.3, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: b.color ?? 0xffd070 });
+        continue;
+      }
+      if (m.userData.jug) { // juggled high over its tank's head (each ball on its own arc), or flying low like a shell once thrown
+        const up = b.jug === 1;
+        const target = up ? 0.92 + Math.sin(this.time * 5.5 + b.id * 2.1) * 0.16 : hy;
+        m.userData.h += (target - m.userData.h) * Math.min(1, dt * (up ? 6 : 9));
+        m.position.set(b.x, m.userData.h, b.y);
+        m.rotation.set(this.time * 7 + b.id, this.time * 3, 0);
+        if (!up && Math.random() < 40 * dt) this.glow.emit({ x: b.x, y: m.userData.h, z: b.y, life: 0.28, s0: 0.08, s1: 0.01, c0: 0xffffff, c1: JUG_BALLS[b.id % 3] });
         continue;
       }
       m.userData.lx = b.x; m.userData.ly = b.y;
@@ -12472,6 +12558,32 @@ export class Renderer {
    * the caller from where it stands) shows on the floor as a line of red dots until it fires.
    */
   /** « Le Prisme » (iteration 126): a shell splits on a wall there, a burst of white light breaking into the colours. */
+  /** « Le Jongleur » (iteration 128): a ball tossed up, thrown, caught back, or all its balls dropping (see JUG_TOSSED…). */
+  juggle(x: number, y: number, what: number, id: number) {
+    const v = this.tanks.get(id);
+    if (what === JUG_TOSSED) {
+      for (let i = 0; i < 6; i++) this.glow.emit({ x: x + (Math.random() - 0.5) * 0.3, y: 0.55, z: y + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 0.4, vy: 1 + Math.random(), vz: (Math.random() - 0.5) * 0.4, life: 0.45, s0: 0.06, s1: 0.01, c0: 0xffffff, c1: JUG_BALLS[i % 3], drag: 1.5 });
+    } else if (what === JUG_THROW) {
+      if (v?.jug) v.jug.bob = 1;
+      for (let i = 0; i < 8; i++) {
+        const a = Math.random() * Math.PI * 2;
+        this.glow.emit({ x, y: 0.6, z: y, vx: Math.cos(a) * 0.9, vy: 0.5 + Math.random() * 0.6, vz: Math.sin(a) * 0.9, life: 0.35, s0: 0.07, s1: 0.01, c0: 0xffffff, c1: JUG_BALLS[i % 3], drag: 2 });
+      }
+    } else if (what === JUG_CAUGHT) {
+      if (v?.jug) v.jug.bob = 0.6;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        this.glow.emit({ x, y: 0.6, z: y, vx: Math.cos(a) * 1.2, vy: 0.6, vz: Math.sin(a) * 1.2, life: 0.4, s0: 0.08, s1: 0.01, c0: 0xffffff, c1: JUG_BALLS[1], drag: 2.5 });
+      }
+    } else if (what === JUG_DROP) {
+      // the ball tumbles down and bounces on the table
+      for (let i = 0; i < 5; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 0.4 + Math.random() * 0.8;
+        this.debris.emit({ x, y: 0.8, z: y, vx: Math.cos(a) * sp, vy: 1 + Math.random() * 1.5, vz: Math.sin(a) * sp, life: 0.8, s0: 0.08, s1: 0.04, c0: JUG_BALLS[i % 3], c1: JUG_BALLS[(i + 1) % 3], grav: 7, drag: 1 });
+      }
+    }
+  }
+
   prismSplit(x: number, y: number) {
     for (let i = 0; i < 16; i++) {
       const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 1.6;
