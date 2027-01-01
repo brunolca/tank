@@ -7,7 +7,7 @@
 import type { BonusKind } from './constants';
 
 /** What a gift may hold: every crate but the gift itself. Two different ones come out of each. */
-export const GIFT_POOL: readonly BonusKind[] = ['shield', 'bounce', 'turbo', 'fan', 'freeze', 'heavy', 'ghost', 'remote', 'yoyo', 'magnet', 'umbrella'];
+export const GIFT_POOL: readonly BonusKind[] = ['shield', 'bounce', 'turbo', 'fan', 'freeze', 'heavy', 'ghost', 'remote', 'yoyo', 'magnet', 'umbrella', 'juggle'];
 /** How many bonuses come out of one gift. */
 export const GIFT_COUNT = 2;
 /** The shouts that pop up when a gift is torn open. */

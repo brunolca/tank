@@ -733,7 +733,7 @@ export const TUNNEL_SIGHT = 1.6;
 
 // ------------------------------------------------------------------ bonus crates
 // The index in BONUS_KINDS is what travels on the wire: append new kinds, never reorder.
-export const BONUS_KINDS = ['shield', 'bounce', 'turbo', 'fan', 'freeze', 'heavy', 'ghost', 'remote', 'yoyo', 'magnet', 'umbrella', 'gift'] as const;
+export const BONUS_KINDS = ['shield', 'bounce', 'turbo', 'fan', 'freeze', 'heavy', 'ghost', 'remote', 'yoyo', 'magnet', 'umbrella', 'gift', 'juggle'] as const;
 export type BonusKind = (typeof BONUS_KINDS)[number];
 export const BONUS_R = 0.32;
 export const BONUS_LIFE = 16; // seconds a crate waits on the floor
@@ -760,6 +760,9 @@ export const BONUS_INFO: Record<BonusKind, { label: string; color: number; durat
   // iteration 113: « Le Cadeau » (wrapped up: two different bonuses pop out of it at once, see cadeau.ts; instant, like
   // the Gel; older tabs do not draw the crate)
   gift: { label: 'Cadeau', color: 0xff4a5a, duration: 0, flag: 0 },
+  // iteration 129: « La Jonglerie » (three wooden balls go round over the holder's head: they pop the foes' shells and
+  // knock out the foes they brush, see jongleur.ts; the balls are what shows it, no flag; older tabs do not draw the crate)
+  juggle: { label: 'Jonglerie', color: 0xc0449a, duration: 12, flag: 0 },
 };
 /** « Passe-muraille » (iteration 52): a ghost shell crosses at most this many tiles of wall in one go (thicker: it fades). */
 export const GHOST_DEPTH = 3.2;

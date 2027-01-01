@@ -73,14 +73,14 @@ import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RES
 import { FLAK_GUARD, FLAK_REACH, LOB_HIT, LOB_LOW, flakAim, lobFloor, lobHeight } from './balltrap';
 import { LEAP_LEN, LEAP_MAX, LEAP_SHIFT, SHELL_LEAP, leapBlocked, leapLanding } from './tremplin';
 import { PRISM_RAY, PRISM_WHOLE, SHELL_PRISM, SHELL_PRISM_RAY, prismTwins } from './prisme';
-import { JUG_CAUGHT, JUG_DROP, JUG_FIRST, JUG_MAX, JUG_ORBIT, JUG_SPEED, JUG_SPIN, JUG_THROW, JUG_THROWN, JUG_TOSS, JUG_TOSSED, JUG_UP, JUG_WAIT, JUG_WINDOW, SHELL_JUGGLE, SHELL_JUG_UP, jugAngle } from './jongleur';
+import { JUG_BONUS_FIRST, JUG_BONUS_TOSS, JUG_CAUGHT, JUG_DROP, JUG_FIRST, JUG_MAX, JUG_ORBIT, JUG_SPEED, JUG_SPIN, JUG_THROW, JUG_THROWN, JUG_TOSS, JUG_TOSSED, JUG_UP, JUG_WAIT, JUG_WINDOW, SHELL_JUGGLE, SHELL_JUG_UP, jugAngle } from './jongleur';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
 /** Radius of a seed of the Semeur on the table (what a shell must touch to set it off). */
 export const SEED_R = 0.34;
 
 /** « Le Jongleur » (iteration 128): ph, the angle of the first place of its circle; slots, the ball in each place (bullet id, 0: none); toss, seconds before it tosses the next one up; want, seconds left to throw a ball (it waits for one to come round in front of its barrel); volley, shared by all its balls (they never collide with one another). */
-export interface JugState { ph: number; slots: number[]; toss: number; want: number; aim?: number; volley: number; caught: number; thrown: number } // aim: the line of the throw it waits to make
+export interface JugState { ph: number; slots: number[]; toss: number; want: number; aim?: number; volley: number; caught: number; thrown: number; bonus?: boolean } // bonus: « La Jonglerie » (iteration 129), a player's crate (it never throws, the gun fires as usual) // aim: the line of the throw it waits to make
 
 export interface Tank {
   id: number;
@@ -312,6 +312,7 @@ export interface Buffs {
   yoyo?: number; // « Le yo-yo de poche » (iteration 81)
   magnet?: number; // « L’Aimant de poche » (iteration 104)
   umbrella?: number; // « Le Parapluie » (iteration 110)
+  juggle?: number; // « La Jonglerie » (iteration 129)
   invuln: number; // grace period right after a shield breaks
 }
 
@@ -893,6 +894,8 @@ export class Game {
       if (bf.yoyo) bf.yoyo = bf.yoyo > DT ? bf.yoyo - DT : undefined;
       if (bf.magnet) bf.magnet = bf.magnet > DT ? bf.magnet - DT : undefined;
       if (bf.umbrella) bf.umbrella = bf.umbrella > DT ? bf.umbrella - DT : undefined;
+      if (bf.juggle) bf.juggle = bf.juggle > DT ? bf.juggle - DT : undefined;
+      if (t.jug?.bonus && !bf.juggle) t.jug = undefined; // « La Jonglerie » (iteration 129): over, its balls drop (jugStep)
       if (bf.invuln > 0) bf.invuln -= DT;
       if (t.slip) t.slip = t.slip > DT ? t.slip - DT : undefined;
       if (t.reveal > 0) t.reveal -= DT;
@@ -3735,6 +3738,12 @@ export class Game {
     }
     if (kind === 'shield') t.buffs.shield = true;
     else if (kind === 'freeze') this.freezeFoes(t);
+    else if (kind === 'juggle') { // « La Jonglerie » (iteration 129): three balls go up over its head, one after the other
+      t.buffs.juggle = BONUS_INFO.juggle.duration * (t.ranks && t.ranks[2] >= 2 ? LONG_BUFFS : 1);
+      if (!t.jug) t.jug = { ph: t.turret, slots: new Array(JUG_MAX).fill(0), toss: 0, want: 0, volley: this.nextId++, caught: 0, thrown: 0, bonus: true };
+      else if (t.jug.bonus) t.jug.toss = Math.min(t.jug.toss, JUG_BONUS_FIRST);
+      this.juggleCrates++;
+    }
     else t.buffs[kind] = BONUS_INFO[kind].duration * (t.ranks && t.ranks[2] >= 2 ? LONG_BUFFS : 1);
   }
 
@@ -7195,7 +7204,7 @@ export class Game {
     if (t.bowl && t.bowl.cd <= 0 && this.rollBall(t)) return true; // « Le Quilleur » (iteration 77): a bowling ball this time
     if (t.launch && t.launch.cd <= 0 && this.startLaunch(t)) return true; // « Le Lanceur » (iteration 88): a top this time
     if (t.kind === 'yoyo') return this.throwYoyo(t); // « Le Yo-yo » (iteration 80): never a shell, always its yo-yo
-    if (t.jug) return this.jugFire(t); // « Le Jongleur » (iteration 128): never a shell, a ball from its juggling
+    if (t.jug && !t.jug.bonus) return this.jugFire(t); // « Le Jongleur » (iteration 128): never a shell, a ball from its juggling
     if (yoyoGun(t)) { // « Le yo-yo de poche » (iteration 81): a player's yo-yo, one at a time
       if (this.bullets.some((b) => b.yoyo && b.owner === t.id && !b.dead)) return false;
       return this.throwYoyo(t, true);
@@ -7250,6 +7259,9 @@ export class Game {
   jugKills = 0;
   jugFenceKills = 0;
   jugCatches = 0;
+  /** « La Jonglerie » (iteration 129): crates opened, and balls of theirs spent on a shell or a foe (the tests read them). */
+  juggleCrates = 0;
+  juggleSpent = 0;
 
   /** Balls juggled over t's head now. */
   jugBalls(t: Tank): number {
@@ -7265,7 +7277,7 @@ export class Game {
     if (j.ph > Math.PI * 2) j.ph -= Math.PI * 2;
     for (let i = 0; i < JUG_MAX; i++) {
       const id = j.slots[i];
-      if (id && !this.bullets.some((b) => b.id === id && !b.dead && b.jug === JUG_UP)) { j.slots[i] = 0; j.toss = Math.max(j.toss, JUG_TOSS); } // lost (a shell, a blast…): it takes a moment to toss another one
+      if (id && !this.bullets.some((b) => b.id === id && !b.dead && b.jug === JUG_UP)) { j.slots[i] = 0; j.toss = Math.max(j.toss, j.bonus ? JUG_BONUS_TOSS : JUG_TOSS); if (j.bonus) this.juggleSpent++; } // lost (a shell, a blast…): it takes a moment to toss another one
     }
     if (j.toss > 0) j.toss -= DT;
     else {
@@ -7289,7 +7301,7 @@ export class Game {
     const b: Bullet = { id: this.nextId++, owner: t.id, x: t.x + Math.cos(a) * JUG_ORBIT, y: t.y + Math.sin(a) * JUG_ORBIT, vx: 0, vy: 0, bounces: t.spec.bounces, rocket: false, dead: false, volley: j.volley, jug: JUG_UP, jslot: slot };
     this.bullets.push(b);
     j.slots[slot] = b.id;
-    j.toss = JUG_TOSS;
+    j.toss = j.bonus ? JUG_BONUS_FIRST : JUG_TOSS;
     this.events.push(['juggle', r2(t.x), r2(t.y), JUG_TOSSED, t.id]);
   }
 
@@ -8521,6 +8533,7 @@ export class Game {
       for (let j = i + 1; j < this.bullets.length; j++) {
         const b = this.bullets[j];
         if (b.dead || b.leap !== undefined || (a.volley && a.volley === b.volley)) continue;
+        if ((a.jug === JUG_UP || b.jug === JUG_UP) && (a.owner === b.owner || this.tankById(a.owner)?.team === this.tankById(b.owner)?.team)) continue; // « La Jonglerie » (iteration 129): a juggled ball lets its own side's shells by
         if (a.plane !== undefined && b.plane !== undefined && (a.owner === b.owner || (a.fold && b.fold))) continue; // « L’Avion en papier » (iteration 121): one pilot's planes fly in formation (« Le Plieur », iteration 122: and all the orange ones)
         const rr = (a.bowl ? BOWL_R : a.yoyo ? YOYO_R : a.bubble !== undefined ? BUBBLE_R : BULLET_R) + (b.bowl ? BOWL_R : b.yoyo ? YOYO_R : b.bubble !== undefined ? BUBBLE_R : BULLET_R) + 0.06;
         if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 < rr * rr) {
@@ -9110,6 +9123,7 @@ export class Game {
     t.alive = false;
     t.chill = t.netted = t.dizzy = t.bubbled = undefined;
     if (t.hog) { t.hog.curl = 0; t.hog.grow = 0; }
+    if (t.jug?.bonus) { t.jug = undefined; t.buffs.juggle = undefined; } // « La Jonglerie » (iteration 129): its balls drop with it
     if (t.garden && t.garden.snip > 0) { this.events.push(['shear', t.garden.cell % W, (t.garden.cell / W) | 0, t.id, 2]); t.garden.snip = 0; t.garden.cell = -1; } // « Le Jardinier »: the shears drop
     if (t.gnaw && t.gnaw.cell >= 0) { this.events.push(['gnaw', t.gnaw.cell % W, (t.gnaw.cell / W) | 0, t.id, 2]); t.gnaw.cell = -1; } // « Le Castor »: the block is left half-gnawed
     if (t.conj) { t.conj.warn = 0; for (const d of this.decoys) if (d.owner === t.id) this.poofDecoy(d); } // the trick ends with it

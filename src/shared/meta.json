@@ -1,7 +1,7 @@
 {
-  "iteration": 128,
-  "date": "2026-12-31",
-  "title": "Le Jongleur",
+  "iteration": 129,
+  "date": "2027-01-01",
+  "title": "La Jonglerie",
   "journal": [
     {
       "iteration": 1,
@@ -1557,6 +1557,18 @@
         "Il lui faut un moment pour relancer une balle en l’air : compte-les, et tire quand il n’en a plus, ou passe par la bande.",
         "Une nouvelle mission faite main, la 132ᵉ « Le chapiteau », avec trois Jongleurs ; dès la 133ᵉ, il se glisse parfois dans les missions générées. Il a sa fiche au bestiaire et son pinceau dans l’atelier.",
         "Le Prisme découvre les miroirs : son rayon se divise maintenant en trois sur un miroir aussi, comme sur un mur."
+      ]
+    },
+    {
+      "iteration": 129,
+      "date": "2027-01-01",
+      "title": "La Jonglerie",
+      "notes": [
+        "Une treizième caisse bonus tombe sur la table : la Jonglerie, une caisse aux trois balles rouge, or et bleu.",
+        "Ramasse-la et trois balles de bois montent une à une au-dessus de ton tank, puis tournent autour de lui pendant 12 secondes, par-dessus les murs et les mines.",
+        "Chaque balle fait éclater l’obus ennemi qu’elle croise et assomme l’ennemi qui s’approche trop. Une balle perdue remonte en l’air deux secondes et demie plus tard.",
+        "Tes obus et ceux de tes alliés passent à travers tes balles, et elles n’abattent jamais un allié. Le ralenti salue « Une balle de jonglerie ! ».",
+        "Le Cadeau peut maintenant cacher une Jonglerie, la caisse a sa ligne au manuel, et les balles du Jongleur laissent passer les obus de ses amis."
       ]
     }
   ]

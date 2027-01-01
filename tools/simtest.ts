@@ -12419,3 +12419,85 @@ console.log('total', Date.now() - t0, 'ms');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Jongleur OK (${cleared} partie(s) gagnée(s) par l’IA, ${throws} lancer(s), ${kills} tank(s) abattu(s) par une balle, ${gen} mission(s) générée(s) avec un Jongleur, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }
+
+// « La Jonglerie » (iteration 129): the player's crate. Three balls go up over its head one after the other; they pop a
+// foe's shell, knock out a foe that comes too close (never a friend); its own shells go through them; a lost ball goes
+// back up; they drop when the bonus is over; the gift may hold it
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('JONGLERIE :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const run = (g: Game, s: number) => { for (let i = 0; i < Math.round(s * 30); i++) { g.step(new Map()); g.events = []; } };
+  const setup = () => {
+    const g = new Game(box());
+    g.frozen = false;
+    g.bonusKinds = ['shield'];
+    const p = g.addTank('player', 0, 8.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    g.giveBonus(p, 'juggle');
+    return { g, p };
+  };
+  {
+    const { g, p } = setup();
+    run(g, 1);
+    if (g.jugBalls(p) !== JUG_MAX) fail(`${g.jugBalls(p)} balle(s) en l’air au bout d’une seconde`);
+    if (!g.netBullets().some((b) => b[6] === p.id && jugOf(b[5]) === JUG_UP)) fail('les balles ne partent pas sur le réseau');
+    // its own shell goes through its balls
+    p.jug!.ph = 0; p.turret = 0; p.fireCd = 0;
+    if (!g.tryFire(p)) fail('le tank ne tire plus pendant la jonglerie');
+    run(g, 0.4);
+    if (!g.bullets.some((b) => b.owner === p.id && !b.dead && b.jug === undefined)) fail('son propre obus éclate sur ses balles');
+    if (g.jugBalls(p) !== JUG_MAX) fail('son obus fait tomber une balle');
+    for (const b of g.bullets) if (b.owner === p.id && b.jug === undefined) b.dead = true; // before it comes back off the wall
+    // a foe's shell on a ball: both pop, and the ball goes back up later
+    const ball = g.bullets.find((b) => b.owner === p.id && b.jug === JUG_UP && !b.dead)!;
+    const f = g.addTank('brown', 99, 18.5, 3.5, 0);
+    f.spec = { ...f.spec, fireCd: 999, speed: 0 };
+    f.fireCd = 999;
+    g.bullets.push({ id: 99999, owner: f.id, x: ball.x, y: ball.y, vx: 0.01, vy: 0, bounces: 1, rocket: false, dead: false });
+    run(g, 0.1);
+    if (g.bullets.some((b) => b.id === 99999 && !b.dead)) fail('l’obus ennemi traverse une balle');
+    if (!p.alive) fail('le tank tombe alors qu’une balle l’a protégé');
+    run(g, 0.2);
+    if (g.jugBalls(p) !== JUG_MAX - 1 || g.juggleSpent !== 1) fail(`après un obus arrêté : ${g.jugBalls(p)} balle(s), ${g.juggleSpent} perdue(s)`);
+    run(g, 3);
+    if (g.jugBalls(p) !== JUG_MAX) fail('la balle perdue ne remonte pas');
+    // over: they drop, and the gun is its own again
+    run(g, 10);
+    if (!p.alive) fail('le tank tombe pendant le test');
+    if (p.jug || g.bullets.some((b) => b.owner === p.id && b.jug !== undefined && !b.dead)) fail('les balles restent après la fin du bonus');
+    // knocked out with the balls up: they drop with it
+    g.giveBonus(p, 'juggle');
+    run(g, 1);
+    g.killTank(p, undefined, 0 as never);
+    run(g, 0.2);
+    if (p.jug || g.bullets.some((b) => b.owner === p.id && !b.dead)) fail('les balles restent en l’air après le tank');
+  }
+  {
+    // a foe comes too close: knocked out; a friend: spared
+    const { g, p } = setup();
+    run(g, 1);
+    const f = g.addTank('brown', 99, 8.5, 8.5 - JUG_ORBIT - 0.05, 0);
+    const mate = g.addTank('player', 0, 8.5, 8.5 + JUG_ORBIT + 0.05, 0xff3d3d, 'p2', 'Q');
+    mate.spec = { ...mate.spec, speed: 0 };
+    let ko = -1;
+    for (let i = 0; i < 30 * 3 && ko < 0; i++) {
+      f.fireCd = 999;
+      g.step(new Map());
+      for (const e of g.events) if (e[0] === 'ko' && e[1] === f.id) ko = e[3] as number;
+      g.events = [];
+    }
+    if (f.alive) fail('un ennemi collé au tank ne prend jamais de balle');
+    else if (ko !== KO_JUGGLE) fail(`l’ennemi tombe, mais pas d’une balle (cause ${ko})`);
+    if (!mate.alive || !p.alive) fail('la jonglerie abat un allié');
+  }
+  let seen = false;
+  for (let i = 0; i < 400 && !seen; i++) if (giftContents().includes('juggle')) seen = true;
+  if (!seen) fail('le cadeau ne cache jamais de jonglerie');
+  if (!bad) console.log('Jonglerie OK');
+}

@@ -8,7 +8,7 @@ import { mirrorRow } from './drapeau';
 import { nearestFree, parseLevel, type ParsedLevel } from './levels';
 
 /** The crates of a match: every kind but « L’Aimant de poche » (iteration 104), whose field would keep a goal shut. */
-export const BALL_CRATES = BONUS_KINDS.filter((k) => k !== 'magnet');
+export const BALL_CRATES = BONUS_KINDS.filter((k) => k !== 'magnet' && k !== 'juggle'); // (iteration 129: no juggling either, its balls would kick the ball about)
 
 export const BALL_TARGET = 3; // goals (rounds) to win the match
 export const BALL_ROUND = 100; // seconds a round lasts at most (then it is a draw)

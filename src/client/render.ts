@@ -481,6 +481,19 @@ function crateTexture(kind: BonusKind) {
     g.fillStyle = '#c9ced6'; g.fillRect(37, 80, 14, 10); g.fillRect(77, 80, 14, 10);
     g.lineWidth = 4; g.lineCap = 'round';
     g.beginPath(); g.arc(64, 60, 34, -2.5, -0.64); g.stroke();
+  } else if (kind === 'juggle') {
+    // « La Jonglerie » (iteration 129): three juggling balls of the Jongleur's colours up in an arc, a dotted path, a hand
+    g.lineWidth = 4; g.setLineDash([2, 9]);
+    g.arc(64, 74, 26, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+    g.setLineDash([]);
+    const balls: [number, number, number][] = [[40, 64, JUG_BALLS[0]], [64, 44, JUG_BALLS[1]], [88, 64, JUG_BALLS[2]]];
+    for (const [bx, by, bc] of balls) {
+      g.beginPath(); g.arc(bx, by, 10, 0, Math.PI * 2);
+      g.fillStyle = '#' + bc.toString(16).padStart(6, '0'); g.fill();
+      g.lineWidth = 3; g.strokeStyle = '#fff8e8'; g.stroke();
+    }
+    g.fillStyle = '#fff8e8'; g.strokeStyle = '#fff8e8'; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(48, 86); g.quadraticCurveTo(64, 96, 80, 86); g.stroke();
   } else if (kind === 'umbrella') {
     // « Le Parapluie » (iteration 110): an open umbrella, its scalloped edge, its shaft and hooked handle
     g.moveTo(34, 64); g.quadraticCurveTo(36, 36, 64, 34); g.quadraticCurveTo(92, 36, 94, 64);

@@ -36,7 +36,7 @@ const PRISM_SHOUTS = ['Arc-en-ciel !', 'Et de trois !', 'Éclats !']; // « Le P
 const RAMP_SHOUTS = ['Hop !', 'Youpi !', 'Saute-mouton !', 'Et hop !'];
 import { FOLD_CUT, FOLD_LAUNCH, FOLD_LIFE, FOLD_ORANGE, FOLD_START, SHELL_FOLD } from '../shared/plieur';
 import { PRISM_RAYS, prismOf } from '../shared/prisme';
-import { JUG_BALLS, JUG_CAUGHT, JUG_DROP, JUG_THROW, JUG_TOSSED, SHELL_JUGGLE, jugOf } from '../shared/jongleur';
+import { JUG_BALLS, JUG_CAUGHT, JUG_DROP, JUG_ORBIT, JUG_SPIN, JUG_THROW, JUG_TOSSED, SHELL_JUGGLE, jugOf } from '../shared/jongleur';
 const JUG_SHOUTS = ['Hop !', 'Et hop !', 'Attrape !', 'À toi !']; // « Le Jongleur » (iteration 128)
 import { ROO_RED } from '../shared/kangourou';
 import { SCARAB_OCHRE } from '../shared/scarabee';
@@ -2758,9 +2758,10 @@ function handleEvent(e: GameEvent, audible: boolean) {
       floater(e[1], e[2], `${info.label} !`, info.color);
       if (audible && kind !== 'freeze') sfx.bonus(); // the frost and the gift have their own sound
       // the two crates of iteration 52 explain themselves the first time one is grabbed
-      if (online && e[4] === myTankId && (kind === 'ghost' || kind === 'remote' || kind === 'yoyo' || kind === 'magnet' || kind === 'umbrella') && !crateTips.has(kind)) {
+      if (online && e[4] === myTankId && (kind === 'ghost' || kind === 'remote' || kind === 'yoyo' || kind === 'magnet' || kind === 'umbrella' || kind === 'juggle') && !crateTips.has(kind)) {
         crateTips.add(kind);
         toast(kind === 'ghost' ? 'Passe-muraille : pendant 10 secondes, tes obus traversent le premier mur qu’ils touchent !'
+          : kind === 'juggle' ? 'Jonglerie : pendant 12 secondes, trois balles tournent au-dessus de ton tank. Elles font éclater les obus ennemis et assomment qui s’approche ; une balle perdue remonte vite en l’air. Tes obus passent à travers.'
           : kind === 'umbrella' ? 'Parapluie : pendant 9 secondes, un parapluie s’ouvre devant ton canon. Tourne-le vers les tirs : les obus rebondissent dessus et repartent vers leur tireur ! Par-derrière, il ne te protège pas.'
           : kind === 'magnet' ? 'Aimant de poche : pendant 10 secondes, ton champ détourne les obus ennemis qui arrivent sur toi, et les caisses des environs glissent jusqu’à toi ! Méfie-toi des tirs à bout portant.'
           : kind === 'yoyo' ? 'Yo-yo : pendant 10 secondes, ton canon lance un yo-yo ! Il traverse les ennemis à l’aller comme au retour, revient vers toi où que tu sois, et rapporte les caisses qu’il frôle.'
@@ -5572,6 +5573,7 @@ const CRATES: [BonusKind, string][] = [
   ['yoyo', 'ton canon lance un yo-yo : il traverse tous les ennemis à l’aller comme au retour, revient vers toi et rapporte les caisses qu’il frôle'],
   ['umbrella', 'un parapluie rayé s’ouvre devant ton canon et tourne avec lui : les obus qui le frappent rebondissent et repartent vers leur tireur (ils deviennent les tiens) ; par le côté ou par-derrière, il ne protège pas'],
   ['magnet', 'un aimant flotte au-dessus de ton tank : son champ détourne les obus ennemis (pas ceux tirés à bout portant) et attire les caisses des environs'],
+  ['juggle', 'trois balles de bois tournent au-dessus de ton tank pendant 12 secondes : elles font éclater les obus ennemis et assomment les ennemis qu’elles frôlent, puis remontent en l’air ; tes obus et ceux de tes alliés passent à travers'],
   ['gift', 'un paquet-cadeau enrubanné : on ne sait jamais ce qu’il cache… En l’ouvrant, deux bonus différents en sortent d’un coup, tirés au hasard'],
 ];
 // enemies met in the campaign, the challenges, the boss rush… (iteration 35): the others are greyed out in the bestiary
@@ -5855,7 +5857,7 @@ function manualPage(tab: ManualTab) {
     <p class="tip">Les obus rebondissent une fois sur les murs : attention à tes propres ricochets ! Ton canon se choisit dans le salon, avant chaque partie.</p>`;
   if (tab === 'modes') return `<ul class="modes">${MODES.map(([i, n, p, d]) => `<li><i>${icon(i)}</i><div><b>${escapeHtml(n)}</b><small>${escapeHtml(p)} joueurs</small><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <p class="tip">Crée une salle, choisis le mode dans le salon et partage le code : tes amis n’ont qu’à le taper.</p>`;
-  if (tab === 'caisses') return `<ul class="crates">${CRATES.map(([k, line]) => `<li class="${k === 'gift' ? 'new' : ''}" style="--c:${hex(BONUS_INFO[k].color)}"><i></i><div><b>${escapeHtml(BONUS_INFO[k].label)}</b><span>${escapeHtml(line)}</span></div></li>`).join('')}</ul>
+  if (tab === 'caisses') return `<ul class="crates">${CRATES.map(([k, line]) => `<li class="${k === 'juggle' ? 'new' : ''}" style="--c:${hex(BONUS_INFO[k].color)}"><i></i><div><b>${escapeHtml(BONUS_INFO[k].label)}</b><span>${escapeHtml(line)}</span></div></li>`).join('')}</ul>
     <p class="tip">Les caisses tombent du ciel pendant les missions : roule dessus pour les ouvrir. Le Pilleur, lui aussi, les convoite.</p>`;
   if (tab === 'terrain') return `<ul class="terrain">${TERRAIN.map(([chs, n, d, fresh]) => `<li class="${fresh ? 'new' : ''}">${[...chs].map((c) => `<img src="${cellImage(c)}" alt="">`).join('')}<div><b>${escapeHtml(n)}</b><span>${escapeHtml(d)}</span></div></li>`).join('')}</ul>
     <h3 class="weather-h">Le temps qu’il fait</h3>
@@ -7859,6 +7861,19 @@ if (params.has('demo')) {
       }
       return n;
     },
+    /** « La Jonglerie » (iteration 129): every hero standing opens a « Jonglerie » crate (renewed). */
+    juggle() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || t.kind !== 'player') continue;
+        g.giveBonus(t, 'juggle');
+        g.events.push(['bonus', t.x, t.y, BONUS_KINDS.indexOf('juggle'), t.id]);
+        n++;
+      }
+      return n;
+    },
     /** « Le Parapluie » (iteration 110): every hero standing gets the « Parapluie » bonus (renewed). */
     umbrella() {
       const g = attract;
@@ -7886,6 +7901,39 @@ if (params.has('demo')) {
           if (d < bd && d > 3.5 && g.lineClear(f.x, f.y, h.x, h.y)) { best = h; bd = d; }
         }
         if (best && g.plainShell(f, Math.atan2(best.y - f.y, best.x - f.x))) n++;
+      }
+      return n;
+    },
+    /** « La Jonglerie » (iteration 129): every foe with a clear line to a juggling hero fires a plain shell at the ball that will be facing it (so it pops there). */
+    juggleVolley(reach = 12) {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const f of g.tanks) {
+        if (!f.alive || f.kind === 'player' || f.kind === 'fort' || f.team === 0) continue;
+        let best: Tank | undefined, bd = reach;
+        for (const h of g.tanks) {
+          if (!h.alive || h.kind !== 'player' || !h.jug?.bonus || !g.jugBalls(h)) continue;
+          const d = Math.hypot(h.x - f.x, h.y - f.y);
+          if (d < bd && d > 3.5 && g.lineClear(f.x, f.y, h.x, h.y)) { best = h; bd = d; }
+        }
+        if (!best) continue;
+        const h = best, j = h.jug!;
+        // where will a ball be when the shell gets there? (a few rounds of guessing, with the hero's drift)
+        let ax = h.x, ay = h.y;
+        for (let k = 0; k < 4; k++) {
+          const t = Math.max(0, Math.hypot(ax - f.x, ay - f.y) - f.r - 0.2) / BULLET_SPEED;
+          const hx = h.x + h.vx * t, hy = h.y + h.vy * t, face = Math.atan2(f.y - hy, f.x - hx);
+          let pick = 0, pd = 9;
+          for (let i = 0; i < j.slots.length; i++) {
+            if (!j.slots[i]) continue;
+            const a = j.ph + JUG_SPIN * t + (i * Math.PI * 2) / j.slots.length;
+            const dd = Math.abs(Math.atan2(Math.sin(a - face), Math.cos(a - face)));
+            if (dd < pd) { pd = dd; pick = a; }
+          }
+          ax = hx + Math.cos(pick) * JUG_ORBIT; ay = hy + Math.sin(pick) * JUG_ORBIT;
+        }
+        if (g.plainShell(f, Math.atan2(ay - f.y, ax - f.x))) n++;
       }
       return n;
     },

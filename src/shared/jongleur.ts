@@ -31,6 +31,10 @@ export const JUG_WINDOW = 0.1;
 export const JUG_WAIT = 1.6;
 /** Speed of a thrown ball (tiles/s, a shell flies at 6.2). */
 export const JUG_SPEED = 5.6;
+/** « La Jonglerie » (iteration 129): the bonus crate. Its balls go up one after the other this fast at the start, and a
+ * lost one (it popped a shell, it knocked a foe out) is tossed back up after JUG_BONUS_TOSS seconds, while the bonus lasts. */
+export const JUG_BONUS_FIRST = 0.22;
+export const JUG_BONUS_TOSS = 2.6;
 /** Bullet.jug: a ball still juggled (in the circle), or a thrown one (a shell like any other, that it catches back). */
 export const JUG_UP = 1;
 export const JUG_THROWN = 2;

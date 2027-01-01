@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 132, seconds: 22, hud: true, shields: [0.4, 8, 15.5], juggleShots: [2, 4.6, 7.2, 9.8, 12.4, 15, 17.6, 20.2], juggleShoots: [1.2, 3.4, 6, 8.6, 11.2, 13.8, 16.4, 19], caption: 'Itération 128 : le Jongleur', sub: 'Un nouvel ennemi d’Arlequin : trois balles de bois tournent au-dessus de sa tête' },
-  { playAtelier: { name: 'La piste aux étoiles', map: ['......................', '......................', '..1...................', '...............\'......', '..2.......#...........', '..........#...........', '..........#.......a...', '.......o..........\'...', '..........#...........', '..........#...........', '..........#...\'.......', '......................', '......................', '......................', '......................', '......................', '......................'] }, seconds: 16, shields: [0.4, 7.5], juggleShots: [2.5, 5.5, 8.5, 11.5, 14.5], juggleShoots: [1.2, 4, 7, 10, 13], caption: 'Ses balles arrêtent tes obus', sub: 'Il les lance une à une quand elles passent devant son canon, et rattrape celles qui reviennent' },
-  { mission: 142, seconds: 13, shields: [0.4, 6.5], juggleShots: [1.5, 4.5, 7.5, 10.5], juggleShoots: [3, 6, 9], caption: 'Dans les missions générées', sub: 'Dès la 133ᵉ, un Jongleur se glisse parfois parmi les autres ennemis' },
-  { manual: [7, ['bestiaire'], 'juggler'], seconds: 7, caption: 'Au bestiaire', sub: 'Le Jongleur a sa fiche, et son pinceau dans l’atelier' },
+  { mission: 117, seconds: 22, hud: true, juggles: [0.3, 11.5], shields: [0.4, 8, 15.5], juggleVolleys: [2, 3.6, 5.2, 6.8, 8.4, 10, 13, 14.6, 16.2, 17.8, 19.4], caption: 'Itération 129 : la Jonglerie', sub: 'Une nouvelle caisse : trois balles de bois tournent au-dessus de ton tank pendant 12 secondes' },
+  { mission: 142, seconds: 16, juggles: [0.3, 10], shields: [0.4, 8], juggleVolleys: [1.8, 3.4, 5, 6.6, 8.2, 11.4, 13, 14.6], caption: 'Elles arrêtent les obus', sub: 'Une balle fait éclater l’obus qu’elle croise, puis remonte en l’air ; tes propres obus passent à travers' },
+  { mission: 132, seconds: 13, juggles: [0.3, 9], shields: [0.4, 6.5], juggleShots: [1.5, 4.5, 7.5, 10.5], juggleShoots: [3, 6, 9], caption: 'Jongleur contre jongleurs', sub: 'Au chapiteau, les balles des uns croisent celles des autres' },
+  { manual: [7, ['caisses']], seconds: 7, caption: 'Au manuel', sub: 'La caisse « Jonglerie » rejoint les bonus' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -118,6 +118,8 @@ try {
       for (const s of shot.spinFans ?? []) setTimeout(() => d.spinFan?.(), s * 1000); // « Le Grand Lanceur » (iteration 92): its giant top spins up, a fan of tops flies
       for (const s of shot.spinBacks ?? []) setTimeout(() => d.spinBack?.(), s * 1000); // and a hero shoots a top back at it
       for (const s of shot.umbrellas ?? []) setTimeout(() => d.umbrella?.(), s * 1000); // « Le Parapluie » (iteration 110): every hero gets the bonus (renewed)
+      for (const s of shot.juggles ?? []) setTimeout(() => d.juggle?.(), s * 1000); // « La Jonglerie » (iteration 129): every hero opens the crate (renewed)
+      for (const s of shot.juggleVolleys ?? []) setTimeout(() => d.juggleVolley?.(), s * 1000); // and every foe in sight fires a plain shell at the ball facing it
       for (const s of shot.brollyVolleys ?? []) setTimeout(() => d.brollyVolley?.(), s * 1000); // and every foe in sight fires a plain shell straight at an umbrella hero
       for (const s of shot.magnets ?? []) setTimeout(() => d.magnet?.(), s * 1000); // « L’Aimant de poche » (iteration 104): every hero gets the bonus (renewed)
       for (const s of shot.magnetVolleys ?? []) setTimeout(() => d.magnetVolley?.(), s * 1000); // and every foe in sight fires a plain shell straight at a magnet hero

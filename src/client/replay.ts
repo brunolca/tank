@@ -144,7 +144,7 @@ export function koCaption(r: Reel, name: (id: number) => string | undefined, bos
   else if (cause === KO_DRILL) how = 'Surgi de sous la table !';
   else if (cause === KO_LOB) how = 'Un boulet tombé du ciel !';
   else if (cause === KO_TRAIN) how = 'Écrasé par le Tortillard !';
-  else if (cause === KO_JUGGLE) how = self ? 'Jonglé par lui-même !' : 'Une balle du Jongleur !'; // « Le Jongleur » (iteration 128)
+  else if (cause === KO_JUGGLE) how = self ? 'Jonglé par lui-même !' : kName === 'Jongleur' ? 'Une balle du Jongleur !' : 'Une balle de jonglerie !'; // « Le Jongleur » (iteration 128), « La Jonglerie » (iteration 129): a player's crate
   else if (cause === KO_PRISM) how = self ? 'Pris dans son propre arc-en-ciel !' : 'Un éclat du prisme !'; // « Le Prisme » (iteration 126)
   else if (cause === KO_LEAP) how = self ? 'Son propre saut de mouton !' : n > 0 ? 'Par le tremplin… et ricochet !' : 'Par le tremplin !'; // « Les tremplins » (iteration 125)
   else if (cause === KO_KEG) how = self ? 'Pris dans son propre tonneau !' : n >= 3 ? `Tonneaux ×${n} : badaboum !` : 'Badaboum ! Un tonneau de poudre…'; // « Les tonneaux » (iteration 118)
