@@ -149,6 +149,7 @@ export type TankKind =
   | 'folder'
   | 'prism'
   | 'juggler'
+  | 'turtle'
   | 'pinata'
   | 'magus'
   | 'windmill'
@@ -290,6 +291,9 @@ export const SPECS: Record<TankKind, TankSpec> = {
   // their first ricochet off a wall, like light through a prism (see prisme.ts); it looks for bank shots
   // iteration 128: « Le Jongleur », a harlequin tank (red, gold and blue diamonds) with a white ruff: three wooden balls circle over its
   // head, a fence and a shield; it throws them at you one by one as they come round in front of its barrel (see jongleur.ts)
+  // iteration 130: « La Tortue », a slow moss-green tank under a domed shell of wooden scutes: it pulls into its shell when a
+  // shell is about to reach it, and shells glance off the dome; a blast throws it on its back (see tortue.ts)
+  turtle: { speed: 1.15, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.8, turretSpeed: 2.2, mines: 0, skill: 1, reaction: 0.55, aimError: 0.07, label: 'Tortue' },
   juggler: { speed: 1.5, maxBullets: 2, bounces: 1, rocket: false, fireCd: 1.9, turretSpeed: 2.4, mines: 0, skill: 2, reaction: 0.6, aimError: 0.06, label: 'Jongleur' },
   prism: { speed: 1.4, maxBullets: 2, bounces: 1, rocket: false, fireCd: 2.8, turretSpeed: 2.2, mines: 0, skill: 2, reaction: 0.7, aimError: 0.07, label: 'Prisme' },
   folder: { speed: 1.6, maxBullets: 0, bounces: 0, rocket: false, fireCd: 9, turretSpeed: 2.6, mines: 0, skill: 1, reaction: 0.6, aimError: 0.1, label: 'Plieur' },
@@ -406,6 +410,7 @@ export const ENEMY_COLORS: Record<TankKind, number> = {
   folder: 0xf26b1d,
   prism: 0xe6e9f7,
   juggler: 0xd8343c,
+  turtle: 0x5f8a3a,
   pinata: 0xf25c9a,
   magus: 0x6b46c1,
   windmill: 0xc0603a,

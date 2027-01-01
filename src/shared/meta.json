@@ -1,7 +1,7 @@
 {
-  "iteration": 129,
+  "iteration": 130,
   "date": "2027-01-01",
-  "title": "La Jonglerie",
+  "title": "La Tortue",
   "journal": [
     {
       "iteration": 1,
@@ -1569,6 +1569,19 @@
         "Chaque balle fait éclater l’obus ennemi qu’elle croise et assomme l’ennemi qui s’approche trop. Une balle perdue remonte en l’air deux secondes et demie plus tard.",
         "Tes obus et ceux de tes alliés passent à travers tes balles, et elles n’abattent jamais un allié. Le ralenti salue « Une balle de jonglerie ! ».",
         "Le Cadeau peut maintenant cacher une Jonglerie, la caisse a sa ligne au manuel, et les balles du Jongleur laissent passer les obus de ses amis."
+      ]
+    },
+    {
+      "iteration": 130,
+      "date": "2027-01-01",
+      "title": "La Tortue",
+      "notes": [
+        "Un nouvel ennemi avance à petits pas sur la table : la Tortue, un tank vert mousse sous une grande carapace de bois aux écailles dorées, avec une petite tête, quatre pattes et une queue.",
+        "Dès qu’un obus arrive sur elle, « Toc ! », elle rentre la tête, les pattes et le canon dans sa carapace : ton obus ricoche sur le dôme et repart… droit sur toi !",
+        "Elle ressort la tête au bout d’une seconde et demie, et pendant un instant un anneau vert clignote sous elle : elle ne peut plus se cacher, c’est le moment de tirer. Le gros calibre, lui, perce sa carapace.",
+        "Une mine ou un tonneau qui saute pendant qu’elle se cache la retourne sur le dos, les pattes en l’air : un seul obus l’achève alors.",
+        "Nouvelle mission faite main, la 133ᵉ : « La fosse aux tortues », avec deux Tortues sur leurs rochers au milieu d’une grande fosse. Dès la 134ᵉ, une Tortue se glisse parfois dans les missions générées, et elle a son pinceau dans l’atelier.",
+        "Au ralenti, « Toc ! Par la Tortue… » dit qui t’a renvoyé ton obus ; la balle du Jongleur y est enfin bien nommée, et la Piñata, la Sauterelle ou la Patineuse y sont enfin « détruites »."
       ]
     }
   ]

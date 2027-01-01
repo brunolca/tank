@@ -73,6 +73,7 @@ import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RES
 import { FLAK_GUARD, FLAK_REACH, LOB_HIT, LOB_LOW, flakAim, lobFloor, lobHeight } from './balltrap';
 import { LEAP_LEN, LEAP_MAX, LEAP_SHIFT, SHELL_LEAP, leapBlocked, leapLanding } from './tremplin';
 import { PRISM_RAY, PRISM_WHOLE, SHELL_PRISM, SHELL_PRISM_RAY, prismTwins } from './prisme';
+import { FLAG_FLIPPED, FLAG_SHELLED, TURTLE_FLIP, TURTLE_HIDE, TURTLE_MARGIN, TURTLE_READY, shellComing, type TurtleState } from './tortue';
 import { JUG_BONUS_FIRST, JUG_BONUS_TOSS, JUG_CAUGHT, JUG_DROP, JUG_FIRST, JUG_MAX, JUG_ORBIT, JUG_SPEED, JUG_SPIN, JUG_THROW, JUG_THROWN, JUG_TOSS, JUG_TOSSED, JUG_UP, JUG_WAIT, JUG_WINDOW, SHELL_JUGGLE, SHELL_JUG_UP, jugAngle } from './jongleur';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
 
@@ -142,6 +143,7 @@ export interface Tank {
   scarab?: ScarabState; // « Le Scarabée » (iteration 94)
   skate?: SkateState; // « La Patineuse » (iteration 97)
   hog?: HogState; // « Le Hérisson » (iteration 99)
+  turtle?: TurtleState; // « La Tortue » (iteration 130)
   snowy?: SnowguyState; // « Le Bonhomme » (iteration 105)
   jest?: JesterState; // « Le Farceur » (iteration 108): its next surprise box
   bugle?: BugleState; // « Le Clairon » (iteration 111): its next call, or the bugle raised
@@ -443,11 +445,13 @@ interface AIState {
 
 type Pt = { x: number; y: number };
 
+/** « La Tortue » (iteration 130): the blasts that throw it on its back while it hides in its shell (instead of blowing it up). */
+const TURTLE_BLASTS = [KO_MINE, KO_BOLT, KO_LOB, KO_SAND, KO_SNOW, KO_KEG, KO_BOX, KO_PETARD, KO_DRILL];
 /** Is the whole shell at (x, y) over the table (not over its frame)? */
 const inTable = (x: number, y: number) => x - BULLET_R >= 0 && y - BULLET_R >= 0 && x + BULLET_R < W && y + BULLET_R < H;
 
 const PREF_DIST: Partial<Record<TankKind, number>> = {
-  prism: 6, folder: 6, photographer: 5, parrot: 5, glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
+  prism: 6, folder: 6, photographer: 5, parrot: 5, glazier: 5, ash: 6, marine: 7, yellow: 5, pink: 5, violet: 4, white: 4.5, black: 3.5, steel: 6, mason: 4.5, thief: 3.5, rampart: 3, magnet: 4.5, frost: 3, mortar: 7, bombard: 6, hopper: 4.5, mechanic: 6.5, spectre: 5.5, miller: 6, conjurer: 5, windmill: 4.5, fisher: 4.5, bowler: 6, yoyo: 4.5, beaver: 4.5, gardener: 4.5, launcher: 5, kangaroo: 5, scarab: 4.5, skater: 4.5, hedgehog: 4.5, turtle: 4.5, bonhomme: 4, pinata: 5.5, spinner: 5,
 };
 
 export type KillCb = (victim: Tank, killer: Tank | undefined) => void;
@@ -785,6 +789,7 @@ export class Game {
     if (kind === 'bigsnowman') t.gsnow = { balls: 3 }; // « Le Grand Bonhomme » (iteration 107)
     if (kind === 'sleigh') t.sled = { run: 0, drop: 0, dir: t.body, prizes: 0 }; // « Le Traîneau » (iteration 115)
     if (kind === 'cuckoo') t.clock = newClock(); // « Le Coucou » (iteration 124)
+    if (kind === 'turtle') t.turtle = { hide: 0, ready: 0, flip: 0 }; // « La Tortue » (iteration 130)
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
     if (kind === 'glazier') t.glaze = newGlazier(); // « Le Vitrier » (iteration 116)
     if (kind === 'parrot') t.parrot = newParrot(); // « Le Perroquet » (iteration 119)
@@ -989,6 +994,11 @@ export class Game {
         continue;
       }
       if (t.snowy && this.updateSnowguy(t)) { // « Le Bonhomme » (iteration 105): disguised as a snowman, or packing its snow, it holds still
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
+      if (t.turtle && this.updateTurtle(t)) { // « La Tortue » (iteration 130): in its shell, or on its back, it holds still
         if (this.ice) this.driveTank(t, 0, 0, DT);
         this.rideBelt(t);
         continue;
@@ -7390,6 +7400,75 @@ export class Game {
     return true;
   }
 
+  // -------------------------------------------------------------- « La Tortue » (iteration 130)
+
+  /** Times a Tortue pulled into its shell, shells that glanced off one, and the Tortues thrown on their backs (the tests read them). */
+  turtleHides = 0;
+  turtleGlances = 0;
+  turtleFlips = 0;
+
+  /**
+   * « La Tortue » (iteration 130): its timers, and its shell. On its back or in its shell, true (it holds still, no shot).
+   * Out and ready, it pulls in as soon as a shell (anybody's but its own, on the floor) is about to reach it.
+   */
+  updateTurtle(t: Tank): boolean {
+    const s = t.turtle!;
+    if (s.flip > 0) {
+      s.flip -= DT;
+      if (s.flip <= 0) { s.flip = 0; s.ready = TURTLE_READY; this.events.push(['turtle', r2(t.x), r2(t.y), 3, t.id]); }
+      return true;
+    }
+    if (s.hide > 0) {
+      s.hide -= DT;
+      if (s.hide <= 0) { s.hide = 0; s.ready = TURTLE_READY; this.events.push(['turtle', r2(t.x), r2(t.y), 1, t.id]); }
+      return true;
+    }
+    if (s.ready > 0) { s.ready -= DT; return false; }
+    if (t.chill !== undefined) return false;
+    const reach = t.r + BULLET_R + TURTLE_MARGIN;
+    for (const b of this.bullets) {
+      if (b.dead || b.owner === t.id || b.leap !== undefined || b.jug === JUG_UP) continue;
+      if (!shellComing(t.x, t.y, b.x, b.y, b.vx, b.vy, reach)) continue;
+      this.hideTurtle(t);
+      return true;
+    }
+    return false;
+  }
+
+  /** « La Tortue »: in it goes, « Toc ! » (the demo calls it too). */
+  hideTurtle(t: Tank) {
+    const s = t.turtle!;
+    s.hide = TURTLE_HIDE;
+    s.ready = 0;
+    t.vx = t.vy = 0;
+    this.turtleHides++;
+    this.events.push(['turtle', r2(t.x), r2(t.y), 0, t.id]);
+  }
+
+  /**
+   * « La Tortue »: a shell strikes its dome while it hides: it glances off like off the Rempart's shield, now the Tortue's
+   * own shell. A paper plane crumples on it, a boomerang drops.
+   */
+  turtleGlance(t: Tank, b: Bullet) {
+    this.turtleGlances++;
+    if (b.plane !== undefined) { b.dead = true; this.events.push(['plane', r2(b.x), r2(b.y), b.owner, 1]); return; }
+    if (b.boom) { b.dead = true; this.events.push(['pop', r2(b.x), r2(b.y)]); return; }
+    if ((b.x - t.x) * b.vx + (b.y - t.y) * b.vy >= 0) return; // already on its way out
+    this.deflect(t, b, true); // (its 'deflect' event says « Toc ! » on a Tortue)
+  }
+
+  /** « La Tortue »: a blast caught it in its shell: on its back it goes, helpless for TURTLE_FLIP seconds. */
+  flipTurtle(t: Tank) {
+    const s = t.turtle!;
+    s.hide = 0;
+    s.ready = 0;
+    s.flip = TURTLE_FLIP;
+    t.vx = t.vy = 0;
+    t.buffs.invuln = 0.3; // one blast counts once
+    this.turtleFlips++;
+    this.events.push(['turtle', r2(t.x), r2(t.y), 2, t.id]);
+  }
+
   // -------------------------------------------------------------- « Le Prisme » (iteration 126)
 
   /** Shells of the Prisme split so far, and the tanks of the other side its rays blew up (the tests read them). */
@@ -8506,6 +8585,7 @@ export class Game {
           if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
           if (b.bubble !== undefined) { if (this.bubbleTank(t, b)) break; continue; } // « Le Lance-bulles » (iteration 112): swallowed (or popped)
           if (t.hog && t.hog.curl > 0) { this.spikeBack(t, b); break; } // « Le Hérisson » (iteration 99): it glances off the spines
+          if (t.turtle && t.turtle.hide > 0 && !b.heavy) { this.turtleGlance(t, b); break; } // « La Tortue » (iteration 130): it glances off the dome (a heavy shell pierces it)
           if (t.buffs.umbrella && this.brolly(t, b)) break; // « Le Parapluie » (iteration 110): it bounces off the canopy
           if ((t.kind === 'rampart' || t.kind === 'train' || t.kind === 'plow') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
           if (t.mag?.on && b.owner !== t.id) { this.catchShell(t, b); break; } // the Aimant catches it (iteration 27)
@@ -9075,6 +9155,7 @@ export class Game {
   killTank(t: Tank, killer: Tank | undefined, cause = KO_SHELL, n = 0) {
     if (!t.alive || t.buffs.invuln > 0 || under(t)) return;
     if (t.hog && t.hog.curl > 0 && cause !== KO_FALL && cause !== KO_QUICK) return; // « Le Hérisson » (iteration 99): rolled up, nothing hurts it
+    if (t.turtle && t.turtle.hide > 0 && TURTLE_BLASTS.includes(cause)) { this.flipTurtle(t); return; } // « La Tortue » (iteration 130): a blast throws it on its back
     if (t.snowy && t.snowy.phase === 0 && cause !== KO_FALL && cause !== KO_QUICK) { this.unmask(t, killer); return; } // « Le Bonhomme » (iteration 105): its snow takes the hit
     if ((t.kind === 'fort' || t.kind === 'turret') && (!killer || killer.team === t.team)) return; // « Le siège » (iteration 76): only the enemies hurt the fort (and its turrets, iteration 78)
     if (this.balloons && t.kind === 'player') {
@@ -9319,6 +9400,7 @@ export class Game {
       | (t.boss && (t.boss.warn > 0 || t.boss.dig === 1) ? FLAG_CHARGING : 0) | (t.mortar && t.mortar.warn > 0 ? FLAG_CHARGING : 0) | (t.launch && t.launch.warn > 0 ? FLAG_CHARGING : 0) | (t.flour && t.flour.warn > 0 ? FLAG_CHARGING : 0) | (t.conj && t.conj.warn > 0 ? FLAG_CHARGING : 0) | (t.boss?.rage ? FLAG_RAGE : 0) | (t.scarab && (t.scarab.phase === 1 || t.scarab.phase === 3) ? FLAG_CHARGING : 0) | (t.skate && t.skate.spin > 0 ? FLAG_CHARGING : 0) | (t.hog && t.hog.curl > 0 ? FLAG_CHARGING : 0) | (t.snowy ? (t.snowy.phase === 0 ? FLAG_BURROW : t.snowy.phase === 2 ? FLAG_CHARGING : 0) : 0) | (under(t) && !t.hop ? FLAG_BURROW : 0) | (t.hop ? (t.hop.air >= 0 ? FLAG_AIR : t.hop.warn > 0 ? FLAG_CHARGING : 0) : 0) | (this.night && t.alert ? FLAG_ALERT : 0) | (t.watch && t.watch.foe ? FLAG_SPOT : 0) | (t.fix && t.fix.t > 0 ? FLAG_REPAIR : 0) | (t.crane && t.crane.held ? FLAG_CHARGING : 0) | (t.art && t.art.warn > 0 ? FLAG_CHARGING : 0) | (t.bugle && t.bugle.warn > 0 ? FLAG_CHARGING : 0) | (t.photo && t.photo.warn > 0 ? FLAG_CHARGING : 0) | (t.fold && t.fold.warn > 0 ? FLAG_CHARGING : 0) | (t.cracker ? FLAG_CRACKER : 0) | (t.patched ? FLAG_PATCHED : 0)
       | (t.blow ? (t.blow.warn > 0 ? FLAG_CHARGING : 0) | (t.blow.blow > 0 && t.chill === undefined ? FLAG_BLOW : 0) : 0) // « Le Souffleur » (iteration 114)
       | (t.sled && t.sled.run > 0 ? FLAG_SLED : 0) // « Le Traîneau » (iteration 115): on its round
+      | (t.turtle ? (t.turtle.hide > 0 ? FLAG_SHELLED : 0) | (t.turtle.flip > 0 ? FLAG_FLIPPED : 0) | (t.turtle.ready > 0 && t.turtle.hide <= 0 && t.turtle.flip <= 0 ? FLAG_CHARGING : 0) : 0) // « La Tortue » (iteration 130)
       | (t.plow ? (t.plow.phase === 1 ? FLAG_CHARGING : t.plow.phase === 2 ? FLAG_PLOW : t.plow.phase === 3 ? FLAG_DAZED : 0) : 0)
       | (t.mag ? (t.mag.on ? FLAG_MAGNET | (t.mag.held > 0 && t.mag.t < MAGNET_WARN ? FLAG_CHARGING : 0) : 0) | (Math.min(7, t.mag.held) << MAGNET_HELD_SHIFT) : 0);
   }
@@ -9413,6 +9495,7 @@ export class Game {
         if (u >= 0 && u < bestT) return { len: acc + segLen * u };
       }
       if (best && best.hog && best.hog.curl > 0 && best !== t) return { len: acc + segLen * bestT }; // « Le Hérisson » (iteration 99): rolled up, its spines send it back
+      if (best && best.turtle && best.turtle.hide > 0 && best !== t && !t.buffs.heavy) return { len: acc + segLen * bestT }; // « La Tortue » (iteration 130): in its shell, it would glance off
       if (best && (best.kind === 'rampart' || best.kind === 'train' || best.kind === 'plow') && best !== t) {
         // the shield would send it back: no use (and the AI-driven players learn to go round it)
         const hx = s.x0 + (s.x1 - s.x0) * bestT, hy = s.y0 + (s.y1 - s.y0) * bestT;

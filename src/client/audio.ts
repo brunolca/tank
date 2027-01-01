@@ -868,6 +868,32 @@ export const sfx = {
       [880, 1175, 1568].forEach((f, i) => tone(t + i * 0.07, 0.08, f, f, 0.03, 'sine'));
     }
   },
+  /**
+   * « La Tortue » (iteration 130): 0 into its shell (a hollow wooden « toc » and a little slide), 1 its head out (a soft
+   * rising « pop »), 2 thrown on its back (a thump and a wobbling fall), 3 back on its feet (two quick notes up), 4 a shell
+   * glances off the dome (a higher knock on wood).
+   */
+  turtle(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (what === 0) {
+      noise(t, 0.05, 1100, 6, 0.06, 'bandpass');
+      tone(t, 0.09, 330, 250, 0.07, 'triangle');
+      tone(t + 0.05, 0.14, 220, 140, 0.05, 'triangle');
+    } else if (what === 1) {
+      tone(t, 0.1, 480, 920, 0.04, 'sine');
+    } else if (what === 2) {
+      noise(t, 0.12, 500, 1, 0.08, 'lowpass', 700);
+      tone(t, 0.16, 160, 70, 0.09, 'sine');
+      for (let i = 0; i < 3; i++) tone(t + 0.15 + i * 0.09, 0.08, 420 - i * 60, 380 - i * 60, 0.035, 'triangle');
+    } else if (what === 3) {
+      tone(t, 0.07, 520, 520, 0.04, 'triangle');
+      tone(t + 0.08, 0.1, 780, 780, 0.04, 'triangle');
+    } else {
+      noise(t, 0.04, 1800, 7, 0.06, 'bandpass');
+      tone(t, 0.07, 620, 430, 0.06, 'triangle');
+    }
+  },
   /** « La Patineuse » (iteration 97): 0 a pirouette (a rising whirl of blades on wood, a little music-box twinkle), 1 the star flies (six soft « pops » round a chime). */
   skate(what: number) {
     if (!ctx) return;

@@ -132,7 +132,8 @@ export function koCaption(r: Reel, name: (id: number) => string | undefined, bos
   const victim = r.what[3] as number;
   const ko = r.ko;
   const vName = name(victim);
-  if (!ko) return [boss(victim) ? 'Le coup de grâce !' : 'Le coup décisif', vName ? `${vName} est détruit` : ''];
+  const gone = vName && /^la /.test(vName) ? 'est détruite' : 'est détruit'; // « la Tortue est détruite » (iteration 130: the enemies named « la … » are feminine)
+  if (!ko) return [boss(victim) ? 'Le coup de grâce !' : 'Le coup décisif', vName ? `${vName} ${gone}` : ''];
   const [, , killer, cause, n] = ko as [string, number, number, number, number];
   const kName = killer ? name(killer) : undefined;
   const self = killer === victim;
@@ -144,7 +145,7 @@ export function koCaption(r: Reel, name: (id: number) => string | undefined, bos
   else if (cause === KO_DRILL) how = 'Surgi de sous la table !';
   else if (cause === KO_LOB) how = 'Un boulet tombé du ciel !';
   else if (cause === KO_TRAIN) how = 'Écrasé par le Tortillard !';
-  else if (cause === KO_JUGGLE) how = self ? 'Jonglé par lui-même !' : kName === 'Jongleur' ? 'Une balle du Jongleur !' : 'Une balle de jonglerie !'; // « Le Jongleur » (iteration 128), « La Jonglerie » (iteration 129): a player's crate
+  else if (cause === KO_JUGGLE) how = self ? 'Jonglé par lui-même !' : kName === 'le Jongleur' ? 'Une balle du Jongleur !' : 'Une balle de jonglerie !'; // « Le Jongleur » (iteration 128), « La Jonglerie » (iteration 129): a player's crate
   else if (cause === KO_PRISM) how = self ? 'Pris dans son propre arc-en-ciel !' : 'Un éclat du prisme !'; // « Le Prisme » (iteration 126)
   else if (cause === KO_LEAP) how = self ? 'Son propre saut de mouton !' : n > 0 ? 'Par le tremplin… et ricochet !' : 'Par le tremplin !'; // « Les tremplins » (iteration 125)
   else if (cause === KO_KEG) how = self ? 'Pris dans son propre tonneau !' : n >= 3 ? `Tonneaux ×${n} : badaboum !` : 'Badaboum ! Un tonneau de poudre…'; // « Les tonneaux » (iteration 118)
@@ -160,12 +161,13 @@ export function koCaption(r: Reel, name: (id: number) => string | undefined, bos
   else if (cause === KO_MIRROR) how = self ? 'Son propre reflet !' : n > 0 ? 'Par le miroir… et ricochet !' : 'Par le miroir !'; // « Les miroirs » (iteration 57)
   else if (cause === KO_QUICK) how = 'Englouti par les sables !'; // « Les sables mouvants » (iteration 59)
   else if (cause === KO_PETARD) how = 'Le pétard lui éclate au nez !'; // « Le pétard » (iteration 61)
+  else if (!self && kName === 'la Tortue') how = 'Toc ! Par la Tortue…'; // « La Tortue » (iteration 130): often a shell sent back by its shell
   else if (self) how = n > 0 ? 'Son propre ricochet !' : 'Oups !';
   else if (n >= 3) how = `Ricochet ×${n} : chapeau !`;
   else if (n === 2) how = 'Double ricochet !';
   else if (n === 1) how = 'Ricochet !';
   else how = boss(victim) ? 'Le coup de grâce !' : 'Tir direct !';
-  const sub = self ? (vName ? `${vName} s’est piégé tout seul` : '') : kName && vName ? `${kName} → ${vName}` : vName ? `${vName} est détruit` : '';
+  const sub = self ? (vName ? `${vName} s’est piégé tout seul` : '') : kName && vName ? `${kName} → ${vName}` : vName ? `${vName} ${gone}` : '';
   // an enemy named at the start of the line takes a capital (« Le tank gris est détruit », iteration 49)
   return [how, sub.replace(/^(le |la |l’|un )/, (m) => m[0].toUpperCase() + m.slice(1))];
 }

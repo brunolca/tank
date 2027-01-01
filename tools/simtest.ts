@@ -22,6 +22,7 @@ import { PARROT_DELAY, PARROT_EAR, PARROT_QUEUE } from '../src/shared/perroquet'
 import { PHOTO_DAZE, PHOTO_WARN } from '../src/shared/photographe';
 import { FOLD_LAUNCH as FOLD_LAUNCH_, FOLD_LIFE as FOLD_LIFE_, FOLD_MAX as FOLD_MAX_, FOLD_SIGHT as FOLD_SIGHT_, FOLD_SPEED as FOLD_SPEED_, FOLD_START as FOLD_START_, FOLD_WARN as FOLD_WARN_, SHELL_FOLD as SHELL_FOLD_ } from '../src/shared/plieur';
 import { KEG_FUSE } from '../src/shared/tonneau';
+import { FLAG_FLIPPED, FLAG_SHELLED, TURTLE_FLIP, TURTLE_HIDE, TURTLE_READY } from '../src/shared/tortue';
 import { KO_KEG, KO_LEAP, KO_PRISM, KO_JUGGLE } from '../src/shared/constants';
 import { PRISM_RAY, PRISM_SPREAD, PRISM_WHOLE, SHELL_PRISM, SHELL_PRISM_RAY, prismTwins } from '../src/shared/prisme';
 import { JUG_MAX, JUG_ORBIT, JUG_THROWN, JUG_UP, SHELL_JUGGLE, SHELL_JUG_UP, jugOf } from '../src/shared/jongleur';
@@ -401,7 +402,7 @@ console.log('total', Date.now() - t0, 'ms');
     }
   }
   const withPortals = [];
-  for (let mission = 19; mission <= 133; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 133rd since iteration 128 (« Le chapiteau » took the 132nd), the 132nd since iteration 126 (« Le kaléidoscope » took the 131st), up to the 131st since iteration 124 (« Les douze coups » took the 128th), up to the 130th since iteration 85 (the hedges of the 98th took a generated portal mission);  up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
+  for (let mission = 19; mission <= 136; mission++) if (getMission(mission).tiles.includes(Tile.PortalA)) withPortals.push(mission); // up to the 136th since iteration 130 (« La fosse aux tortues » took the 133rd), up to the 133rd since iteration 128 (« Le chapiteau » took the 132nd), the 132nd since iteration 126 (« Le kaléidoscope » took the 131st), up to the 131st since iteration 124 (« Les douze coups » took the 128th), up to the 130th since iteration 85 (the hedges of the 98th took a generated portal mission);  up to the 100th since iteration 62: the lamps of the 56th and the 59th took two generated portals
   if (withPortals.length < 5) fail(`trop peu de missions générées à portails (${withPortals.length})`);
   const tiles = new Array(W * H).fill(Tile.Empty);
   tiles[8 * W + 4] = Tile.PortalA;
@@ -809,7 +810,7 @@ console.log('total', Date.now() - t0, 'ms');
   if (getMission(21).name !== 'Le chantier' || getMission(21).enemies.filter((e) => e.kind === 'mason').length < 2) fail('« Le chantier » (21) devrait avoir des maçons');
   if (!getMission(20).enemies.some((e) => e.kind === 'drill') || !getMission(30).enemies.some((e) => e.kind === 'thunder')) fail('les boss ont bougé');
   const masonMissions: number[] = [];
-  for (let mission = 1; mission <= 133; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 133rd since iteration 124 (« Les douze coups » took the 128th), up to the 132nd since iteration 122 (« La papeterie » took the 127th), up to the 127th since iteration 118 (« La poudrière » took the 124th), up to the 124th since iteration 115 (« La tournée » took the 122nd), up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
+  for (let mission = 1; mission <= 136; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mason')) masonMissions.push(mission); // up to the 136th since iteration 130 (« La fosse aux tortues » took the 133rd), up to the 133rd since iteration 124 (« Les douze coups » took the 128th), up to the 132nd since iteration 122 (« La papeterie » took the 127th), up to the 127th since iteration 118 (« La poudrière » took the 124th), up to the 124th since iteration 115 (« La tournée » took the 122nd), up to the 122nd since iteration 110 (« Jour de pluie » took the 117th), up to the 119th since iteration 108 (« La boîte à surprises » took the 116th), up to the 116th since iteration 101 (« Le lac gelé » took the 111th), the 112th since iteration 100 (« Le goûter d’anniversaire » took the 109th), up to the 110th since iteration 90 (« Le bush » took the 103rd), the 104th since iteration 86 (the 100th since iteration 59): the handmade missions fill the 50s, 60s and 90s
   if (masonMissions.some((m) => m < 21)) fail('maçon avant la 21ᵉ mission');
   if (masonMissions.length < 12) fail(`trop peu de missions avec des maçons (${masonMissions.length})`);
   for (let day = SEVEN_TWISTS_FROM - 3; day < SEVEN_TWISTS_FROM + 20; day++) {
@@ -1018,7 +1019,7 @@ console.log('total', Date.now() - t0, 'ms');
   const cases: [string, unknown][] = [
     ['pas un tableau', 'nope'],
     ['ligne trop courte', edit((m) => { m[3] = m[3].slice(1); })],
-    ['caractère inconnu', edit((m) => set(m, 0, 0, '§'))], // ("'" since iteration 128: the Jongleur, '"' since iteration 126: the Prisme, '?' since iteration 122: the Plieur, '$' since iteration 111: the Clairon, 'z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
+    ['caractère inconnu', edit((m) => set(m, 0, 0, '¤'))], // ('§' since iteration 130: the Tortue, "'" since iteration 128: the Jongleur, '"' since iteration 126: the Prisme, '?' since iteration 122: the Plieur, '$' since iteration 111: the Clairon, 'z' since iteration 108: the Farceur, 'j' since iteration 90: the Kangourou, 'q' since iteration 107: the Grand Bonhomme)
     ['sans départ', edit((m) => { m[4] = m[4].replace('1', '.'); })],
     ['deux départs 1', edit((m) => set(m, 0, 0, '1'))],
     ['sans ennemi', blankMap()],
@@ -2059,7 +2060,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: handmade 37 and 38, then some generated ones; never in the daily challenge nor the mole
   const mm: number[] = [];
-  for (let mission = 1; mission <= 143; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission); // up to the 143rd since iteration 128 (« Le chapiteau » took the 132nd), the 136th since iteration 113 (« Le lac gelé » took the 111th, « Le réveillon » the 119th)
+  for (let mission = 1; mission <= 146; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission); // up to the 146th since iteration 130 (« La fosse aux tortues » took the 133rd), up to the 143rd since iteration 128 (« Le chapiteau » took the 132nd), the 136th since iteration 113 (« Le lac gelé » took the 111th, « Le réveillon » the 119th)
   if (!mm.includes(37) || !mm.includes(38)) fail('missions 37 et 38 sans Aimant');
   if (mm.some((x) => x < 37)) fail('Aimant avant la 37ᵉ mission');
   if (mm.length < 8) fail(`trop peu de missions avec des Aimants (${mm.length})`);
@@ -2859,7 +2860,7 @@ console.log('total', Date.now() - t0, 'ms');
   // the missions: two handmade ones, dunes in some generated missions from the 47th, never in the daily challenge
   for (const n of [46, 48]) if (!getMission(n).belts?.includes(SAND)) fail(`la mission ${n} devrait avoir du sable`);
   const dunes: number[] = [];
-  for (let n = 41; n <= 170; n++) { // up to the 170th since iteration 118: « La poudrière » (124) took a generated sandy mission; up to the 165th since iteration 108: « La boîte à surprises » (116) took a generated sandy mission; up to the 160th since iteration 101: « Le lac gelé » (111) took a generated mission; the 155th since iteration 99: « Le roncier » (108) took a generated sandy mission; the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
+  for (let n = 41; n <= 174; n++) { // up to the 174th since iteration 130: « La fosse aux tortues » (133) took a generated sandy mission; up to the 170th since iteration 118: « La poudrière » (124) took a generated sandy mission; up to the 165th since iteration 108: « La boîte à surprises » (116) took a generated sandy mission; up to the 160th since iteration 101: « Le lac gelé » (111) took a generated mission; the 155th since iteration 99: « Le roncier » (108) took a generated sandy mission; the 150th since iteration 90: « Le bush » (103) took a generated sandy mission; the 145th since iteration 83: « Le barrage » (97) took a generated sandy mission
     const lvl = getMission(n);
     if (EXTRA_LEVELS[n] || isBossMission(n) || !lvl.belts?.includes(SAND)) continue;
     if (n < 47) fail(`du sable trop tôt (mission ${n})`);
@@ -12500,4 +12501,155 @@ console.log('total', Date.now() - t0, 'ms');
   for (let i = 0; i < 400 && !seen; i++) if (giftContents().includes('juggle')) seen = true;
   if (!seen) fail('le cadeau ne cache jamais de jonglerie');
   if (!bad) console.log('Jonglerie OK');
+}
+
+// « La Tortue » (iteration 130): a shell coming at it makes it hide in its shell (not its own); in there it neither moves
+// nor fires, shells glance off it (now its own), a heavy one pierces it; it pokes out after TURTLE_HIDE and cannot hide
+// again for TURTLE_READY (a shell then gets it); a blast while it hides throws it on its back (alive, flagged), where a
+// shell finishes it, and it rights itself after TURTLE_FLIP; a blast while it is out blows it up. The 133rd mission has
+// four, the generated ones some from the 134th (never the daily), the workshop knows it; the AI beats « La mare aux
+// tortues », and the tick stays cheap
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('TORTUE :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = () => {
+    const g = new Game(box());
+    g.frozen = false;
+    const z = g.addTank('turtle', 99, 12.5, 8.5, 0);
+    z.spec = { ...z.spec, speed: 0, fireCd: 999, turretSpeed: 0 };
+    z.fireCd = 999;
+    const p = g.addTank('player', 0, 4.5, 3.5, 0x3d7bff, 'p1', 'P');
+    return { g, z, p };
+  };
+  const shell = (g: Game, owner: number, x: number, y: number, vx: number, heavy = false) => {
+    const b = { id: g.nextId++, owner, x, y, vx, vy: 0, bounces: 1, rocket: false, dead: false, heavy: heavy || undefined };
+    g.bullets.push(b as (typeof g.bullets)[number]);
+    return b;
+  };
+  const run = (g: Game, secs: number, each?: () => void) => { for (let i = 0; i < 30 * secs; i++) { each?.(); g.step(new Map()); g.events = []; } };
+  {
+    // a shell comes: it hides, holds still, the shell glances back (now its own); out again after TURTLE_HIDE, then ready
+    const { g, z, p } = setup();
+    const b = shell(g, p.id, 6.5, 8.5, 6.2);
+    let hid = false, fx = 0, x0 = z.x, y0 = z.y, moved = 0;
+    for (let i = 0; i < 30 * 1.2; i++) {
+      g.step(new Map());
+      if (z.turtle!.hide > 0) { hid = true; fx |= g.netTanks().find((n) => n[0] === z.id)![5]; moved = Math.max(moved, Math.hypot(z.x - x0, z.y - y0)); }
+      else { x0 = z.x; y0 = z.y; }
+      g.events = [];
+    }
+    if (!hid) fail('elle ne rentre pas dans sa carapace quand un obus arrive');
+    if (!(fx & FLAG_SHELLED)) fail('le drapeau « dans sa carapace » ne part pas sur le réseau');
+    if (!z.alive) fail('l’obus la détruit malgré sa carapace');
+    if (g.turtleGlances < 1) fail('l’obus ne ricoche pas sur la carapace');
+    if (b.owner !== z.id && !b.dead) fail('l’obus renvoyé n’est pas le sien');
+    if (moved > 0.01) fail(`elle roule dans sa carapace (${moved.toFixed(2)})`);
+    let out = -1;
+    for (let i = 0; i < 30 * (TURTLE_HIDE + 0.5) && out < 0; i++) { g.step(new Map()); if (g.events.some((e) => e[0] === 'turtle' && e[3] === 1 && e[4] === z.id)) out = i; g.events = []; }
+    if (out < 0) fail('elle ne ressort jamais la tête');
+    if (!(z.turtle!.ready > 0)) fail('à peine sortie, elle peut déjà se cacher');
+    const nt = g.netTanks().find((n) => n[0] === z.id)!;
+    if (!(nt[5] & FLAG_CHARGING)) fail('le drapeau « vulnérable » ne part pas sur le réseau');
+  }
+  {
+    // the window: just out, a shell gets it
+    const { g, z, p } = setup();
+    z.turtle!.ready = TURTLE_READY;
+    shell(g, p.id, 10.8, 8.5, 6.2);
+    run(g, 0.6);
+    if (z.alive) fail('un obus qui arrive juste à sa sortie ne la touche pas');
+  }
+  {
+    // not its own shells, and a heavy shell pierces the dome
+    const { g, z, p } = setup();
+    shell(g, z.id, 13.3, 8.5, 6.2);
+    run(g, 0.2);
+    if (z.turtle!.hide > 0) fail('elle se cache devant ses propres obus');
+    z.turtle!.hide = TURTLE_HIDE;
+    shell(g, p.id, 10.8, 8.5, 6.2, true);
+    run(g, 0.6);
+    if (z.alive) fail('le gros calibre ne perce pas la carapace');
+  }
+  {
+    // a blast while it hides: on its back, alive and flagged, helpless; a shell then finishes it
+    const { g, z, p } = setup();
+    z.turtle!.hide = TURTLE_HIDE;
+    g.mines.push({ id: 990, owner: p.id, team: 0, x: 12.5, y: 9.6, t: 0, fuse: 0.05, dead: false });
+    run(g, 0.4);
+    if (!z.alive) fail('une mine la détruit dans sa carapace au lieu de la retourner');
+    else if (!(z.turtle!.flip > 0) || g.turtleFlips !== 1) fail('une mine ne la retourne pas sur le dos');
+    const nt = g.netTanks().find((n) => n[0] === z.id)!;
+    if (!(nt[5] & FLAG_FLIPPED)) fail('le drapeau « sur le dos » ne part pas sur le réseau');
+    z.fireCd = 0; z.spec = { ...z.spec, fireCd: 0.1 };
+    const before = g.bullets.length;
+    run(g, 1);
+    if (g.bullets.filter((b) => b.owner === z.id).length > 0 && g.bullets.length > before) fail('elle tire sur le dos');
+    shell(g, p.id, 10.8, 8.5, 6.2);
+    run(g, 0.6);
+    if (z.alive) fail('sur le dos, un obus ne l’achève pas');
+  }
+  {
+    // on its back it rights itself; a blast while it is out blows it up
+    const { g, z, p } = setup();
+    z.turtle!.hide = TURTLE_HIDE;
+    g.flipTurtle(z);
+    run(g, TURTLE_FLIP + 0.3);
+    if (z.turtle!.flip > 0 || !(z.turtle!.ready > 0)) fail('elle ne se remet jamais sur ses pattes');
+    z.turtle!.ready = 0;
+    g.mines.push({ id: 991, owner: p.id, team: 0, x: z.x, y: z.y + 1.1, t: 0, fuse: 0.05, dead: false });
+    run(g, 0.4);
+    if (z.alive) fail('une mine ne la détruit pas quand elle est sortie');
+  }
+  {
+    // the AI of the players does not waste shells on a hidden Tortue
+    const { g, z, p } = setup();
+    p.x = 4.5; p.y = 8.5;
+    z.turtle!.hide = 99;
+    if (g.traceShot(p, 0, 1).hit === z) fail('l’IA croit toucher une Tortue cachée');
+  }
+  // the missions: the 133rd, the generated ones, the daily challenge, the workshop, the experience
+  const m133 = getMission(133);
+  if (m133.name !== 'La fosse aux tortues' || m133.enemies.filter((e) => e.kind === 'turtle').length !== 4) fail('la 133ᵉ mission n’a pas ses quatre Tortues');
+  let gen = 0;
+  for (let m = 134; m < 400; m++) if (!isBossMission(m) && !EXTRA_LEVELS[m] && getMission(m).enemies.some((e) => e.kind === 'turtle')) gen++;
+  if (gen < 5 || gen > 150) fail(`${gen} mission(s) générée(s) avec une Tortue entre la 134ᵉ et la 399ᵉ`);
+  for (let m = 1; m < 133; m++) if (getMission(m).enemies.some((e) => e.kind === 'turtle')) { fail(`une Tortue dès la mission ${m}`); break; }
+  for (let day = NINE_TWISTS_FROM - 5; day < NINE_TWISTS_FROM + 30; day++) for (let st = 1; st <= DAILY_STAGES; st++) if (dailyLevel(day, st).enemies.some((e) => e.kind === 'turtle')) { fail(`jour ${day} : une Tortue dans le défi du jour`); break; }
+  const am = { name: 'Tortue', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 18) + '§' + am.map[8].slice(19);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][18] !== '§') fail('la Tortue se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'turtle') fail('l’atelier ne pose pas la Tortue');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec une Tortue (${checkAtelier(am.map)})`);
+  if (killXp('turtle') !== 2) fail('la Tortue ne rapporte pas deux galons');
+  // the AI beats « La fosse aux tortues », and the Tortues hide while it plays
+  let cleared = 0, spent = 0, steps = 0, hides = 0, glances = 0, flips = 0, worst = 0;
+  for (let r = 0; r < 8 && cleared < 3; r++) {
+    const l = getMission(133);
+    const s2 = new Game(l.tiles, l.belts);
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    hides += s2.turtleHides; glances += s2.turtleGlances; flips += s2.turtleFlips;
+    if (s2.aliveCount(99) === 0) cleared++;
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La fosse aux tortues »');
+  if (!hides) fail('aucune Tortue ne se cache pendant les parties');
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Tortue OK (${cleared} partie(s) gagnée(s) par l’IA, ${hides} cachette(s), ${glances} ricochet(s) sur la carapace, ${flips} tortue(s) retournée(s), ${gen} mission(s) générée(s) avec une Tortue, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

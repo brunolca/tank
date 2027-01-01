@@ -169,6 +169,8 @@ export const BRUSHES: Brush[] = [
   { ch: '"', label: 'Prisme', group: 'tank' },
   // iteration 128: « Le Jongleur » (share code ~n)
   { ch: "'", label: 'Jongleur', group: 'tank' },
+  // iteration 130: « La Tortue » (share code ~o)
+  { ch: '§', label: 'Tortue', group: 'tank' },
 ];
 /** The showcase mission of the videos (and a good first example). */
 export const ATELIER_SAMPLE: AtelierMap = {

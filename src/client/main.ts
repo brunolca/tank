@@ -32,6 +32,9 @@ import { SHELL_BALL } from '../shared/balle';
 import { LEAP_SHIFT, SHELL_LEAP } from '../shared/tremplin';
 /** « Les tremplins » (iteration 125): the length of the leap a shell is in the middle of (from its flags), or undefined on the ground. */
 const leapOf = (f: number) => (f & SHELL_LEAP ? ((f >> LEAP_SHIFT) & 31) / 4 : undefined);
+const TURTLE_HIDE_WORDS = ['Toc !', 'Rentrée !', 'À l’abri !']; // « La Tortue » (iteration 130)
+const TURTLE_FLIP_WORDS = ['Sur le dos !', 'Cul par-dessus tête !', 'Les pattes en l’air !'];
+import { TURTLE_RIM, TURTLE_SKIN } from '../shared/tortue';
 const PRISM_SHOUTS = ['Arc-en-ciel !', 'Et de trois !', 'Éclats !']; // « Le Prisme » (iteration 126)
 const RAMP_SHOUTS = ['Hop !', 'Youpi !', 'Saute-mouton !', 'Et hop !'];
 import { FOLD_CUT, FOLD_LAUNCH, FOLD_LIFE, FOLD_ORANGE, FOLD_START, SHELL_FOLD } from '../shared/plieur';
@@ -742,6 +745,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   else if (enemies.some((e) => e.kind === 'pinata')) setTimeout(() => toast('La Piñata : elle tient trois coups, et chaque coup la secoue si fort qu’une gerbe de bonbons jaillit tout autour d’elle ! Tire-la de loin… et quand elle éclate, va chercher la caisse bonus cachée dedans.', 6400), 2200); // « La Piñata » (iteration 100)
   else if (tiles.includes(Tile.Ramp)) setTimeout(() => toast('Les tremplins : un obus qui roule sur un tremplin de bois saute par-dessus les murs bas, les tanks et les mines, et retombe plus loin. Seuls les murs hauts l’arrêtent en vol. Vise le tremplin au pied du mur… mais les ennemis savent le faire aussi !', 5600), 2200);
   else if (tiles.includes(Tile.Keg) && msg.mission === 124) setTimeout(() => toast('Les tonneaux de poudre : tire dans un tonneau, « Pschhh… », et il saute comme une grosse mine, en allumant ses voisins ! Vise le tonneau à côté d’un ennemi plutôt que l’ennemi… mais eux aussi savent le faire : ne t’arrête jamais près d’un tonneau.', 7000), 2200); // « Les tonneaux » (iteration 118)
+  else if (enemies.some((e) => e.kind === 'turtle')) setTimeout(() => toast('La Tortue : quand un obus arrive sur elle, « Toc ! », elle rentre dans sa carapace et ton obus ricoche… droit sur toi ! Tire au moment où elle ressort la tête : un anneau vert clignote sous elle, elle ne peut pas se cacher tout de suite. Et si une mine ou un tonneau saute pendant qu’elle est cachée, la voilà sur le dos !', 7000), 2200); // « La Tortue » (iteration 130)
   else if (enemies.some((e) => e.kind === 'juggler')) setTimeout(() => toast('Le Jongleur : trois balles de bois tournent au-dessus de sa tête. Elles arrêtent les obus tirés droit sur lui et assomment qui s’approche trop ! Compte ses balles : il les lance une à une quand elles passent devant son canon, et il lui faut un moment pour en relancer une. Tire quand il n’en a plus, ou passe par la bande.', 7000), 2200); // « Le Jongleur » (iteration 128)
   else if (enemies.some((e) => e.kind === 'prism')) setTimeout(() => toast('Le Prisme : ses obus sont des rayons de lumière. Au premier ricochet sur un mur, chacun se divise en trois, en éventail ! Méfie-toi des murs qu’il vise, ne reste pas dans l’axe du rebond… ou prends-le à découvert.', 5200), 2200);
   else if (enemies.some((e) => e.kind === 'folder')) setTimeout(() => toast('Le Plieur : il ne tire jamais, il plie des avions en papier orange qui te prennent en chasse, même derrière les murs ! Un anneau rouge sous ton tank dit que tu es la cible. Cache-toi juste derrière un mur pour que l’avion s’y froisse, ou abats-le en vol d’un obus.', 6400), 2200); // « Le Plieur » (iteration 122)
@@ -2860,8 +2864,9 @@ function handleEvent(e: GameEvent, audible: boolean) {
     case 'deflect':
       // a shell bounced off the Rempart's shield (iteration 22)
       renderer.deflect(e[3], e[1], e[2]);
-      floater(e[1], e[2], (online ? infos.get(e[3])?.kind : attract?.tankById(e[3])?.kind) === 'hedgehog' ? 'Boing !' : 'Clang !', 0xd9a441); // « Le Hérisson » (iteration 99): off its spines
-      if (audible) sfx.deflect();
+      { const k = online ? infos.get(e[3])?.kind : attract?.tankById(e[3])?.kind;
+        floater(e[1], e[2], k === 'hedgehog' ? 'Boing !' : k === 'turtle' ? 'Toc !' : 'Clang !', k === 'turtle' ? TURTLE_RIM : 0xd9a441); // « Le Hérisson » (iteration 99): off its spines; « La Tortue » (iteration 130): off its shell
+        if (audible) { if (k === 'turtle') sfx.turtle(4); else sfx.deflect(); } }
       break;
     case 'volley':
       renderer.volley(e[1], e[2]);
@@ -2935,6 +2940,14 @@ function handleEvent(e: GameEvent, audible: boolean) {
       else if (e[3] === 4) floater(e[1], e[2], 'Les piquants repoussent !', HOG_TIP);
       if (e[3] === 2 && online && e[4] === myTankId) controls.rumble(0.5, 220);
       if (audible) sfx.hog(e[3]);
+      break;
+    case 'turtle': // « La Tortue » (iteration 130): 0 into its shell, 1 its head out, 2 thrown on its back, 3 back on its feet
+      renderer.turtleFx(e[1], e[2], e[3], e[4]);
+      if (e[3] === 0) { if (Math.random() < 0.6) floater(e[1], e[2], TURTLE_HIDE_WORDS[Math.floor(Math.random() * TURTLE_HIDE_WORDS.length)], TURTLE_RIM); } // the sounds, written: readable without them
+      else if (e[3] === 1) { if (Math.random() < 0.4) floater(e[1], e[2], 'Coucou !', TURTLE_SKIN); }
+      else if (e[3] === 2) floater(e[1], e[2], TURTLE_FLIP_WORDS[Math.floor(Math.random() * TURTLE_FLIP_WORDS.length)], 0xffb43d);
+      else if (e[3] === 3) floater(e[1], e[2], 'Hop, sur ses pattes !', TURTLE_SKIN);
+      if (audible) sfx.turtle(e[3]);
       break;
     case 'cuckoo': // « Le Coucou » (iteration 124): 0 the hour hand ticks on, 1 the bird comes out, 2 a fan flies, 3 midnight, 4 a hit sets the clock back, 5 it falls
       renderer.cuckooFx(e[1], e[2], e[3], e[4], e[5]);
@@ -5219,6 +5232,7 @@ function enemyName(kind: string) {
   if (kind === 'folder') return 'le Plieur';
   if (kind === 'prism') return 'le Prisme';
   if (kind === 'juggler') return 'le Jongleur';
+  if (kind === 'turtle') return 'la Tortue';
   if (kind === 'blower') return 'le Souffleur';
   if (kind === 'pinata') return 'la Piñata';
   if (kind === 'bigpinata') return 'la Grande Piñata';
@@ -5525,6 +5539,7 @@ const BESTIARY: [TankKind, string][] = [
   ['gardener', 'derrière lui, une haie pousse toutes les quelques secondes ; une haie près de lui ne te cache plus : il la taille d’un coup de cisailles, et pendant ce temps il ne bouge plus et ne tire plus'],
   ['pinata', 'elle tient trois coups. À chaque coup, une gerbe de bonbons jaillit tout autour d’elle : tire de loin ! Plus légère, elle roule plus vite. Au troisième, elle éclate en confettis et lâche la caisse bonus cachée dedans'],
   ['glazier', 'toutes les cinq secondes environ, il plante une vitre sur une case libre à côté de lui et tire aussitôt dessus : l’obus tourne à angle droit sur le verre et t’arrive par le côté. Faute de tir à préparer, il plante sa vitre entre vous deux, en bouclier. Ses vitres renvoient aussi tes obus, durent quatorze secondes (elles clignotent avant de tomber) et volent toutes en éclats quand il est abattu'],
+  ['turtle', 'lente et prudente : dès qu’un obus arrive sur elle, « Toc ! », elle rentre la tête, les pattes et le canon dans sa carapace. Là-dessous, plus rien ne la touche : les obus ricochent sur le dôme et repartent vers qui les a tirés. Elle ressort la tête au bout d’une seconde et demie, et pendant un instant (un anneau vert clignote sous elle) elle ne peut plus se cacher : c’est le moment de tirer. Le gros calibre perce sa carapace, et une mine ou un tonneau qui saute pendant qu’elle est cachée la retourne sur le dos, les pattes en l’air : un seul obus l’achève alors'],
   ['juggler', 'il ne tire jamais d’obus : trois balles de bois tournent sans cesse au-dessus de sa tête, par-dessus les murs et les mines. Elles font éclater les obus qui les croisent et assomment le tank qui s’approche trop près. Quand il te tient dans sa ligne, il attend qu’une balle passe devant son canon et te la lance : elle vole comme un obus, avec un rebond, et s’il la voit revenir, il la rattrape. Il lui faut un moment pour relancer une balle en l’air : compte-les, et tire quand il n’en a plus, ou par la bande'],
   ['prism', 'ses obus sont des rayons de lumière : au premier ricochet sur un mur, chacun se divise en trois, un au milieu et deux en éventail de part et d’autre. Il cherche les tirs en bande, et sait où partent ses éclats. Un tir direct reste un seul obus : prends-le à découvert, loin des murs'],
   ['folder', 'il ne tire jamais d’obus : il plie des avions en papier. Dès que tu passes à sa portée, même derrière un mur, il s’arrête et plie une feuille orange, puis la lance sur toi. Son avion plane moins vite que les tiens et tourne moins sec, mais il te suit partout pendant six secondes, en contournant les coins. Cache-toi juste derrière un mur pour qu’il s’y froisse, abats-le en vol d’un obus, ou fais-le tourner jusqu’à ce qu’il se pose. Deux de ses avions au plus volent à la fois, et un anneau rouge sous ton tank dit que tu es la cible'],
@@ -5660,6 +5675,7 @@ function tankSvg(kind: string, known: boolean) {
     : kind === 'windmill' ? '<g transform="rotate(20 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(110 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(200 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><g transform="rotate(290 24 24)"><path d="M24 24 V2" stroke="#6e4628" stroke-width="1.8"/><rect x="25" y="3" width="5.5" height="16" fill="#f2e6c6" stroke="#6e4628" stroke-width="1"/><rect x="25" y="7" width="5.5" height="4" fill="#d2483c"/><rect x="25" y="15" width="5.5" height="4" fill="#d2483c"/></g><circle cx="24" cy="24" r="7" fill="#b8473a" stroke="#2a1d12" stroke-width="1.2"/><circle cx="24" cy="24" r="2" fill="#7a5232"/>'
     : kind === 'magus' ? '<path d="M5 14 Q2 24 5 34 L13 30 V18 Z" fill="#2c1d4a" opacity=".85"/><rect x="17" y="12" width="14" height="14" rx="1.5" fill="#1e1a26"/><rect x="14" y="25" width="20" height="3" rx="1.5" fill="#1e1a26"/><rect x="17" y="21.5" width="14" height="2.6" fill="#f2c14e"/><path d="M34 11 L43 4" stroke="#1e1a26" stroke-width="2.2" stroke-linecap="round"/><path d="M43 1.5 l1.2 2.6 l2.8 .3 l-2.1 1.9 l.6 2.8 l-2.5 -1.4 l-2.5 1.4 l.6 -2.8 l-2.1 -1.9 l2.8 -.3 Z" fill="#ffd34d"/>'
     : kind === 'pinata' ? '<g stroke-width="2.2" stroke-linecap="round"><path d="M6 10 V14 M10 10 V14 M14 10 V14 M18 10 V14 M22 10 V14 M26 10 V14 M30 10 V14 M34 10 V14 M38 10 V14 M6 34 V38 M10 34 V38 M14 34 V38 M18 34 V38 M22 34 V38 M26 34 V38 M30 34 V38 M34 34 V38 M38 34 V38" stroke="#2ec4b6"/><path d="M8 7 V11 M12 7 V11 M16 7 V11 M20 7 V11 M24 7 V11 M28 7 V11 M32 7 V11 M36 7 V11 M8 37 V41 M12 37 V41 M16 37 V41 M20 37 V41 M24 37 V41 M28 37 V41 M32 37 V41 M36 37 V41" stroke="#ffd23f"/></g><path d="M17 17 L31 24 L17 31 Z" fill="#8e6cef" stroke="#2a1d12" stroke-width="1"/><path d="M21 19 V29 M26 21.5 V26.5" stroke="#ffd23f" stroke-width="1.6"/><circle cx="32" cy="24" r="2.4" fill="#ffd23f"/><circle cx="43" cy="14" r="2" fill="#2ec4b6"/><circle cx="45" cy="33" r="2" fill="#ffd23f"/><circle cx="41" cy="40" r="1.6" fill="#8e6cef"/>'
+    : kind === 'turtle' ? '<g fill="#9cbf6a" stroke="#2a1d12" stroke-width=".8"><ellipse cx="11" cy="11" rx="3.4" ry="2.6"/><ellipse cx="33" cy="11" rx="3.4" ry="2.6"/><ellipse cx="11" cy="37" rx="3.4" ry="2.6"/><ellipse cx="33" cy="37" rx="3.4" ry="2.6"/><ellipse cx="41" cy="24" rx="5.5" ry="4.2"/></g><circle cx="43.5" cy="22.3" r=".9" fill="#141414"/><circle cx="43.5" cy="25.7" r=".9" fill="#141414"/><ellipse cx="22" cy="24" rx="15" ry="12.5" fill="#4a3520" stroke="#2a1d12" stroke-width="1"/><path d="M22 14 L27 19 L27 29 L22 34 L17 29 L17 19 Z" fill="#6b4c2c" stroke="#c9a45c" stroke-width="1"/><path d="M17 19 L10 16 M27 19 L34 16 M17 29 L10 32 M27 29 L34 32 M22 14 V11.5 M22 34 V36.5" stroke="#c9a45c" stroke-width="1"/>'
     : kind === 'juggler' ? '<path d="M12 15 L18 24 L12 33 L6 24 Z" fill="#d8343c"/><path d="M24 15 L30 24 L24 33 L18 24 Z" fill="#f2b632"/><path d="M36 15 L42 24 L36 33 L30 24 Z" fill="#2f6fd6"/><circle cx="22" cy="24" r="7.5" fill="#fbf6ea" stroke="#2a1d12" stroke-width=".8"/><path d="M22 24 H45" stroke="#2a1d12" stroke-width="2.4" stroke-linecap="round"/><circle cx="22" cy="24" r="13" fill="none" stroke="#2a1d12" stroke-width=".7" stroke-dasharray="2 2.5" opacity=".6"/><circle cx="22" cy="11" r="3.4" fill="#d8343c" stroke="#2a1d12" stroke-width=".7"/><circle cx="33.3" cy="30.5" r="3.4" fill="#f2b632" stroke="#2a1d12" stroke-width=".7"/><circle cx="10.7" cy="30.5" r="3.4" fill="#2f6fd6" stroke="#2a1d12" stroke-width=".7"/>'
     : kind === 'prism' ? '<path d="M30 24 L47 15 M30 24 L47 24 M30 24 L47 33" stroke-width="2.6" stroke-linecap="round" fill="none" stroke="#ff4d6d"/><path d="M30 24 L47 24" stroke="#ffd23f" stroke-width="2.6" stroke-linecap="round"/><path d="M30 24 L47 33" stroke="#3fa2ff" stroke-width="2.6" stroke-linecap="round"/><path d="M11 15 h26 M11 33 h26" stroke="#ff4d6d" stroke-width="1.6"/><path d="M11 16.6 h26 M11 31.4 h26" stroke="#3fa2ff" stroke-width="1.4"/><path d="M24 17 L31 29 H17 Z" fill="#e9fbff" stroke="#2a1d12" stroke-width="1" stroke-linejoin="round"/><path d="M24 17 L26 29" stroke="#9fd8e8" stroke-width=".8"/>'
     : kind === 'folder' ? '<g stroke="#2a1d12" stroke-width=".7"><rect x="5" y="15" width="12" height="18" rx="1" fill="#7ed957" transform="rotate(-8 11 24)"/><rect x="5" y="15" width="12" height="18" rx="1" fill="#3fb6e8" transform="rotate(5 11 24)"/><rect x="5" y="15" width="12" height="18" rx="1" fill="#ffd23f"/></g><path d="M18 24 L44 24" stroke="#8a5a2e" stroke-width="2.4" stroke-linecap="round"/><path d="M44 24 L20 13 L25 24 L20 35 Z" fill="#ff9a3c" stroke="#2a1d12" stroke-width=".9" stroke-linejoin="round"/><path d="M44 24 L25 24" stroke="#c8281e" stroke-width="1.1"/><path d="M20 13 L22.5 18.5 M20 35 L22.5 29.5" stroke="#c8281e" stroke-width="1.6"/>'
@@ -5718,6 +5734,7 @@ function enemySheet(kind: string) {
   if (kind === 'bowler') tags.push('Boule de bowling', 'Renverse tout');
   if (kind === 'gardener') tags.push('Plante des haies', 'Taille les cachettes', 'Immobile en taillant');
   if (kind === 'pinata') tags.push('Trois coups', 'Gerbes de bonbons', 'Lâche une caisse');
+  if (kind === 'turtle') tags.push('Se cache dans sa carapace', 'Renvoie tes obus', 'Tire quand elle ressort');
   if (kind === 'juggler') tags.push('Trois balles en l’air', 'Arrêtent tes obus', 'Ne t’approche pas');
   if (kind === 'prism') tags.push('Se divise au ricochet', 'Trois éclats en éventail', 'Tirs en bande');
   if (kind === 'folder') tags.push('Avions qui te suivent', 'Contournent les coins', 'Se froissent sur les murs');
@@ -8159,6 +8176,40 @@ if (params.has('demo')) {
         t.turret = aim;
         t.fireCd = 0;
         if (g.tryFire(t)) n++;
+      }
+      return n;
+    },
+    /** « La Tortue » (iteration 130): every hero with a Tortue in a clear line fires straight at it (it hides and the shell glances back, or, just out or on its back, it is hit). Returns how many fired. */
+    turtleShoot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        for (const t of g.tanks) {
+          if (!t.alive || t.kind !== 'turtle') continue;
+          const a = Math.atan2(t.y - h.y, t.x - h.x);
+          if (g.traceShot(h, a, 0).hit !== t) continue;
+          h.turret = a;
+          h.fireCd = 0;
+          if (g.tryFire(h)) n++;
+          break;
+        }
+      }
+      return n;
+    },
+    /** « La Tortue » (iteration 130): beside every Tortue hiding in its shell, the nearest hero's mine goes off at once (it is thrown on its back). Returns how many blew. */
+    turtleMine() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.turtle || !(t.turtle.hide > 0)) continue;
+        const hero = g.tanks.filter((h) => h.alive && h.kind === 'player').sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
+        if (!hero || Math.hypot(hero.x - t.x, hero.y - t.y) < 2.6) continue; // never in the hero's own face
+        const a = Math.atan2(hero.y - t.y, hero.x - t.x);
+        g.mines.push({ id: 950000 + g.tick * 8 + n, owner: hero.id, team: hero.team, x: t.x + Math.cos(a) * 0.75, y: t.y + Math.sin(a) * 0.75, t: 0, fuse: 0.05, dead: false });
+        n++;
       }
       return n;
     },

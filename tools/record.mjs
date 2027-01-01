@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 117, seconds: 22, hud: true, juggles: [0.3, 11.5], shields: [0.4, 8, 15.5], juggleVolleys: [2, 3.6, 5.2, 6.8, 8.4, 10, 13, 14.6, 16.2, 17.8, 19.4], caption: 'Itération 129 : la Jonglerie', sub: 'Une nouvelle caisse : trois balles de bois tournent au-dessus de ton tank pendant 12 secondes' },
-  { mission: 142, seconds: 16, juggles: [0.3, 10], shields: [0.4, 8], juggleVolleys: [1.8, 3.4, 5, 6.6, 8.2, 11.4, 13, 14.6], caption: 'Elles arrêtent les obus', sub: 'Une balle fait éclater l’obus qu’elle croise, puis remonte en l’air ; tes propres obus passent à travers' },
-  { mission: 132, seconds: 13, juggles: [0.3, 9], shields: [0.4, 6.5], juggleShots: [1.5, 4.5, 7.5, 10.5], juggleShoots: [3, 6, 9], caption: 'Jongleur contre jongleurs', sub: 'Au chapiteau, les balles des uns croisent celles des autres' },
-  { manual: [7, ['caisses']], seconds: 7, caption: 'Au manuel', sub: 'La caisse « Jonglerie » rejoint les bonus' },
+  { mission: 133, seconds: 22, hud: true, shields: [0.4, 8, 15.5], turtleShoots: [1.2, 3.4, 5.8, 8, 10.6, 13, 15.4, 18, 20.2], turtleMines: [2.2, 2.7, 3.2, 9.2, 9.7, 10.2, 16.4, 16.9, 17.4], caption: 'Itération 130 : la Tortue', sub: 'Un nouvel ennemi : quand un obus arrive, « Toc ! », elle rentre dans sa carapace et l’obus ricoche' },
+  { mission: 133, seconds: 16, shields: [0.4, 7.5], turtleShoots: [1.5, 4, 6.5, 9, 11.5, 14], turtleMines: [2.6, 3.1, 10.1, 10.6], caption: 'La fosse aux tortues, 133ᵉ mission', sub: 'Tire quand elle ressort la tête… ou fais sauter une mine pendant qu’elle se cache : la voilà sur le dos !' },
+  { mission: 153, seconds: 13, shields: [0.4, 6.5], turtleShoots: [1.5, 4.5, 7.5, 10.5], caption: 'Dans les missions générées', sub: 'Dès la 134ᵉ, une Tortue se glisse parfois parmi les autres ennemis' },
+  { manual: [7, ['bestiaire'], 'turtle'], seconds: 7, caption: 'Au bestiaire', sub: 'La Tortue a sa fiche, et son pinceau dans l’atelier' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -150,6 +150,8 @@ try {
       for (const s of shot.hideFinds ?? []) setTimeout(() => d.hideFind?.(), s * 1000); // « Le cache-cache » (iteration 123): a seeker turns its lantern on the nearest hider in a clear line
       for (const s of shot.juggleShots ?? []) setTimeout(() => d.juggleShot?.(), s * 1000); // « Le Jongleur » (iteration 128): every Jongleur throws a ball (at a hero in a clear line if it can)
       for (const s of shot.juggleShoots ?? []) setTimeout(() => d.juggleShoot?.(), s * 1000); // and every hero with a Jongleur in a clear line fires straight at it
+      for (const s of shot.turtleShoots ?? []) setTimeout(() => d.turtleShoot?.(), s * 1000); // « La Tortue » (iteration 130): every hero with a Tortue in a clear line fires straight at it
+      for (const s of shot.turtleMines ?? []) setTimeout(() => d.turtleMine?.(), s * 1000); // and beside every Tortue hiding in its shell, a hero's mine goes off (it turns over)
       for (const s of shot.prismShots ?? []) setTimeout(() => d.prismShot?.(), s * 1000); // « Le Prisme » (iteration 126): every Prisme banks a shell off a wall, and it splits in three
       for (const s of shot.foldNows ?? []) setTimeout(() => d.foldNow?.(), s * 1000); // « Le Plieur » (iteration 122): every Plieur with a hero in reach folds a plane now
       for (const s of shot.photoPoses ?? []) setTimeout(() => d.photoPose?.(), s * 1000); // « Le Photographe » (iteration 120): every Photographe with a hero in a clear line poses now (the flash follows)
