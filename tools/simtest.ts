@@ -23,6 +23,7 @@ import { PHOTO_DAZE, PHOTO_WARN } from '../src/shared/photographe';
 import { FOLD_LAUNCH as FOLD_LAUNCH_, FOLD_LIFE as FOLD_LIFE_, FOLD_MAX as FOLD_MAX_, FOLD_SIGHT as FOLD_SIGHT_, FOLD_SPEED as FOLD_SPEED_, FOLD_START as FOLD_START_, FOLD_WARN as FOLD_WARN_, SHELL_FOLD as SHELL_FOLD_ } from '../src/shared/plieur';
 import { KEG_FUSE } from '../src/shared/tonneau';
 import { FLAG_FLIPPED, FLAG_SHELLED, TURTLE_FLIP, TURTLE_HIDE, TURTLE_READY } from '../src/shared/tortue';
+import { GT_FLIP, GT_MAX_EGGS } from '../src/shared/grandetortue';
 import { KO_KEG, KO_LEAP, KO_PRISM, KO_JUGGLE } from '../src/shared/constants';
 import { PRISM_RAY, PRISM_SPREAD, PRISM_WHOLE, SHELL_PRISM, SHELL_PRISM_RAY, prismTwins } from '../src/shared/prisme';
 import { JUG_MAX, JUG_ORBIT, JUG_THROWN, JUG_UP, SHELL_JUGGLE, SHELL_JUG_UP, jugOf } from '../src/shared/jongleur';
@@ -2060,7 +2061,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // the missions: handmade 37 and 38, then some generated ones; never in the daily challenge nor the mole
   const mm: number[] = [];
-  for (let mission = 1; mission <= 146; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission); // up to the 146th since iteration 130 (« La fosse aux tortues » took the 133rd), up to the 143rd since iteration 128 (« Le chapiteau » took the 132nd), the 136th since iteration 113 (« Le lac gelé » took the 111th, « Le réveillon » the 119th)
+  for (let mission = 1; mission <= 160; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'magnet')) mm.push(mission); // up to the 160th since iteration 131 (« La Grande Tortue » took the 134th), the 146th since iteration 130 (« La fosse aux tortues » took the 133rd), up to the 143rd since iteration 128 (« Le chapiteau » took the 132nd), the 136th since iteration 113 (« Le lac gelé » took the 111th, « Le réveillon » the 119th)
   if (!mm.includes(37) || !mm.includes(38)) fail('missions 37 et 38 sans Aimant');
   if (mm.some((x) => x < 37)) fail('Aimant avant la 37ᵉ mission');
   if (mm.length < 8) fail(`trop peu de missions avec des Aimants (${mm.length})`);
@@ -2171,7 +2172,7 @@ console.log('total', Date.now() - t0, 'ms');
   }
   // missions: handmade 43 and 44, then some generated ones; never in the daily challenge nor the mole
   const mm: number[] = [];
-  for (let mission = 1; mission <= 140; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mortar')) mm.push(mission);
+  for (let mission = 1; mission <= 160; mission++) if (getMission(mission).enemies.some((e) => e.kind === 'mortar')) mm.push(mission);  // up to the 160th since iteration 131 (« La Grande Tortue » took the 134th)
   if (!mm.includes(43) || !mm.includes(44)) fail('missions 43 et 44 sans Mortier');
   if (mm.some((x) => x < 43)) fail('Mortier avant la 43ᵉ mission');
   if (mm.length < 8) fail(`trop peu de missions avec des Mortiers (${mm.length})`);
@@ -6142,7 +6143,7 @@ console.log('total', Date.now() - t0, 'ms');
   };
   if (!isBossKind('trawler') || killXp('trawler') !== 8 || SPECS.trawler.hp !== 8) fail('le Chalutier devrait être un boss à 8 PV');
   if (RUSH_BOSSES.includes('trawler' as never) || RUSH_DUOS.some((d) => d.includes('trawler' as never))) fail('la ronde des boss a changé en cours de semaine');
-  for (const m of [90, 190, 290, 390]) {
+  for (const m of [90, 190, 390]) {
     const l = getMission(m);
     if (bossOf(m) !== 'trawler' || l.enemies.filter((e) => e.kind === 'trawler').length !== 1 || l.enemies.length !== 3) fail(`la mission ${m} devrait opposer le Chalutier et deux escortes`);
     for (const e of l.enemies) if (l.tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un tank dans un mur`);
@@ -12652,4 +12653,148 @@ console.log('total', Date.now() - t0, 'ms');
   if (!hides) fail('aucune Tortue ne se cache pendant les parties');
   if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
   if (!bad) console.log(`Tortue OK (${cleared} partie(s) gagnée(s) par l’IA, ${hides} cachette(s), ${glances} ricochet(s) sur la carapace, ${flips} tortue(s) retournée(s), ${gen} mission(s) générée(s) avec une Tortue, ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
+}
+
+// « La Grande Tortue » (iteration 131): a boss of 8 hit points; her dome sends back a shell from the front (it becomes
+// hers), one in her bare back hurts her, a heavy one anywhere; a blast throws her on her back (no hurt), and there every
+// shell counts; she lays egg-mines behind her (drawn as eggs in the snapshots), never more than GT_MAX_EGGS; when she falls
+// her eggs hatch; the 134th mission holds her, the 290th, 490th, 690th too (the Chalutier keeps the others); the workshop
+// knows her; the AI of the players only fires at her back; the AI beats « La Grande Tortue », cheaply
+{
+  let bad = false;
+  const fail = (m: string) => { console.error('GRANDE TORTUE :', m); process.exitCode = 1; bad = true; };
+  const box = () => {
+    const tiles = new Array(W * H).fill(Tile.Empty);
+    for (let x = 0; x < W; x++) { tiles[x] = Tile.Wall; tiles[(H - 1) * W + x] = Tile.Wall; }
+    for (let y = 0; y < H; y++) { tiles[y * W] = Tile.Wall; tiles[y * W + W - 1] = Tile.Wall; }
+    return tiles;
+  };
+  const setup = () => {
+    const g = new Game(box());
+    g.frozen = false;
+    const z = g.addTank('bigturtle', 99, 11.5, 8.5, 0);
+    z.spec = { ...z.spec, speed: 0, maxBullets: 0, turretSpeed: 0 };
+    z.body = 0; // her head to the east, her back to the west
+    z.boss!.volleyT = 99;
+    const p = g.addTank('player', 0, 4.5, 8.5, 0x3d7bff, 'p1', 'P');
+    p.spec = { ...p.spec, speed: 0 };
+    return { g, z, p };
+  };
+  const run = (g: Game, s: number) => { for (let i = 0; i < Math.round(s * 30); i++) { g.step(new Map()); g.events = []; } };
+  const shell = (g: Game, owner: number, x: number, y: number, vx: number, vy: number, heavy = false) => {
+    const b = { id: g.nextId++, owner, x, y, vx, vy, bounces: 0, rocket: false, dead: false, heavy };
+    g.bullets.push(b);
+    return b;
+  };
+  if (!isBossKind('bigturtle') || killXp('bigturtle') !== 8 || SPECS.bigturtle.hp !== 8) fail('la Grande Tortue devrait être un boss à 8 PV');
+  {
+    // from the front: it glances off, now hers, she is unharmed
+    const { g, z, p } = setup();
+    const b = shell(g, p.id, 14.5, 8.5, -6, 0);
+    run(g, 0.6);
+    if (z.hp !== 8) fail(`un obus de face la blesse (${z.hp} PV)`);
+    if (b.owner !== z.id || b.vx <= 0) fail('un obus de face ne repart pas, à elle');
+    if (!g.gtGlances) fail('aucun ricochet compté sur son dôme');
+    // from the side too
+    const { g: g2, z: z2, p: p2 } = setup();
+    shell(g2, p2.id, 11.5, 5.5, 0, 6);
+    run(g2, 0.6);
+    if (z2.hp !== 8) fail('un obus de côté la blesse');
+  }
+  {
+    // in her back: it hurts; a heavy shell from the front hurts too
+    const { g, z, p } = setup();
+    shell(g, p.id, 8.5, 8.5, 6, 0);
+    run(g, 0.6);
+    if (z.hp !== 7) fail(`un obus dans le dos ne la blesse pas (${z.hp} PV)`);
+    run(g, 0.5);
+    shell(g, p.id, 14.5, 8.5, -6, 0, true);
+    run(g, 0.6);
+    if (z.hp !== 6) fail(`le gros calibre ne perce pas son dôme (${z.hp} PV)`);
+  }
+  {
+    // a blast throws her on her back (unhurt); there a shell from the front hurts; she gets up after GT_FLIP
+    const { g, z, p } = setup();
+    g.mines.push({ id: 990, owner: p.id, team: 0, x: 11.5, y: 9.7, t: 0, fuse: 0.05, dead: false });
+    run(g, 0.4);
+    if (!z.alive || z.hp !== 8) fail(`une mine la blesse au lieu de la retourner (${z.hp} PV)`);
+    if (!(z.turtle!.flip > 0)) fail('une mine ne la retourne pas');
+    const t = g.netTanks().find((n) => n[0] === z.id);
+    if (!t || !((t[5] as number) & FLAG_FLIPPED)) fail('son retournement ne se voit pas dans les instantanés');
+    shell(g, p.id, 14.5, 8.5, -6, 0);
+    run(g, 0.6);
+    if (z.hp !== 7) fail(`sur le dos, un obus de face ne la blesse pas (${z.hp} PV)`);
+    run(g, GT_FLIP);
+    if (z.turtle!.flip > 0) fail('elle ne se remet jamais sur ses pattes');
+    // a second blast, once up: again on her back
+    g.mines.push({ id: 991, owner: p.id, team: 0, x: 11.5, y: 9.7, t: 0, fuse: 0.05, dead: false });
+    run(g, 0.4);
+    if (!(z.turtle!.flip > 0)) fail('une deuxième mine ne la retourne pas');
+  }
+  {
+    // her eggs: behind her, drawn as eggs, at most GT_MAX_EGGS, and they hatch when she falls
+    const { g, z, p } = setup();
+    p.buffs.invuln = 99;
+    z.boss!.volleyT = 0;
+    let lays = 0;
+    for (let i = 0; i < 30 * 40; i++) { g.step(new Map()); lays += g.events.filter((e) => e[0] === 'gturtle' && e[3] === 1).length; g.events = []; }
+    const eggs = g.mines.filter((m) => !m.dead && m.owner === z.id);
+    if (lays < 2) fail(`elle ne pond que ${lays} fois en 40 s`);
+    if (!eggs.length) fail('aucun œuf sur la table');
+    if (eggs.length > GT_MAX_EGGS) fail(`${eggs.length} œufs à la fois`);
+    if (eggs.some((m) => m.x > z.x)) fail('un œuf pondu devant elle');
+    if (!g.netMines().some((m) => (m as number[])[8] === 1)) fail('les œufs ne se voient pas dans les instantanés');
+    z.hp = 1; z.buffs.invuln = 0;
+    g.killTank(z, p);
+    if (z.alive) fail('elle ne tombe pas');
+    if (g.mines.some((m) => !m.dead && m.owner === z.id && m.fuse < 0)) fail('ses œufs ne éclosent pas quand elle tombe');
+  }
+  {
+    // the AI of the players: no use firing at her front, her back is fine
+    const { g, z, p } = setup();
+    if (g.traceShot(p, Math.PI * 0, 0).hit === z) { /* from the west: her back, fine */ } else fail('l’IA ne voit pas qu’elle peut la toucher dans le dos');
+    p.x = 18.5;
+    if (g.traceShot(p, Math.PI, 0).hit === z) fail('l’IA croit la toucher de face');
+  }
+  // the missions, the workshop
+  const m134 = getMission(134);
+  if (m134.name !== 'La Grande Tortue' || m134.enemies.filter((e) => e.kind === 'bigturtle').length !== 1) fail('la 134ᵉ mission n’a pas sa Grande Tortue');
+  for (const m of [290, 490, 690]) if (bossOf(m) !== 'bigturtle' || getMission(m).enemies.filter((e) => e.kind === 'bigturtle').length !== 1) fail(`la ${m}ᵉ mission n’a pas sa Grande Tortue`);
+  for (const m of [90, 190, 390, 590]) if (bossOf(m) !== 'trawler') fail(`le Chalutier a perdu la ${m}ᵉ mission`);
+  for (let m = 1; m < 290; m++) if (m !== 134 && getMission(m).enemies.some((e) => e.kind === 'bigturtle')) { fail(`une Grande Tortue dès la mission ${m}`); break; }
+  for (const m of [134, 290]) for (const e of getMission(m).enemies) if (getMission(m).tiles[Math.floor(e.y) * W + Math.floor(e.x)] !== Tile.Empty) fail(`mission ${m} : un tank dans un mur`);
+  const am = { name: 'Grande Tortue', map: blankMap() };
+  am.map[8] = am.map[8].slice(0, 16) + '¶' + am.map[8].slice(17);
+  const back = decodeAtelier(encodeAtelier(am));
+  if (!back || back.map[8][16] !== '¶') fail('la Grande Tortue se perd dans le code de partage de l’atelier');
+  if (atelierLevel(am).enemies[0]?.kind !== 'bigturtle') fail('l’atelier ne pose pas la Grande Tortue');
+  if (checkAtelier(am.map)) fail(`l’atelier refuse une carte avec une Grande Tortue (${checkAtelier(am.map)})`);
+  // the AI beats the 134th mission (and the 290th), and the tick stays cheap
+  let cleared = 0, cleared290 = 0, spent = 0, steps = 0, glances = 0, hits = 0, eggs = 0, worst = 0;
+  for (let r = 0; r < 24 && (cleared < 1 || cleared290 < 1); r++) {
+    const mission = r % 2 ? 290 : 134;
+    const l = getMission(mission);
+    const s2 = new Game(l.tiles, l.belts);
+    s2.bonusOn = true;
+    for (const [sx, sy] of l.spawns) { const pl = s2.addTank('player', 0, sx, sy, 0x3d7bff); s2.enableAI(pl, { skill: 3, aimError: 0.02 }); }
+    for (const en of l.enemies) s2.addTank(en.kind, 99, en.x, en.y, 0);
+    s2.frozen = false;
+    for (let i = 0; i < 30 * 180 && s2.aliveCount(99) > 0 && s2.aliveCount(0) > 0; i++) {
+      if (i % 450 === 0) s2.spawnBonus();
+      const t1 = performance.now();
+      s2.step(new Map());
+      s2.netBullets(); s2.netTanks(); s2.netMines();
+      const dt = performance.now() - t1;
+      spent += dt; steps++; if (i > 30) worst = Math.max(worst, dt);
+      s2.events = [];
+    }
+    glances += s2.gtGlances; hits += s2.gtHits; eggs += s2.gtEggs;
+    if (s2.aliveCount(99) === 0) { if (mission === 134) cleared++; else cleared290++; }
+  }
+  const per = spent / Math.max(1, steps);
+  if (!cleared) fail('l’IA ne vient jamais à bout de « La Grande Tortue »');
+  if (!cleared290) fail('l’IA ne vient jamais à bout de la Grande Tortue de la 290ᵉ mission');
+  if (!eggs || !hits) fail(`la Grande Tortue ne pond pas ou n’est jamais touchée dans le dos (${eggs} œuf(s), ${hits} coup(s))`);
+  if (per > 0.5) fail(`${per.toFixed(3)} ms par tick`);
+  if (!bad) console.log(`Grande Tortue OK (${cleared + cleared290} partie(s) gagnée(s) par l’IA, ${glances} ricochet(s) sur le dôme, ${hits} coup(s) dans le dos, ${eggs} œuf(s), ${per.toFixed(3)} ms/tick, pire ${worst.toFixed(2)} ms)`);
 }

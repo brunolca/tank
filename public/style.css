@@ -392,6 +392,9 @@ body.demo #boss-bar { top: 18px; }
 #boss-bar.cuckoo .boss-top b { color: #f7eedb; } /* « Le Coucou » (iteration 124): walnut, and the gold of its hands */
 #boss-bar.cuckoo .boss-top b::before { content: '🕛 '; }
 #boss-bar.cuckoo #boss-fill { background: repeating-linear-gradient(90deg, #5b3a24 0 12px, #f2c14e 12px 14px); box-shadow: 0 0 12px rgba(242, 193, 78, 0.6); }
+#boss-bar.bigturtle .boss-top b { color: #f7e3a8; } /* « La Grande Tortue » (iteration 131): old wood and golden scutes */
+#boss-bar.bigturtle .boss-top b::before { content: '🐢 '; }
+#boss-bar.bigturtle #boss-fill { background: repeating-linear-gradient(90deg, #6b4a2b 0 10px, #d9a441 10px 20px); box-shadow: 0 0 12px rgba(217, 164, 65, 0.6); }
 #boss-bar.cuckoo.late .boss-top b { color: #ff8fc0; animation: ck-late 0.5s ease-in-out infinite alternate; } /* midnight draws near */
 @keyframes ck-late { to { color: #ffffff; text-shadow: 0 0 8px #ff6fae; } }
 /* « Le siège » (iteration 76): the fort's bar, in wood and its red roofs; it shakes when the fort is about to fall */

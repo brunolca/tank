@@ -73,6 +73,7 @@ import { RESCUE_BOOST, RESCUE_COOL, RESCUE_DECAY, RESCUE_REACH, RESCUE_SAFE, RES
 import { FLAK_GUARD, FLAK_REACH, LOB_HIT, LOB_LOW, flakAim, lobFloor, lobHeight } from './balltrap';
 import { LEAP_LEN, LEAP_MAX, LEAP_SHIFT, SHELL_LEAP, leapBlocked, leapLanding } from './tremplin';
 import { PRISM_RAY, PRISM_WHOLE, SHELL_PRISM, SHELL_PRISM_RAY, prismTwins } from './prisme';
+import { GT_CLUTCH, GT_SIT, GT_EVERY, GT_FIRST, GT_FLIP, GT_MAX_EGGS, GT_WARN, eggSpot, strikesBack, type GrandTurtleState } from './grandetortue';
 import { FLAG_FLIPPED, FLAG_SHELLED, TURTLE_FLIP, TURTLE_HIDE, TURTLE_MARGIN, TURTLE_READY, shellComing, type TurtleState } from './tortue';
 import { JUG_BONUS_FIRST, JUG_BONUS_TOSS, JUG_CAUGHT, JUG_DROP, JUG_FIRST, JUG_MAX, JUG_ORBIT, JUG_SPEED, JUG_SPIN, JUG_THROW, JUG_THROWN, JUG_TOSS, JUG_TOSSED, JUG_UP, JUG_WAIT, JUG_WINDOW, SHELL_JUGGLE, SHELL_JUG_UP, jugAngle } from './jongleur';
 import { BIG_BLAST, LONG_BUFFS, RESHIELD_SECONDS, totalRanks, trainSpec, type Ranks } from './skills';
@@ -143,7 +144,8 @@ export interface Tank {
   scarab?: ScarabState; // « Le Scarabée » (iteration 94)
   skate?: SkateState; // « La Patineuse » (iteration 97)
   hog?: HogState; // « Le Hérisson » (iteration 99)
-  turtle?: TurtleState; // « La Tortue » (iteration 130)
+  turtle?: TurtleState; // « La Tortue » (iteration 130); the Grande Tortue has one too (only its flip is used)
+  gt?: GrandTurtleState; // « La Grande Tortue » (iteration 131): her clutches laid
   snowy?: SnowguyState; // « Le Bonhomme » (iteration 105)
   jest?: JesterState; // « Le Farceur » (iteration 108): its next surprise box
   bugle?: BugleState; // « Le Clairon » (iteration 111): its next call, or the bugle raised
@@ -398,6 +400,7 @@ export interface Mine {
   remote?: boolean; // « Détonateur » (iteration 52): no tank sets it off by rolling over it, its owner does (mine key)
   box?: number; // « Le Farceur » (iteration 108): a surprise box dressed up as that bonus crate (index in BONUS_KINDS): a foe touching it springs it
   gulp?: number; // « Les sables mouvants » (iteration 59): seconds spent in quicksand (QUICK_MINE: swallowed, harmlessly)
+  egg?: boolean; // « La Grande Tortue » (iteration 131): one of her eggs (a plain mine, drawn as an egg)
   keg?: number; // « Les tonneaux » (iteration 118): not a mine, the burst of a powder keg (its rank in the chain); never in this.mines
 }
 
@@ -765,7 +768,7 @@ export class Game {
       buffs: { shield: false, bounce: 0, turbo: 0, fan: 0, invuln: 0 },
       r: spec.size ?? TANK_R, hp: spec.hp ?? 1, maxHp: spec.hp ?? 1, reveal: 0, alert: false, vx: 0, vy: 0,
     };
-    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : kind === 'spinner' ? SPIN_FIRST + Math.random() : kind === 'bigpinata' ? GP_FIRST + Math.random() : kind === 'bigsnowman' ? GB_FIRST + Math.random() : kind === 'sleigh' ? SL_FIRST + Math.random() : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
+    if (isBossKind(kind)) t.boss = { volleyT: kind === 'thunder' ? 4 : kind === 'sower' ? 3.2 : kind === 'bombard' ? 3.4 : kind === 'trawler' ? 3.5 : kind === 'spinner' ? SPIN_FIRST + Math.random() : kind === 'bigpinata' ? GP_FIRST + Math.random() : kind === 'bigsnowman' ? GB_FIRST + Math.random() : kind === 'sleigh' ? SL_FIRST + Math.random() : kind === 'bigturtle' ? GT_FIRST + Math.random() : 5, warn: 0, spin: 0, rage: false, dig: 0, digT: kind === 'drill' ? 4 : 0, tx: x, ty: y };
     if (kind === 'beaver') t.gnaw = { cell: -1, t: 0, rest: 0 };
     if (kind === 'gardener') t.garden = { t: GARDEN_FIRST + Math.random(), cells: [], last: cellOf(x, y), back: -1, cool: 1 + Math.random(), snip: 0, cell: -1 };
     if (kind === 'plow') t.plow = { phase: 0, t: PLOW_FIRST + Math.random(), dir: t.body, run: 0, foe: 0 };
@@ -790,6 +793,7 @@ export class Game {
     if (kind === 'sleigh') t.sled = { run: 0, drop: 0, dir: t.body, prizes: 0 }; // « Le Traîneau » (iteration 115)
     if (kind === 'cuckoo') t.clock = newClock(); // « Le Coucou » (iteration 124)
     if (kind === 'turtle') t.turtle = { hide: 0, ready: 0, flip: 0 }; // « La Tortue » (iteration 130)
+    if (kind === 'bigturtle') { t.turtle = { hide: 0, ready: 0, flip: 0 }; t.gt = { clutches: 0, sit: 0 }; } // « La Grande Tortue » (iteration 131)
     if (kind === 'jester') t.jest = { t: BOX_FIRST + Math.random() }; // « Le Farceur » (iteration 108)
     if (kind === 'glazier') t.glaze = newGlazier(); // « Le Vitrier » (iteration 116)
     if (kind === 'parrot') t.parrot = newParrot(); // « Le Perroquet » (iteration 119)
@@ -935,6 +939,13 @@ export class Game {
       } else if (t.boss && t.kind === 'drill') {
         if (this.updateDrill(t)) continue; // spinning up or under the table: no driving, no shooting
       } else if (t.boss) this.updateBoss(t);
+      if (t.gt && (t.boss!.warn > 0 || t.gt.sit > 0) && !(t.turtle!.flip > 0)) { // « La Grande Tortue » (iteration 131): she sits still to lay, and a moment after
+        t.gt.sit = Math.max(0, t.gt.sit - DT);
+        t.vx = t.vy = 0;
+        if (this.ice) this.driveTank(t, 0, 0, DT);
+        this.rideBelt(t);
+        continue;
+      }
       if (t.build) this.updateMason(t);
       if (t.jest) this.updateJester(t);
       if (t.sled && t.sled.run > 0) { this.sleighRun(t); this.rideBelt(t); continue; } // « Le Traîneau » (iteration 115): on its round, it drives itself
@@ -3770,6 +3781,7 @@ export class Game {
     if (t.kind === 'magus') return; // « Le Grand Illusionniste » (iteration 60): no volleys, its tricks are its weapon (updateConjurer)
     if (t.kind === 'train') return; // the Tortillard off its rails (no rails on this table): no volleys, just a tough target
     if (t.sled && t.sled.run > 0) return; // « Le Traîneau » (iteration 115): on its round, its timers wait
+    if (t.gt && t.turtle!.flip > 0) return; // « La Grande Tortue » (iteration 131): on her back, her timers wait
     const bs = t.boss!;
     const thunder = t.kind === 'thunder', sower = t.kind === 'sower', bombard = t.kind === 'bombard', trawler = t.kind === 'trawler';
     if (bs.warn > 0) {
@@ -3784,7 +3796,7 @@ export class Game {
         if (f) { bs.tx = f.x; bs.ty = f.y; }
         t.turret = rotateToward(t.turret, Math.atan2(bs.ty - t.y, bs.tx - t.x), 4 * DT);
       }
-      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else if (t.swing) this.sweetRing(t); else if (t.gsnow) this.snowFan(t); else if (t.sled) this.sleighSetOff(t); else if (t.clock) this.cuckooSing(t); else this.bossVolley(t); }
+      if (bs.warn <= 0) { if (thunder) this.thunderCall(t); else if (sower) this.sow(t); else if (bombard) this.barrage(t); else if (t.kind === 'windmill') this.millVolley(t); else if (trawler) this.trawlCast(t); else if (t.kind === 'spinner') this.spinFan(t); else if (t.swing) this.sweetRing(t); else if (t.gsnow) this.snowFan(t); else if (t.sled) this.sleighSetOff(t); else if (t.gt) this.layEggs(t); else if (t.clock) this.cuckooSing(t); else this.bossVolley(t); }
       return;
     }
     if (trawler) this.trawlSweep(t);
@@ -3829,12 +3841,18 @@ export class Game {
         if (!this.nearestFoe(t)) { bs.volleyT = 0.5; return; }
         this.events.push(['sleigh', r2(t.x), r2(t.y), 0, t.id]); // 0: its bells ring
       }
+      if (t.gt) {
+        // « La Grande Tortue » (iteration 131): only with a foe in sight and room on the table for more eggs; she stops, « Ponte ! »
+        const room = GT_MAX_EGGS - this.mines.filter((m) => !m.dead && m.owner === t.id).length;
+        if (!this.nearestFoe(t) || room <= 0) { bs.volleyT = 0.5; return; }
+        this.events.push(['gturtle', r2(t.x), r2(t.y), 0, t.id, Math.min(room, GT_CLUTCH[bs.rage ? 1 : 0])]);
+      }
       const mill = t.kind === 'windmill';
       const spin = t.kind === 'spinner';
       const gp = !!t.swing;
       const gb = !!t.gsnow;
-      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : spin ? SPIN_WARN : gp ? GP_WARN : gb ? GB_WARN : t.sled ? SL_WARN : BOSS_VOLLEY_WARN;
-      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : spin ? SPIN_EVERY : gp ? GP_EVERY : gb ? GB_EVERY : t.sled ? SL_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
+      bs.warn = thunder ? THUNDER_WARN : sower ? SOWER_WARN : bombard ? BOMBARD_WARN : mill ? MILL_VOLLEY_WARN : trawler ? TRAWL_WARN : spin ? SPIN_WARN : gp ? GP_WARN : gb ? GB_WARN : t.sled ? SL_WARN : t.gt ? GT_WARN : BOSS_VOLLEY_WARN;
+      bs.volleyT = (thunder ? THUNDER_EVERY : sower ? SOWER_EVERY : bombard ? BOMBARD_EVERY : mill ? MILL_VOLLEY_EVERY : trawler ? TRAWL_EVERY : spin ? SPIN_EVERY : gp ? GP_EVERY : gb ? GB_EVERY : t.sled ? SL_EVERY : t.gt ? GT_EVERY : BOSS_VOLLEY_EVERY)[bs.rage ? 1 : 0] * (0.85 + Math.random() * 0.3);
     }
   }
 
@@ -7415,9 +7433,10 @@ export class Game {
     const s = t.turtle!;
     if (s.flip > 0) {
       s.flip -= DT;
-      if (s.flip <= 0) { s.flip = 0; s.ready = TURTLE_READY; this.events.push(['turtle', r2(t.x), r2(t.y), 3, t.id]); }
+      if (s.flip <= 0) { s.flip = 0; s.ready = t.gt ? 0 : TURTLE_READY; this.events.push(['turtle', r2(t.x), r2(t.y), 3, t.id]); }
       return true;
     }
+    if (t.gt) return false; // « La Grande Tortue » (iteration 131): she never hides, her dome is always on
     if (s.hide > 0) {
       s.hide -= DT;
       if (s.hide <= 0) { s.hide = 0; s.ready = TURTLE_READY; this.events.push(['turtle', r2(t.x), r2(t.y), 1, t.id]); }
@@ -7462,11 +7481,63 @@ export class Game {
     const s = t.turtle!;
     s.hide = 0;
     s.ready = 0;
-    s.flip = TURTLE_FLIP;
+    s.flip = t.gt ? GT_FLIP : TURTLE_FLIP;
     t.vx = t.vy = 0;
+    if (t.boss) t.boss.warn = 0; // « La Grande Tortue » (iteration 131): a clutch she was about to lay never comes
+    if (t.gt) t.gt.sit = 0;
     t.buffs.invuln = 0.3; // one blast counts once
     this.turtleFlips++;
     this.events.push(['turtle', r2(t.x), r2(t.y), 2, t.id]);
+  }
+
+  // -------------------------------------------------------------- « La Grande Tortue » (iteration 131)
+
+  /** Shells her dome sent back, shells that struck her bare back, clutches laid and eggs (the tests read them). */
+  gtGlances = 0;
+  gtHits = 0;
+  gtClutches = 0;
+  gtEggs = 0;
+
+  /**
+   * A shell meets the Grande Tortue: on her back, or a heavy shell, or one that strikes her bare back, false (it hurts her).
+   * Anything else glances off her dome like off the Tortue's, now her own shell: true.
+   */
+  gtGlance(t: Tank, b: Bullet): boolean {
+    if (t.turtle!.flip > 0 || b.heavy) return false;
+    if (strikesBack(t.x, t.y, t.body, b.x, b.y)) return false;
+    this.gtGlances++;
+    this.turtleGlance(t, b);
+    return true;
+  }
+
+  /** « Ponte ! »: her eggs drop under her tail, egg-mines that burst like mines (a shell sets one off at once). Returns the eggs laid. */
+  layEggs(t: Tank): number {
+    const room = GT_MAX_EGGS - this.mines.filter((m) => !m.dead && m.owner === t.id).length;
+    const n = Math.min(room, GT_CLUTCH[t.boss!.rage ? 1 : 0]);
+    let laid = 0;
+    for (let k = 0; k < n; k++) {
+      const [x, y] = eggSpot(t.x, t.y, t.body, t.r, k, n);
+      if (x < 0.6 || y < 0.6 || x > W - 0.6 || y > H - 0.6) continue;
+      const c = tileAt(this.tiles, Math.floor(x), Math.floor(y));
+      if (isSolidTank(c)) continue;
+      if (this.mines.some((m) => !m.dead && Math.hypot(m.x - x, m.y - y) < 0.6)) continue;
+      this.mines.push({ id: this.nextId++, owner: t.id, team: t.team, x: r2(x), y: r2(y), t: 0, fuse: -1, dead: false, egg: true });
+      laid++;
+    }
+    t.gt!.clutches++;
+    t.gt!.sit = GT_SIT;
+    this.gtClutches++;
+    this.gtEggs += laid;
+    this.events.push(['gturtle', r2(t.x), r2(t.y), 1, t.id, laid]);
+    return laid;
+  }
+
+  /** She falls: her eggs still lying hatch harmlessly, a crate drops out of her shell. */
+  gtFall(t: Tank) {
+    if (t.boss) t.boss.warn = 0;
+    for (const m of this.mines) if (!m.dead && m.owner === t.id && m.egg && m.fuse < 0) { m.dead = true; this.events.push(['gturtle', r2(m.x), r2(m.y), 4, t.id, 0]); } // 4: an egg hatches, harmless
+    this.dropPrize(t);
+    this.events.push(['gturtle', r2(t.x), r2(t.y), 3, t.id, 0]);
   }
 
   // -------------------------------------------------------------- « Le Prisme » (iteration 126)
@@ -8585,6 +8656,7 @@ export class Game {
           if (b.net) { if (this.netTank(t, b)) break; continue; } // « Le Pêcheur » (iteration 74): caught!
           if (b.bubble !== undefined) { if (this.bubbleTank(t, b)) break; continue; } // « Le Lance-bulles » (iteration 112): swallowed (or popped)
           if (t.hog && t.hog.curl > 0) { this.spikeBack(t, b); break; } // « Le Hérisson » (iteration 99): it glances off the spines
+          if (t.gt && this.gtGlance(t, b)) break; // « La Grande Tortue » (iteration 131): her dome sends back all but what strikes her bare back
           if (t.turtle && t.turtle.hide > 0 && !b.heavy) { this.turtleGlance(t, b); break; } // « La Tortue » (iteration 130): it glances off the dome (a heavy shell pierces it)
           if (t.buffs.umbrella && this.brolly(t, b)) break; // « Le Parapluie » (iteration 110): it bounces off the canopy
           if ((t.kind === 'rampart' || t.kind === 'train' || t.kind === 'plow') && this.deflect(t, b)) break; // the Rempart's shield sends it back (iteration 22), and the Tortillard's cowcatcher (iteration 49)
@@ -9155,6 +9227,7 @@ export class Game {
   killTank(t: Tank, killer: Tank | undefined, cause = KO_SHELL, n = 0) {
     if (!t.alive || t.buffs.invuln > 0 || under(t)) return;
     if (t.hog && t.hog.curl > 0 && cause !== KO_FALL && cause !== KO_QUICK) return; // « Le Hérisson » (iteration 99): rolled up, nothing hurts it
+    if (t.gt && t.turtle!.flip <= 0 && TURTLE_BLASTS.includes(cause)) { this.flipTurtle(t); return; } // « La Grande Tortue » (iteration 131): a blast throws her on her back
     if (t.turtle && t.turtle.hide > 0 && TURTLE_BLASTS.includes(cause)) { this.flipTurtle(t); return; } // « La Tortue » (iteration 130): a blast throws it on its back
     if (t.snowy && t.snowy.phase === 0 && cause !== KO_FALL && cause !== KO_QUICK) { this.unmask(t, killer); return; } // « Le Bonhomme » (iteration 105): its snow takes the hit
     if ((t.kind === 'fort' || t.kind === 'turret') && (!killer || killer.team === t.team)) return; // « Le siège » (iteration 76): only the enemies hurt the fort (and its turrets, iteration 78)
@@ -9188,6 +9261,7 @@ export class Game {
       if (t.gsnow) this.grandSnowHit(t); // « Le Grand Bonhomme » (iteration 107): its top ball may tumble off and roll
       if (t.sled) this.sleighHit(t); // « Le Traîneau » (iteration 115): a real present may tumble out of its sack
       if (t.clock) this.clockBack(t); // « Le Coucou » (iteration 124): the hit sets its clock back
+      if (t.gt) { this.gtHits++; this.events.push(['gturtle', r2(t.x), r2(t.y), 2, t.id, t.hp]); } // « La Grande Tortue » (iteration 131): « Aïe ! »
       return;
     }
     if (t.buffs.shield) {
@@ -9232,6 +9306,7 @@ export class Game {
     if (t.gsnow) this.grandSnowMelt(t); // « Le Grand Bonhomme » (iteration 107): a heap of snow and a last crate
     if (t.sled) this.sleighBurst(t); // « Le Traîneau » (iteration 115): its sack bursts, its parcels fizzle out
     if (t.clock) this.cuckooFall(t); // « Le Coucou » (iteration 124): the clock strikes its last, a crate drops
+    if (t.gt) this.gtFall(t); // « La Grande Tortue » (iteration 131): her eggs hatch, a crate drops
     if (this.siege) this.dropPlanks(t); // « Les renforts » (iteration 78)
     if (t.crane) this.scrapFall(t, killer);
     if (t.cracker) { this.events.push(['cracker', r2(t.x), r2(t.y), t.id, 7, 0, 0]); t.cracker = undefined; } // « L’Artificier »: gone with its carrier
@@ -9439,6 +9514,7 @@ export class Game {
       if (m.remote) return [m.id, r2(m.x), r2(m.y), m.fuse >= 0 || m.t > REMOTE_LIFE - 2.5 ? 1 : 0, 0, m.owner, 1];
       // « Le Farceur » (iteration 108): a surprise box has an 8th field, 1 + the crate it pretends to be; « blink » once sprung (older tabs see an enemy mine)
       if (m.box !== undefined) return [m.id, r2(m.x), r2(m.y), m.fuse >= 0 ? 1 : 0, 0, m.owner, 0, 1 + m.box];
+      if (m.egg) return [m.id, r2(m.x), r2(m.y), m.fuse >= 0 || m.t > MINE_FUSE - 2.5 ? 1 : 0, 0, m.owner, 0, 0, 1]; // « La Grande Tortue » (iteration 131): an egg, 9th field
       if (m.seed === undefined) return this.tankById(m.owner)?.kind === 'player' ? [m.id, r2(m.x), r2(m.y), m.fuse >= 0 || m.t > MINE_FUSE - 2.5 ? 1 : 0, 0, m.owner] : [m.id, r2(m.x), r2(m.y), m.fuse >= 0 || m.t > MINE_FUSE - 2.5 ? 1 : 0];
       // a seed (iteration 25): fifth field, its age in tenths of a second plus one (older clients ignore it)
       return [m.id, r2(m.x), r2(m.y), m.fuse >= 0 || m.t > m.seed - SEED_BLINK ? 1 : 0, 1 + Math.round(m.t * 10)];
@@ -9496,6 +9572,10 @@ export class Game {
       }
       if (best && best.hog && best.hog.curl > 0 && best !== t) return { len: acc + segLen * bestT }; // « Le Hérisson » (iteration 99): rolled up, its spines send it back
       if (best && best.turtle && best.turtle.hide > 0 && best !== t && !t.buffs.heavy) return { len: acc + segLen * bestT }; // « La Tortue » (iteration 130): in its shell, it would glance off
+      if (best && best.gt && best !== t && !t.buffs.heavy && best.turtle!.flip <= 0) { // « La Grande Tortue » (iteration 131): only her bare back
+        const hx = s.x0 + (s.x1 - s.x0) * bestT, hy = s.y0 + (s.y1 - s.y0) * bestT;
+        if (!strikesBack(best.x, best.y, best.body, hx, hy)) return { len: acc + segLen * bestT };
+      }
       if (best && (best.kind === 'rampart' || best.kind === 'train' || best.kind === 'plow') && best !== t) {
         // the shield would send it back: no use (and the AI-driven players learn to go round it)
         const hx = s.x0 + (s.x1 - s.x0) * bestT, hy = s.y0 + (s.y1 - s.y0) * bestT;

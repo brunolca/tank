@@ -161,7 +161,8 @@ export function koCaption(r: Reel, name: (id: number) => string | undefined, bos
   else if (cause === KO_MIRROR) how = self ? 'Son propre reflet !' : n > 0 ? 'Par le miroir… et ricochet !' : 'Par le miroir !'; // « Les miroirs » (iteration 57)
   else if (cause === KO_QUICK) how = 'Englouti par les sables !'; // « Les sables mouvants » (iteration 59)
   else if (cause === KO_PETARD) how = 'Le pétard lui éclate au nez !'; // « Le pétard » (iteration 61)
-  else if (!self && kName === 'la Tortue') how = 'Toc ! Par la Tortue…'; // « La Tortue » (iteration 130): often a shell sent back by its shell
+  else if (!self && kName === 'la Tortue') how = 'Toc ! Par la Tortue…';
+  else if (!self && kName === 'la Grande Tortue') how = 'Toc ! Renvoyé par la Grande Tortue…'; // « La Grande Tortue » (iteration 131) // « La Tortue » (iteration 130): often a shell sent back by its shell
   else if (self) how = n > 0 ? 'Son propre ricochet !' : 'Oups !';
   else if (n >= 3) how = `Ricochet ×${n} : chapeau !`;
   else if (n === 2) how = 'Double ricochet !';

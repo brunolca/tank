@@ -49,6 +49,7 @@ import { PHOTO_BELLOWS, PHOTO_BLACK, PHOTO_BRASS, PHOTO_HALF, PHOTO_REACH, PHOTO
 import { PARROT_BLUE, PARROT_DELAY, PARROT_PERCH, PARROT_RED, PARROT_YELLOW } from '../shared/perroquet';
 import { PRISM_CUT, PRISM_RAYS } from '../shared/prisme';
 import { FLAG_FLIPPED, FLAG_SHELLED, TURTLE_RIM, TURTLE_SCUTE, TURTLE_SKIN } from '../shared/tortue';
+import { GT_BELL, GT_EGG, GT_REAR, GT_SCUTE, GT_SKIN, GT_SLIT, GT_WOOD } from '../shared/grandetortue';
 import { JUG_BALLS, JUG_BLUE, JUG_CAUGHT, JUG_DROP, JUG_GOLD, JUG_ORBIT, JUG_RUFF, JUG_THROW, JUG_TOSSED } from '../shared/jongleur';
 import { BLOWER_BRASS, BLOWER_LEATHER, BLOW_HALF, BLOW_REACH, FLAG_BLOW } from '../shared/souffleur';
 import { HOG_BISCUIT, HOG_SNOUT, HOG_SPINE, HOG_TIP } from '../shared/herisson';
@@ -66,7 +67,7 @@ import { leapHeight } from '../shared/tremplin';
 export interface RTank { id: number; x: number; y: number; body: number; turret: number; alive: boolean; invisible: boolean; fx?: number; hp?: number; decoy?: number } // hp: hit points left (tough tanks only); decoy: a mirage of that Illusionniste (iteration 58)
 export interface RBonus { id: number; x: number; y: number; kind: number; blink: boolean; gold?: boolean } // gold: « La chasse aux caisses » (iteration 37), the golden crate
 export interface RBullet { jug?: number; ball?: boolean; prism?: number; leap?: number; id: number; x: number; y: number; vx: number; vy: number; rocket: boolean; heavy?: boolean; ghost?: boolean; net?: boolean; bowl?: boolean; yoyo?: boolean; boom?: boolean; candy?: boolean; marble?: boolean; snow?: boolean; bubble?: boolean; plane?: boolean; fold?: boolean; owner?: number; color?: number } // fold: an orange plane of « Le Plieur » (iteration 122) // plane: a paper plane of « L’Avion en papier » (iteration 121) // bubble: a soap bubble of « Le Lance-bulles » (iteration 112) // snow: a snowball of the Grand Bonhomme (iteration 107), with bowl a fallen ball of snow rolling // marble: a glass marble of « Le Tromblon » (iteration 103) // candy: a sweet of the Piñata (iteration 100) // bowl: a bowling ball of the Quilleur (iteration 77) // net: a net of the Pêcheur (iteration 74) // ghost: a shell of the « Passe-muraille » not yet through its wall (iteration 52) // color: the shooter's, for player shells
-export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number } // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
+export interface RMine { id: number; x: number; y: number; blink: boolean; seed?: number; remote?: boolean; box?: number; egg?: boolean } // egg: « La Grande Tortue » (iteration 131), one of her egg-mines // box: a surprise box of the Farceur (iteration 108), the crate it pretends to be (index in BONUS_KINDS) // remote: a mine of the « Détonateur » (iteration 52) // seed: a seed of the Semeur (iteration 25), its age in seconds
 /** « Drapeaux » (iteration 24): a flag, state 0 at home, 1 carried by `carrier`, 2 dropped (`left` seconds before it flies home). */
 /** « Le Mortier » (iteration 34): a cannonball in the air, from (x0, y0) to (x1, y1), t seconds into its dur-second flight. */
 /** « Les baudruches » (iteration 98): a balloon that escaped and floats over the table (left: seconds before it flies away). */
@@ -976,6 +977,21 @@ const turtleScuteMat = new THREE.MeshStandardMaterial({ color: 0x9c6d3c, roughne
 const turtleRimMat = new THREE.MeshStandardMaterial({ color: TURTLE_RIM, roughness: 0.45, metalness: 0.2 });
 const turtleSkinMat = new THREE.MeshStandardMaterial({ color: TURTLE_SKIN, roughness: 0.6 });
 const turtleEyeMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.3 });
+// « La Grande Tortue » (iteration 131): old dark wood, golden scutes, a brass bell on top, the red ring of her bare back
+const gtShellMat = new THREE.MeshStandardMaterial({ color: GT_WOOD, roughness: 0.6, metalness: 0.05 });
+const gtScuteMat = new THREE.MeshStandardMaterial({ color: GT_SCUTE, roughness: 0.35, metalness: 0.35 });
+const gtSkinMat = new THREE.MeshStandardMaterial({ color: GT_SKIN, roughness: 0.7 });
+const gtBellMat = new THREE.MeshStandardMaterial({ color: GT_BELL, roughness: 0.25, metalness: 0.7 });
+const gtSlitMat = new THREE.MeshBasicMaterial({ color: GT_SLIT, transparent: true, opacity: 0.9, depthWrite: false });
+const gtGeo = {
+  bell: new THREE.SphereGeometry(0.07, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6),
+  knob: new THREE.SphereGeometry(0.025, 8, 6),
+  slit: new THREE.TorusGeometry(0.47, 0.035, 6, 24, GT_REAR * 2),
+  egg: new THREE.SphereGeometry(0.13, 16, 12),
+  spot: new THREE.SphereGeometry(0.025, 6, 5),
+};
+const gtEggMat = new THREE.MeshStandardMaterial({ color: GT_EGG, roughness: 0.55 });
+const gtSpotMat = new THREE.MeshStandardMaterial({ color: 0x9b7a52, roughness: 0.8 });
 const turtleRingMat = new THREE.MeshBasicMaterial({ color: 0x7dff6a, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
 
 const prismGeo = {
@@ -3944,7 +3960,9 @@ function buildTank(info: TankInfo): TankView {
     turret.add(spin);
     view.prism = spin;
   }
-  if (info.kind === 'turtle') {
+  if (info.kind === 'turtle' || info.kind === 'bigturtle') {
+    const big = info.kind === 'bigturtle'; // « La Grande Tortue » (iteration 131): the same body, in old wood and gold
+    const shellMat = big ? gtShellMat : turtleShellMat, scuteMat = big ? gtScuteMat : turtleScuteMat, skinMat = big ? gtSkinMat : turtleSkinMat;
     // « La Tortue » (iteration 130): its domed shell over the hull (the turret's own dome hidden under it, only the gun pokes
     // out), six-sided scutes, a golden rim; head, feet and tail that pull in when it hides
     dome.visible = cap.visible = false;
@@ -3952,13 +3970,13 @@ function buildTank(info: TankInfo): TankView {
     shell.position.y = 0.3;
     const d = new THREE.Group();
     d.scale.set(1.04, 0.56, 0.88);
-    d.add(new THREE.Mesh(turtleGeo.dome, turtleShellMat));
+    d.add(new THREE.Mesh(turtleGeo.dome, shellMat));
     const up = new THREE.Vector3(0, 1, 0);
     const plates: THREE.Vector3[] = [new THREE.Vector3(0, 1, 0)];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + Math.PI / 6; plates.push(new THREE.Vector3(Math.cos(a) * Math.sin(0.95), Math.cos(0.95), Math.sin(a) * Math.sin(0.95))); }
     for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; plates.push(new THREE.Vector3(Math.cos(a) * Math.sin(1.38), Math.cos(1.38), Math.sin(a) * Math.sin(1.38))); }
     plates.forEach((n, i) => {
-      const sc = new THREE.Mesh(turtleGeo.scute, turtleScuteMat);
+      const sc = new THREE.Mesh(turtleGeo.scute, scuteMat);
       sc.position.copy(n).multiplyScalar(0.436);
       sc.quaternion.setFromUnitVectors(up, n);
       if (i > 6) sc.scale.set(0.62, 1, 0.62);
@@ -3972,11 +3990,11 @@ function buildTank(info: TankInfo): TankView {
     hull.add(shell);
     const head = new THREE.Group();
     head.position.set(0.46, 0.26, 0);
-    const neck = new THREE.Mesh(turtleGeo.neck, turtleSkinMat);
+    const neck = new THREE.Mesh(turtleGeo.neck, skinMat);
     neck.rotation.z = Math.PI / 2;
     neck.position.x = -0.06;
     head.add(neck);
-    const hd = new THREE.Mesh(turtleGeo.head, turtleSkinMat);
+    const hd = new THREE.Mesh(turtleGeo.head, skinMat);
     hd.scale.set(1.25, 0.9, 1);
     hd.position.x = 0.04;
     head.add(hd);
@@ -3988,13 +4006,13 @@ function buildTank(info: TankInfo): TankView {
     hull.add(head);
     const feet: THREE.Object3D[] = [];
     for (const [x, z] of [[0.28, -0.37], [0.28, 0.37], [-0.28, -0.37], [-0.28, 0.37]]) {
-      const f = new THREE.Mesh(turtleGeo.foot, turtleSkinMat);
+      const f = new THREE.Mesh(turtleGeo.foot, skinMat);
       f.scale.set(1.3, 0.6, 1);
       f.position.set(x, 0.1, z);
       hull.add(f);
       feet.push(f);
     }
-    const tail = new THREE.Mesh(turtleGeo.tail, turtleSkinMat);
+    const tail = new THREE.Mesh(turtleGeo.tail, skinMat);
     tail.rotation.z = Math.PI / 2;
     tail.position.set(-0.47, 0.2, 0);
     hull.add(tail);
@@ -4004,6 +4022,21 @@ function buildTank(info: TankInfo): TankView {
     ring.visible = false;
     root.add(ring);
     hull.rotation.order = 'YXZ'; // so it turns over along its own length
+    if (big) {
+      // her brass bell on top of the dome, and the red ring round her bare back (above her tail)
+      const bell = new THREE.Mesh(gtGeo.bell, gtBellMat);
+      bell.position.y = 0.24;
+      const knob = new THREE.Mesh(gtGeo.knob, gtBellMat);
+      knob.position.y = 0.32;
+      shell.add(bell, knob);
+      const slit = new THREE.Mesh(gtGeo.slit, gtSlitMat.clone());
+      slit.rotation.x = Math.PI / 2;
+      slit.rotation.z = Math.PI - GT_REAR;
+      slit.scale.set(1.04, 0.88, 1);
+      slit.position.y = 0.035;
+      slit.name = 'slit';
+      shell.add(slit);
+    }
     view.turtle = { head, feet, tail, shell, ring, k: 0, f: 0, shake: 0 };
     root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o !== ring) o.castShadow = o.receiveShadow = true; });
   }
@@ -11933,7 +11966,24 @@ export class Renderer {
         const led = new THREE.Mesh(geo.mineLed, this.ledOff);
         led.position.y = 0.17;
         led.name = 'led';
-        g.add(base, top, led);
+        if (mn.egg) {
+          // « La Grande Tortue » (iteration 131): a big speckled egg standing in the sand, its fuse light on top
+          const egg = new THREE.Mesh(gtGeo.egg, gtEggMat);
+          egg.scale.set(0.9, 1.25, 0.9);
+          egg.position.y = 0.15;
+          g.add(egg);
+          for (let k = 0; k < 7; k++) {
+            const a = k * 2.4 + mn.id, h = 0.08 + (k % 3) * 0.06;
+            const sp = new THREE.Mesh(gtGeo.spot, gtSpotMat);
+            const rr = 0.115 * Math.sqrt(Math.max(0.2, 1 - ((h - 0.15) / 0.16) ** 2));
+            sp.position.set(Math.cos(a) * rr, h, Math.sin(a) * rr);
+            sp.scale.set(1, 0.6, 1);
+            g.add(sp);
+          }
+          led.position.y = 0.32;
+          g.add(led);
+          for (let k = 0; k < 6; k++) this.smoke.emit({ x: mn.x + (Math.random() - 0.5) * 0.3, y: 0.06, z: mn.y + (Math.random() - 0.5) * 0.3, vx: (Math.random() - 0.5) * 1.2, vy: 0.4 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 1.2, life: 0.4, s0: 0.05, s1: 0.13, c0: 0xe8d6b4, c1: 0xcfb894, drag: 2.5 });
+        } else g.add(base, top, led);
         if (mn.remote) {
           // « Détonateur » (iteration 52): a little antenna with a green light on top, the mine never blinks red by itself
           const ant = new THREE.Mesh(geo.antenna, this.antennaMat);
@@ -12718,11 +12768,38 @@ export class Renderer {
       v.hull.rotation.z = tu.f * Math.sin(this.time * 5 + t.id) * 0.14;
       v.hull.position.y = 0.56 * tu.f + Math.sin(Math.PI * tu.f) * 0.35;
     }
+    const slit = tu.shell.getObjectByName('slit') as THREE.Mesh | undefined;
+    if (slit) { // « La Grande Tortue » (iteration 131): her bare back glows, brighter for a moment when struck
+      const fl = (slit.userData.flash = Math.max(0, (slit.userData.flash ?? 0) - dt * 2.5));
+      (slit.material as THREE.MeshBasicMaterial).opacity = Math.min(1, 0.55 + 0.25 * Math.sin(this.time * 5) + fl);
+      slit.scale.set(1.04 * (1 + 0.08 * fl), 0.88 * (1 + 0.08 * fl), 1);
+    }
     tu.ring.visible = open && visible;
     if (tu.ring.visible) (tu.ring.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(this.time * 18));
   }
 
   /** The Tortue: a puff of dust as it pulls in (0), a little « pop » out (1), a jolt of wood chips and stars as it turns over (2), dust as it lands back on its feet (3). */
+  /** « La Grande Tortue » (iteration 131): 0 she stops to lay (dust, a wobble), 1 the eggs drop, 2 a shell in her back (red sparks and the ring flashes), 3 she falls (golden scutes fly), 4 an egg hatches (shell bits). */
+  gturtleFx(x: number, y: number, what: number, id: number) {
+    const v = this.tanks.get(id);
+    if (v?.turtle && (what === 0 || what === 2)) v.turtle.shake = 1;
+    if (what === 2 && v) {
+      const slit = v.turtle?.shell.getObjectByName('slit') as THREE.Mesh | undefined;
+      if (slit) slit.userData.flash = 1;
+      for (let k = 0; k < 14; k++) { const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 2; this.glow.emit({ x, y: 0.55, z: y, vx: Math.cos(a) * sp, vy: 1 + Math.random() * 1.5, vz: Math.sin(a) * sp, life: 0.45, s0: 0.1, s1: 0.02, c0: 0xffd0a0, c1: GT_SLIT, grav: 3, drag: 1.5 }); }
+      return;
+    }
+    if (what === 3 || what === 4) {
+      const n = what === 3 ? 26 : 8;
+      for (let k = 0; k < n; k++) this.debris.emit({ x, y: what === 3 ? 0.5 : 0.15, z: y, vx: (Math.random() - 0.5) * (what === 3 ? 5 : 2), vy: 1.5 + Math.random() * (what === 3 ? 3 : 1.5), vz: (Math.random() - 0.5) * (what === 3 ? 5 : 2), life: 0.8, s0: 0.07, s1: 0.03, c0: what === 3 ? GT_SCUTE : GT_EGG, c1: what === 3 ? GT_BELL : 0xe8dcc0, grav: 9, drag: 0.6 });
+      return;
+    }
+    for (let k = 0; k < (what === 1 ? 10 : 6); k++) {
+      const a = (k / 6) * Math.PI * 2 + Math.random() * 0.4, sp = 0.6 + Math.random() * 0.8;
+      this.smoke.emit({ x: x + Math.cos(a) * 0.5, y: 0.08, z: y + Math.sin(a) * 0.5, vx: Math.cos(a) * sp, vy: 0.3 + Math.random() * 0.3, vz: Math.sin(a) * sp, life: 0.5, s0: 0.06, s1: 0.16, c0: 0xe8d6b4, c1: 0xcfb894, drag: 2.5 });
+    }
+  }
+
   turtleFx(x: number, y: number, what: number, id: number) {
     const v = this.tanks.get(id);
     if (v?.turtle && what === 0) v.turtle.shake = 1;

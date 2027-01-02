@@ -35,6 +35,9 @@ const leapOf = (f: number) => (f & SHELL_LEAP ? ((f >> LEAP_SHIFT) & 31) / 4 : u
 const TURTLE_HIDE_WORDS = ['Toc !', 'Rentrée !', 'À l’abri !']; // « La Tortue » (iteration 130)
 const TURTLE_FLIP_WORDS = ['Sur le dos !', 'Cul par-dessus tête !', 'Les pattes en l’air !'];
 import { TURTLE_RIM, TURTLE_SKIN } from '../shared/tortue';
+import { GT_BELL, GT_EGG, GT_SLIT } from '../shared/grandetortue';
+const GT_LAY_WORDS = ['Ponte !', 'Un œuf, deux œufs…', 'Attention, œufs frais !']; // « La Grande Tortue » (iteration 131)
+const GT_HIT_WORDS = ['Aïe, dans le dos !', 'Pas par-derrière !', 'Ouille !'];
 const PRISM_SHOUTS = ['Arc-en-ciel !', 'Et de trois !', 'Éclats !']; // « Le Prisme » (iteration 126)
 const RAMP_SHOUTS = ['Hop !', 'Youpi !', 'Saute-mouton !', 'Et hop !'];
 import { FOLD_CUT, FOLD_LAUNCH, FOLD_LIFE, FOLD_ORANGE, FOLD_START, SHELL_FOLD } from '../shared/plieur';
@@ -661,6 +664,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   const gbFight = enemies.some((e) => e.kind === 'bigsnowman'); // « Le Grand Bonhomme » (iteration 107)
   const slFight = enemies.some((e) => e.kind === 'sleigh'); // « Le Traîneau » (iteration 115)
   const ckFight = enemies.some((e) => e.kind === 'cuckoo'); // « Le Coucou » (iteration 124)
+  const gtFight = enemies.some((e) => e.kind === 'bigturtle'); // « La Grande Tortue » (iteration 131)
   if (online && coopLike(msg.mode)) meetEnemies(enemies.map((e) => e.kind));
   if (coopLike(msg.mode)) {
     // « Le bilan » (iteration 45): a full-screen briefing, as in the original, instead of the banner
@@ -669,11 +673,11 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
       ? { kicker: 'Défi du jour · étape', big: `${msg.daily.stage}/${msg.daily.stages}`, sub: TWIST_INFO[msg.daily.twist]?.label ?? '', cls: 'daily' }
       : msg.mode === 'rush'
       ? (rushSt >= RUSH_STAGES ? { kicker: 'Ronde des boss · le bouquet final', big: `${rushSt}/${RUSH_STAGES}`, sub: 'Deux boss à la fois : sépare-les, et garde un œil sur chacun !', cls: 'boss rush' }
-        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight, ckFight), cls: 'boss rush' })
+        : { kicker: 'Ronde des boss · boss', big: `${rushSt}/${RUSH_STAGES}`, sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight, ckFight, gtFight), cls: 'boss rush' })
       : msg.mode === 'taupe' ? { kicker: 'La taupe · étape', big: `${msg.mission}/${TAUPE_STAGES}`, sub: '', cls: 'mole' }
       : msg.mode === 'atelier' ? { kicker: 'Atelier · mission maison', big: '', sub: `${ATELIER_LIVES} vies pour en venir à bout`, cls: 'atelier' }
-      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight, ckFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
-      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight, ckFight), cls: 'boss' }
+      : msg.mode === 'siege' ? { kicker: bossFight ? 'Le siège · vague du boss' : 'Le siège · vague', big: String(msg.mission), sub: bossFight ? `Un boss mène l’assaut ! ${bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight, ckFight, gtFight)}` : siegeFortLine(msg.tanks, msg.fort), cls: `siege${bossFight ? ' boss' : ''}` }
+      : bossFight ? { kicker: 'Mission · Boss', big: String(msg.mission), sub: bossTip(thunderFight, sowerFight, drillFight, bombardFight, trainFight, magusFight, millFight, trawlFight, plowFight, spinFight, gpFight, gbFight, slFight, ckFight, gtFight), cls: 'boss' }
       : { kicker: 'Mission', big: String(msg.mission), sub: '', cls: '' };
     hideBanner();
     hideSheet();
@@ -726,6 +730,7 @@ function startLevel(msg: Extract<ServerMsg, { t: 'level' }>) {
   }
   if (myTankId < 0) toast('Partie en cours : tu rejoindras à la prochaine manche.', 4000);
   else if (msg.mode === 'siege' && msg.mission === 1) setTimeout(() => toast('Le siège : les ennemis arrivent par les bords de la table et foncent sur le fort. Chaque obus qui le touche lui coûte un point de vie, et s’il tombe, c’est fini ! Toi, tu reviens près du fort quelques secondes après avoir sauté. Tes obus ne lui font rien.', 6400), 2200);
+  else if (gtFight) setTimeout(() => toast('La Grande Tortue : sa carapace renvoie tous les obus qui la frappent de face ou de côté, « Toc ! », droit sur toi ! Seul son dos est à nu, là où un anneau rouge brille au-dessus de sa queue : fais le tour, ou vise par la bande. Et quand elle pond, « Ponte ! », tire sur l’œuf tout frais sous sa queue : l’explosion la retourne sur le dos, et là, tout la touche !', 8000), 2200);
   else if (ckFight) setTimeout(() => toast('Le Coucou : son aiguille avance d’une heure toutes les deux secondes. À trois, six et neuf heures, la petite porte s’ouvre, « Coucou ! », et un éventail d’obus part vers toi. À minuit, les douze coups : une couronne de douze obus dans tous les sens ! Chaque coup que tu lui portes recule son horloge de deux heures : tire sans relâche, et minuit ne sonne jamais.', 6400), 2200);
   else if (slFight) setTimeout(() => toast('Le Traîneau : quand ses grelots sonnent, « Ding ding ding ! », il part faire sa tournée à toute allure et lâche des paquets derrière lui. Ils ressemblent à des cadeaux… mais ce sont des pièges : n’y roule pas, tire dessus de loin ! Un vrai cadeau scintille, un paquet piégé jamais. Tous les trois coups, un vrai cadeau tombe de sa hotte, et quand il tombe, tous ses paquets s’éteignent.', 6400), 2200);
   else if (gbFight) setTimeout(() => toast('Le Grand Bonhomme : quand il lève ses deux bras, « Boules de neige ! », un éventail de boules de neige part droit sur toi. Chaque fois que tu lui enlèves un tiers de ses forces, une boule tombe du haut du bonhomme et roule à travers la table : écarte-toi, tes obus s’y perdent ! Sans sa tête, puis sans son ventre, il file de plus en plus vite.', 5600), 2200);
@@ -913,8 +918,9 @@ function siegeFortLine(tanks: TankInfo[], hp: unknown): string {
 }
 
 /** One line on how to beat the boss of the table (the intro banner of a boss fight). */
-function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false, spin = false, gp = false, gb = false, sl = false, ck = false) {
-  return ck ? 'À trois, six et neuf heures, son oiseau lance un éventail d’obus ; à minuit, une couronne de douze. Chaque coup recule son horloge de deux heures !'
+function bossTip(thunder: boolean, sower: boolean, drill: boolean, bombard = false, train = false, magus = false, mill = false, trawl = false, plow = false, spin = false, gp = false, gb = false, sl = false, ck = false, gt = false) {
+  return gt ? 'Sa carapace renvoie tout, sauf dans le dos ! Fais le tour, vise par la bande, ou fais sauter un de ses œufs sous sa queue pour la retourner.'
+    : ck ? 'À trois, six et neuf heures, son oiseau lance un éventail d’obus ; à minuit, une couronne de douze. Chaque coup recule son horloge de deux heures !'
     : sl ? 'Quand ses grelots sonnent, il file faire sa tournée et sème des paquets piégés : seuls les vrais cadeaux scintillent ! Tous les trois coups, un vrai cadeau tombe de sa hotte.'
     : gb ? 'Tous les trois coups, une boule de neige tombe de sa tête et roule droit sur toi : écarte-toi de sa ligne ! Plus léger, il file plus vite.'
     : gp ? 'Elle se balance au bout de sa corde et lance des couronnes de bonbons. Chaque coup en secoue d’autres… et tous les trois coups, une caisse tombe !'
@@ -1670,7 +1676,7 @@ function onlineFrame(dt: number) {
   }
   renderer.syncBullets(bullets, dt);
   lastBullets = bullets;
-  const mines: RMine[] = a.M.map((m) => ({ id: m[0], x: m[1], y: m[2], blink: !!m[3], seed: m[4] ? (m[4] - 1) / 10 : undefined, remote: m[6] === 1, box: m[7] ? m[7] - 1 : undefined }));
+  const mines: RMine[] = a.M.map((m) => ({ id: m[0], x: m[1], y: m[2], blink: !!m[3], seed: m[4] ? (m[4] - 1) / 10 : undefined, remote: m[6] === 1, egg: (m as number[])[8] === 1, box: m[7] ? m[7] - 1 : undefined }));
   renderer.syncMines(mines);
   lastMines = mines;
   const bonuses: RBonus[] = a.P.map((c) => {
@@ -2077,7 +2083,7 @@ function handleEvent(e: GameEvent, audible: boolean) {
         if (kind === 'trawler') { renderer.trawlerFall(e[1], e[2]); if (audible) setTimeout(() => sfx.horn(true), 300); } // « Le Chalutier » (iteration 75): its floats fly, a last sad toot
         if (kind === 'windmill') { renderer.millFall(e[1], e[2]); if (audible) setTimeout(() => sfx.flour(false), 300); } // « Le Grand Moulin » (iteration 65): its sails fly off, a great puff of flour
         if (kind === 'magus') { renderer.doves(e[1], e[2]); renderer.starPuff(e[1], e[2], 1.6); if (audible) setTimeout(() => sfx.tada(), 420); } // « Le Grand Illusionniste » (iteration 60): doves fly out of its hat
-        floater(e[1], e[2], `${specOf(kind).label} ${kind === 'bigpinata' ? 'vaincue' : 'vaincu'} !`, 0xf2c14e);
+        floater(e[1], e[2], `${specOf(kind).label} ${kind === 'bigpinata' || kind === 'bigturtle' ? 'vaincue' : 'vaincu'} !`, 0xf2c14e);
         if (audible) { sfx.boom(true); setTimeout(() => sfx.boom(false), 250); }
         if (online && bossFight) setMusicIntensity(1);
       } else {
@@ -2865,8 +2871,8 @@ function handleEvent(e: GameEvent, audible: boolean) {
       // a shell bounced off the Rempart's shield (iteration 22)
       renderer.deflect(e[3], e[1], e[2]);
       { const k = online ? infos.get(e[3])?.kind : attract?.tankById(e[3])?.kind;
-        floater(e[1], e[2], k === 'hedgehog' ? 'Boing !' : k === 'turtle' ? 'Toc !' : 'Clang !', k === 'turtle' ? TURTLE_RIM : 0xd9a441); // « Le Hérisson » (iteration 99): off its spines; « La Tortue » (iteration 130): off its shell
-        if (audible) { if (k === 'turtle') sfx.turtle(4); else sfx.deflect(); } }
+        floater(e[1], e[2], k === 'hedgehog' ? 'Boing !' : k === 'turtle' || k === 'bigturtle' ? 'Toc !' : 'Clang !', k === 'turtle' ? TURTLE_RIM : k === 'bigturtle' ? GT_BELL : 0xd9a441); // « Le Hérisson » (iteration 99): off its spines; « La Tortue » (iteration 130): off its shell
+        if (audible) { if (k === 'turtle' || k === 'bigturtle') sfx.turtle(4); else sfx.deflect(); } }
       break;
     case 'volley':
       renderer.volley(e[1], e[2]);
@@ -2948,6 +2954,14 @@ function handleEvent(e: GameEvent, audible: boolean) {
       else if (e[3] === 2) floater(e[1], e[2], TURTLE_FLIP_WORDS[Math.floor(Math.random() * TURTLE_FLIP_WORDS.length)], 0xffb43d);
       else if (e[3] === 3) floater(e[1], e[2], 'Hop, sur ses pattes !', TURTLE_SKIN);
       if (audible) sfx.turtle(e[3]);
+      break;
+    case 'gturtle': // « La Grande Tortue » (iteration 131): 0 « Ponte ! », 1 the eggs drop, 2 a shell strikes her bare back, 3 she falls, 4 an egg hatches
+      renderer.gturtleFx(e[1], e[2], e[3], e[4]);
+      if (e[3] === 0) floater(e[1], e[2], GT_LAY_WORDS[Math.floor(Math.random() * GT_LAY_WORDS.length)], GT_EGG); // the sounds, written: readable without them
+      else if (e[3] === 2) floater(e[1], e[2], GT_HIT_WORDS[Math.floor(Math.random() * GT_HIT_WORDS.length)], GT_SLIT);
+      else if (e[3] === 3) floater(e[1], e[2] - 0.8, 'Bonne nuit, mamie !', GT_BELL);
+      else if (e[3] === 4 && Math.random() < 0.5) floater(e[1], e[2], 'Éclos !', GT_EGG);
+      if (audible) sfx.gturtle(e[3]);
       break;
     case 'cuckoo': // « Le Coucou » (iteration 124): 0 the hour hand ticks on, 1 the bird comes out, 2 a fan flies, 3 midnight, 4 a hit sets the clock back, 5 it falls
       renderer.cuckooFx(e[1], e[2], e[3], e[4], e[5]);
@@ -3161,6 +3175,7 @@ function updateBoss(tanks: RTank[], hpOf: (id: number) => number, maxOf: (id: nu
   bar.classList.toggle('bigsnowman', bossKind === 'bigsnowman');
   bar.classList.toggle('sleigh', bossKind === 'sleigh');
   bar.classList.toggle('cuckoo', bossKind === 'cuckoo');
+  bar.classList.toggle('bigturtle', bossKind === 'bigturtle');
   $('#boss-hp').textContent = `${hp} / ${max}`;
   $('#boss-fill').style.width = `${(100 * hp) / max}%`;
 }
@@ -5056,7 +5071,7 @@ function attractFrame(dt: number) {
     return { id: b.id, x: b.x, y: b.y, vx: b.vx, vy: b.vy, rocket: b.rocket, heavy: b.heavy, ghost: !!b.ghost, net: !!b.net, bowl: !!b.bowl, yoyo: !!b.yoyo, boom: !!b.boom, candy: !!b.candy, marble: b.roll !== undefined, bubble: b.bubble !== undefined, plane: b.plane !== undefined, fold: !!b.fold, snow: !!b.snow, owner: b.owner, color: o?.kind === 'player' ? o.color : undefined, prism: b.prism, leap: b.leap !== undefined ? b.leapLen : undefined, ball: b.ball !== undefined, jug: b.jug }; // « La Balle magique » (iteration 127): the hops show in the demo too (and the leaps off ramps, the Prisme's beams; iteration 128: the Jongleur's balls)
   });
   renderer.syncBullets(bullets, dt);
-  const mines: RMine[] = g.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, blink: m.fuse >= 0 || (m.seed !== undefined && m.t > m.seed - SEED_BLINK), seed: m.seed !== undefined ? m.t : undefined, remote: !!m.remote, box: m.box }));
+  const mines: RMine[] = g.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, blink: m.fuse >= 0 || (m.seed !== undefined && m.t > m.seed - SEED_BLINK), seed: m.seed !== undefined ? m.t : undefined, remote: !!m.remote, egg: !!m.egg, box: m.box }));
   renderer.syncMines(mines);
   const bonuses: RBonus[] = g.bonuses.map((c): RBonus => ({ id: c.id, x: c.x, y: c.y, kind: BONUS_KINDS.indexOf(c.kind), blink: c.t > 13 && !c.gold, gold: c.gold }));
   renderer.syncBonuses(bonuses);
@@ -5233,6 +5248,7 @@ function enemyName(kind: string) {
   if (kind === 'prism') return 'le Prisme';
   if (kind === 'juggler') return 'le Jongleur';
   if (kind === 'turtle') return 'la Tortue';
+  if (kind === 'bigturtle') return 'la Grande Tortue';
   if (kind === 'blower') return 'le Souffleur';
   if (kind === 'pinata') return 'la Piñata';
   if (kind === 'bigpinata') return 'la Grande Piñata';
@@ -5566,6 +5582,7 @@ const BESTIARY: [TankKind, string][] = [
   ['wagon', 'accroché derrière le Tortillard, son petit canon tire sur les côtés de la voie'],
   ['train', 'boss : fait le tour de la table sur ses rails et écrase tout ce qui est sur la voie ; de face, son chasse-pierres renvoie les obus'],
   ['magus', 'boss : devient quatre d’un coup de baguette, et chaque coup reçu l’échange avec un de ses mirages'],
+  ['bigturtle', 'boss : la grand-mère des Tortues, sous un énorme dôme d’écailles dorées coiffé d’une clochette ; elle ne se cache jamais, sa carapace renvoie tous les obus qui la frappent de face ou de côté ; seul son dos est à nu (un anneau rouge au-dessus de sa queue) ; de temps en temps elle s’arrête et pond des œufs-mines derrière elle ; une explosion (un œuf, une mine, un tonneau, un boulet) la retourne sur le dos, et là, tous les coups portent ; le gros calibre perce son dôme'],
   ['cuckoo', 'boss : une grande pendule à coucou en noyer ; son aiguille avance d’une heure toutes les deux secondes ; à trois, six et neuf heures, son oiseau sort et lance un éventail d’obus ; à minuit, une couronne de douze obus ; chaque coup qu’on lui porte recule son horloge de deux heures'],
   ['sleigh', 'boss : un grand traîneau rouge tiré par deux rennes de bois ; quand ses grelots sonnent, il file faire sa tournée à toute allure et sème derrière lui des paquets qui ressemblent à des cadeaux, mais qui sautent quand on roule dessus ; un vrai cadeau scintille, un paquet piégé jamais ; tous les trois coups, un vrai cadeau tombe de sa hotte, et à sa chute, tous ses paquets s’éteignent'],
   ['bigsnowman', 'boss : un bonhomme de neige géant en trois boules ; il lève les bras et lance un éventail de boules de neige ; tous les trois coups, une boule tombe de son sommet et roule à travers la table en renversant tout, et il file plus vite sans elle'],
@@ -5639,6 +5656,10 @@ function tankSvg(kind: string, known: boolean) {
   const barrel = s.maxBullets === 0
     ? `<circle cx="24" cy="24" r="5" fill="${dark}"/><circle cx="24" cy="24" r="3" fill="${c}" opacity=".6"/>` // a mortar: a wide round mouth
     : `<rect x="24" y="${s.rocket ? 21 : 22}" width="${s.rocket ? 19 : 17}" height="${s.rocket ? 6 : 4}" rx="2" fill="${dark}"/>`;
+  if (kind === 'bigturtle' && known) {
+    // « La Grande Tortue » (iteration 131): seen from above, her big dome of golden scutes, the bell on top, the red ring of her bare back, head and feet
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">${ring}<g fill="#8fae5c" stroke="${dark}" stroke-width=".8"><ellipse cx="12" cy="9" rx="4" ry="3"/><ellipse cx="32" cy="9" rx="4" ry="3"/><ellipse cx="12" cy="39" rx="4" ry="3"/><ellipse cx="32" cy="39" rx="4" ry="3"/><ellipse cx="42" cy="24" rx="5.5" ry="4.5"/></g><circle cx="44.5" cy="22.2" r=".9" fill="#141414"/><circle cx="44.5" cy="25.8" r=".9" fill="#141414"/><ellipse cx="22" cy="24" rx="17" ry="14" fill="#6b4a2b" stroke="${dark}" stroke-width="1.2"/><g fill="#d9a441" stroke="#4a3018" stroke-width=".7"><path d="M22 18 l5 3 v6 l-5 3 l-5 -3 v-6 z"/><path d="M11 17 l4 2 v5 l-4 2 l-4 -2 v-5 z"/><path d="M33 17 l4 2 v5 l-4 2 l-4 -2 v-5 z"/><path d="M22 10 l4 2 v4 l-4 2 l-4 -2 v-4 z"/><path d="M22 30 l4 2 v4 l-4 2 l-4 -2 v-4 z"/></g><path d="M5 24 a17 14 0 0 1 3 -8 M5 24 a17 14 0 0 0 3 8" stroke="#e0483c" stroke-width="2.2" fill="none"/><circle cx="22" cy="24" r="2.4" fill="#f2c14e" stroke="${dark}" stroke-width=".7"/><path d="M5 24 L1 24" stroke="#8fae5c" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  }
   if (kind === 'cuckoo' && known) {
     // « Le Coucou » (iteration 124): its walnut clock, gable roof, dial and gold hands, the bird at its door, the pendulum
     return `<svg viewBox="0 0 48 48" aria-hidden="true">${ring}<path d="M24 18 V40" stroke="#f2c14e" stroke-width="1.2"/><circle cx="24" cy="41" r="3" fill="#f2c14e" stroke="${dark}" stroke-width=".8"/><path d="M10 15 L24 5 L38 15 Z" fill="#3b2416" stroke="${dark}" stroke-width="1.2" stroke-linejoin="round"/><rect x="13" y="13" width="22" height="22" rx="2" fill="#5b3a24" stroke="${dark}" stroke-width="1.2"/><circle cx="24" cy="25" r="7.5" fill="#f7eedb" stroke="#f2c14e" stroke-width="1.4"/><path d="M24 25 V20 M24 25 L28 27" stroke="#3b2416" stroke-width="1.4" stroke-linecap="round"/><rect x="21.5" y="9.5" width="5" height="4.5" fill="#3b2416"/><circle cx="24" cy="11" r="2.4" fill="#6fa8dc"/><path d="M26 11 L28.5 10.6 L26 12" fill="#ffa531"/><circle cx="24" cy="5" r="1.4" fill="#f2c14e"/></svg>`;
@@ -5754,6 +5775,7 @@ function enemySheet(kind: string) {
   if (kind === 'yoyo') tags.push('Yo-yo à ficelle', 'Aller et retour', 'Immobile au lancer');
   if (kind === 'artificer') tags.push('Pétards collants', 'Par-dessus les murs');
   if (kind === 'magus') tags.push('Trois mirages', 'Escamotage');
+  if (kind === 'bigturtle') tags.push('Renvoie les obus de face', 'Vulnérable dans le dos', 'Pond des œufs-mines', 'Une explosion la retourne');
   if (kind === 'cuckoo') tags.push('Tic-tac', 'Coucou à 3, 6 et 9 heures', 'Douze obus à minuit', 'Chaque coup recule l’horloge');
   if (kind === 'sleigh') tags.push('Tournée à toute allure', 'Paquets piégés', 'Un vrai cadeau tous les trois coups');
   if (kind === 'bigsnowman') tags.push('Trois boules de neige', 'Éventails de boules', 'Une boule qui roule tous les trois coups');
@@ -8176,6 +8198,69 @@ if (params.has('demo')) {
         t.turret = aim;
         t.fireCd = 0;
         if (g.tryFire(t)) n++;
+      }
+      return n;
+    },
+    /** « La Grande Tortue » (iteration 131): every hero with a Grande Tortue in a clear line fires straight at her (her dome sends it back; on her back, it hurts). Returns how many fired. */
+    gtShoot() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const h of g.tanks) {
+        if (!h.alive || h.kind !== 'player') continue;
+        for (const t of g.tanks) {
+          if (!t.alive || !t.gt) continue;
+          const a = Math.atan2(t.y - h.y, t.x - h.x);
+          if (g.traceShot(h, a, 0).len < Math.hypot(t.x - h.x, t.y - h.y) - t.r - 0.3) continue; // a wall in the way
+          h.turret = a;
+          h.fireCd = 0;
+          if (g.tryFire(h)) n++;
+          break;
+        }
+      }
+      return n;
+    },
+    /** Every Grande Tortue with a foe in sight stops now, « Ponte ! », and lays her eggs GT_WARN later. Returns how many. */
+    gtLay() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.gt || !t.boss || t.boss.warn > 0 || t.turtle!.flip > 0) continue;
+        t.boss.volleyT = 0;
+        n++;
+      }
+      return n;
+    },
+    /** The freshest egg of each Grande Tortue bursts (as if a hero's shell had struck it): she is thrown on her back if it lies under her. */
+    gtEggPop() {
+      const g = attract;
+      if (!g) return 0;
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.gt) continue;
+        const egg = g.mines.filter((m) => !m.dead && m.egg && m.owner === t.id && m.fuse < 0).sort((a, b) => a.t - b.t)[0];
+        const hero = g.tanks.find((h) => h.alive && h.kind === 'player');
+        if (!egg) continue;
+        if (hero) egg.by = hero.id;
+        egg.fuse = 0.05;
+        n++;
+      }
+      return n;
+    },
+    /** And a hero's hit in her back: one hit point off; pop: she falls (her eggs hatch, a crate drops). */
+    gtHit(pop = false) {
+      const g = attract;
+      if (!g) return 0;
+      const hero = g.tanks.find((h) => h.alive && h.kind === 'player');
+      let n = 0;
+      for (const t of g.tanks) {
+        if (!t.alive || !t.gt) continue;
+        if (pop) t.hp = 1;
+        t.buffs.invuln = 0;
+        t.buffs.shield = false;
+        g.killTank(t, hero);
+        n++;
       }
       return n;
     },

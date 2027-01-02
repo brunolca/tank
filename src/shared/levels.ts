@@ -39,9 +39,9 @@ import { type BonusKind, BELT_CHARS, BLUE_GATE_CHAR, BLUE_LIFT_CHAR, BRIDGE_CHAR
 //         ; « Les haies » (iteration 85): a box hedge; tanks drive in and hide inside (the foes only see them up close or
 //           when they fire), a shell entering it is swallowed and trims it to a stump shells fly over, until it grows back
 //         1 2 player spawns
-//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)  q bigsnowman (the Grand Bonhomme, a boss, iteration 107)  z jester (the Farceur, iteration 108)  $ bugler (the Clairon, iteration 111)  ) blower (the Souffleur, iteration 114)  7 sleigh (the Traîneau, a boss, iteration 115)  9 glazier (the Vitrier, iteration 116)  5 parrot (the Perroquet, iteration 119)  ( photographer (the Photographe, iteration 120)  ? folder (the Plieur, iteration 122)  § turtle (the Tortue, iteration 130)  " prism (the Prisme, iteration 126)  ' juggler (the Jongleur, iteration 128)  - cuckoo (the Coucou, a boss, iteration 124)
+//         b brown  a ash  m marine  y yellow  p pink  g green  v violet  w white  k black  s steel  X boss  D drill (the Foreur)  c mason (the Maçon)  t thief (the Pilleur)  G thunder (the Grondeur)  r rampart (the Rempart)  S sower (the Semeur)  A magnet (the Aimant)  f frost (the Givré)  M mortar (the Mortier)  B bombard (the Bombardier)  h hopper (the Sauterelle)  L watcher (the Veilleur)  R mechanic (the Mécano)  P spectre (the Spectre)  I conjurer (the Illusionniste)  F miller (the Meunier)  E scrap (the Ferrailleur)  Q artificer (the Artificier)  N fisher (the Pêcheur)  K bowler (the Quilleur)  U yoyo (the Yo-yo)  C beaver (the Castor)  J gardener (the Jardinier)  W launcher (the Lanceur)  j kangaroo (the Kangourou)  x spinner (the Grand Lanceur, a boss)  e scarab (the Scarabée)  i skater (the Patineuse)  d hedgehog (the Hérisson)  u pinata (the Piñata)  n bigpinata (the Grande Piñata, a boss)  l bonhomme (the Bonhomme, iteration 105)  q bigsnowman (the Grand Bonhomme, a boss, iteration 107)  z jester (the Farceur, iteration 108)  $ bugler (the Clairon, iteration 111)  ) blower (the Souffleur, iteration 114)  7 sleigh (the Traîneau, a boss, iteration 115)  9 glazier (the Vitrier, iteration 116)  5 parrot (the Perroquet, iteration 119)  ( photographer (the Photographe, iteration 120)  ? folder (the Plieur, iteration 122)  § turtle (the Tortue, iteration 130)  " prism (the Prisme, iteration 126)  ' juggler (the Jongleur, iteration 128)  - cuckoo (the Coucou, a boss, iteration 124)  § turtle (the Tortue, iteration 130)  ¶ bigturtle (the Grande Tortue, a boss, iteration 131)
 export const ENEMY_CHARS: Record<string, TankKind> = {
-  '§': 'turtle', "'": 'juggler', '"': 'prism', '-': 'cuckoo', '?': 'folder', '(': 'photographer', '5': 'parrot', '9': 'glazier', '7': 'sleigh', ')': 'blower', b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme', q: 'bigsnowman', z: 'jester', $: 'bugler',
+  '¶': 'bigturtle', '§': 'turtle', "'": 'juggler', '"': 'prism', '-': 'cuckoo', '?': 'folder', '(': 'photographer', '5': 'parrot', '9': 'glazier', '7': 'sleigh', ')': 'blower', b: 'brown', a: 'ash', m: 'marine', y: 'yellow', p: 'pink', g: 'green', v: 'violet', w: 'white', k: 'black', s: 'steel', X: 'boss', D: 'drill', c: 'mason', t: 'thief', G: 'thunder', r: 'rampart', S: 'sower', A: 'magnet', f: 'frost', M: 'mortar', B: 'bombard', h: 'hopper', L: 'watcher', R: 'mechanic', P: 'spectre', I: 'conjurer', F: 'miller', E: 'scrap', Q: 'artificer', N: 'fisher', K: 'bowler', U: 'yoyo', C: 'beaver', J: 'gardener', W: 'launcher', j: 'kangaroo', x: 'spinner', e: 'scarab', i: 'skater', d: 'hedgehog', u: 'pinata', n: 'bigpinata', l: 'bonhomme', q: 'bigsnowman', z: 'jester', $: 'bugler',
 };
 
 export interface LevelDef {
@@ -486,6 +486,32 @@ export const LEVELS: LevelDef[] = [
  * missions around them where they are, and the boss missions stay boss missions.
  */
 export const EXTRA_LEVELS: Record<number, LevelDef> = {
+  // iteration 131: « La Grande Tortue ». Grandmother's pond: a long pool in the middle (shells fly over it, tanks go
+  // round it), low banks of walls along the edges to bank your shells off, three powder kegs on the shore, an ash and a
+  // marine tank. Her dome sends back whatever strikes her from the front: bank your shells into her back, or shoot the
+  // egg she lays under her tail (or a keg beside her) to throw her on her back
+  134: {
+    name: 'La Grande Tortue',
+    map: [
+      '......................',
+      '..1.......#####.......',
+      '......................',
+      '..2.................a.',
+      '....##..........##....',
+      '......................',
+      '.......0..____........',
+      '.........______..0....',
+      '...H.....______...¶.H.',
+      '.........______.......',
+      '.......0..____........',
+      '......................',
+      '....##..........##....',
+      '....................m.',
+      '......................',
+      '..........#####.......',
+      '......................',
+    ],
+  },
   // iteration 130: « La Tortue ». The turtle pit: a big pit in the middle of the table (shells fly over it, tanks
   // go round it), two Tortues on their rocks out in the pit (one beside a powder keg), two on the banks, a grey and a pink
   // tank. A shell fired at a Tortue makes it hide, and glances off its shell: fire as it pokes its head out, or catch it
@@ -4263,7 +4289,28 @@ const SLEIGH_ARENA: string[] = [
   '......................',
 ];
 
-export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill' | 'trawler' | 'plow' | 'spinner' | 'bigpinata' | 'bigsnowman' | 'sleigh' | 'cuckoo';
+/** « La Grande Tortue » (iteration 131): grandmother's pond, a pool in the middle, low banks to bank shells off, kegs on the shore. */
+const TURTLE_ARENA: string[] = [
+  '......................',
+  '..1.......#####.......',
+  '......................',
+  '..2...................',
+  '....##..........##....',
+  '......................',
+  '.......0..____........',
+  '.........______..0....',
+  '...H.....______.....H.',
+  '.........______.......',
+  '.......0..____........',
+  '......................',
+  '....##..........##....',
+  '......................',
+  '......................',
+  '..........#####.......',
+  '......................',
+];
+
+export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'train' | 'magus' | 'windmill' | 'trawler' | 'plow' | 'spinner' | 'bigpinata' | 'bigsnowman' | 'sleigh' | 'cuckoo' | 'bigturtle';
 /**
  * Which boss holds a boss mission, in turn: the Colosse (10, 110, 210…), the Foreur (20, 120, 220…), the Grondeur
  * (30, 80, 130…), the Semeur (40, 90, 140…), since iteration 35 the Bombardier (50, 100, 150…) and, since
@@ -4277,13 +4324,15 @@ export type BossKind = 'boss' | 'drill' | 'thunder' | 'sower' | 'bombard' | 'tra
  * Bonhomme, which took over every other Foreur from the 120th (120, 320, 520…; the Foreur keeps 20, 220, 420…), and since
  * iteration 115 the Traîneau, which took over every other Grondeur from the 130th (130, 330, 530…; the Grondeur keeps 30, 230…),
  * and since iteration 124 the Coucou, which took over the Semeur's calm fields from the 440th (440, 640, 840…; the Semeur keeps
- * 40, 140, 240, 340, then its windy fields 540, 740…).
+ * 40, 140, 240, 340, then its windy fields 540, 740…), and since iteration 131 the Grande Tortue, which took over every other
+ * Chalutier from the 290th (290, 490, 690…; the Chalutier keeps 90, 190, 390, 590…).
  */
 export function bossOf(mission: number): BossKind {
   const k = Math.round(mission / 10) % 5;
   if (k === 1 && Math.floor(mission / 50) % 2 === 1) return 'train';
   if (k === 2 && Math.floor(mission / 50) % 2 === 1) return 'magus';
   if (k === 3 && Math.floor(mission / 50) % 2 === 1) return 'windmill';
+  if (k === 4 && mission >= 200 && Math.floor(mission / 50) % 2 === 1 && Math.floor(mission / 100) % 2 === 0) return 'bigturtle'; // iteration 131: 290, 490, 690…
   if (k === 4 && Math.floor(mission / 50) % 2 === 1) return 'trawler';
   if (k === 0 && mission >= 100 && Math.floor(mission / 50) % 2 === 0) return 'plow';
   if (k === 1 && mission >= 200 && Math.floor(mission / 100) % 2 === 0) return 'spinner';
@@ -4360,6 +4409,14 @@ export function bossLevel(mission: number, who: BossKind = bossOf(mission)): Par
     // « La Grande Piñata » (iteration 102): its party room, by day; it hangs over the middle of the table
     const lvl = parseLevel({ name: `La Grande Piñata · ${mission}`, map: PINATA_ARENA });
     lvl.enemies.push({ kind: 'bigpinata', x: 10.5, y: 8.5 });
+    const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
+    lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
+    return lvl;
+  }
+  if (who === 'bigturtle') {
+    // « La Grande Tortue » (iteration 131): grandmother's pond, by day (you need to see her bare back and her eggs)
+    const lvl = parseLevel({ name: `La Grande Tortue · ${mission}`, map: TURTLE_ARENA });
+    lvl.enemies.push({ kind: 'bigturtle', x: 17.5, y: 8.5 });
     const esc = BOSS_ESCORTS[Math.min(BOSS_ESCORTS.length - 1, Math.floor(mission / 10) - 2)];
     lvl.enemies.push({ kind: esc[0], x: 19.5, y: 2.5 }, { kind: esc[1], x: 19.5, y: 14.5 });
     return lvl;

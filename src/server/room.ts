@@ -747,6 +747,8 @@ export class Room extends DurableObject<Env> {
     if (!att?.v || att.v < 107) tanks = tanks.map((t) => (t.kind === 'bigsnowman' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 115 draw the Traîneau as a Colosse (its parcels are surprise boxes to them, or plain mines before iteration 113)
     if (!att?.v || att.v < 115) tanks = tanks.map((t) => (t.kind === 'sleigh' ? { ...t, kind: 'boss' } : t));
+    // tabs older than iteration 131 draw the Grande Tortue as a Colosse (her eggs are plain mines to them)
+    if (!att?.v || att.v < 131) tanks = tanks.map((t) => (t.kind === 'bigturtle' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 124 draw the Coucou as a Colosse (its fans and its midnight ring fly as plain shells)
     if (!att?.v || att.v < 124) tanks = tanks.map((t) => (t.kind === 'cuckoo' ? { ...t, kind: 'boss' } : t));
     // tabs older than iteration 84 draw the Chasse-neige as a Colosse (it simply slides fast down its lane)

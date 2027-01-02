@@ -1,7 +1,7 @@
 {
-  "iteration": 130,
-  "date": "2027-01-01",
-  "title": "La Tortue",
+  "iteration": 131,
+  "date": "2027-01-02",
+  "title": "La Grande Tortue",
   "journal": [
     {
       "iteration": 1,
@@ -1582,6 +1582,18 @@
         "Une mine ou un tonneau qui saute pendant qu’elle se cache la retourne sur le dos, les pattes en l’air : un seul obus l’achève alors.",
         "Nouvelle mission faite main, la 133ᵉ : « La fosse aux tortues », avec deux Tortues sur leurs rochers au milieu d’une grande fosse. Dès la 134ᵉ, une Tortue se glisse parfois dans les missions générées, et elle a son pinceau dans l’atelier.",
         "Au ralenti, « Toc ! Par la Tortue… » dit qui t’a renvoyé ton obus ; la balle du Jongleur y est enfin bien nommée, et la Piñata, la Sauterelle ou la Patineuse y sont enfin « détruites »."
+      ]
+    },
+    {
+      "iteration": 131,
+      "date": "2027-01-02",
+      "title": "La Grande Tortue",
+      "notes": [
+        "Un seizième boss s’avance à pas lents sur la table : la Grande Tortue, la grand-mère des Tortues, sous un énorme dôme de vieux bois aux écailles dorées, une clochette de laiton sur le sommet.",
+        "Elle ne se cache jamais : son dôme renvoie tous les obus qui la frappent de face ou de côté, « Toc ! », droit sur qui les a tirés. Seul son dos est à nu, là où un anneau rouge brille au-dessus de sa queue : fais le tour, ou vise par la bande.",
+        "De temps en temps, elle s’arrête, « Ponte ! », et laisse derrière elle des œufs tachetés… qui sautent comme des mines. Tire sur un œuf tout frais sous sa queue : l’explosion la retourne sur le dos, et là, tous tes obus portent !",
+        "Le gros calibre perce toujours son dôme, et un tonneau ou un boulet la retournent aussi. Quand elle tombe, ses œufs restés sur la table éclosent sans danger.",
+        "Une nouvelle mission faite main, la 134ᵉ « La Grande Tortue », autour de l’étang de la grand-mère ; elle revient aux 290ᵉ, 490ᵉ, 690ᵉ missions. Elle a sa fiche au bestiaire, sa barre de vie en écailles, son pinceau dans l’atelier, et le ralenti dit « Toc ! Renvoyé par la Grande Tortue… »."
       ]
     }
   ]

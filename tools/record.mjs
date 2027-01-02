@@ -7,10 +7,10 @@ import { launchBrowser, readMeta, sleep, startServer } from './lib.mjs';
 
 // ------------------------------------------------------------------ montage (à adapter à chaque itération)
 const MONTAGE = [
-  { mission: 133, seconds: 22, hud: true, shields: [0.4, 8, 15.5], turtleShoots: [1.2, 3.4, 5.8, 8, 10.6, 13, 15.4, 18, 20.2], turtleMines: [2.2, 2.7, 3.2, 9.2, 9.7, 10.2, 16.4, 16.9, 17.4], caption: 'Itération 130 : la Tortue', sub: 'Un nouvel ennemi : quand un obus arrive, « Toc ! », elle rentre dans sa carapace et l’obus ricoche' },
-  { mission: 133, seconds: 16, shields: [0.4, 7.5], turtleShoots: [1.5, 4, 6.5, 9, 11.5, 14], turtleMines: [2.6, 3.1, 10.1, 10.6], caption: 'La fosse aux tortues, 133ᵉ mission', sub: 'Tire quand elle ressort la tête… ou fais sauter une mine pendant qu’elle se cache : la voilà sur le dos !' },
-  { mission: 153, seconds: 13, shields: [0.4, 6.5], turtleShoots: [1.5, 4.5, 7.5, 10.5], caption: 'Dans les missions générées', sub: 'Dès la 134ᵉ, une Tortue se glisse parfois parmi les autres ennemis' },
-  { manual: [7, ['bestiaire'], 'turtle'], seconds: 7, caption: 'Au bestiaire', sub: 'La Tortue a sa fiche, et son pinceau dans l’atelier' },
+  { mission: 134, toughen: 30, toughenKind: 'bigturtle', seconds: 22, hud: true, shields: [0.4, 8, 15.5], gtShots: [1.5, 3.5, 11, 18.5], gtLays: [5, 13], gtEggPops: [6.3, 14.3], gtHits: [7.5, 8.5, 15.5, 16.5], caption: 'Itération 131 : la Grande Tortue', sub: 'Un seizième boss : son dôme d’écailles dorées renvoie tous tes obus, « Toc ! »… sauf dans le dos' },
+  { mission: 134, toughen: 30, toughenKind: 'bigturtle', seconds: 16, shields: [0.4, 7.5], gtLays: [1.5, 9], gtEggPops: [2.8, 10.3], gtShots: [3.6, 4.6, 11.1, 12.1], caption: '« Ponte ! »', sub: 'Elle pond des œufs-mines derrière elle : fais-en sauter un sous sa queue, et la voilà sur le dos !' },
+  { mission: 134, seconds: 12, shields: [0.4, 6], gtShots: [1.5], gtHits: [3.5], gtPops: [7], caption: 'La Grande Tortue, 134ᵉ mission', sub: 'Vise son dos par la bande… Elle revient aux 290ᵉ, 490ᵉ, 690ᵉ missions' },
+  { manual: [7, ['bestiaire'], 'bigturtle'], seconds: 7, caption: 'Au bestiaire', sub: 'La Grande Tortue a sa fiche, et son pinceau dans l’atelier' },
 ];// ------------------------------------------------------------------
 
 const meta = readMeta();
@@ -150,6 +150,11 @@ try {
       for (const s of shot.hideFinds ?? []) setTimeout(() => d.hideFind?.(), s * 1000); // « Le cache-cache » (iteration 123): a seeker turns its lantern on the nearest hider in a clear line
       for (const s of shot.juggleShots ?? []) setTimeout(() => d.juggleShot?.(), s * 1000); // « Le Jongleur » (iteration 128): every Jongleur throws a ball (at a hero in a clear line if it can)
       for (const s of shot.juggleShoots ?? []) setTimeout(() => d.juggleShoot?.(), s * 1000); // and every hero with a Jongleur in a clear line fires straight at it
+      for (const s of shot.gtShots ?? []) setTimeout(() => d.gtShoot?.(), s * 1000); // « La Grande Tortue » (iteration 131): every hero in a clear line fires at her (her dome sends it back)
+      for (const s of shot.gtLays ?? []) setTimeout(() => d.gtLay?.(), s * 1000); // she stops, « Ponte ! », and lays her eggs
+      for (const s of shot.gtEggPops ?? []) setTimeout(() => d.gtEggPop?.(), s * 1000); // her freshest egg bursts under her tail: she turns over
+      for (const s of shot.gtHits ?? []) setTimeout(() => d.gtHit?.(), s * 1000); // a hero's shell in her back
+      for (const s of shot.gtPops ?? []) setTimeout(() => d.gtHit?.(true), s * 1000); // and she falls
       for (const s of shot.turtleShoots ?? []) setTimeout(() => d.turtleShoot?.(), s * 1000); // « La Tortue » (iteration 130): every hero with a Tortue in a clear line fires straight at it
       for (const s of shot.turtleMines ?? []) setTimeout(() => d.turtleMine?.(), s * 1000); // and beside every Tortue hiding in its shell, a hero's mine goes off (it turns over)
       for (const s of shot.prismShots ?? []) setTimeout(() => d.prismShot?.(), s * 1000); // « Le Prisme » (iteration 126): every Prisme banks a shell off a wall, and it splits in three

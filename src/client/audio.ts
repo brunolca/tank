@@ -873,6 +873,28 @@ export const sfx = {
    * rising « pop »), 2 thrown on its back (a thump and a wobbling fall), 3 back on its feet (two quick notes up), 4 a shell
    * glances off the dome (a higher knock on wood).
    */
+  /** « La Grande Tortue » (iteration 131): 0 she stops to lay (a slow wooden creak and her bell), 1 the eggs drop (soft « plop »s), 2 a shell in her back (a bell clang and a low grunt), 3 she falls (her bell tumbles, a lullaby run down), 4 an egg hatches (a crackle and a peep). */
+  gturtle(what: number) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const bell = (at: number, f: number, g = 0.04) => { tone(at, 0.6, f, f, g, 'sine'); tone(at, 0.35, f * 2.76, f * 2.7, g * 0.3, 'sine'); };
+    if (what === 0) {
+      tone(t, 0.35, 140, 110, 0.05, 'sawtooth');
+      noise(t, 0.3, 500, 3, 0.03, 'bandpass', 600);
+      bell(t + 0.1, 1320, 0.03);
+    } else if (what === 1) {
+      for (let i = 0; i < 2; i++) { tone(t + i * 0.14, 0.09, 300, 160, 0.06, 'sine'); noise(t + i * 0.14, 0.05, 900, 2, 0.03, 'lowpass', 600); }
+    } else if (what === 2) {
+      bell(t, 1180, 0.05);
+      tone(t + 0.05, 0.22, 180, 120, 0.07, 'triangle');
+    } else if (what === 3) {
+      [1320, 1180, 990, 880, 784, 660].forEach((f, i) => bell(t + i * 0.12, f, 0.03));
+      noise(t, 0.4, 800, 0.8, 0.06, 'lowpass', 500);
+    } else {
+      noise(t, 0.08, 3200, 5, 0.03, 'bandpass', 2600);
+      tone(t + 0.08, 0.08, 1800, 2400, 0.025, 'sine');
+    }
+  },
   turtle(what: number) {
     if (!ctx) return;
     const t = ctx.currentTime;
